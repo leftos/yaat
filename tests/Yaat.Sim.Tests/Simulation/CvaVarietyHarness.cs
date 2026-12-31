@@ -218,7 +218,7 @@ public sealed partial class CvaVarietySuiteTests
     }
 
     private static double Vapp(string type, RunwayInfo runway) =>
-        AircraftPerformance.FinalApproachSpeedKts(type, AircraftCategorization.Categorize(type), null, runway.TrueHeading.Degrees);
+        AircraftPerformance.FinalApproachSpeedKts(type, AircraftCategorization.Categorize(type), LandingWind.Calm, runway.TrueHeading.Degrees);
 
     private static double? ParallelOffsetNm(CvaCase c, CvaRun run)
     {

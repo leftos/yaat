@@ -313,6 +313,7 @@ public sealed partial class SimulationEngine
             IsControllerAi = false,
             FacilityHint = Scenario?.StudentPosition?.FacilityId,
             StudentPosition = Scenario?.StudentPosition,
+            AtcPositions = Scenario!.AtcPositions,
             LayoutForAirport = ResolveAirportLayout,
             SpeechContextFor = ac => PilotSpeechContextFor(ac, ac.HasControllerAcknowledgedInitialContact),
             ScriptedArm = ScriptedArmFor(null),
@@ -469,42 +470,6 @@ public sealed partial class SimulationEngine
 
         EmitTerminal("System", preset.Callsign, $"[Preset] {preset.Command}");
         ReportPresetOutcome(aircraft, preset.Command, timedOutcome);
-    }
-
-    private DispatchContext BuildTimedPresetContext(AircraftState aircraft, TrackOwner? actingAs)
-    {
-        SimScenarioState scenario = Scenario!;
-        return new DispatchContext
-        {
-            GroundLayout = aircraft.Ground.Layout ?? ResolveGroundLayout(aircraft),
-            Rng = World.Rng,
-            Weather = World.Weather,
-            FindAircraft = FindAircraft,
-            ListAircraft = () => World.GetSnapshot(),
-            ValidateDctFixes = scenario.ValidateDctFixes,
-            AutoCrossRunwayMode = scenario.AutoCrossRunwayMode,
-            SoloTrainingMode = scenario.SoloTrainingMode,
-            SoloRpoCommandsAllowed = scenario.SoloRpoCommandsAllowed,
-            RpoShowPilotSpeech = scenario.RpoShowPilotSpeech,
-            TerminalEmitter = AddTerminalEntry,
-            AwaitReadbacks = null,
-            PilotRetuned = null,
-            ArtccConfig = scenario.ArtccConfig,
-            AsdexSafetyLogicConfigs = scenario.AsdexSafetyLogicConfigs,
-            ToweredAirports = scenario.ToweredAirports,
-            ActiveRunways = scenario.ActiveRunways,
-            ScenarioElapsedSeconds = scenario.ElapsedSeconds,
-            SessionStartUtc = scenario.SessionStartUtc,
-            PreserveConditionals = false,
-            IsScenarioScripted = true,
-            IsControllerAi = false,
-            FacilityHint = scenario.StudentPosition?.FacilityId,
-            StudentPosition = scenario.StudentPosition,
-            ActingAs = actingAs,
-            ScriptedArm = ScriptedArmFor(actingAs),
-            LayoutForAirport = ResolveAirportLayout,
-            SpeechContextFor = ac => PilotSpeechContextFor(ac, ac.HasControllerAcknowledgedInitialContact),
-        };
     }
 
     private void ProcessTriggers()
@@ -683,6 +648,7 @@ public sealed partial class SimulationEngine
             IsControllerAi = false,
             FacilityHint = Scenario?.StudentPosition?.FacilityId,
             StudentPosition = Scenario?.StudentPosition,
+            AtcPositions = Scenario!.AtcPositions,
             ActingAs = identity,
             ScriptedArm = ScriptedArmFor(identity),
             LayoutForAirport = ResolveAirportLayout,
@@ -749,16 +715,16 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Tells the instructor what a scripted preset actually did. A preset that fails when it fires — a TAXI
-    /// whose route cannot be resolved from the gate, a DVIA with no STAR — used to leave only a server-log
-    /// line behind the optimistic "[Preset] …" echo, so the instructor saw an aircraft that never moved and
-    /// no reason (issue #396). A TAXI's route advisories are not echoed here: a preset's result reaches no
+    /// Tells the instructor what a scripted preset actually did. A preset that fails when it fires — a TAXI whose route cannot be resolved from
+    /// the gate, a DVIA with no STAR — used to leave only a server-log line behind the optimistic "[Preset] …" echo, so the instructor saw an
+    /// aircraft that never moved and no reason (issue #396). A TAXI's route advisories are not echoed here: a preset's result reaches no
     /// controller, so its handler puts them on the amber line (<see cref="AircraftState.PendingWarnings"/>).
     /// </summary>
     private void ReportPresetOutcome(AircraftState aircraft, string command, CommandResult outcome)
     {
         if (outcome.Success)
         {
+            SayCarriedCrossing(aircraft, "Preset", outcome);
             return;
         }
 

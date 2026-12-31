@@ -22,7 +22,7 @@ public static class SavedWeatherGrid
     public const string HashProperty = "windGridHash";
 
     /// <summary>The GFS warning's reason for a file that names a grid without carrying usable bytes.</summary>
-    public const string NotInSavedFile = "grid not in the saved file";
+    public const string NotInSavedFile = "the saved file has no GFS wind data";
 
     private static readonly ILogger Log = AppLog.CreateLogger(nameof(SavedWeatherGrid));
 

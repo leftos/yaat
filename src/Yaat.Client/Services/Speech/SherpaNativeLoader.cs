@@ -104,10 +104,7 @@ public static class SherpaNativeLoader
     /// <summary>Raised on the thread that changed <see cref="CpuFallbackReason"/>; a UI reader marshals to its own thread.</summary>
     public static event EventHandler? CpuFallbackReasonChanged;
 
-    /// <summary>Why Accurate mode is off while the Whisper card is selected: Whisper gives one hypothesis only.</summary>
-    public const string WhisperAccurateReason = "Whisper gives one hypothesis only; running Fast";
-
-    private const string NbestReason = "Accurate needs the n-best native; running Fast";
+    internal const string NbestReason = "This install has no Accurate mode; running Fast";
     private const string FallbackMarkerName = "sherpa-native-FALLBACK.txt";
 
     /// <summary>
@@ -226,8 +223,8 @@ public static class SherpaNativeLoader
         }
 
         string reason = File.Exists(SherpaCudaInstaller.SentinelPath(installRoot))
-            ? "The installed GPU runtime is out of date; reinstall it in Settings > Speech."
-            : "The GPU runtime is not installed; install it in Settings > Speech.";
+            ? "The installed GPU runtime is out of date; reinstall it in Settings › Speech."
+            : "The GPU runtime is not installed; install it in Settings › Speech.";
         return new SherpaStartupChoice(SherpaNativeSet.Cpu, reason, null);
     }
 

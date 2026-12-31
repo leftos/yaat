@@ -361,7 +361,7 @@ public class SfoCrossoverNoseShortTests(ITestOutputHelper output)
 
     /// <summary>
     /// A B772's <c>CLRWY</c> hold on K, tail inside 28R, makes no taxi-in call though one is owed and SFO Ground answers: the
-    /// aircraft is not clear of the runway (AIM 4-3-21.c). Staged directly for the reason
+    /// aircraft is not clear of the runway (AIM 4-3-21.b). Staged directly for the reason
     /// <see cref="ClearRunwayOnK_B772_HoldsInPositionShortOf28LNotClearOf28R"/> gives.
     /// </summary>
     [Fact]

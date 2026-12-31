@@ -15,7 +15,7 @@ public partial class AboutWindow : Window
         versionText?.Text = BuildInfo.Version;
 
         TextBlock? buildKindText = this.FindControl<TextBlock>("BuildKindText");
-        buildKindText?.Text = BuildInfo.IsInstalledRelease ? "release (installed via Velopack)" : "dev build (not installed via Velopack)";
+        buildKindText?.Text = BuildInfo.IsInstalledRelease ? "release" : "dev build";
 
         TextBlock? runtimeText = this.FindControl<TextBlock>("RuntimeText");
         runtimeText?.Text = $".NET {Environment.Version} on {System.Runtime.InteropServices.RuntimeInformation.OSDescription}";

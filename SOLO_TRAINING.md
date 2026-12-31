@@ -27,7 +27,7 @@ This guide is written for students who may never have worked as an RPO in YAAT, 
 
 - [Getting Started](GETTING_STARTED.md) - installation, identity setup, and first scenario load.
 - [User Guide: Command Bar](USER_GUIDE.md#command-bar) - where to type commands and how feedback appears.
-- [User Guide: Loading a Scenario](USER_GUIDE.md#loading-a-scenario) - ARTCC scenarios, local files, and Scenario Setup.
+- [User Guide: Loading a Scenario](USER_GUIDE.md#loading-a-scenario) - ARTCC scenarios, local files, and Scenario setup.
 - [User Guide: Connecting CRC for Students](USER_GUIDE.md#connecting-crc-for-students) - CRC environment setup details.
 - [Command Reference](COMMANDS.md) - every command, alias, argument, and example.
 - [Command Reference: Solo Training Command Differences](COMMANDS.md#solo-training-command-differences) - solo/RPO mode differences.
@@ -41,15 +41,15 @@ Self-training needs your training administrator's (TA's) and your mentor's appro
 On a YAAT server, creating a room and loading a scenario require a **VATUSA mentor role**, a **facility training staff role (FE, TA, ATM or DATM) at your home facility**, or a **VATSIM Instructor rating (I1/I2/I3) or higher**. Everything else — issuing commands, working the frequency, reading the Session Report — is open to any signed-in VATSIM controller. That means there are two ways into a solo session:
 
 - **You hold a mentor or training staff role, or an instructor rating.** Sign in, create your own room, load whatever scenario you like, and run the session start to finish on your own.
-- **You are a student.** You cannot start a solo session by yourself. You sign in and connect, and then you wait in the **YAAT Lobby** for a room assignment. A mentor, training staff or instructor has to create the room, load the scenario they want you to train on, and pull you into it from **Room > Members...**. Once you are in the room, you work the traffic exactly as the rest of this guide describes.
+- **You are a student.** You cannot start a solo session by yourself. You sign in and connect, and then you wait in the **YAAT lobby** for a room assignment. A mentor, training staff or instructor has to create the room, load the scenario they want you to train on, and pull you into it from **Room > Members...**. Once you are in the room, you work the traffic exactly as the rest of this guide describes.
 
 As a student you cannot create a room, load or unload a scenario, join a room you were not pulled into, or kick anyone. The practical consequence is that **your mentor chooses the scenario.** Solo Training is not a self-serve sandbox — it is a training session your facility's staff sets up for you, with the pilot side automated instead of staffed by a human RPO.
 
-Once you are in a room, the **Solo Training Mode** toggle in the session-settings flyout (the gear button next to the command bar) is available to every member, so either of you can turn solo mode on after the scenario loads.
+Once you are in a room, the **Solo training mode** toggle in Session settings (the gear button next to the command bar) is available to every member, so either of you can turn solo mode on after the scenario loads.
 
 ### The Mentor Does Not Have To Stay
 
-Setting up the session and watching it are separate choices. Once the scenario is loaded and the student has been pulled in, the mentor can leave the room (**Room > Leave Room**) or close YAAT entirely, and the session carries on:
+Setting up the session and watching it are separate choices. Once the scenario is loaded and the student has been pulled in, the mentor can leave the room (**Room > Leave room**) or close YAAT entirely, and the session carries on:
 
 - The room and its simulation keep running as long as at least one client is still connected. The mentor holds nothing the session needs — every command in this guide works for any room member.
 - If the student's client drops, their invitation stays valid for the life of the room, so they rejoin automatically.
@@ -104,18 +104,18 @@ The setup steps belong to whoever holds the mentor or training staff role, or th
 **Mentor, training staff or instructor:**
 
 1. Open **Settings › Scenario defaults** and enable **Solo training mode**. This is a saved default for future scenario loads.
-2. Create a room, then load traffic from **Scenario > Load Scenario...**. Solo Training works with ARTCC scenarios from vNAS and local ATCTrainer-format scenario files.
-3. If **Scenario Setup** appears, choose the difficulty and any solo workload pacing controls.
-4. If the student is not a mentor, training staff or instructor themselves, open **Room > Members...** and click **Pull** next to them in the **YAAT Lobby** to bring them into the room.
+2. Create a room, then load traffic from **Scenario > Load scenario…**. Solo Training works with ARTCC scenarios from vNAS and local ATCTrainer-format scenario files.
+3. If **Scenario setup** appears, choose the difficulty and any solo workload pacing controls.
+4. If the student is not a mentor, training staff or instructor themselves, open **Room > Members...** and click **Pull** next to them in the **YAAT lobby** to bring them into the room.
 5. Stay and observe, or leave — the session runs without you. See [The Mentor Does Not Have To Stay](#the-mentor-does-not-have-to-stay).
 
 **Student:**
 
 1. Open **Settings › Speech**, enable Solo pilot voice and download the Piper voice pack. Pilots in solo training talk through text-to-speech, so without it you will not hear readbacks or requests. While pilot voice is not set up, a red banner says so, and the first time you unpause a session YAAT asks you to set it up (**Voice settings**) or **Start anyway**.
 2. Work the traffic from the command bar and watch both command feedback and pilot transmissions in the terminal.
-3. Open **Scenario > Session Report** during or after the run to review score, active issues, coaching notes, and runway/approach outcomes.
+3. Open **Scenario > Session report** during or after the run to review score, active issues, coaching notes, and runway/approach outcomes.
 
-After a scenario is loaded, the gear button next to the command bar controls live session settings, including the active Solo Training Mode toggle and any workload pacing sliders. Any room member can change these, and they affect the room session, not only your local window.
+After a scenario is loaded, the gear button next to the command bar controls live session settings, including the active Solo training mode toggle and any workload pacing sliders. Any room member can change these, and they affect the room session, not only your local window.
 
 ## Recommended Setup: CRC for the Scope, YAAT for Pilot Control
 
@@ -126,7 +126,7 @@ Solo Training is most useful when you mirror the real working environment: drive
 ### One-Time CRC Setup
 
 1. Install CRC normally and sign in once with your VATSIM credentials so the per-user config exists.
-2. In YAAT, open **Tools > Configure CRC Environments**. This writes (or updates) CRC's `DevEnvironments.json` with the hosted server entry, **YAAT1** (`https://yaat1.leftos.dev`). If you are running a server yourself, add an entry for it by hand.
+2. In YAAT, open **Tools > Configure CRC environments**. This writes (or updates) CRC's `DevEnvironments.json` with the hosted server entry, **YAAT1** (`https://yaat1.leftos.dev`). If you are running a server yourself, add an entry for it by hand.
 3. Restart CRC so it picks up the new environment list.
 4. In CRC's environment selector, choose **YAAT1** (or the entry for your own server), then connect with your VATSIM credentials.
 
@@ -166,13 +166,13 @@ If a student insists on using the YAAT radar instead of CRC, the session is no l
 
 ## Scenario Setup And Pacing
 
-Scenario Setup appears only when there is something to choose. A scenario with multiple difficulty levels shows **Difficulty**. In Solo Training, scenarios with matching workload sources can also show:
+Scenario setup appears only when there is something to choose. A scenario with multiple difficulty levels shows **Difficulty**. In Solo Training, scenarios with matching workload sources can also show:
 
-- **Parking initial call-up interval** - how often parked aircraft make their first ready-to-taxi call.
+- **Parking call-up interval** - how often parked aircraft make their first ready-to-taxi call.
 - **Arrival generator rate** - what percentage of generated arrivals should spawn.
-- **Pilot go-around probability** - 0–100% chance that each AI aircraft entering final approach spontaneously goes around. Rolls once per approach; default 0 (existing behavior unchanged). Set a global default under **Settings › Scenario defaults**; override per-scenario from the scenario setup dialog or the live session settings flyout (per-scenario value persists either way).
+- **Pilot go-around probability** - 0–100% chance that each AI aircraft entering final approach spontaneously goes around. Rolls once per approach; default 0 (existing behavior unchanged). Set a global default under **Settings › Scenario defaults**; override per-scenario from the scenario setup dialog or the live Session settings (per-scenario value persists either way).
 
-The parking interval and arrival generator rate start from your **Settings › Scenario defaults › Solo training** values and apply to that load only; moving them does not change those defaults. A scenario loaded without the dialog uses the defaults as they are.
+The parking interval and arrival generator rate start from your **Settings › Scenario defaults › Solo pacing and advisories** values and apply to that load only; moving them does not change those defaults. A scenario loaded without the dialog uses the defaults as they are.
 
 Use these as workload controls. A lower parking interval releases parked aircraft faster; a higher interval spaces them out; **Paused** stops new parking call-ups until you raise the interval again. A lower arrival generator rate reduces arrival workload without editing the scenario file. Raise pilot go-around probability to practice handling unexpected aborts.
 
@@ -227,7 +227,7 @@ N123AB climb and maintain five thousand
 N123AB cleared ILS runway two eight right approach
 ```
 
-YAAT tries normal command parsing first. If that fails in Solo Training, the natural-language mapper tries to convert the instruction into a canonical command. When exact command syntax matters, use the [Command Reference](COMMANDS.md).
+YAAT tries normal command parsing first. If that fails in Solo Training, the natural-language mapper tries to convert the instruction into a canonical command. An instruction it cannot convert is not sent, and the text stays in the command box. When exact command syntax matters, use the [Command Reference](COMMANDS.md).
 
 ## First Session Flow
 
@@ -279,7 +279,7 @@ Solo pilots make calls when the scenario and phase call for them. Common example
 - An airborne pilot's first call states its altitude and any assigned heading and speed ("level one two thousand, heading two seven zero, assigned two five zero knots").
 - VFR pattern aircraft request closed traffic and may remind tower if landing clearance is still missing.
 - A pattern aircraft whose circuit would cross another active runway and cannot be compressed clear of it says once, per pattern runway and side, "be advised our downwind will take us across runway three zero." It flies the normal pattern and does not refuse; separate the traffic yourself or vector it.
-- Aircraft clear of the runway report clear and name the parking they picked ("clear of runway 28R at W, taxi to gate 29"): the stand or parking area in their flight-plan remarks when a free stand there can be taxied to, else one of their own choosing. They then ask again every two minutes until someone issues a taxi clearance. When no parking fits the aircraft, the call asks for "taxi to parking" with no spot named, and you pick where it goes.
+- Aircraft clear of the runway report clear and name the parking they picked ("clear of runway 28R at W, taxi to gate 29"): the stand or parking area in their flight-plan remarks when a free stand there can be taxied to, else one of their own choosing. They then ask again every two minutes until someone issues a taxi clearance. When no parking fits the aircraft, the call asks for "taxi to parking" with no spot named, and you pick where it goes. An arrival you push back before it has asked calls once the push is over ("clear of the runway, taxi to parking 29").
 
 Requests remain pending until you handle the underlying need. `STBY` and `ROGER` acknowledge the call, but they do not satisfy a taxi, departure, landing, approach, or airspace-entry request. A pilot told to stand by waits longer before following up.
 
@@ -305,6 +305,7 @@ Most commands work the same in Solo Training and RPO mode, but a few matter more
 | Issue a wake advisory | `CWT`, `CTO ... CWT`, or `CLAND [NODEL] CWT` | No forced shortcut |
 | Clear VFR through Class B | `CLBRV` / `CBRV` / `BRAVO` | No forced shortcut |
 | Hold VFR outside Class B | `RMOB [minutes]` | No forced shortcut |
+| Cross a runway from a hold short | `CROSS {runway}`; a new `TAXI` or `TAXIAUTO` does not clear it, and drops a `CROSS` not given with it | A `TAXI` that carries the crossing |
 | Acknowledge without a maneuver | `STBY` / `ROGER` | No forced shortcut |
 | Ask a pilot to repeat | `AGAIN` (whole transmission) or `AGAIN CS` (call sign only); with no aircraft selected it goes to the pilot whose call awaits you, else the last to call | No forced shortcut |
 | Answer a blocked call | `BLOCKED` (all blocked pilots call again), or `AGAIN` to one of them | No forced shortcut |
@@ -337,25 +338,21 @@ These safeguards are training aids. They make missed clearances and airspace gat
 
 ## Session Report
 
-Open **Scenario > Session Report** during a room session. In Solo Training Mode, it updates live with:
+**Scenario > Session report** updates live in Solo training mode: score and grade, active safety or separation issues, coaching notes, event timeline, approach outcomes, runway statistics, and an **Aircraft** tab with one debrief row (operation, route, times, status, findings, a coaching note) per aircraft that has passed through your airspace.
 
-- score and grade,
-- active safety or separation issues,
-- coaching notes,
-- event timeline,
-- approach outcomes,
-- runway statistics,
-- per-aircraft debrief on the **Aircraft** tab — one row per aircraft that has passed through your airspace, with operation, filed route, spawn/completion times, status, finding counts by severity, and a one-line coaching note. Click **Show on Timeline** to filter the main timeline marker rail to that callsign and rewind to its spawn time.
+**Show on timeline** there filters the rewind bar's markers to that callsign and rewinds to its spawn. The bar marks findings (red Safety, amber Warning, blue Coach) and commands (grey); click one to rewind to it.
 
-The main window's rewind timeline bar also shows color-coded markers for findings (red Safety, amber Warning, blue Coach) and grey ticks for each dispatched command. Click a marker to rewind to that moment; hover for details.
+With traffic of your own and no command all session, the report reads **Not graded**, with no number; **No commands issued, so nothing was scored.** replaces the score bars. The grade returns once you issue an accepted command to a pilot or make a STARS or ERAM track or handoff entry.
 
 **You are scored on your own traffic.** Separation, runway, rejected-takeoff and approach findings count only for an aircraft whose track a position you work owns, or one that has checked in and is tuned to such a position. You work your own position and those in **Positions you work** that no AI controller staffs.
 
 A separation or runway finding counts when any aircraft it names is yours. An approach is judged when the aircraft is first established on it: one that is not yours then costs no points, though it is still listed with the approach outcomes.
 
-The Session Report is not the same as CRC conflict alerts. CRC alerts remain controller-facing alerts. Session Report rows are coaching and debrief material generated from YAAT's scoring model.
+Session Report rows are coaching and debrief material from YAAT's scoring model, not CRC conflict alerts.
 
 Current scoring covers IFR radar separation, Class B/C VFR-related separation where applicable, Class C outer-area IFR/VFR advisory service using YAAT's 20 NM training approximation, same-runway, reciprocal, intersecting-runway, converging-runway, and wake events, runway-not-clear findings (an aircraft on, crossing or past the hold line of the runway when another takes off or crosses the landing threshold; a line-up or hold in position behind the threshold counts only at airports without full safety logic, and a crossing beyond a LAHSO arrival's hold-short point does not count), structured traffic-advisory proof, safety-alert proof, wake-advisory proof, field-in-sight proof, visual-follow states, and related runway/approach outcomes.
+
+IFR radar separation is scored against 3 NM or 1,000 ft. When you work a center position, a pair with at least one aircraft not owned by an approach (STARS) position is scored against 5 NM or 1,000 ft. Nothing is raised at exactly 1,000 ft, and between 5 and 5.5 NM you get a warning only while the two are closing. Two aircraft that both came to you from an approach control are not flagged while they are at least 3 NM apart and steadily getting farther apart. The 3 NM area up to FL230 near radar sites is not modelled. Safety alerts and traffic advisories are still judged at 3 NM, and conflict alerts are unchanged.
 
 VFR/VFR and other no-minima proximity cases can appear as Advisory / Visual findings rather than Separation findings. A VFR-on-top (OTP) aircraft is scored as a VFR party for separation and never receives an IFR-separation finding. ARTCC `WakeDirectives` custom data can adjust wake scoring for documented local waivers and facility wake-advisory directives without adding new student commands.
 
@@ -386,6 +383,6 @@ Solo Training behavior is grounded in the local FAA references bundled with the 
 - AIM 4-4-7 and 7110.65 2-4-3 for clearance acknowledgement and readback expectations.
 - 7110.65 2-1-6 for safety alerts.
 - 7110.65 2-1-21, 7-8-2, and 7-9-5 for traffic advisory context.
-- 7110.65 7-6-7 for VFR sequencing/follow behavior.
+- 7110.65 7-6-9 for VFR sequencing/follow behavior.
 - 7110.65 7-8-4 for Class C two-way communications.
 - 7110.65 7-9-2 for VFR operations in Class B airspace.

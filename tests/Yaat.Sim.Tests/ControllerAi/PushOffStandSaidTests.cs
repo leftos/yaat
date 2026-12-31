@@ -154,6 +154,7 @@ public sealed class PushOffStandSaidTests
     {
         var aircraft = new AircraftState { Callsign = callsign, AircraftType = type };
         aircraft.Ground.PushedBackFrom = stand;
+        aircraft.Ground.TowedFromStand = stand;
         return aircraft;
     }
 
@@ -169,6 +170,7 @@ public sealed class PushOffStandSaidTests
         };
         aircraft.Ground.ParkingSpot = parkingSpot;
         aircraft.Ground.PushedBackFrom = pushedBackFrom;
+        aircraft.Ground.TowedFromStand = pushedBackFrom;
         return aircraft;
     }
 

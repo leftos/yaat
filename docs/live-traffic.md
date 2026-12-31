@@ -52,7 +52,7 @@ Taken in issue #150, then revised by an adversarial review, whose decisions are 
   Motion is 4 Hz because the clock is the physics `dt`, not the per-second `ElapsedSeconds`.
 - **Air vector, not track = heading.** `AircraftState.GroundSpeed` is *computed* from IAS→TAS along `TrueHeading` plus the
   cached `WindComponents`. `Advance` therefore writes `TrueHeading = dir(G − W)` and `IndicatedAirspeed = TasToIas(|G − W|)`
-  with `W` the room wind at altitude (an airborne shadow samples it at its own position, from the GFS grid where the weather carries one; a surface shadow stays on the layers), so `ac.GroundSpeed == SampleGroundSpeed` under any wind and every GS-derived readout
+  with `W` the room wind at altitude (an airborne shadow samples it at its own position, from the GFS grid where the weather carries one; a surface shadow stays on the layers, except under station surface winds, where it takes the wind at its position), so `ac.GroundSpeed == SampleGroundSpeed` under any wind and every GS-derived readout
   (datablock, strips, ATPA closure, change-tracker fingerprint) agrees with the motion on the scope. The room wind is not
   the real atmosphere, so the derived IAS carries the wind-model error; accepted. On the surface (`Asdex`) IAS carries
   the wheel speed and heading = track. `Advance` also fills the caches `FlightPhysics.Update` would own:
@@ -417,7 +417,7 @@ bundle's sim seconds back to the real-world feed window (see *Reproducing a repo
 
 `TrainingHub.StartLiveSession(LiveSessionRequestDto)` → `RoomEngine.StartLiveSessionAsync`: refuses (a failed
 `LoadScenarioResult` whose first warning is the reason) when the server has no feed (`SimControlService.LiveTrafficFeedConfigured`),
-the position is not in the room's ARTCC, or the airport is unknown to the nav database (FAA/ICAO twin accepted); otherwise
+the caller may not work the request's `ArtccId`, the position is not in that ARTCC, or the airport is unknown to the nav database (FAA/ICAO twin accepted); otherwise
 `LiveSessionScenario.Build` serializes a zero-aircraft `Scenario { Id = live:<artcc>:<position>:<airport>, LiveSession = true }`
 that goes through the ordinary scenario load, `RoomEngine.StartLiveSessionGuardedAsync` then `ScenarioLifecycleService.CommitPreparedScenario` (so facility resolution, ground layout, recording and
 rewind are untouched), then `SetLiveTrafficEnabled(true)`, the ceiling, and `Resume`. `Scenario.LiveSession` (JSON `liveSession`)
@@ -449,9 +449,9 @@ The deletions a `SEEK` makes are not replayed: `SimulationEngine.RecordedApplier
 
 `GoLive` disposes the replay and sets `RoomLiveTrafficState.RejoinLive` so the next sync reacquires from the shared store instead of opening another replay.
 
-`LiveTrafficStatusDto` carries `FeedTimeUtc`, `BehindSeconds` (null while live) and `Preparing`; the client badge shows `LIVE −mm:ss` / `PREPARING`, and clicking it opens `LiveTrafficDvrFlyout` (window from `GetLiveTrafficWindow`, slider + HH:mm → `SeekLiveTraffic`, Go Live).
+`LiveTrafficStatusDto` carries `FeedTimeUtc`, `BehindSeconds` (null while live) and `Preparing`; the client badge shows `LIVE −mm:ss` / `PREPARING`, and clicking it opens `LiveTrafficDvrFlyout` (window from `GetLiveTrafficWindow`, slider + HH:mm → `SeekLiveTraffic`, Go live).
 
-Replays are disposed on Go Live, seek, live traffic off and room close (`TrainingRoomManager.RemoveRoom`). Tests: `SwimRawLogFollowerTests`, `LiveTrafficDvrTests`. Scrubbing inside the server's raw-log window ("DVR") is built as described here; its design record is in yaat-server's git history (the deleted plan `docs/plans/live-traffic-swim/09-live-sessions.md` §2).
+Replays are disposed on Go live, seek, live traffic off and room close (`TrainingRoomManager.RemoveRoom`). Tests: `SwimRawLogFollowerTests`, `LiveTrafficDvrTests`. Scrubbing inside the server's raw-log window ("DVR") is built as described here; its design record is in yaat-server's git history (the deleted plan `docs/plans/live-traffic-swim/09-live-sessions.md` §2).
 
 Surface coverage is a property of the feed, not the sim: SMES (ASDE-X/ASSC) publishes surface tracks only for its
 equipped airports — 43 in the program; KSFO is one, KOAK is not — so no feed populates the OAK ground view in a live
@@ -538,21 +538,21 @@ harness shows is what the server did.
 ## Client (yaat `src/Yaat.Client*`)
 
 - **Model** — `AircraftModel.IsLiveTraffic` / `LiveTrafficStale` / `LiveTrafficSource` / `AssumedFromLiveTraffic` / `LiveTrafficAgeSeconds`, copied in `FromDto`
-  and `UpdateFromDto`. The Aircraft List **Age** column (after Info, blank for a simulated aircraft, sorted with blanks last by `LiveTrafficAgeSortComparer`) and the menu header's `Last update {N} s ago ({SOURCE})` row (`SharedMenuGroups.AddHeader`, ` · coasting` while stale, frozen at open) read it; `IMenuAircraft` carries `LiveTrafficStale`, `LiveTrafficSource` and `LiveTrafficAgeSeconds` for the row.
+  and `UpdateFromDto`. The aircraft list **Age** column (after Info, blank for a simulated aircraft, sorted with blanks last by `LiveTrafficAgeSortComparer`) and the menu header's `Last update {N} s ago ({SOURCE})` row (`SharedMenuGroups.AddHeader`, ` · coasting` while stale, frozen at open) read it; `IMenuAircraft` carries `LiveTrafficStale`, `LiveTrafficSource` and `LiveTrafficAgeSeconds` for the row.
   The assume hand-off flips `IsLiveTraffic` in the same `AircraftUpdated`, so every surface below re-evaluates at once.
-- **Applicability** — `AircraftCommandApplicability.IsControllable(ac)` (`!IsLiveTraffic || CanAssume(ac)`) gates every maneuver predicate; `CanAssume(ac)` = airborne shadow, which any manoeuvre command auto-assumes server-side (`CommandDispatcher.TryAssumeShadow`), so the menus offer it the All Commands tree a simulated aircraft gets.
+- **Applicability** — `AircraftCommandApplicability.IsControllable(ac)` (`!IsLiveTraffic || CanAssume(ac)`) gates every maneuver predicate; `CanAssume(ac)` = airborne shadow, which any manoeuvre command auto-assumes server-side (`CommandDispatcher.TryAssumeShadow`), so the menus offer it the All commands tree a simulated aircraft gets.
 
-  Its situation is Live traffic, whose quick commands are "Assume control" / "Assume and track" (two commands — the server doesn't couple `ASSUME` and `TRACK`); `SharedMenuGroups.AddLiveTrafficAssume` (`Yaat.Client.Core/ContextMenus/`; every view through `AircraftMenuBuilder` / `ClientMenuHost`) also opens All Commands with them.
+  Its situation is Live traffic, whose quick commands are "Assume control" / "Assume and track" (two commands — the server doesn't couple `ASSUME` and `TRACK`); `SharedMenuGroups.AddLiveTrafficAssume` (`Yaat.Client.Core/ContextMenus/`; every view through `AircraftMenuBuilder` / `ClientMenuHost`) also opens All commands with them.
 
-  The one builder leaves out for an airborne shadow what the server refuses — Ask pilot (read-only queries, `CanAskPilot`) and Edit flight plan (refused ahead of the gate, `CanEditFlightPlan`); Warp goes through the command path and auto-assumes like any other verb — and keeps a surface shadow (not assumable) to Track / Data Block / the view section (Display) / Favorites / All Commands holding only Coordination / Delete.
+  The one builder leaves out for an airborne shadow what the server refuses — Ask pilot (read-only queries, `CanAskPilot`) and Edit flight plan (refused ahead of the gate, `CanEditFlightPlan`); Warp goes through the command path and auto-assumes like any other verb — and keeps a surface shadow (not assumable) to Track / Data Block / the view section (Display) / Favorites / All commands holding only Coordination / Delete.
 
-  `CanUnassume(ac)` = a simulated aircraft that was assumed from the feed (`AssumedFromLiveTraffic && !IsLiveTraffic` — the `ActionArms.Unassume` gate); "Release to live feed" (sends `UNASSUME`) closes All Commands after Warp… on every view (`SharedMenuGroups.AddSimControl`).
-- **Bulk assume** — `AssumeLiveTrafficWindow` (session flyout "Assume Live Traffic…", shown while live traffic is on) and the aircraft-list multi-select item "Assume selected live traffic (n)" call the `AssumeLiveTraffic` hub method.
+  `CanUnassume(ac)` = a simulated aircraft that was assumed from the feed (`AssumedFromLiveTraffic && !IsLiveTraffic` — the `ActionArms.Unassume` gate); "Release to live feed" (sends `UNASSUME`) closes All commands after Warp… on every view (`SharedMenuGroups.AddSimControl`).
+- **Bulk assume** — `AssumeLiveTrafficWindow` (Session settings panel "Assume live traffic…", shown while live traffic is on) and the aircraft-list multi-select item "Assume selected live traffic (n)" call the `AssumeLiveTraffic` hub method.
 
   The server picks candidates (`ShadowAssumeSelector`): every shadow for All, those within `RadiusNm` of a resolved airport/fix/FRD for WithinRadius, both narrowed by the Both / VFR / IFR rules (`RulesOf(AircraftState)`, the store's three-state reading: the shadow's VFR or IFR rules answer, with or without a plan; Unknown rules read VFR on a VFR conspicuity code and otherwise Unknown, which only Both takes), or the listed callsigns for Selected.
 
   It skips on-ground shadows always and stale ones for All / WithinRadius (an unattended bulk action does not take a coasting track; a hand-picked one does), then issues one recorded `ASSUME` per aircraft under a single room gate. The client prints `Assumed X of Y live aircraft (n on the ground, n stale, n refused)`.
-- **Unlinked shadow** — `AircraftModel.IsUnlinkedShadow` is a live-traffic shadow that is uncorrelated (`LiveShadowCorrelation.IsUncorrelated`: Unknown rules, or no flight-plan record on a code that is not a VFR conspicuity code) and unowned, judged from `HasFlightPlanRecord` on the training DTOs so the client and `ConflictAlertDetector` read the same bit; it draws as an unlinked track, not a linked one with a flight plan. The Aircraft List Rules column and the info label read it as `UNK` (`AircraftModel.FlightRulesDisplay`; the plan string stays `UNKNOWN`).
+- **Unlinked shadow** — `AircraftModel.IsUnlinkedShadow` is a live-traffic shadow that is uncorrelated (`LiveShadowCorrelation.IsUncorrelated`: Unknown rules, or no flight-plan record on a code that is not a VFR conspicuity code) and unowned, judged from `HasFlightPlanRecord` on the training DTOs so the client and `ConflictAlertDetector` read the same bit; it draws as an unlinked track, not a linked one with a flight plan. The aircraft list Rules column and the info label read it as `UNK` (`AircraftModel.FlightRulesDisplay`; the plan string stays `UNKNOWN`).
 
   On a STARS template it takes the Limited block (beacon code, Mode C, ident) even when dwelled or in a conflict; on an ERAM template it takes the beacon LDB (beacon in the callsign slot, Mode C, the special-purpose-code label), likewise dwelled or not.
 
@@ -561,26 +561,26 @@ harness shows is what the server did.
   `TargetColors.StaleAlpha` (128) applies to symbol and datablock when `LiveTrafficStale`. `GroundRenderer.DrawAircraft`
   uses the stroke `_shadowAircraftPaint` for shadows with the same stale alpha. Datablock content is untouched (`Status` = `LIVE` /
   `LIVE CST` from `AircraftStatusDescriber`).
-- **Aircraft List** — `MainViewModel.IsAircraftVisible(ac, showOnlyActive, filter, LiveTrafficListFilter)`; the tri-state
+- **Aircraft list** — `MainViewModel.IsAircraftVisible(ac, showOnlyActive, filter, LiveTrafficListFilter)`; the tri-state
   (`All` / `HideLive` / `OnlyLive`, `Yaat.Client.Models.LiveTrafficListFilter`) persists via `UserPreferences.LiveTrafficListFilter`
   and is picked from the status-bar indicator's context flyout (three radio adapters `LiveTrafficListShowAll/HideLive/OnlyLive`).
-- **Live sessions** (`MainViewModel.LiveSession.cs`) — **Scenario > Start Live Session…** opens `LiveSessionWindow` (facility
-  `TreeView` from `GetArtccFacilityTreeAsync`, positions of the selected facility starred-first, airport combo from
+- **Live sessions** (`MainViewModel.LiveSession.cs`) — **Scenario > Start live session…** opens `LiveSessionWindow` (an ARTCC
+  selector when the person may work several, `ArtccSelection`; facility `TreeView` from `GetArtccFacilityTreeAsync`, positions of the selected facility starred-first, airport combo from
   `LiveSessionAirportDefaults.Resolve` — the tower-cab airports under the position's facility, falling back to the whole ARTCC —
   and a ceiling). It returns a `LiveSessionChoice` (persisted as `UserPreferences.LastLiveSession` for pre-selection);
-  `StartLiveSessionAsync` sends `LiveSessionRequestDto`, applies the `LoadScenarioResultDto` through `ApplyScenarioResult`
+  `StartLiveSessionAsync` sends `LiveSessionRequestDto.For(choice)`, whose ARTCC is the one picked, applies the `LoadScenarioResultDto` through `ApplyScenarioResult`
   like any load, then runs `LoadLiveWeatherCommand`. `IsLiveSession` mirrors the server flag from all three activation DTOs
   (`ApplyScenarioResult`, `OnScenarioLoaded`, `ApplyRoomState`; cleared in `ClearScenarioState`) and drives the timeline badge
   (`LiveSessionBadgeText`: `LIVE` / `PAUSED` / `PLAYBACK` / `LIVE · feed lost`, `DescribeLiveSession` is the pure projection)
   plus `ShowGoLive` (paused or playback) — `GoLiveCommand` → `GoLiveAsync`. A live session hides the scenario `PLAYBACK`
-  badge and Take Control (`ShowPlaybackBadge` / `ShowTakeControl`). `CanStartLiveSession` = `CanLoadScenario && LiveTrafficAvailable`.
+  badge and Take control (`ShowPlaybackBadge` / `ShowTakeControl`). `CanStartLiveSession` = `CanLoadScenario && LiveTrafficAvailable`.
 - **Filters UI** — `LiveTrafficFilterEditor` (Views/, structured fields over the canonical string; `SetFilterText` /
   `TryGetFilterText` with inline error) is hosted by `LiveSessionWindow`'s **Filters** tab (with the ceiling, which moved
   there from the Position row; `LiveSessionChoice.Filter` persists it) and by `LiveTrafficFilterWindow`, opened from
-  **Live Traffic Filters…** in the session-settings flyout; applying sets `SessionLiveTrafficFilter` →
+  **Live traffic filters…** in the Session settings panel; applying sets `SessionLiveTrafficFilter` →
   `SetLiveTrafficFilterAsync` (refusals land in the status bar), and `SessionLiveTrafficFilterSummary` shows the
   `Describe()` form under the button.
-- **Session flyout / status bar** — `SessionLiveTrafficEnabled` + `SessionLiveTrafficCeilingFt` (both under the echo guard;
+- **Session settings panel / status bar** — `SessionLiveTrafficEnabled` + `SessionLiveTrafficCeilingFt` (both under the echo guard;
   a refused enable reverts the checkbox and prints the reason). The sim-rate picker binds `IsEnabled` to
   `!SessionLiveTrafficEnabled` (`SimRateToolTip`). `LiveTrafficStatusText` (`FormatLiveTrafficStatus`) renders
   `LiveTrafficStatusDto` as `LIVE · n tracks · age s` / `LIVE · disconnected` / `LIVE · not configured`, visible only while the
@@ -590,7 +590,7 @@ harness shows is what the server did.
 
 `tests/Yaat.Client.Tests/`: `AircraftCommandApplicabilityTests` (shadow → only Assume; surface shadow → nothing; assumed →
 normal; `CanUnassume` only for an assumed simulated aircraft), `AircraftModelAssumedFromLiveTrafficTests` (DTO → model, both edges), `AircraftViewFilterTests` (tri-state), `LiveTrafficStatusTextTests`;
-`tests/Yaat.Client.UI.Tests/ViewModels/MainViewModelLiveSessionTests` (badge projection, Go Live chrome) and
+`tests/Yaat.Client.UI.Tests/ViewModels/MainViewModelLiveSessionTests` (badge projection, Go live chrome) and
 `Services/LiveSessionAirportDefaultsTests` (tower / TRACON / center airport defaults). yaat-server
 `tests/Yaat.Server.Tests/LiveTraffic/LiveSessionTests`: the synthesized scenario round-trips through `ScenarioLoader`, `StartLiveSessionAsync`
 loads + enables + resumes, refusals (no feed / unknown position / unknown airport), the facility tree, the live-session tape-end rule

@@ -55,8 +55,8 @@ public sealed class SettingsBundleHardeningTests : IDisposable
     [InlineData("terminalFontSize", "24", true)]
     [InlineData("terminalFontSize", "25", false)]
     [InlineData("speechSampleCacheMaxMb", "4096", false)]
-    [InlineData("tpaConeHalfAngleDegrees", "30.0", true)]
-    [InlineData("tpaConeHalfAngleDegrees", "30.5", false)]
+    [InlineData("scrollSensitivity", "1.0", true)]
+    [InlineData("scrollSensitivity", "1.5", false)]
     [InlineData("vfrCommandsForIfr", "\"All\"", true)]
     [InlineData("vfrCommandsForIfr", "\"2\"", false)]
     [InlineData("vfrCommandsForIfr", "\"Sometimes\"", false)]
@@ -79,7 +79,7 @@ public sealed class SettingsBundleHardeningTests : IDisposable
             ["groundTaxiwayColor"] = "not-a-colour",
             ["speechSampleCacheMaxMb"] = 4096,
             ["terminalFontSize"] = 99,
-            ["tpaConeHalfAngleDegrees"] = 45.0,
+            ["scrollSensitivity"] = 45.0,
             ["vfrCommandsForIfr"] = "Sometimes",
         };
 
@@ -90,15 +90,18 @@ public sealed class SettingsBundleHardeningTests : IDisposable
         Assert.Equal(before, preferences.ExportBundlePreferences().ToJsonString());
     }
 
-    [Fact]
-    public void PreferencesImport_IgnoresTheRemovedAlwaysOnTopKey()
+    [Theory]
+    [InlineData("alwaysOnTopKey", "\"Ctrl+Shift+T\"")]
+    [InlineData("tpaConeHalfAngleDegrees", "6.5")]
+    [InlineData("signatureHelpPlacement", "\"Below\"")]
+    public void PreferencesImport_IgnoresARemovedKey(string key, string json)
     {
         var preferences = new UserPreferences();
 
-        PreferencesImportResult result = preferences.ImportBundlePreferences(new JsonObject { ["alwaysOnTopKey"] = "Ctrl+Shift+T" });
+        PreferencesImportResult result = preferences.ImportBundlePreferences(new JsonObject { [key] = JsonNode.Parse(json) });
 
         Assert.Empty(result.AppliedKeys);
-        Assert.Equal(["alwaysOnTopKey"], result.IgnoredKeys);
+        Assert.Equal([key], result.IgnoredKeys);
     }
 
     [Fact]
@@ -112,33 +115,6 @@ public sealed class SettingsBundleHardeningTests : IDisposable
         Assert.Empty(result.AppliedKeys);
         Assert.Equal(["commandRunDelayMinSeconds", "commandRunDelayMaxSeconds"], result.IgnoredKeys);
     }
-
-    [Theory]
-    [InlineData("gemma4:e4b", true)]
-    [InlineData("https://huggingface.co/org/model/resolve/main/m.bin", true)]
-    [InlineData("https://cdn-lfs.huggingface.co/org/m.bin", true)]
-    [InlineData("http://huggingface.co/org/m.bin", false)]
-    [InlineData("https://huggingface.co.evil.example/m.bin", false)]
-    [InlineData("https://example.com/m.bin", false)]
-    [InlineData("https://user:secret@huggingface.co/m.bin", false)]
-    [InlineData("https://huggingface.co/m.bin?token=abc", false)]
-    [InlineData(@"C:\models\m.gguf", false)]
-    [InlineData("models/m.gguf", false)]
-    [InlineData("C:model.gguf", false)]
-    [InlineData("whisper-medium", true)]
-    public void ModelSource_ImportAcceptsOnlyCuratedIdsAndHuggingFace(string source, bool accepted) =>
-        Assert.Equal(accepted, BundledPreferenceRule.IsImportableModelSource(source));
-
-    [Theory]
-    [InlineData("gemma4:e4b", true)]
-    [InlineData("https://example.com/m.bin", true)]
-    [InlineData("https://user@example.com/m.bin", false)]
-    [InlineData("https://example.com/m.bin?sig=abc", false)]
-    [InlineData(@"C:\models\m.gguf", false)]
-    [InlineData("C:model.gguf", false)]
-    [InlineData("d:m.bin", false)]
-    public void ModelSource_ExportLeavesOutPathsUserPartsAndQueries(string source, bool exported) =>
-        Assert.Equal(exported, BundledPreferenceRule.IsExportableModelSource(source));
 
     [Fact]
     public void OversizedEntry_FailsNamingTheFileAndEntry()

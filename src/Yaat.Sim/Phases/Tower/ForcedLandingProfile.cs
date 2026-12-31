@@ -131,9 +131,8 @@ public static class ForcedLandingProfile
 
         ctx.Targets.TargetAltitude = thresholdElevationFt;
         ctx.Targets.DesiredVerticalRate = -DescentRateFpm(aglFt, alongFt, ctx.Aircraft.GroundSpeed, runwayLengthFt);
-        ctx.Targets.TargetSpeed =
-            AircraftPerformance.ApproachSpeed(ctx.AircraftType, ctx.Category)
-            + AircraftPerformance.WindApproachAdditive(ctx.Weather, runwayHeading.Degrees);
+        var wind = LandingWind.For(ctx, landingThreshold);
+        ctx.Targets.TargetSpeed = AircraftPerformance.FinalApproachSpeedKts(ctx.AircraftType, ctx.Category, wind, runwayHeading.Degrees);
         ctx.Targets.DesiredDecelRate = AirborneDecelKtsPerSec;
     }
 

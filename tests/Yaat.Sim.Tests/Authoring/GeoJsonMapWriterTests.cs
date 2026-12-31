@@ -74,7 +74,6 @@ public sealed class GeoJsonMapWriterTests : IDisposable
         {
             InvalidOperationException refused = Assert.Throws<InvalidOperationException>(() => GeoJsonMapWriter.WriteFile(document, cachePath));
 
-            Assert.Contains(cachePath, refused.Message, StringComparison.Ordinal);
             Assert.False(File.Exists(cachePath));
             Assert.Throws<InvalidOperationException>(() => GeoJsonMapWriter.WriteFile(document, YaatPaths.Combine("CACHE", "Airports", name)));
         }

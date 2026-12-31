@@ -101,7 +101,7 @@ public sealed class ApplyRouteViewModelTests : IDisposable
         vm.ApplyCommand.Execute(null);
 
         Assert.Equal(Json(expected.Aircraft), Json(session.Document.Scenario.Aircraft[0]));
-        Assert.Equal("Apply Route", session.UndoDescription);
+        Assert.Equal(ScenarioAircraftViewModel.ApplyRouteStep, session.UndoDescription);
         Assert.True(session.Undo());
         Assert.False(session.CanUndo);
         Assert.Equal(before, session.Document.Write());
@@ -130,7 +130,7 @@ public sealed class ApplyRouteViewModelTests : IDisposable
 
         Assert.Equal("EDITED", session.Document.Scenario.Aircraft[0].FlightPlan!.Remarks);
         Assert.Equal(Json(expected.Aircraft), Json(session.Document.Scenario.Aircraft[0]));
-        Assert.Equal("Apply Route", session.UndoDescription);
+        Assert.Equal(ScenarioAircraftViewModel.ApplyRouteStep, session.UndoDescription);
     }
 
     [Fact]
@@ -385,7 +385,7 @@ public sealed class ApplyRouteViewModelTests : IDisposable
 
         Assert.Equal(firstBefore, Json(session.Document.Scenario.Aircraft[0]));
         Assert.Equal(35000, session.Document.Scenario.Aircraft[1].FlightPlan!.CruiseAltitude);
-        Assert.Equal("Apply Route", session.UndoDescription);
+        Assert.Equal(ScenarioAircraftViewModel.ApplyRouteStep, session.UndoDescription);
     }
 
     [Fact]
@@ -489,7 +489,7 @@ public sealed class ApplyRouteViewModelTests : IDisposable
         ScenarioAircraft stamped = session.Document.Scenario.Aircraft[0];
         Assert.StartsWith("TST", stamped.AircraftId, StringComparison.Ordinal);
         Assert.Equal($"AN ARRIVAL_{stamped.AircraftId} 10 X", stamped.PresetCommands[0].Command);
-        Assert.Equal("Apply Route", session.UndoDescription);
+        Assert.Equal(ScenarioAircraftViewModel.ApplyRouteStep, session.UndoDescription);
 
         Assert.True(session.Undo());
 
@@ -510,7 +510,8 @@ public sealed class ApplyRouteViewModelTests : IDisposable
         using ApplyRouteViewModel vm = NewVm(aircraft);
 
         Assert.Equal(["Alpha", "Bravo"], vm.Profiles.Select(p => p.Name));
-        Assert.Equal([$"Couldn't read {problem.FileName}: {problem.Reason}"], vm.ProfileProblems);
+        string listed = Assert.Single(vm.ProfileProblems);
+        Assert.Contains($"{problem.FileName}: {problem.Reason}", listed, StringComparison.Ordinal);
         Assert.Equal("broken.json", problem.FileName);
     }
 
@@ -534,10 +535,10 @@ public sealed class ApplyRouteViewModelTests : IDisposable
         vm.Preview();
 
         Assert.StartsWith("Error:", vm.Warnings[0], StringComparison.Ordinal);
-        Assert.Contains("Pool aircraft types has a blank entry; skipped", vm.Warnings);
+        Assert.Contains(vm.Warnings, warning => warning.Contains("aircraft types", StringComparison.Ordinal));
         Assert.True(vm.ApplyCommand.CanExecute(null));
         vm.ApplyCommand.Execute(null);
-        Assert.Equal("Apply Route", session.UndoDescription);
+        Assert.Equal(ScenarioAircraftViewModel.ApplyRouteStep, session.UndoDescription);
     }
 
     [Fact]
@@ -756,4 +757,17 @@ public sealed class ApplyRouteViewModelTests : IDisposable
     }
 
     private static string CorpusText() => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "sfo-gc-scenario.json"));
+
+    // The Aircraft tab's names, which the merge editor's field table holds too.
+    [Theory]
+    [InlineData("startingConditions/type")]
+    [InlineData("startingConditions/navigationPath")]
+    [InlineData("flightplan/rules")]
+    [InlineData("flightplan/aircraftType")]
+    public void PreviewLabel_IsTheAircraftTabsNameForTheField(string member)
+    {
+        var change = new StampChange("/" + member, DiffKind.Changed, "\"a\"", "\"b\"");
+
+        Assert.Equal(ScenarioSections.FieldLabel(ScenarioSections.Aircraft, member), ApplyRoutePreviewRow.LabelFor(change));
+    }
 }

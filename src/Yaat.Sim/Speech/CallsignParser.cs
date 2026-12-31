@@ -14,8 +14,7 @@ namespace Yaat.Sim.Speech;
 ///   </item>
 ///   <item>
 ///     <description>
-///       <see cref="IcaoToSpoken"/>: <c>SWA123</c> → "southwest one two three", used to seed
-///       Whisper's <c>initial_prompt</c> so transcription is primed for the telephony form.
+///       <see cref="IcaoToSpoken"/>: <c>SWA123</c> → "southwest one two three", the telephony form.
 ///     </description>
 ///   </item>
 /// </list>
@@ -217,9 +216,7 @@ public static class CallsignParser
     }
 
     /// <summary>
-    /// Return every reasonable spoken form of a callsign for Whisper <c>initial_prompt</c> seeding.
-    /// Caller pumps the full list into the prompt so transcription is primed for any form a pilot
-    /// might use.
+    /// Return every reasonable spoken form of a callsign a pilot might use.
     /// <list type="bullet">
     ///   <item>
     ///     <description>
@@ -410,8 +407,8 @@ public static class CallsignParser
         }
 
         // GA: "november <digits> [<letter>]" (fully phonetic) OR "november N9225L" (hybrid —
-        // Whisper saw N9225L in its initial_prompt and normalized the tail but kept the word
-        // "november" the speaker said in front of it).
+        // the recognizer normalized the tail to N9225L but kept the word "november" the speaker
+        // said in front of it).
         if (string.Equals(tokens[startIndex], NovemberWord, StringComparison.OrdinalIgnoreCase))
         {
             // Phonetic form: consume one or more adjacent digit tokens (e.g. after NormalizeDigits
@@ -437,7 +434,7 @@ public static class CallsignParser
                 (string resolved, int addedLetters) = FuzzyResolve(callsign, activeCallsigns);
                 return new ParsedCallsign(resolved, scan - startIndex) { SnapAddedLetters = addedLetters };
             }
-            // Hybrid: "november N9225L" where Whisper already emitted the canonical form.
+            // Hybrid: "november N9225L" where the recognizer already emitted the canonical form.
             if (digitStart < tokens.Count && IsUsGaIcaoToken(tokens[digitStart]))
             {
                 string callsign = tokens[digitStart].ToUpperInvariant();
@@ -447,9 +444,8 @@ public static class CallsignParser
             return null;
         }
 
-        // Bare ICAO US GA token (Whisper fully normalized "november niner two two five lima"
-        // into the canonical "N9225L" form because its initial_prompt was seeded with the ICAO
-        // form). The regex N<digit>[A-Z0-9]* is distinctive enough that a false positive against
+        // Bare ICAO US GA token (the recognizer wrote "november niner two two five lima" as the
+        // canonical "N9225L"). The regex N<digit>[A-Z0-9]* is distinctive enough that a false positive against
         // an English word is impossible, so we accept it regardless of activeCallsigns.
         if (IsUsGaIcaoToken(tokens[startIndex]))
         {

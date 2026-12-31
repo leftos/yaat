@@ -88,7 +88,7 @@ public sealed class FlightStripEditorWindowTests
             Click(EditorButton(window));
             FlightStripEditorWindow strips = Assert.Single(EditorsOf(window));
             Assert.True(strips.IsVisible);
-            Assert.Equal($"Flight Strip Editor: {Target}", strips.Title);
+            Assert.EndsWith(Target, strips.Title, StringComparison.Ordinal);
 
             Click(EditorButton(window));
 
@@ -456,7 +456,6 @@ public sealed class FlightStripEditorWindowTests
                 strips.FindControl<TextBlock>("FullStripHint")!.Text
             );
             Button link = Named<Button>(list, "EditPresetLink");
-            Assert.Equal("Edit in Preset Commands", link.Content);
             window.FindControl<TabControl>("EditorTabs")!.SelectedItem = window.FindControl<TabItem>("GeneralTab");
             MainWindowHost.Pump();
 

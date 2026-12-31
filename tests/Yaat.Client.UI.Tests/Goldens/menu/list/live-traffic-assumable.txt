@@ -9,7 +9,7 @@ COMMANDS [disabled]
 Command…
 Note…
 Flag…
-All Commands
+All commands
   Assume control alias:ASSUME
   Assume and track alias:ASSUME / TRACK
   ---
@@ -103,7 +103,7 @@ All Commands
       Leaving an altitude — ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -136,7 +136,7 @@ All Commands
     Speed (knots IAS) — —
     ---
     Enter in any box sends — can't send
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

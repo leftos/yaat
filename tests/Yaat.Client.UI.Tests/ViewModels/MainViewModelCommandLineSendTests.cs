@@ -4,6 +4,7 @@ using Xunit;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Sim.Commands;
 
@@ -65,7 +66,7 @@ public class MainViewModelCommandLineSendTests
 
         await SendAsync(vm, "FH 270");
 
-        Assert.Equal("Command error: Not connected.", vm.StatusText);
+        Assert.Equal(NotSent.Command, vm.StatusText);
         Assert.Equal("FH 270", vm.CommandText);
         Assert.Null(vm.LastSubmission);
         Assert.Empty(vm.CommandHistory);
@@ -138,7 +139,7 @@ public class MainViewModelCommandLineSendTests
 
         await SendAsync(vm, "** UAL123 FH 270");
 
-        Assert.Equal("Command error: Not connected.", vm.StatusText);
+        Assert.Equal(NotSent.Command, vm.StatusText);
         Assert.Equal("** UAL123 FH 270", vm.CommandText);
         Assert.Null(vm.LastSubmission);
         Assert.Equal("UAL123", vm.SelectedAircraft?.Callsign);
@@ -151,7 +152,8 @@ public class MainViewModelCommandLineSendTests
 
         await SendAsync(vm, "'hello there");
 
-        Assert.Equal("Chat error: Not connected.", vm.StatusText);
+        Assert.EndsWith(NotSent.Cause, vm.StatusText, StringComparison.Ordinal);
+        Assert.NotEqual(NotSent.Command, vm.StatusText);
         Assert.Equal("", vm.CommandText);
         Assert.Null(vm.LastSubmission);
         Assert.Empty(vm.CommandHistory);
@@ -193,11 +195,7 @@ public class MainViewModelCommandLineSendTests
 
         await SendAsync(vm, "UAL123 ELD 28L");
 
-        Assert.EndsWith(
-            " requires a VFR aircraft — use CIFR on UAL123 first, or change Settings > Scenarios > VFR commands for IFR aircraft.",
-            vm.StatusText,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("CIFR on UAL123", vm.StatusText, StringComparison.Ordinal);
         TerminalEntry warning = Assert.Single(vm.TerminalEntries, e => (e.Sequence > before) && (e.Kind == TerminalEntryKind.Warning));
         Assert.Equal(vm.StatusText, warning.Message);
         Assert.Equal("UAL123 ELD 28L", vm.CommandText);
@@ -244,7 +242,7 @@ public class MainViewModelCommandLineSendTests
 
         await SendAsync(vm, "UAL123 turn left heading 270");
 
-        Assert.Equal("Command error: Not connected.", vm.StatusText);
+        Assert.Equal(NotSent.Command, vm.StatusText);
         Assert.Equal("UAL123 turn left heading 270", vm.CommandText);
         Assert.Null(vm.LastSubmission);
         Assert.Empty(vm.CommandHistory);

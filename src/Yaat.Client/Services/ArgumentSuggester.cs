@@ -133,7 +133,7 @@ internal static class ArgumentSuggester
                 && string.Equals(parsed.TypedArgs[prevTypedIndex], "FOLLOW", StringComparison.OrdinalIgnoreCase)
             )
             {
-                AddCallsignSuggestions(fullText, parsed.ActiveTokenStart, parsed.ActiveTokenEnd, partial, aircraft, suggestions, maxSuggestions);
+                AddCallsignSuggestions(fullText, parsed.ActiveTokenStart, parsed.ActiveTokenEnd, aircraft, suggestions, maxSuggestions);
                 return true;
             }
         }
@@ -311,7 +311,7 @@ internal static class ArgumentSuggester
 
         if (hasCallsign)
         {
-            AddCallsignSuggestions(fullText, parsed.ActiveTokenStart, parsed.ActiveTokenEnd, partial, aircraft, suggestions, maxSuggestions);
+            AddCallsignSuggestions(fullText, parsed.ActiveTokenStart, parsed.ActiveTokenEnd, aircraft, suggestions, maxSuggestions);
         }
 
         if (hasPatternLeg)
@@ -721,22 +721,18 @@ internal static class ArgumentSuggester
         string fullText,
         int activeTokenStart,
         int activeTokenEnd,
-        string partial,
         IReadOnlyCollection<AircraftModel> aircraft,
         ObservableCollection<SuggestionItem> suggestions,
         int maxSuggestions
     )
     {
-        foreach (AircraftModel ac in aircraft)
+        // The whole word, not the text before the caret: accepting replaces all of it.
+        string word = fullText[activeTokenStart..activeTokenEnd];
+        foreach (AircraftModel ac in CallsignMatcher.Suggested(word, aircraft))
         {
             if (suggestions.Count >= maxSuggestions)
             {
                 return;
-            }
-
-            if (partial.Length > 0 && !ac.Callsign.Contains(partial, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
             }
 
             string desc = $"{ac.FiledAircraftType} {ac.Departure}-{ac.Destination}".Trim();

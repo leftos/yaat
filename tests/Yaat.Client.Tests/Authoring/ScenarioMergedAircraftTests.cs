@@ -266,7 +266,7 @@ public sealed class ScenarioMergedAircraftTests : IDisposable
 
         Assert.Empty(_written);
         Assert.StartsWith("Can't apply: Spawn delay", vm.ApplyError, StringComparison.Ordinal);
-        Assert.EndsWith(" of N4471K does not hold a value a scenario can read.", vm.ApplyError, StringComparison.Ordinal);
+        Assert.Contains(" of N4471K ", vm.ApplyError, StringComparison.Ordinal);
     }
 
     [Fact]

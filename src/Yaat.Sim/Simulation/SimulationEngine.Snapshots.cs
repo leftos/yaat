@@ -31,6 +31,9 @@ public sealed partial class SimulationEngine
             Logger.WeatherFliesAGFSWindGrid(unnamedGridWeather.Name);
         }
 
+        ScenarioSnapshotDto scenarioDto = scenario.ToSnapshot();
+        scenarioDto.Gradability = SoloTrainingEvaluator.Gradability.ToSnapshot(scenario.SoloTrainingMode);
+
         return new StateSnapshotDto
         {
             ElapsedSeconds = scenario.ElapsedSeconds,
@@ -38,7 +41,7 @@ public sealed partial class SimulationEngine
             WeatherJson = World.Weather is not null ? JsonSerializer.Serialize(World.Weather) : null,
             Frequencies = frequencies.Count > 0 ? frequencies : null,
             Aircraft = [.. aircraft.Select(ac => ac.ToSnapshot())],
-            Scenario = scenario.ToSnapshot(),
+            Scenario = scenarioDto,
             Server = CaptureServerSnapshot(aircraft),
         };
     }
@@ -445,6 +448,7 @@ public sealed partial class SimulationEngine
         EramConflicts.Conflicts.Clear();
         EramConflicts.ClearRemovedWithAircraft();
         SoloTrainingEvaluator.Reset();
+        SoloTrainingEvaluator.Gradability.Restore(scenarioDto.Gradability, scenarioDto.SoloTrainingMode);
         BeaconCodePool.Clear();
 
         // Replace, never merge: a pre-feature snapshot (or one with no Server section) restores an empty map, which

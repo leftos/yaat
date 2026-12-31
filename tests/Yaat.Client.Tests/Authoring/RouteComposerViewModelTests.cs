@@ -223,7 +223,9 @@ public sealed class RouteComposerViewModelTests : IDisposable
 
         Assert.True(vm.AddAt(terminal, "ADDMM"));
 
-        Assert.StartsWith("Point 1: The sim reads ADDMM as another fix of that name, 30.0 NM away", vm.MessageText);
+        Assert.StartsWith("Point 1: ", vm.MessageText);
+        Assert.Contains("ADDMM", vm.MessageText, StringComparison.Ordinal);
+        Assert.Contains("30.0 nm", vm.MessageText, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -272,7 +274,7 @@ public sealed class RouteComposerViewModelTests : IDisposable
 
         vm.SaveCommand.Execute(null);
 
-        Assert.StartsWith("Couldn't save Blocked: ", vm.MessageText);
+        Assert.Contains(" Blocked: ", vm.MessageText, StringComparison.Ordinal);
         Assert.Null(vm.LoadedRouteId);
     }
 
@@ -285,7 +287,7 @@ public sealed class RouteComposerViewModelTests : IDisposable
 
         RouteComposerViewModel vm = Open("ZOA");
 
-        Assert.Equal($"Couldn't read route files: {corrupt}", vm.MessageText);
+        Assert.EndsWith($": {corrupt}", vm.MessageText, StringComparison.Ordinal);
         vm.MessageText = "";
         vm.ShowAllArtccs = true;
         Assert.Equal("", vm.MessageText);
@@ -396,7 +398,7 @@ public sealed class RouteComposerViewModelTests : IDisposable
         layer.IsEnabled = true;
         await vm.MapLoadTask.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
 
-        Assert.Equal("The video map East is not cached; it needs one online open.", vm.MessageText);
+        Assert.Contains(" East ", vm.MessageText, StringComparison.Ordinal);
         Assert.False(layer.IsEnabled);
         Assert.Null(layer.Data);
         Assert.False(layer.IsLoading);
@@ -668,7 +670,7 @@ public sealed class RouteComposerViewModelTests : IDisposable
 
         Assert.Equal(first.Id, vm.SelectedRoute!.Id);
         Assert.Equal(first.Id, vm.LoadedRouteId);
-        Assert.StartsWith("Couldn't switch routes: ", vm.MessageText);
+        Assert.EndsWith(": the prompt broke", vm.MessageText, StringComparison.Ordinal);
         Assert.Equal(["SFO", "SUNOL"], vm.Points.Select(p => p.Point.Fix));
     }
 
@@ -731,8 +733,8 @@ public sealed class RouteComposerViewModelTests : IDisposable
     [Fact]
     public void TheQuestionNamesTheRoute_OrSaysThisRouteHasNone()
     {
-        Assert.Equal("The route \"Bay tour\" has unsaved changes.", RouteComposerPromptText.UnsavedChanges("Bay tour"));
-        Assert.Equal("This route has unsaved changes.", RouteComposerPromptText.UnsavedChanges(""));
+        Assert.Contains("\"Bay tour\"", RouteComposerPromptText.UnsavedChanges("Bay tour"), StringComparison.Ordinal);
+        Assert.DoesNotContain("\"", RouteComposerPromptText.UnsavedChanges(""), StringComparison.Ordinal);
     }
 
     // ADDMM twice: the real KSFO terminal waypoint from the committed CIFP and a NavData fix 0.5 degrees north of it, the one

@@ -57,8 +57,8 @@ public sealed class MinSepRenderer : IDisposable
 
     private readonly SKFont _font = PlatformHelper.MonospaceFont(RangeBearingRenderer.LabelFontSize);
 
-    /// <summary>A distance as the readout shows it: NM to hundredths, <c>0.00 NM</c>.</summary>
-    public static string FormatNm(double nm) => $"{nm.ToString("0.00", CultureInfo.InvariantCulture)} NM";
+    /// <summary>A distance as the readout shows it: nm to hundredths, <c>0.00 nm</c>.</summary>
+    public static string FormatNm(double nm) => $"{nm.ToString("0.00", CultureInfo.InvariantCulture)} nm";
 
     /// <summary>The readout's lines: the closest distance for a converging pair; <c>NO XING</c> over the current distance otherwise.</summary>
     public static IReadOnlyList<string> LabelLines(MinSepResult result) =>

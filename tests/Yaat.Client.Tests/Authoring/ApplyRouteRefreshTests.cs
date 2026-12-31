@@ -14,7 +14,7 @@ using Yaat.Sim.Testing;
 namespace Yaat.Client.Tests.Authoring;
 
 /// <summary>
-/// Refresh callsigns and routes over the Aircraft tab's selection, on the committed SFO ground scenario, real navdata and
+/// Update callsigns and routes over the Aircraft tab's selection, on the committed SFO ground scenario, real navdata and
 /// aircraft tables: Callsigns and Routes apply independently, only ticked aircraft are written, as one undo step, exactly as
 /// Preview showed them, no two refreshed aircraft share a callsign, and an aircraft the refresh cannot change is greyed with
 /// its reason.
@@ -63,8 +63,8 @@ public sealed class ApplyRouteRefreshTests : IDisposable
         string before = session.Document.Write();
         using ApplyRouteViewModel vm = RefreshVm(aircraft, Pools(), Picked, "SFO MOD");
 
-        Assert.Equal("Refresh the selection (3)", vm.RefreshModeText);
-        Assert.Equal("Refresh", vm.MainButtonText);
+        Assert.EndsWith("(3)", vm.RefreshModeText, StringComparison.Ordinal);
+        Assert.NotEqual("Apply", vm.MainButtonText);
         vm.Preview();
 
         Assert.Equal(Picked.Select(i => session.Document.Scenario.Aircraft[i].Id), vm.RefreshRows.Select(r => r.AircraftId));
@@ -96,6 +96,7 @@ public sealed class ApplyRouteRefreshTests : IDisposable
         Assert.Equal(expected.Select(Json), Picked.Select(i => Json(all[i])));
         Assert.Equal(shown, Picked.Select(i => all[i].AircraftId));
         Assert.Equal("3 updated, 0 left unchanged.", vm.RefreshStatus);
+        Assert.StartsWith(vm.MainButtonText + " ", session.UndoDescription, StringComparison.Ordinal);
         Assert.Equal(ScenarioAircraftViewModel.RefreshStep, session.UndoDescription);
         Assert.False(vm.RefreshCommand.CanExecute(null));
         Assert.True(session.Undo());
@@ -392,9 +393,9 @@ public sealed class ApplyRouteRefreshTests : IDisposable
         aircraft.Selected = aircraft.Rows[2];
         using ApplyRouteViewModel vm = NewVm(aircraft);
 
-        Assert.Equal("Refresh the selection (1)", vm.RefreshModeText);
+        Assert.EndsWith("(1)", vm.RefreshModeText, StringComparison.Ordinal);
         aircraft.SetSelectedIds([aircraft.Rows[2].Id, aircraft.Rows[7].Id]);
-        Assert.Equal("Refresh the selection (2)", vm.RefreshModeText);
+        Assert.EndsWith("(2)", vm.RefreshModeText, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -20,9 +20,10 @@ Open the matching doc **before exploring, searching, or editing** the code it li
 - [`landing-and-runway-exit.md`](./landing-and-runway-exit.md) — `LandingPhase`, `RunwayExitPhase`, `GroundNavigator` (analog rollout)
 - [`ground/`](./ground/README.md) — ground/taxi stack index → [`fillet-generator`](./ground/fillet-generator.md), [`pathfinder`](./ground/pathfinder.md), [`navigator`](./ground/navigator.md), [`hold-short-placement`](./ground/hold-short-placement.md), [`pushback`](./ground/pushback.md)
 - [`ground-layout-generation.md`](./ground-layout-generation.md) — `GeoJsonParser` → fillet arcs → ground-graph construction (the full import pipeline behind `AirportGroundLayout`)
-- [`speech-recognition-pipeline.md`](./speech-recognition-pipeline.md) — `src/Yaat.Sim/Speech/`, `WhisperSttEngine`, `LocalLlm*`, `SpeechRecognitionService`, `tools/Yaat.SpeechSandbox` (STT input); also [`speech-context-decoder.md`](./speech-context-decoder.md), and measurements in [`research/`](./research/) (e.g. the controller-voice ouroboros baseline)
+- [`speech-recognition-pipeline.md`](./speech-recognition-pipeline.md) — `src/Yaat.Sim/Speech/`, `src/Yaat.Client/Services/Speech/`, `SpeechRecognitionService`, `tools/Yaat.SpeechSandbox` (STT input); also [`speech-context-decoder.md`](./speech-context-decoder.md), and measurements in [`research/`](./research/) (e.g. the controller-voice ouroboros baseline)
 - [`solo-training-pilot-speech.md`](./solo-training-pilot-speech.md) — `src/Yaat.Sim/Pilot/`, `PendingPilotTransmissions`, `FrequencyState` (`SimulationWorld.Frequencies`), `PilotVoiceService` (TTS output)
 - [`pilot-phraseology.md`](./pilot-phraseology.md) — `PilotResponder.Build*`, `PhraseologyVerbalizer`, `PilotSpeechText` (Terminal/Tts/RpoTerminal): what pilots say, and what an AI controller says for its commands, + AIM/7110.65 grounding (read before changing any of that wording) → source corpus for `PhraseologyRule.PilotVariants`: [`pilot-phraseology-examples.md`](./pilot-phraseology-examples.md)
+- [`ui-text.md`](./ui-text.md) — how the client's own text is written: case, names, tooltips, questions, errors, units (read before writing or changing a label, tooltip, description or message)
 - [`flight-strips.md`](./flight-strips.md) — `FlightStripState`, `StripItemDto`, `CrcClientState.Strips.cs`, strip commands
 - [`vtdls.md`](./vtdls.md) — Tower Data Link Services (PDC) emulation: `src/Yaat.Client.Tdls/`, `tools/Yaat.VTdls.Web`, server vTDLS state
 - [`phases.md`](./phases.md) — anything under `src/Yaat.Sim/Phases/` (base contract, `CommandAcceptance`, `PhaseRunner`)
@@ -44,7 +45,7 @@ Open the matching doc **before exploring, searching, or editing** the code it li
 - [`flight-physics.md`](./flight-physics.md) — `FlightPhysics`, `ControlTargets`, `AircraftPerformance`, `CategoryPerformance` (the validated category table), `WindInterpolator`, kinematics
 - [`live-traffic.md`](./live-traffic.md) — `src/Yaat.Sim/LiveTraffic/` (shadow aircraft from an external feed: `AircraftLiveTraffic`, `LiveTrafficKinematics`, `IsShadow` tick bypass + command gate, `RecordedLiveTrafficSample`)
 - [`aircraft-performance.md`](./aircraft-performance.md) — per-type performance resolution + the contributor `AircraftProfileOverrides.json` correction layer (`AircraftProfileOverride`, `OverrideAwareProfileCorrectionAdapter`, `CategoryPerformance.BaselineProfile`)
-- [`client-settings-and-menus.md`](./client-settings-and-menus.md) — the Settings window (`SettingsNavigation`, sections, search, OK/Apply/Cancel), Scenario defaults vs the session flyout, the Import / Export hub, the View menu and hotkeys, layouts
+- [`client-settings-and-menus.md`](./client-settings-and-menus.md) — the Settings window (`SettingsNavigation`, sections, search, OK/Apply/Cancel), Scenario defaults vs the Session settings panel, the Import / Export hub, the View menu and hotkeys, layouts
 - [`airport-editor.md`](./airport-editor.md) — the in-client Airport Editor: modes, snapping, undo (`AirportEditorState`), the raw `AirportMapDocument` model, graph overlay, taxi probe, fillet overrides, movement marks, gate areas, Write sidecar, export guard; `Views/Authoring/AirportEditor*`
 - The client-driver MCP (drives the real desktop client and CRC: reproducing UI-path bugs end to end, comparing CRC's display with YAAT's) lives in the private yaat-server repo; read yaat-server `docs/client-driver-mcp.md`. Setting up CRC against a local server (profile, connect, FPE): yaat-server `docs/crc-first-session.md`
 - Tests: [`test-map.md`](./test-map.md) (which class of test pins what, and where a new one goes), [`test-harness.md`](./test-harness.md) (writing any Yaat.Sim test / "passes alone but flakes in the suite"), [`e2e-tdd-issue-debugging.md`](./e2e-tdd-issue-debugging.md), [`test-suite-speed.md`](./test-suite-speed.md)
@@ -58,7 +59,18 @@ Open the matching doc **before exploring, searching, or editing** the code it li
 - [`runway-fouling.md`](./runway-fouling.md) — which "clear of the runway" definition each consumer uses (`RunwayOccupancy`, `OccupiedRunwayGoAround`, `RunwaySafetyAdvisor`, solo runway-user scoring), from P/CG, AIM 4-3-21 / 2-3-5 and 7110.65 3-9 / 3-10
 - [`track-sharing-and-consolidation.md`](./track-sharing-and-consolidation.md) — `ConsolidationEngine`/`ConsolidationState`, `AircraftStarsState.SharedState`, `AircraftEramState`, `StarsConsolidation`
 - [`client-mainviewmodel.md`](./client-mainviewmodel.md) — any `MainViewModel` partial, `MainWindow.axaml.cs`, SignalR-driven client features
-- [`radar-rendering.md`](./radar-rendering.md) — `Views/Map/`, the `Views/Scope/` Radar engine (SkiaSharp two-thread snapshot split)
+- [`radar-rendering.md`](./radar-rendering.md) — the Radar entry: `Views/Map/` and `Views/Scope/`, the SkiaSharp two-thread snapshot split, viewport, render order, geometry, hit-testing, pitfalls, and the table of its part docs
+- [`radar-frame.md`](./radar-frame.md) — the Radar's window, canvas, renderer, layers and feature seams
+- [`radar-toolbar.md`](./radar-toolbar.md) — the classic, STARS DCB and ERAM bars, their commands, maps and GeoMaps
+- [`radar-profiles.md`](./radar-profiles.md) — Radar profiles, zoom bands, pref sets, the views dock and brightness
+- [`radar-datablocks.md`](./radar-datablocks.md) — datablock templates and fields, the ERAM look, the EuroScope tag mode
+- [`radar-datablock-layout.md`](./radar-datablock-layout.md) — what a datablock says: flash slots, IDENT, conflict and beacon alerts, deconfliction
+- [`client-context-menus.md`](./client-context-menus.md) — what the right-click menus offer, item by item, and how they are built and tested
+- [`context-menu-builder.md`](./context-menu-builder.md) — the design rules of the right-click menu builder: no menu varies by view, what a view's section may add, the point menu
+- [`radar-menus.md`](./radar-menus.md) — the Radar's field menus, right-click menus and menu cue
+- [`radar-entries.md`](./radar-entries.md) — typed entries, keys, clicks and the pointer-handler ladder
+- [`radar-tools.md`](./radar-tools.md) — measure lines, min-sep, rings, PTL, heading vector, map tools, bubbles, TPA and ATPA cones
+- [`radar-routes.md`](./radar-routes.md) — draw route, the pilot lens and the nav-route overlay wire contract
 - [`ground-rendering.md`](./ground-rendering.md) — `Views/Ground/` (`GroundCanvas`, `GroundRenderer`, `GroundViewModel` taxi-route overlays + the client-side route-reconstruction contract)
 - [`command-input-ux.md`](./command-input-ux.md) — `CommandInputController`, `ArgumentSuggester`/`FixSuggester`, `SignatureHelpState`, `CommandInputParseResult` (pre-send)
 - [`weather-and-wind.md`](./weather-and-wind.md) — `WeatherProfile`/`WeatherTimeline`, `MetarParser`, `WindsAloftParser`, `WindInterpolator`, `MagneticDeclination`, `LiveWeatherService`
@@ -100,4 +112,4 @@ Open the matching doc **before exploring, searching, or editing** the code it li
 
 ---
 
-*Agents: the user-level `Explore` agent explores the codebase — it follows this docs-first protocol automatically.*
+*Agents: the user-level `Explore` agent explores the codebase — it follows this docs-first protocol automatically. An implementer reads [`agents/implementer.md`](./agents/implementer.md) first, the rules it applies in both repositories; the C# reviewer checks against the same file.*

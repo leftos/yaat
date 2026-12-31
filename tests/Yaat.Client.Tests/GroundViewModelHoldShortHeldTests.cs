@@ -217,7 +217,7 @@ public class GroundViewModelHoldShortHeldTests
             "OAK",
             File.ReadAllText(path),
             "OAK",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.Standard
         );
     }
@@ -231,7 +231,7 @@ public class GroundViewModelHoldShortHeldTests
             "SFO",
             File.ReadAllText(path),
             "SFO",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.Standard
         );
     }

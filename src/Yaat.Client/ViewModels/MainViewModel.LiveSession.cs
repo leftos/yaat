@@ -29,8 +29,13 @@ public partial class MainViewModel
     /// <summary>Mentor/instructor in a room, on a server whose feed is configured.</summary>
     public bool CanStartLiveSession => CanLoadScenario && LiveTrafficAvailable;
 
+    // What the greyed Start live session item says it needs; the Scenario menu's load items say the same.
+    private const string LoadScenarioNeeds = "Needs a mentor or instructor, and a room where no scenario is loading.";
+
     public string StartLiveSessionToolTip =>
-        LiveTrafficAvailable ? "Open a room at a position with real traffic from the SWIM feed." : "Live traffic is not enabled on this server.";
+        LiveTrafficAvailable
+            ? "Starts a session in this room at a position you choose, with real traffic from the SWIM feed. " + LoadScenarioNeeds
+            : "Live traffic is not enabled on this server.";
 
     /// <summary>
     /// LIVE while running on the feed, LIVE −mm:ss while replaying behind real time, PREPARING while the replay's lead-in
@@ -139,12 +144,14 @@ public partial class MainViewModel
         {
             StatusText = $"Moving live traffic to {feedUtc:HH:mm:ss}Z…";
             CommandResultDto result = await _connection.SeekLiveTrafficAsync(feedUtc);
-            StatusText = result.Success ? $"Live traffic at {feedUtc:HH:mm:ss}Z" : result.Message ?? "Seek refused";
+            StatusText = result.Success
+                ? $"Live traffic at {feedUtc:HH:mm:ss}Z"
+                : (result.Message ?? FailureText.CouldNot("move live traffic to that time", reason: null));
         }
         catch (Exception ex)
         {
             _log.LiveTrafficSeekFailed(ex);
-            StatusText = $"Seek error: {ex.Message}";
+            StatusText = FailureText.CouldNot("move live traffic to that time", ex);
         }
     }
 
@@ -159,9 +166,7 @@ public partial class MainViewModel
         try
         {
             StatusText = $"Starting live session at {choice.PositionLabel} / {choice.AirportId}…";
-            LoadScenarioResultDto result = await _connection.StartLiveSessionAsync(
-                new LiveSessionRequestDto(choice.PositionId, choice.AirportId, choice.CeilingFt, choice.StartUtc, choice.Filter)
-            );
+            LoadScenarioResultDto result = await _connection.StartLiveSessionAsync(LiveSessionRequestDto.For(choice));
             if (result.Success || (result.Steps.Count > 0))
             {
                 LoadOverlay.ApplyResult(result);
@@ -196,7 +201,7 @@ public partial class MainViewModel
         {
             _log.StartLiveSessionError(ex);
             LoadOverlay.ApplyRefusal();
-            ReportScenarioActionFailure("Start live session", ex.Message);
+            ReportScenarioActionFailure(FailureText.CouldNot("start the live session", ex));
         }
     }
 
@@ -219,7 +224,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.BulkLiveTrafficAssumeFailed(ex);
-            AddSystemEntry($"Assume live traffic failed: {ex.Message}");
+            AddSystemEntry(FailureText.CouldNot("assume live traffic", ex));
         }
     }
 
@@ -238,7 +243,7 @@ public partial class MainViewModel
         );
 
     /// <summary>
-    /// "Assumed 3 of 5 live aircraft (1 on the ground, 1 stale)": the counts that are non-zero go in the parentheses, in
+    /// "Assumed 3 of 5 live-traffic shadows (1 on the ground, 1 coasting)": the counts that are non-zero go in the parentheses, in
     /// that order, with refusals last; a refused request is its error text alone.
     /// </summary>
     public static string FormatAssumeLiveTrafficSummary(AssumeLiveTrafficResultDto result)
@@ -256,7 +261,7 @@ public partial class MainViewModel
 
         if (result.SkippedStale > 0)
         {
-            parts.Add($"{result.SkippedStale} stale");
+            parts.Add($"{result.SkippedStale} coasting");
         }
 
         if (result.Refused.Count > 0)
@@ -264,7 +269,7 @@ public partial class MainViewModel
             parts.Add($"{result.Refused.Count} refused");
         }
 
-        string summary = $"Assumed {result.Assumed} of {result.Considered} live aircraft";
+        string summary = $"Assumed {result.Assumed} of {result.Considered} live-traffic shadows";
         return parts.Count == 0 ? summary : $"{summary} ({string.Join(", ", parts)})";
     }
 
@@ -277,7 +282,7 @@ public partial class MainViewModel
             CommandResultDto result = await _connection.GoLiveAsync();
             if (!result.Success)
             {
-                StatusText = result.Message ?? "Go live refused";
+                StatusText = result.Message ?? FailureText.CouldNot("go live", reason: null);
                 return;
             }
 
@@ -292,7 +297,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.GoLiveFailed(ex);
-            StatusText = $"Go live error: {ex.Message}";
+            StatusText = FailureText.CouldNot("go live", ex);
         }
     }
 }

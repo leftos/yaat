@@ -73,7 +73,7 @@ public sealed class LandingPhaseRestoreTests
             ScenarioElapsedSeconds = 120.0,
         };
 
-    /// <summary>27010G20 — a 10 kt gust additive on Vref, so a recomputed piston Vref would read 85, not 75.</summary>
+    /// <summary>27010G20 — half its 10 kt gust goes on a light aircraft's Vref, so a recomputed piston Vref would read 80, not 75.</summary>
     private static WeatherProfile GustyWeather() =>
         new()
         {
@@ -341,7 +341,7 @@ public sealed class LandingPhaseRestoreTests
         var restored = LandingPhase.FromSnapshot(dto, groundLayout: null);
 
         // Gustier air and no assigned runway in the restored context: a plan rebuilt from the live context would
-        // read Vref 85 and a null runway id instead of the 75 and "28R" the aircraft has been flying.
+        // read Vref 80 and a null runway id instead of the 75 and "28R" the aircraft has been flying.
         restored.OnTick(MakeRestoredContext(runway, GustyWeather()));
 
         LandingPlan? plan = restored.Plan;

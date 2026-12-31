@@ -339,6 +339,7 @@ public static partial class CommandDispatcher
             GivenInTransmission = block.GivenInTransmission,
             DeferralsSetAside = firedFromQueue ? [] : ctx.DeferralsSetAside,
             FiresOnACondition = firedFromQueue || ctx.FiresOnACondition,
+            RunwaysCrossedInTransmission = block.RunwaysCrossedInTransmission,
         };
         var outcome = new CapturedBlockOutcome();
         IReadOnlyList<ParsedCommand>? keptBlock = ApproachDirectTo.KeepsApproach(ac, captured) ? captured : null;
@@ -376,6 +377,7 @@ public static partial class CommandDispatcher
             }
 
             outcome.Observe(result);
+            current = AfterCrossing(current, result);
 
             // An APT that switched an airborne aircraft's layout: the rest of the block resolves names there.
             if (cmd is ChangeDestinationCommand)
@@ -384,6 +386,7 @@ public static partial class CommandDispatcher
             }
         }
 
+        HandCrossingsToLaterBlocks(ac.Queue, block, current.RunwaysCrossedInTransmission);
         CheckVectoringWarning(ac, captured, hadProcedure, hadProcedureAltitudes);
         return outcome.Build(captured, ac);
     }
@@ -473,8 +476,9 @@ public static partial class CommandDispatcher
         private readonly List<HandlerReadback> _readbacks = [];
         private TaxiCommand? _reRouteAs;
         private PilotSpeechText? _remark;
+        private string? _carriedCrossing;
 
-        /// <summary>Collects an applied command's message, readback, re-route, remark, crossing unables and taxi readback.</summary>
+        /// <summary>Collects what an applied command's result tells the controller and the pilot reads back.</summary>
         public void Observe(CommandResult result)
         {
             if (result.Message is not null)
@@ -485,8 +489,9 @@ public static partial class CommandDispatcher
             _readbacks.AddRange(result.PilotReadbacks);
             _reRouteAs ??= result.ReRouteAppliedAs;
             _remark ??= result.PilotRemark;
+            _carriedCrossing ??= result.CarriedCrossingLabel;
             _crossingUnables.AddRange(result.CrossingUnables ?? []);
-            _taxiReadback.Observe(result);
+            _taxiReadback.ObserveApplied(result);
         }
 
         /// <summary>The block's one successful result from everything collected.</summary>
@@ -496,6 +501,7 @@ public static partial class CommandDispatcher
                 ReRouteAppliedAs = _reRouteAs,
                 CrossingUnables = _crossingUnables,
                 PilotRemark = _remark,
-            }.WithPilotReadbacks(_taxiReadback.Settle(_readbacks, captured, ac));
+                CarriedCrossingLabel = _carriedCrossing,
+            }.WithPilotReadbacks(_taxiReadback.SettleBlock(_readbacks, captured, ac));
     }
 }

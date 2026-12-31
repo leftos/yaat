@@ -26,7 +26,10 @@ internal static class TestDispatch
             ResultReachesController: true,
             ListAircraft: null,
             GroundCommandHandler.DepartureRunwayClearance.Taxi
-        );
+        )
+        {
+            ClearsHeldCrossing = false,
+        };
 
     public static DispatchContext Context(
         Random rng,
@@ -75,6 +78,7 @@ internal static class TestDispatch
             IsScenarioScripted = isScenarioScripted,
             IsControllerAi = isControllerAi,
             FacilityHint = null,
+            AtcPositions = [],
             StudentPosition = studentPosition,
             LayoutForAirport = null,
             SpeechContextFor = _ => PilotSpeechContext.Canonical,

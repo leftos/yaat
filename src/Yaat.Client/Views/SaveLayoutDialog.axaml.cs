@@ -5,23 +5,25 @@ namespace Yaat.Client.Views;
 
 /// <summary>
 /// Modal prompt that captures a layout name from the user. The list of
-/// existing layout names is passed in so the dialog can show an "overwrite"
-/// warning before the user clicks Save.
+/// existing layout names is passed in so the dialog can warn about a taken name
+/// before the user clicks Save: a save overwrites it, a rename is refused.
 /// </summary>
 public partial class SaveLayoutDialog : Window
 {
     private readonly HashSet<string> _existingNames;
+    private readonly bool _renames;
 
     /// <summary>Set to the entered name on Save; null on Cancel.</summary>
     public string? LayoutName { get; private set; }
 
     public SaveLayoutDialog()
-        : this([], null) { }
+        : this([], null, false) { }
 
-    public SaveLayoutDialog(IEnumerable<string> existingNames, string? initialName)
+    public SaveLayoutDialog(IEnumerable<string> existingNames, string? initialName, bool renames)
     {
         InitializeComponent();
         AutomationGate.ApplyShowActivated(this);
+        _renames = renames;
         _existingNames = new HashSet<string>(existingNames, StringComparer.OrdinalIgnoreCase);
 
         TextBox? nameBox = this.FindControl<TextBox>("NameTextBox");
@@ -56,7 +58,8 @@ public partial class SaveLayoutDialog : Window
         }
         if (_existingNames.Contains(trimmed))
         {
-            status.Text = $"A layout named \"{trimmed}\" already exists — saving will overwrite it.";
+            string consequence = _renames ? "already exists. Choose another name." : "already exists — saving will overwrite it.";
+            status.Text = $"A layout named \"{trimmed}\" {consequence}";
             status.IsVisible = true;
         }
         else

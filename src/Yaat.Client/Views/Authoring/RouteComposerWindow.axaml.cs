@@ -16,7 +16,7 @@ namespace Yaat.Client.Views.Authoring;
 /// route), the name and colour of the route being edited with New, Save and Delete; the map in the centre with a Maps
 /// drop-down of the ARTCC's video maps; under it the route's nav-path text and the warning or failure line; the navdata
 /// state in the status bar. The map list loads off the UI thread when the window opens, and a map loads when its box is
-/// ticked. New or picking another route with unsaved edits asks Save, Discard or Cancel first. Code-behind only wires the
+/// ticked. New or picking another route with unsaved edits asks Save, Discard changes or Cancel first. Code-behind only wires the
 /// view model to the canvas and answers the view model's question.
 /// </summary>
 public sealed partial class RouteComposerWindow : Window, IRouteComposerPrompts, IDisposable
@@ -25,7 +25,7 @@ public sealed partial class RouteComposerWindow : Window, IRouteComposerPrompts,
     public const string GeometryKey = "RouteComposer";
 
     private const string SaveChoiceButton = "Save";
-    private const string DiscardChoiceButton = "Discard";
+    private const string DiscardChoiceButton = ScenarioBrowserPrompts.DiscardButton;
     private const string CancelChoiceButton = "Cancel";
 
     private readonly CancellationTokenSource _closing = new();
@@ -85,9 +85,12 @@ public sealed partial class RouteComposerWindow : Window, IRouteComposerPrompts,
         new(prompts => new RouteComposerViewModel(context, library, () => NavigationDatabase.InstanceOrNull, prompts), preferences);
 
     /// <inheritdoc />
-    public async Task<UnsavedChangesChoice> AskUnsavedRouteChangesAsync(string routeName)
-    {
-        var parameters = new MessageBoxCustomParams
+    public async Task<UnsavedChangesChoice> AskUnsavedRouteChangesAsync(string routeName) =>
+        UnsavedChoiceOf(await MessageBoxPresenter.ShowCustomAsync(this, UnsavedRouteParams(routeName)));
+
+    // The unsaved-route box: Save, the default, then Discard changes, then Cancel, the Esc answer.
+    internal static MessageBoxCustomParams UnsavedRouteParams(string routeName) =>
+        new()
         {
             ContentTitle = "Unsaved route",
             ContentMessage = RouteComposerPromptText.UnsavedChanges(routeName),
@@ -99,13 +102,15 @@ public sealed partial class RouteComposerWindow : Window, IRouteComposerPrompts,
             ],
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
-        return await MessageBoxPresenter.ShowCustomAsync(this, parameters) switch
+
+    // The choice a button of the unsaved-route box stands for; anything else, a closed box included, keeps the route.
+    internal static UnsavedChangesChoice UnsavedChoiceOf(string answer) =>
+        answer switch
         {
             SaveChoiceButton => UnsavedChangesChoice.Save,
             DiscardChoiceButton => UnsavedChangesChoice.Discard,
             _ => UnsavedChangesChoice.Cancel,
         };
-    }
 
     private async Task LoadAsync()
     {

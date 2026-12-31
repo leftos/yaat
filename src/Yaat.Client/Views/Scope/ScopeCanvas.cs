@@ -1921,7 +1921,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
 
     private void ApplyCenter()
     {
-        Viewport.RotationDeg = MagneticDeclination.GetDeclination(CenterLat, CenterLon);
+        Viewport.RotationDeg = RotationAt(CenterLat, CenterLon);
         Viewport.CenterLat = CenterLat;
         Viewport.CenterLon = CenterLon;
     }

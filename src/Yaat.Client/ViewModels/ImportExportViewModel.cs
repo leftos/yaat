@@ -301,7 +301,7 @@ public partial class ImportExportViewModel : ObservableObject
         catch (Exception ex)
         {
             Log.ImportingSettingsFromFailedAfterItem(ex, ImportFileName, ImportResults.Count);
-            ImportError = $"Import failed: {ex.Message}. Items applied before the failure stay applied.";
+            ImportError = $"Could not import: {ex.Message.TrimEnd('.')}. Items applied before the failure stay applied.";
         }
 
         _imported = true;
@@ -540,7 +540,7 @@ public partial class ImportExportViewModel : ObservableObject
     {
         int ticked = ExportItems.Count(r => r.IsSelected);
         CanExport = ticked > 0;
-        ExportSummary = ItemCount(ticked);
+        ExportSummary = (ticked == 0) ? "Tick the items to export" : ItemCount(ticked);
     }
 
     private static string ItemCount(int count) => (count == 1) ? "1 item" : $"{count} items";
@@ -559,7 +559,7 @@ public static class ImportExportItemText
             SettingsItemType.Favorites => "Favorites",
             SettingsItemType.GridLayout => "Aircraft list columns",
             SettingsItemType.Layouts => "Layouts",
-            SettingsItemType.Scope => "Scope pref sets and state",
+            SettingsItemType.Scope => "Radar pref sets and state",
             _ => throw new ArgumentOutOfRangeException(nameof(itemType), itemType, "Unknown settings item type"),
         };
 
@@ -573,7 +573,7 @@ public static class ImportExportItemText
             SettingsItemType.Favorites => "Every favorite set and favorite",
             SettingsItemType.GridLayout => "Order, widths, sort, hidden columns",
             SettingsItemType.Layouts => "Every saved layout",
-            SettingsItemType.Scope => "Every Scope pref set and saved Scope state",
+            SettingsItemType.Scope => "Every Radar pref set and saved Radar state",
             _ => throw new ArgumentOutOfRangeException(nameof(itemType), itemType, "Unknown settings item type"),
         };
 
@@ -596,7 +596,7 @@ public static class ImportExportItemText
         itemType switch
         {
             SettingsItemType.Favorites => "Favorite sets that clash",
-            SettingsItemType.Scope => "Scope pref sets that clash",
+            SettingsItemType.Scope => "Radar pref sets that clash",
             _ => $"{Title(itemType)} that clash",
         };
 }
@@ -878,7 +878,7 @@ public partial class ImportItemRow : ObservableObject
     {
         if (replace)
         {
-            return $"Writes the file's {incoming} over yours of the same name; your other Scope files stay.";
+            return $"Writes the file's {incoming} over yours of the same name; your other Radar files stay.";
         }
 
         string merge = $"Adds the file's {incoming}: pref sets merge into yours by name, saved states replace yours";
@@ -906,7 +906,7 @@ public partial class ImportItemRow : ObservableObject
             SettingsItemType.Favorites => ("favorite set", "favorite sets"),
             SettingsItemType.Verbs => ("command", "commands"),
             SettingsItemType.Preferences => ("setting", "settings"),
-            SettingsItemType.Scope => ("Scope file", "Scope files"),
+            SettingsItemType.Scope => ("Radar file", "Radar files"),
             _ => throw new ArgumentOutOfRangeException(nameof(itemType), itemType, "The item type has no counted noun"),
         };
         return $"{count.ToString(CultureInfo.InvariantCulture)} {((count == 1) ? one : many)}";

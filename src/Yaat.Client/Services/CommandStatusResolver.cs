@@ -23,6 +23,6 @@ internal static class CommandStatusResolver
         }
 
         Debug.Fail($"Command rejected with empty Message — server failure path missing reason text (context={contextLabel})");
-        return $"Command rejected with no reason supplied (context: {contextLabel}) — please file an issue";
+        return $"{FailureText.CouldNot($"send the command for {contextLabel}", reason: null)} Report it with Help › Report a bug…";
     }
 }

@@ -246,7 +246,7 @@ internal static class FlightCommandHandler
     }
 
     /// <summary>
-    /// An altitude assignment is the most recent one (AIM 4-4-10.a), so it replaces any altitude an option clearance deferred
+    /// An altitude assignment is the most recent one (AIM 4-4-10.g), so it replaces any altitude an option clearance deferred
     /// to the next runway's pattern (<see cref="PhaseList.TransitionPatternAltitude"/>) wherever the aircraft is — a follower
     /// in pursuit included. Assigned in the pattern, it also becomes the standing pattern altitude; assigned after a
     /// pattern-exit departure, it amends only the departure's climb target (<see cref="ApplyDepartureClimbTarget"/>).
@@ -394,8 +394,8 @@ internal static class FlightCommandHandler
 
         // The pilot refuses a speed in three places: inside the final gate ON FINAL per §5-7-1.b.4 (the published FAF or
         // 5 nm, whichever is closer; only arrivals on an approach / cleared to land are gated — a departure, which also carries
-        // an AssignedRunway, and a go-around climbing out are not), above 200 KIAS in a procedure turn (AIM 5-4-9.a.3), and
-        // above an obstacle departure speed limit (AIM 5-2-9.h.11). SPEEDF (cmd.Force) is the controller override of all three.
+        // an AssignedRunway, and a go-around climbing out are not), above 200 KIAS in a procedure turn (AIM 5-4-9.c), and
+        // above an obstacle departure speed limit (AIM 5-2-9.h.9). SPEEDF (cmd.Force) is the controller override of all three.
         if (RefuseSpeedAboveAProcedureCap(cmd, aircraft) is { } aboveACap)
         {
             return aboveACap;
@@ -489,7 +489,7 @@ internal static class FlightCommandHandler
 
     /// <summary>
     /// "Unable, procedure turn": an exact speed or a floor above <see cref="ProcedureTurnPhase.MaxPtIasKts"/> given in the
-    /// procedure turn, which the pilot keeps at or below 200 KIAS to stay inside the protected area (AIM 5-4-9.a.3). A ceiling
+    /// procedure turn, which the pilot keeps at or below 200 KIAS to stay inside the protected area (AIM 5-4-9.c). A ceiling
     /// above it (SPD 220-) is accepted: the turn's own cap still holds the aircraft at 200. A forced speed (SPDN, SPEEDF) does
     /// not come here and is flown.
     /// </summary>
@@ -538,7 +538,7 @@ internal static class FlightCommandHandler
     /// <summary>
     /// "Unable, departure procedure speed limit": a speed above the obstacle departure speed limit that binds it
     /// (<paramref name="limit"/>: for SPD the one in force, <see cref="DepartureProcedurePhase.OdpSpeedLimitInForce"/>, whatever its
-    /// modifier; for a crossing speed the one its fix must meet), which ATC cannot cancel or amend (AIM 5-2-9.h.11). One at or below
+    /// modifier; for a crossing speed the one its fix must meet), which ATC cannot cancel or amend (AIM 5-2-9.h.9). One at or below
     /// it is flown, and outlives the limit. A forced speed (SPDN, SPEEDF) does not come here and is flown. Null with no speed, no
     /// limit, or a speed at or below it.
     /// </summary>
@@ -1570,7 +1570,7 @@ internal static class FlightCommandHandler
     /// <summary>
     /// The filed route from <paramref name="candidate"/> on. With no heading assigned and that fix on the active SID or STAR,
     /// the aircraft has not left the procedure: it stays, with any climb or descend via in force, and the route runs from
-    /// that fix. Otherwise the procedure ends as a direct ends it (a vector already cancelled it: AIM 5-2-9.l.3, 5-4-1.a.2),
+    /// that fix. Otherwise the procedure ends as a direct ends it (a vector already cancelled it: AIM 5-2-9.h.3, 5-4-1.a.2),
     /// the destination runway kept. Either way the filed STAR the route still reaches is active again with its published
     /// speeds, and the route ends at the cleared destination.
     /// </summary>
@@ -1732,7 +1732,7 @@ internal static class FlightCommandHandler
 
     /// <summary>
     /// OC with no route fix ahead, or VFR: direct to the cleared destination (else the filed one). VFR has no clearance
-    /// limit, so it flies a plain fix on past the field; IFR gets the clearance-limit direct and holds there (AIM 5-3-8.c.3).
+    /// limit, so it flies a plain fix on past the field; IFR gets the clearance-limit direct and holds there (AIM 5-3-8.c).
     /// Refused as operator guidance when there is no destination with a position.
     /// </summary>
     private static CommandResult ProceedOnCourseToDestination(AircraftState aircraft)
@@ -2773,7 +2773,7 @@ internal static class FlightCommandHandler
             description = $"{cmd.Taxiway1}/{cmd.Taxiway2} intersection";
         }
 
-        // Clear stale state from prior operations
+        string? dropped = GroundCommandHandler.DroppedClearancesForTug(aircraft); // read before the clear below
         if (aircraft.Phases is not null)
         {
             // No route to the room's active runways: this handler is not given the dispatch context.
@@ -2790,7 +2790,6 @@ internal static class FlightCommandHandler
         aircraft.Targets.TurnRateOverride = null;
         aircraft.Targets.HasExplicitTurnRate = false;
 
-        // Place on ground at the target node with best heading alignment
         aircraft.Position = node.Position;
         aircraft.RepositionCount++;
         aircraft.IndicatedAirspeed = 0;
@@ -2813,6 +2812,7 @@ internal static class FlightCommandHandler
         {
             aircraft.Ground.AutoDeleteExempt = true;
             aircraft.Ground.InitialCallupDecisionProcessed = true;
+            aircraft.Ground.AwaitingTaxiInCall = false;
         }
 
         // Install ground-idle phase so subsequent commands (TAXI, LUAW, PUSH, etc.) have phase context
@@ -2821,7 +2821,7 @@ internal static class FlightCommandHandler
         // No route to the room's active runways: this handler is not given the dispatch context.
         aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty));
 
-        return CommandDispatcher.Ok($"Warped to {description}");
+        return CommandDispatcher.Ok(dropped is null ? $"Warped to {description}" : $"Warped to {description} {dropped}");
     }
 
     internal static void LevelOff(AircraftState aircraft)

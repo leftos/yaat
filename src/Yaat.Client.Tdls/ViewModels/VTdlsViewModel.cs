@@ -496,7 +496,7 @@ public partial class VTdlsViewModel : ObservableObject
             TdlsFlightPlanEditorViewModel? editor = OpenEditorFor(newValue, config);
             if (editor is null)
             {
-                RejectSelection(newValue, $"Error opening {newValue.AircraftId}: no sent clearance");
+                RejectSelection(newValue, $"Could not open {newValue.AircraftId}: it has no sent PDC.");
                 return;
             }
             Editor = editor;
@@ -504,7 +504,7 @@ public partial class VTdlsViewModel : ObservableObject
         catch (Exception ex)
         {
             _log.OpeningTheTDLSEditorForFailed(ex, newValue.AircraftId);
-            RejectSelection(newValue, $"Error opening {newValue.AircraftId}: {ex.Message}");
+            RejectSelection(newValue, $"Could not open {newValue.AircraftId}: {ex.Message.TrimEnd('.')}.");
         }
     }
 
@@ -1013,7 +1013,7 @@ public partial class VTdlsViewModel : ObservableObject
             return;
         }
         CommandResultDto? result = await _sendCommand(SelectedItem.AircraftId, VTdlsCanonicalBuilder.BuildDump(), _getUserInitials?.Invoke() ?? "");
-        ReportCommandResult(result, "Error dumping flight plan");
+        ReportCommandResult(result, "Could not dump the PDC");
     }
 
     [RelayCommand]
@@ -1034,7 +1034,7 @@ public partial class VTdlsViewModel : ObservableObject
         }
         TdlsItemViewModel? nextRow = DclRowAfter(sent);
         CommandResultDto? result = await _sendCommand(sent.AircraftId, VTdlsCanonicalBuilder.BuildSend(clearance), _getUserInitials?.Invoke() ?? "");
-        ReportCommandResult(result, "Error sending PDC");
+        ReportCommandResult(result, "Could not send the PDC");
         if (result?.Success == true)
         {
             // Upstream moves the highlight on to the next DCL aircraft, so Enter, F12, Enter works down the list. A broadcast
@@ -1056,7 +1056,7 @@ public partial class VTdlsViewModel : ObservableObject
     /// the shown error once one goes through.
     /// </summary>
     private void ReportCommandResult(CommandResultDto? result, string failure) =>
-        CommandError = (result?.Success == true) ? null : $"{failure}: {result?.Message ?? "no response from server"}";
+        CommandError = (result?.Success == true) ? null : $"{failure}: {(result?.Message ?? "the server did not answer").TrimEnd('.')}.";
 }
 
 /// <summary>The vTDLS page's three aircraft lists, in upstream's Tab order.</summary>

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Yaat.Client.Services;
 using Yaat.Sim;
@@ -164,6 +165,8 @@ internal sealed class PointMenuHostCache(IMenuHost inner, string? behind) : IMen
     public HoldShortMenu GetHoldShortChoices(string callsign) => inner.GetHoldShortChoices(callsign);
 
     public void SetRoutePreview(TaxiRoute? route) => inner.SetRoutePreview(route);
+
+    public bool IsRouteUnder(TaxiRoute route, IReadOnlyList<PixelRect> screenAreas) => inner.IsRouteUnder(route, screenAreas);
 
     public TaxiRoute? GetRemainingTaxiRoute(string callsign) => inner.GetRemainingTaxiRoute(callsign);
 

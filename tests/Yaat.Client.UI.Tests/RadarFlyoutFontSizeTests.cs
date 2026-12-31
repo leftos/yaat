@@ -15,7 +15,7 @@ using static Yaat.Client.UI.Tests.Helpers.ScopeTestFixture;
 
 namespace Yaat.Client.UI.Tests;
 
-// The "Radar Tag Flyouts" font size (radarFlyoutFontSize, 8-24, default 12): it persists across a save and a load, and a
+// The "EuroScope tag flyouts" font size (radarFlyoutFontSize, 8-24, default 12): it persists across a save and a load, and a
 // Scope applies it to the EuroScope tag flyouts when it opens and at each change.
 public class RadarFlyoutFontSizeTests
 {

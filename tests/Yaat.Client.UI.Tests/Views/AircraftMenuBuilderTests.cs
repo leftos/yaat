@@ -16,7 +16,7 @@ namespace Yaat.Client.UI.Tests.Views;
 public class AircraftMenuBuilderTests
 {
     private const string ViewItem = "View item";
-    private const string AllCommands = "All Commands";
+    private const string AllCommands = "All commands";
     private const string StripRow = "[strip]";
     private const string QuickCommands = "QUICK COMMANDS";
     private const string Commands = "COMMANDS";

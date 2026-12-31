@@ -84,7 +84,7 @@ public static class CoordinationFlyout
 
     /// <summary>The line the list shows while <paramref name="typed"/> (upper-cased) matches no listed position.</summary>
     public static string NoMatch(CoordinationVerb verb, string typed) =>
-        $"No staffed position matches {typed}. Enter sends {Command(verb, typed)} as typed; the sim answers after the flyout closes.";
+        $"No staffed position matches {typed}. Enter sends {Command(verb, typed)} as typed; the terminal shows the answer.";
 
     /// <summary>
     /// The groups the <paramref name="verb"/>'s flyout lists from <paramref name="positions"/> for <paramref name="aircraft"/>:

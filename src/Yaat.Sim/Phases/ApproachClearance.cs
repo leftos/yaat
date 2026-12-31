@@ -49,7 +49,7 @@ public sealed class ApproachClearance
     /// Mutable so CAPP can upgrade an established lateral intercept in place. See
     /// <see cref="Approach.FinalApproachPhase"/>. Defaults false (fully cleared approach), so
     /// pre-feature snapshots round-trip to legacy descend-on-intercept behavior.
-    /// 7110.65 §5-9-3 NOTE / §5-9-4.c.2; AIM §5-4-7.a.6.
+    /// 7110.65 §5-9-3 NOTE / §5-9-4.c.2; AIM §5-4-7.f.
     /// </summary>
     public bool LateralInterceptOnly { get; set; }
 

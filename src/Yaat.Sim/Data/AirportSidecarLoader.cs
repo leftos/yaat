@@ -129,6 +129,7 @@ public static class AirportSidecarLoader
                 GaOperators = ParseOperatorCodes(file.GaOperators, "gaOperators", filePath, result),
                 NonGateParking = ParseStandNames(file.NonGateParking, "nonGateParking", filePath, result),
                 PushbackAtDiscretionStands = ParsePushbackAtDiscretionStands(file.PushbackAtDiscretionStands, filePath, result),
+                Helipads = ParseStandNames(file.Helipads, "helipads", filePath, result),
                 ParkingAreas = ParseParkingAreas(file, filePath, result),
                 ExitCapacity = ParseExitCapacity(file, filePath, result),
                 ClimbOuts = ParseClimbOuts(file, filePath, result),

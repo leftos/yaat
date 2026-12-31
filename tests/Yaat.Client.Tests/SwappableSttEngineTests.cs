@@ -1,7 +1,6 @@
 using System.Runtime.ExceptionServices;
 using Xunit;
 using Yaat.Client.Models;
-using Yaat.Client.Services;
 using Yaat.Client.Services.Speech;
 using Yaat.Sim.Speech;
 
@@ -33,7 +32,7 @@ public sealed class SwappableSttEngineTests : IDisposable
 
         Task swap = swappable.SwapAsync(next, CancellationToken.None);
         await next.WarmUpStarted.Task.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
-        Task<SttHypotheses> transcribe = swappable.TranscribeAsync([0.1f], null, CancellationToken.None);
+        Task<SttHypotheses> transcribe = swappable.TranscribeAsync([0.1f], CancellationToken.None);
 
         Assert.False(transcribe.IsCompleted);
         next.WarmUpGate.SetResult();
@@ -73,7 +72,7 @@ public sealed class SwappableSttEngineTests : IDisposable
             swappable.SwapAsync(next, CancellationToken.None).WaitAsync(HangGuard, TestContext.Current.CancellationToken)
         );
         SttHypotheses result = await swappable
-            .TranscribeAsync([0.1f], null, CancellationToken.None)
+            .TranscribeAsync([0.1f], CancellationToken.None)
             .WaitAsync(HangGuard, TestContext.Current.CancellationToken);
 
         Assert.Equal("old", result.Text);
@@ -83,19 +82,9 @@ public sealed class SwappableSttEngineTests : IDisposable
     }
 
     [Fact]
-    public void Factory_Whisper_ReturnsTheWhisperAdapter()
-    {
-        using var whisper = new WhisperSttEngine(new FixedWhisperConfig());
-
-        using ISttEngine engine = SttEngineFactory.Create(SttEngine.Whisper, SttMode.Accurate, _root, () => whisper);
-
-        Assert.IsType<WhisperClientSttEngine>(engine);
-    }
-
-    [Fact]
     public void Factory_FastMode_BuildsGreedySherpa()
     {
-        using ISttEngine engine = SttEngineFactory.Create(SttEngine.RasrV2Int8, SttMode.Fast, _root, NoWhisper);
+        using ISttEngine engine = SttEngineFactory.Create(SttEngine.RasrV2Int8, SttMode.Fast, _root);
 
         SherpaClientSttEngine sherpa = Assert.IsType<SherpaClientSttEngine>(engine);
         Assert.Equal(SherpaDecoding.Greedy, sherpa.Engine.Decoding);
@@ -104,7 +93,7 @@ public sealed class SwappableSttEngineTests : IDisposable
     [Fact]
     public void Factory_AccurateMode_BuildsBeamFourSherpa()
     {
-        using ISttEngine engine = SttEngineFactory.Create(SttEngine.RasrV2Fp32, SttMode.Accurate, _root, NoWhisper);
+        using ISttEngine engine = SttEngineFactory.Create(SttEngine.RasrV2Fp32, SttMode.Accurate, _root);
 
         SherpaClientSttEngine sherpa = Assert.IsType<SherpaClientSttEngine>(engine);
         Assert.Equal(SherpaDecodingMethod.Beam, sherpa.Engine.Decoding.Method);
@@ -122,7 +111,6 @@ public sealed class SwappableSttEngineTests : IDisposable
                 SttEngine.RasrV2Fp32,
                 SttMode.Accurate,
                 _root,
-                NoWhisper,
                 e =>
                 {
                     probed = e;
@@ -148,7 +136,6 @@ public sealed class SwappableSttEngineTests : IDisposable
                 SttEngine.RasrV2Fp32,
                 SttMode.Accurate,
                 _root,
-                NoWhisper,
                 _ =>
                 {
                     probed = true;
@@ -173,7 +160,6 @@ public sealed class SwappableSttEngineTests : IDisposable
                 SttEngine.RasrV2Fp32,
                 SttMode.Accurate,
                 _root,
-                NoWhisper,
                 e =>
                 {
                     probed = e;
@@ -200,7 +186,7 @@ public sealed class SwappableSttEngineTests : IDisposable
     {
         string manifestPath = Path.Combine(_root, "stt-downloads.json");
         string installRoot = Path.Combine(_root, "models");
-        string modelDir = SttModelInstaller.ModelDir(installRoot, SttEngine.RasrV2Int8.ManifestModelId()!);
+        string modelDir = SttModelInstaller.ModelDir(installRoot, SttEngine.RasrV2Int8.ManifestModelId());
         Directory.CreateDirectory(modelDir);
         File.WriteAllText(
             manifestPath,
@@ -221,10 +207,6 @@ public sealed class SwappableSttEngineTests : IDisposable
 
         Assert.True(SttEngineFactory.IsModelReady(SttEngine.RasrV2Int8, installRoot, manifestPath));
     }
-
-    [Fact]
-    public void IsModelReady_Whisper_True() =>
-        Assert.True(SttEngineFactory.IsModelReady(SttEngine.Whisper, _root, Path.Combine(_root, "no-manifest.json")));
 
     [Fact]
     public async Task Apply_TwoRequests_TheLaterOneWinsEvenIfTheEarlierFinishesLast()
@@ -356,7 +338,7 @@ public sealed class SwappableSttEngineTests : IDisposable
     {
         var engine = new FakeEngine("heard") { TranscribeGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) };
         var swappable = new SwappableSttEngine(engine);
-        Task<SttHypotheses> transcribe = swappable.TranscribeAsync([0.1f], null, CancellationToken.None);
+        Task<SttHypotheses> transcribe = swappable.TranscribeAsync([0.1f], CancellationToken.None);
         await engine.TranscribeStarted.Task.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
 
         var dispose = Task.Run(swappable.Dispose, TestContext.Current.CancellationToken);
@@ -367,17 +349,15 @@ public sealed class SwappableSttEngineTests : IDisposable
 
         Assert.Equal("heard", result.Text);
         Assert.True(engine.Disposed);
-        await Assert.ThrowsAsync<ObjectDisposedException>(() => swappable.TranscribeAsync([0.1f], null, CancellationToken.None));
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => swappable.TranscribeAsync([0.1f], CancellationToken.None));
     }
 
     private static string ManifestPath => Path.Combine(AppContext.BaseDirectory, "Speech", "stt-downloads.json");
 
-    private static WhisperSttEngine NoWhisper() => throw new InvalidOperationException("A rasr engine must not build Whisper");
-
     /// <summary>Empty encoder and tokens files: enough for the engine to count as configured, with no native load.</summary>
     private void WriteModelFiles(SttEngine engine)
     {
-        string dir = SttModelInstaller.ModelDir(_root, engine.ManifestModelId()!);
+        string dir = SttModelInstaller.ModelDir(_root, engine.ManifestModelId());
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "encoder.onnx"), string.Empty);
         File.WriteAllText(Path.Combine(dir, "tokens.txt"), string.Empty);
@@ -418,13 +398,6 @@ public sealed class SwappableSttEngineTests : IDisposable
         return (callerThread, swapCompleted);
     }
 
-    private sealed class FixedWhisperConfig : IWhisperRuntimeConfig
-    {
-        public string ModelSource => "whisper-base";
-
-        public int? GpuLayerCount => 0;
-    }
-
     private sealed class FakeEngine(string text) : ISttEngine
     {
         public TaskCompletionSource WarmUpStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -460,7 +433,7 @@ public sealed class SwappableSttEngineTests : IDisposable
 
         public TaskCompletionSource? TranscribeGate { get; init; }
 
-        public async Task<SttHypotheses> TranscribeAsync(float[] samples16k, string? prompt, CancellationToken ct)
+        public async Task<SttHypotheses> TranscribeAsync(float[] samples16k, CancellationToken ct)
         {
             TranscribeCount++;
             TranscribeStarted.TrySetResult();

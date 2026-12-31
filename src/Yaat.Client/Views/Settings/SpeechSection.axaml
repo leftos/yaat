@@ -40,15 +40,22 @@
   </UserControl.Styles>
   <ScrollViewer>
     <StackPanel Margin="12" Spacing="12">
+      <TextBlock
+        x:Name="ImmediateActionsNote"
+        Text="Downloading and deleting on this page take effect at once; Cancel does not undo them."
+        TextWrapping="Wrap"
+        FontSize="{DynamicResource UiFontSizeSmall}"
+        Foreground="{DynamicResource SubtleTextBrush}"
+      />
       <Expander IsExpanded="{Binding SpeechEnabled, Mode=OneWay}">
         <Expander.Header>
-          <CheckBox Content="Speech-to-text (STT)" IsChecked="{Binding SpeechEnabled}" />
+          <CheckBox Content="Speech recognition (push-to-talk)" IsChecked="{Binding SpeechEnabled}" />
         </Expander.Header>
         <StackPanel Spacing="12" Margin="0,8,0,0">
           <CheckBox
-            Content="Auto-focus command input after PTT"
+            Content="Focus the command input after push-to-talk"
             IsChecked="{Binding AutoFocusInputAfterSpeech}"
-            ToolTip.Tip="When PTT/STT produces a transcript, focus the command input box so you can press Enter to send without mousing for it."
+            ToolTip.Tip="Puts the cursor in the command input once your speech is recognized, so Enter sends it."
           />
 
           <TextBlock Text="Speech recognition model" FontWeight="SemiBold" />
@@ -72,7 +79,7 @@
                       IsVisible="{Binding !Install.IsInstalled, FallbackValue=False}"
                     />
                     <TextBlock
-                      Text="✓ downloaded"
+                      Text="✓ Downloaded"
                       FontSize="{DynamicResource UiFontSizeSmall}"
                       Foreground="{DynamicResource YaatSuccessBrush}"
                       VerticalAlignment="Center"
@@ -98,15 +105,15 @@
                         <TextBlock Classes="card-term" Text="Download" />
                         <TextBlock Text="{Binding SizeText}" TextWrapping="Wrap" />
                       </DockPanel>
-                      <DockPanel IsVisible="{Binding !IsWhisper}">
+                      <DockPanel>
                         <TextBlock Classes="card-term" Text="Best on" />
                         <TextBlock Text="{Binding BestOnText}" TextWrapping="Wrap" />
                       </DockPanel>
-                      <DockPanel IsVisible="{Binding !IsWhisper}">
+                      <DockPanel>
                         <TextBlock Classes="card-term" Text="Measured" />
                         <TextBlock Text="{Binding MeasuredText}" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" />
                       </DockPanel>
-                      <DockPanel IsVisible="{Binding !IsWhisper}">
+                      <DockPanel>
                         <TextBlock Classes="card-term" Text="State" />
                         <TextBlock
                           Text="{Binding StateText}"
@@ -123,7 +130,11 @@
                 </DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
-            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !SelectedSttModelCard.IsWhisper, FallbackValue=False}">
+            <StackPanel
+              Orientation="Horizontal"
+              Spacing="8"
+              IsVisible="{Binding SelectedSttModelCard, Converter={x:Static ObjectConverters.IsNotNull}}"
+            >
               <Button
                 Classes="accent"
                 Command="{Binding SelectedSttModelCard.DownloadCommand}"
@@ -166,7 +177,11 @@
               Height="8"
               HorizontalAlignment="Left"
             />
-            <WrapPanel Orientation="Horizontal" IsVisible="{Binding SelectedSttModelCard.UsesLlama, FallbackValue=False}">
+            <WrapPanel
+              x:Name="SttLicenceRow"
+              Orientation="Horizontal"
+              IsVisible="{Binding SelectedSttModelCard, Converter={x:Static ObjectConverters.IsNotNull}}"
+            >
               <TextBlock
                 Text="Built with Llama. Model from twangodev/rasr-parakeet-v2 under the Llama 3.2 Community License."
                 FontSize="{DynamicResource UiFontSizeSmall}"
@@ -176,18 +191,11 @@
               />
               <Button
                 Classes="text-link"
-                Content="View licence"
+                Content="View license"
                 FontSize="{DynamicResource UiFontSizeSmall}"
                 Command="{Binding SelectedSttModelCard.ViewLicenceCommand}"
               />
             </WrapPanel>
-            <TextBlock
-              Text="Takes effect at once; Cancel doesn't undo it."
-              TextWrapping="Wrap"
-              FontSize="{DynamicResource UiFontSizeSmall}"
-              Foreground="{DynamicResource SubtleTextBrush}"
-              IsVisible="{Binding !SelectedSttModelCard.IsWhisper, FallbackValue=False}"
-            />
             <WrapPanel Orientation="Horizontal" Margin="0,4,0,0" IsVisible="{Binding IsBenchmarkAvailable}">
               <Button x:Name="BenchmarkButton" Content="Benchmark this machine…" Margin="0,0,8,0" />
               <TextBlock
@@ -340,208 +348,9 @@
             </StackPanel>
           </StackPanel>
 
-          <StackPanel Spacing="12" IsVisible="{Binding IsWhisperSizePickerVisible}">
-            <TextBlock Text="Whisper Model (speech-to-text)" FontWeight="SemiBold" />
-            <StackPanel Spacing="4">
-              <ComboBox ItemsSource="{Binding WhisperLmKitModels}" SelectedItem="{Binding SelectedWhisperLmKitModel}" Width="420">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <TextBlock Text="{Binding DisplayName}" />
-                      <TextBlock Text="{Binding ApproxSizeMb, StringFormat='({0} MB)'}" Foreground="{DynamicResource SubtleTextBrush}" />
-                      <TextBlock
-                        Text="✓ cached"
-                        FontSize="{DynamicResource UiFontSizeSmall}"
-                        Foreground="{DynamicResource YaatSuccessBrush}"
-                        IsVisible="{Binding IsLocallyAvailable}"
-                      />
-                    </StackPanel>
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-              <TextBlock
-                Text="{Binding SelectedWhisperLmKitModel.Description}"
-                TextWrapping="Wrap"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                Foreground="{DynamicResource SubtleTextBrush}"
-              />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button
-                  Content="Download now"
-                  Command="{Binding DownloadSelectedWhisperModelCommand}"
-                  IsEnabled="{Binding SelectedWhisperLmKitModel.CanDownload, FallbackValue=False}"
-                />
-                <Button
-                  Content="Delete cached"
-                  Command="{Binding DeleteSelectedWhisperModelCommand}"
-                  IsEnabled="{Binding SelectedWhisperLmKitModel.CanDelete, FallbackValue=False}"
-                />
-                <TextBlock
-                  Text="{Binding SelectedWhisperLmKitModel.StatusMessage}"
-                  Foreground="{DynamicResource SubtleTextBrush}"
-                  FontSize="{DynamicResource UiFontSizeSmall}"
-                  VerticalAlignment="Center"
-                />
-              </StackPanel>
-              <ProgressBar
-                Minimum="0"
-                Maximum="1"
-                Value="{Binding SelectedWhisperLmKitModel.DownloadProgress}"
-                IsVisible="{Binding SelectedWhisperLmKitModel.IsDownloading}"
-                Height="8"
-              />
-              <TextBlock
-                Text="Takes effect at once; Cancel doesn't undo it."
-                TextWrapping="Wrap"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                Foreground="{DynamicResource SubtleTextBrush}"
-              />
-              <TextBlock
-                Text="Pre-downloading here avoids the multi-second stall on your first PTT press. LM-Kit caches models under %LOCALAPPDATA%/LM-Kit/Models/ and reuses them across runs."
-                TextWrapping="Wrap"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                Foreground="{DynamicResource SubtleTextBrush}"
-              />
-            </StackPanel>
-          </StackPanel>
-
-          <TextBlock Text="LLM Model (command interpretation)" FontWeight="SemiBold" />
+          <TextBlock Text="Push-to-talk" FontWeight="SemiBold" />
           <StackPanel Spacing="4">
-            <ComboBox ItemsSource="{Binding LlmLmKitModels}" SelectedItem="{Binding SelectedLlmLmKitModel}" Width="420">
-              <ComboBox.ItemTemplate>
-                <DataTemplate>
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{Binding DisplayName}" />
-                    <TextBlock Text="{Binding ApproxSizeMb, StringFormat='({0} MB)'}" Foreground="{DynamicResource SubtleTextBrush}" />
-                    <TextBlock
-                      Text="GPU recommended"
-                      FontSize="{DynamicResource UiFontSizeSmall}"
-                      Foreground="{DynamicResource SubtleTextBrush}"
-                      IsVisible="{Binding GpuRecommended}"
-                    />
-                    <TextBlock
-                      Text="✓ cached"
-                      FontSize="{DynamicResource UiFontSizeSmall}"
-                      Foreground="{DynamicResource YaatSuccessBrush}"
-                      IsVisible="{Binding IsLocallyAvailable}"
-                    />
-                  </StackPanel>
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-            <TextBlock
-              Text="{Binding SelectedLlmLmKitModel.Description}"
-              TextWrapping="Wrap"
-              FontSize="{DynamicResource UiFontSizeSmall}"
-              Foreground="{DynamicResource SubtleTextBrush}"
-            />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button
-                Content="Download now"
-                Command="{Binding DownloadSelectedLlmModelCommand}"
-                IsEnabled="{Binding SelectedLlmLmKitModel.CanDownload, FallbackValue=False}"
-              />
-              <Button
-                Content="Delete cached"
-                Command="{Binding DeleteSelectedLlmModelCommand}"
-                IsEnabled="{Binding SelectedLlmLmKitModel.CanDelete, FallbackValue=False}"
-              />
-              <TextBlock
-                Text="{Binding SelectedLlmLmKitModel.StatusMessage}"
-                Foreground="{DynamicResource SubtleTextBrush}"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                VerticalAlignment="Center"
-              />
-            </StackPanel>
-            <ProgressBar
-              Minimum="0"
-              Maximum="1"
-              Value="{Binding SelectedLlmLmKitModel.DownloadProgress}"
-              IsVisible="{Binding SelectedLlmLmKitModel.IsDownloading}"
-              Height="8"
-            />
-            <TextBlock
-              Text="Takes effect at once; Cancel doesn't undo it."
-              TextWrapping="Wrap"
-              FontSize="{DynamicResource UiFontSizeSmall}"
-              Foreground="{DynamicResource SubtleTextBrush}"
-            />
-            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
-              <TextBlock
-                Text="Or use a custom GGUF:"
-                Foreground="{DynamicResource SubtleTextBrush}"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                VerticalAlignment="Center"
-              />
-              <Button x:Name="BrowseLlmModelButton" Content="Browse..." />
-            </StackPanel>
-            <TextBlock
-              Text="{Binding LlmModelPath, StringFormat='Source: {0}'}"
-              TextWrapping="Wrap"
-              Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="{DynamicResource UiFontSizeSmall}"
-              IsVisible="{Binding LlmModelPath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-            />
-          </StackPanel>
-
-          <TextBlock Text="Acceleration" FontWeight="SemiBold" />
-          <StackPanel Spacing="4">
-            <TextBlock Text="{Binding LmKitGpuSnapshot.Summary}" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" />
-            <TextBlock
-              Text="Vulkan and CPU backends ship with the application. NVIDIA CUDA 13 is a separate download (~534 MB compressed, ~700 MB on disk) because bundling it into the installer doubled its size."
-              TextWrapping="Wrap"
-              FontSize="{DynamicResource UiFontSizeSmall}"
-              Foreground="{DynamicResource SubtleTextBrush}"
-              IsVisible="{Binding IsCudaBackendSupported}"
-            />
-
-            <StackPanel Spacing="4" Margin="0,6,0,0" IsVisible="{Binding IsCudaBackendSupported}">
-              <TextBlock
-                Text="{Binding CudaBackend.StatusMessage}"
-                TextWrapping="Wrap"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                Foreground="{DynamicResource SubtleTextBrush}"
-                IsVisible="{Binding CudaBackend.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-              />
-              <ProgressBar Minimum="0" Maximum="1" Value="{Binding CudaBackend.Progress}" IsVisible="{Binding CudaBackend.IsBusy}" Height="8" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button
-                  Content="Download CUDA 13 runtime"
-                  Command="{Binding InstallCudaBackendCommand}"
-                  IsVisible="{Binding !CudaBackend.IsInstalled}"
-                  IsEnabled="{Binding !CudaBackend.IsBusy}"
-                />
-                <Button Content="Cancel" Command="{Binding CancelCudaBackendInstallCommand}" IsVisible="{Binding CudaBackend.IsBusy}" />
-                <Button
-                  Content="Uninstall CUDA"
-                  Command="{Binding UninstallCudaBackendCommand}"
-                  IsVisible="{Binding CudaBackend.IsInstalled}"
-                  IsEnabled="{Binding !CudaBackend.IsBusy}"
-                />
-              </StackPanel>
-              <TextBlock
-                Text="Takes effect at once; Cancel doesn't undo it."
-                TextWrapping="Wrap"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                Foreground="{DynamicResource SubtleTextBrush}"
-              />
-            </StackPanel>
-
-            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
-              <TextBlock Text="LLM GPU layers:" VerticalAlignment="Center" />
-              <NumericUpDown Value="{Binding LlmGpuLayers}" Minimum="-1" Maximum="100" Width="110" />
-              <TextBlock
-                Text="(-1 = auto, 0 = CPU only, N = offload N layers)"
-                Foreground="{DynamicResource SubtleTextBrush}"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                VerticalAlignment="Center"
-              />
-            </StackPanel>
-          </StackPanel>
-
-          <TextBlock Text="Push-to-Talk" FontWeight="SemiBold" />
-          <StackPanel Spacing="4">
-            <TextBlock Text="PTT key:" Foreground="{DynamicResource SubtleTextBrush}" />
+            <TextBlock Text="Push-to-talk key" Foreground="{DynamicResource SubtleTextBrush}" />
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button
                 x:Name="PttKeyButton"
@@ -565,7 +374,7 @@
               FontSize="{DynamicResource UiFontSizeSmall}"
             />
             <TextBlock
-              Text="Hold this key to record speech. Default: Right Ctrl."
+              Text="Hold this key while you talk."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"
@@ -582,10 +391,10 @@
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"
-              Text="Each recording, its transcripts and the scenario context are sent to the official YAAT server, tagged with your VATSIM CID. Requires saving samples locally."
+              Text="Each recording, its transcripts and the scenario context are sent to the official YAAT server, tagged with your VATSIM CID. Turns on saving recordings on this computer."
             />
             <CheckBox
-              Content="Save my push-to-talk samples locally for review"
+              Content="Save my push-to-talk recordings on this computer"
               IsChecked="{Binding SpeechSampleCaptureEnabled}"
               IsEnabled="{Binding !SpeechTelemetryEnabled}"
             />
@@ -593,53 +402,47 @@
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"
-              Text="When on, every PTT recording + pipeline trace is saved locally. Review samples in the Speech Debug window and export the ones you want the devs to see, then attach them to a GitHub issue."
+              Text="Review them in the Speech Recognition Debug window, export the ones you want the developers to see, and attach them to a GitHub issue."
             />
             <TextBlock
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"
-              Text="Saved per session: audio recording, transcript at each pipeline stage, and active scenario context (callsigns, fixes, runways)."
+              Text="Each recording is saved with its transcript at every step and the scenario context (callsigns, fixes, runways)."
             />
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
-              <TextBlock Text="Max retained audio:" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
+              <TextBlock Text="Keep up to" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
               <NumericUpDown Value="{Binding SpeechSampleCacheMaxMb}" Minimum="10" Maximum="500" Increment="10" FormatString="0" Width="110" />
               <TextBlock
-                Text="MB (oldest samples drop when full)"
+                Text="MB; the oldest are deleted when it is full"
                 VerticalAlignment="Center"
                 Foreground="{DynamicResource SubtleTextBrush}"
                 FontSize="{DynamicResource UiFontSizeSmall}"
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Content="Open samples folder" Command="{Binding OpenSpeechSamplesFolderCommand}" />
-              <Button Content="Delete all saved samples" Command="{Binding DeleteAllSpeechSamplesCommand}" />
+              <Button Content="Open recordings folder" Command="{Binding OpenSpeechSamplesFolderCommand}" />
+              <Button Content="Delete all saved recordings" Command="{Binding DeleteAllSpeechSamplesCommand}" />
             </StackPanel>
-            <TextBlock
-              Text="Takes effect at once; Cancel doesn't undo it."
-              TextWrapping="Wrap"
-              FontSize="{DynamicResource UiFontSizeSmall}"
-              Foreground="{DynamicResource SubtleTextBrush}"
-            />
           </StackPanel>
         </StackPanel>
       </Expander>
 
       <Expander IsExpanded="{Binding PilotVoiceEnabled, Mode=OneWay}">
         <Expander.Header>
-          <CheckBox Content="Text-to-speech (TTS)" IsChecked="{Binding PilotVoiceEnabled}" />
+          <CheckBox Content="Pilot voice" IsChecked="{Binding PilotVoiceEnabled}" />
         </Expander.Header>
         <StackPanel Spacing="12" Margin="0,8,0,0">
           <StackPanel Spacing="4">
             <TextBlock Text="Solo pilot voice" FontWeight="SemiBold" />
             <TextBlock
-              Text="Speaks typed solo-training pilot transmissions with the local Piper voice pack. Off by default."
+              Text="Speaks pilot transmissions in solo training with the Piper voice pack, on this computer."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"
             />
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
-              <TextBlock Text="Volume:" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
+              <TextBlock Text="Volume" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
               <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="False" Value="{Binding PilotVoiceVolume}" Width="220" />
               <TextBlock
                 Text="{Binding PilotVoiceVolume, StringFormat='{}{0}%'}"
@@ -649,7 +452,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Speed:" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
+              <TextBlock Text="Speed" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
               <Slider
                 Minimum="{x:Static services:UserPreferences.PilotVoiceSpeechRateMin}"
                 Maximum="{x:Static services:UserPreferences.PilotVoiceSpeechRateMax}"
@@ -690,20 +493,14 @@
               />
               <Button Content="Cancel" Command="{Binding CancelPiperVoicePackInstallCommand}" IsVisible="{Binding PiperVoice.IsBusy}" />
               <Button
-                Content="Delete cached"
+                Content="Delete Piper voice pack"
                 Command="{Binding UninstallPiperVoicePackCommand}"
                 IsVisible="{Binding PiperVoice.IsInstalled}"
                 IsEnabled="{Binding !PiperVoice.IsBusy}"
               />
             </StackPanel>
             <TextBlock
-              Text="Takes effect at once; Cancel doesn't undo it."
-              TextWrapping="Wrap"
-              FontSize="{DynamicResource UiFontSizeSmall}"
-              Foreground="{DynamicResource SubtleTextBrush}"
-            />
-            <TextBlock
-              Text="The voice pack is shared across app upgrades and stored under YAAT app data."
+              Text="Kept when YAAT updates."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"
@@ -713,13 +510,6 @@
       </Expander>
 
       <Separator Margin="0,12,0,0" />
-
-      <TextBlock
-        TextWrapping="Wrap"
-        Foreground="{DynamicResource SubtleTextBrush}"
-        FontSize="{DynamicResource UiFontSizeSmall}"
-        Text="Speech recognition and language model inference powered by LM-Kit.NET (Community Edition, https://lm-kit.com/products/lm-kit-net/). LM-Kit handles GGUF model loading, GPU backend selection, and constrained generation."
-      />
 
       <TextBlock
         TextWrapping="Wrap"

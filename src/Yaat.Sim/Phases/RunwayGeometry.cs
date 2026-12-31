@@ -11,7 +11,7 @@ public static class RunwayGeometry
     /// <summary>
     /// Maximum lateral separation (nm) between two parallel runway centerlines for
     /// EF to be treated as a sidestep instead of a fresh pattern-entry build. AIM
-    /// §5-4-19.1 anchors the side-step maneuver at runways "no more than 1200 feet"
+    /// §5-4-19.a anchors the side-step maneuver at runways "separated by 1,200 feet or less"
     /// between centerlines; 0.25 nm (~1520 ft) leaves a small buffer for nominal
     /// mag-variation differences while still excluding non-parallel pairs (e.g.
     /// OAK 28L/30, where the headings alone already disqualify them).

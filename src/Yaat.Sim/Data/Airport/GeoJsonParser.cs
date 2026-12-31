@@ -169,7 +169,7 @@ public static partial class GeoJsonParser
 
     /// <summary>
     /// What a layout is built for: its airport id, the code its runway widths are looked up by, and its per-airport inputs
-    /// (stand lead-ins, spot-edge chains, corner fillet overrides and tower-cab videomap).
+    /// (stand lead-ins, spot-edge chains, corner fillet overrides, helipads and tower-cab videomap).
     /// </summary>
     private sealed record LayoutSource(string AirportId, string? RunwayAirportCode, LayoutInputs Inputs);
 
@@ -191,6 +191,7 @@ public static partial class GeoJsonParser
             List<TaxiwayFeature> Taxiways,
             List<RunwayFeature> Runways
         ) classified = ClassifyFeatures(airportId, features.EnumerateArray(), issues);
+        MoveSidecarHelipads(airportId, source.Inputs.Helipads, classified.Parkings, classified.Helipads);
         return BuildLayout(source, classified.Parkings, classified.Helipads, classified.Spots, classified.Taxiways, classified.Runways, fillets);
     }
 
@@ -239,6 +240,7 @@ public static partial class GeoJsonParser
             List<TaxiwayFeature> Taxiways,
             List<RunwayFeature> Runways
         ) classified = ClassifyFeatures(airportId, allFeatures, issues: []);
+        MoveSidecarHelipads(airportId, inputs.Helipads, classified.Parkings, classified.Helipads);
         return BuildLayout(
             new LayoutSource(airportId, runwayAirportCode, inputs),
             classified.Parkings,
@@ -319,6 +321,38 @@ public static partial class GeoJsonParser
         }
 
         return (parkings, helipads, spots, taxiways, runways);
+    }
+
+    /// <summary>
+    /// Moves each parking feature whose name the sidecar lists in <c>helipads</c> (case-insensitive) to the helipads, so the
+    /// layout builds it exactly as a native helipad feature; a listed name that matches no parking feature is warned about
+    /// and changes nothing.
+    /// </summary>
+    private static void MoveSidecarHelipads(
+        string airportId,
+        IReadOnlyList<string> listed,
+        List<ParkingFeature> parkings,
+        List<ParkingFeature> helipads
+    )
+    {
+        if (listed.Count == 0)
+        {
+            return;
+        }
+
+        var names = new HashSet<string>(listed, StringComparer.OrdinalIgnoreCase);
+        var matched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (ParkingFeature parking in parkings.Where(p => names.Contains(p.Name)))
+        {
+            helipads.Add(parking);
+            matched.Add(parking.Name);
+        }
+
+        parkings.RemoveAll(p => names.Contains(p.Name));
+        foreach (string name in names.Where(n => !matched.Contains(n)))
+        {
+            Log.SidecarHelipadNamesNoParking(name, airportId);
+        }
     }
 
     /// <summary>Max distance to connect a helipad to a taxiway (nm). Larger than parking since helipads may be further from taxiways.</summary>
@@ -1175,6 +1209,9 @@ internal static partial class GeoJsonParserLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped {Count} malformed feature(s) in {Airport}")]
     internal static partial void SkippedMalformedFeatureSIn(this ILogger logger, int count, string airport);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Sidecar helipad {Name} at {AirportId} names no parking feature; ignored")]
+    internal static partial void SidecarHelipadNamesNoParking(this ILogger logger, string name, string airportId);
 
     [LoggerMessage(
         Level = LogLevel.Information,

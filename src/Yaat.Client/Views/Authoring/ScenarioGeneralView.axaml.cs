@@ -60,7 +60,7 @@ public partial class ScenarioGeneralView : UserControl
     /// <summary>
     /// Goes to a YAAT-only setting of this tab, as a link of the status bar's YAAT-only list asks: expands its section, then
     /// focuses a VFR arrival or overflight generator row's first input, an arrival generator row's Enabled box, the live
-    /// session box, the student lowest position picker or an airport's active-runways box. A target of another list does
+    /// session box, the lowest position picker or an airport's active-runways box. A target of another list does
     /// nothing.
     /// </summary>
     /// <param name="target">The setting's target.</param>

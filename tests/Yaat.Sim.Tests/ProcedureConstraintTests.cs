@@ -198,7 +198,7 @@ public class ProcedureConstraintTests
     public void NoViaMode_PublishedAltitudeNotInForce_SpeedStillApplied()
     {
         AircraftState aircraft = CreateAircraft(altitude: 3000);
-        // No via mode set: a published altitude is not in force (AIM 5-2-9.h.8, 5-4-1.a.2), while its published speed
+        // No via mode set: a published altitude is not in force (AIM 5-2-9.h.6(c), 5-4-1.a.2), while its published speed
         // still applies
         double? targetBefore = aircraft.Targets.TargetAltitude;
 

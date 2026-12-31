@@ -45,7 +45,7 @@ public class GroundViewModelMidEdgeStartOverlayTests
                 "OAK",
                 File.ReadAllText(path),
                 null,
-                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
                 FilletMode.Standard
             )
             : null;
@@ -446,7 +446,7 @@ public class GroundViewModelMidEdgeStartOverlayTests
                 "SFO",
                 File.ReadAllText(path),
                 "SFO",
-                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
                 FilletMode.Standard
             )
             : null;
@@ -588,6 +588,7 @@ public class GroundViewModelMidEdgeStartOverlayTests
             IsScenarioScripted = false,
             IsControllerAi = false,
             FacilityHint = null,
+            AtcPositions = [],
             StudentPosition = null,
             LayoutForAirport = null,
             SpeechContextFor = _ => PilotSpeechContext.Canonical,

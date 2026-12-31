@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Sim;
-using Yaat.Sim.Data;
 
 namespace Yaat.Client.Services;
 
@@ -17,7 +17,7 @@ namespace Yaat.Client.Services;
     "CA1001:Types that own disposable fields should be disposable",
     Justification = "Lives for the process; MainWindow.OnClosing does not dispose it, given the close path's freeze history."
 )]
-public sealed class LiveWeatherService
+public sealed partial class LiveWeatherService
 {
     private const string AwcBase = "https://aviationweather.gov/api/data";
 
@@ -43,7 +43,7 @@ public sealed class LiveWeatherService
 
         await Task.WhenAll(metarTask, fdTask);
 
-        List<MetarJson>? metars = metarTask.Result;
+        List<MetarJson>? metars = metarTask.Result is { } fetched ? CurrentReports(fetched, DateTime.UtcNow) : null;
         List<StationWinds>? fdStations = fdTask.Result;
 
         if ((metars is null || metars.Count == 0) && (fdStations is null || fdStations.Count == 0))
@@ -52,18 +52,29 @@ public sealed class LiveWeatherService
             return null;
         }
 
+        return BuildProfile(artccId, metars, fdStations);
+    }
+
+    /// <summary>
+    /// The live weather's profile from its two fetches, either of which may have failed (null) or come back empty. METAR text and
+    /// FD winds are both true (AIM 7-1-28 and 7-1-5; ATIS and ASOS voice is magnetic, AIM 7-1-10), so the layers keep their
+    /// directions and the profile is marked as holding true ones, and as one in which an aircraft near an airport flies that
+    /// airport's own METAR wind rather than the averaged surface layer.
+    /// </summary>
+    public static WeatherProfile BuildProfile(string artccId, List<MetarJson>? metars, List<StationWinds>? fdStations)
+    {
         // Build wind layers from FD data
         var windLayers = new List<WindLayer>();
 
         if (fdStations is { Count: > 0 })
         {
-            windLayers.AddRange(BuildWindLayersFromFd(fdStations, artccId));
+            windLayers.AddRange(BuildWindLayersFromFd(fdStations));
         }
 
         // Add surface wind from METARs
         if (metars is { Count: > 0 })
         {
-            WindLayer? surfaceWind = BuildSurfaceWindLayer(metars, GetArtccCenter(artccId));
+            WindLayer? surfaceWind = BuildSurfaceWindLayer(metars);
             if (surfaceWind is not null)
             {
                 windLayers.Insert(0, surfaceWind);
@@ -85,6 +96,8 @@ public sealed class LiveWeatherService
             Name = $"Live Weather ({timestamp}Z)",
             WindLayers = windLayers,
             Metars = allMetarStrings,
+            WindDirectionsAreTrue = true,
+            StationSurfaceWinds = true,
         };
     }
 
@@ -136,6 +149,85 @@ public sealed class LiveWeatherService
         return metars;
     }
 
+    /// <summary>
+    /// The age past which a report says nothing about the wind now: a judgement, taken from no reference. Routine reports come
+    /// hourly, so a station that is still reporting has a younger one.
+    /// </summary>
+    private static readonly TimeSpan MaxReportAge = TimeSpan.FromMinutes(90);
+
+    /// <summary>
+    /// The newest report of each station in <paramref name="metars"/>, in the order the stations first appear, without those more
+    /// than 90 minutes old at <paramref name="fetchedAtUtc"/> by their own day-and-time group. A report without a readable time
+    /// counts as older than any with one, but is kept when it is its station's only one; one without a readable station is kept.
+    /// </summary>
+    public static List<MetarJson> CurrentReports(IReadOnlyList<MetarJson> metars, DateTime fetchedAtUtc)
+    {
+        var kept = new List<MetarJson>();
+        var held = new Dictionary<string, (int Index, DateTime ObservedUtc)>(StringComparer.OrdinalIgnoreCase);
+        foreach (MetarJson metar in metars)
+        {
+            DateTime? observedUtc = ObservationTimeUtc(metar.RawOb, fetchedAtUtc);
+            if ((fetchedAtUtc - observedUtc) > MaxReportAge)
+            {
+                Log.LeavingOutOldReport(metar.RawOb);
+                continue;
+            }
+
+            DateTime orderedUtc = observedUtc ?? DateTime.MinValue;
+            if ((MetarParser.Parse(metar.RawOb)?.StationId is not { } station) || held.TryAdd(station, (kept.Count, orderedUtc)))
+            {
+                kept.Add(metar);
+            }
+            else if (orderedUtc > held[station].ObservedUtc)
+            {
+                int index = held[station].Index;
+                kept[index] = metar;
+                held[station] = (index, orderedUtc);
+            }
+        }
+
+        return kept;
+    }
+
+    /// <summary>
+    /// When a report was observed. Its group gives the day of the month and the time alone, so the month is the latest that does
+    /// not put it after the fetch, give or take a clock that runs ahead by no more than <see cref="MaxReportAge"/>. Null when the
+    /// report has no such group or it names no real time.
+    /// </summary>
+    private static DateTime? ObservationTimeUtc(string? rawOb, DateTime fetchedAtUtc)
+    {
+        Match match = ObservationTimeRegex().Match(rawOb ?? "");
+        if (!match.Success)
+        {
+            return null;
+        }
+
+        int day = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+        int hour = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+        int minute = int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture);
+        if ((day < 1) || (hour > 23) || (minute > 59))
+        {
+            return null;
+        }
+
+        // Two months back is enough for any day: of two months in a row, one has 31.
+        var month = new DateTime(fetchedAtUtc.Year, fetchedAtUtc.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        for (int offset = 1; offset >= -2; offset--)
+        {
+            DateTime first = month.AddMonths(offset);
+            DateTime observedUtc = first.AddDays(day - 1).AddHours(hour).AddMinutes(minute);
+            if ((day <= DateTime.DaysInMonth(first.Year, first.Month)) && (observedUtc <= fetchedAtUtc + MaxReportAge))
+            {
+                return observedUtc;
+            }
+        }
+
+        return null;
+    }
+
+    [GeneratedRegex(@"\b(\d{2})(\d{2})(\d{2})Z\b")]
+    private static partial Regex ObservationTimeRegex();
+
     private async Task<List<StationWinds>?> FetchWindsAloftAsync(string artccId)
     {
         string? region = FdRegionMapping.GetRegion(artccId);
@@ -158,13 +250,8 @@ public sealed class LiveWeatherService
         }
     }
 
-    private static List<WindLayer> BuildWindLayersFromFd(List<StationWinds> stations, string artccId)
+    private static List<WindLayer> BuildWindLayersFromFd(List<StationWinds> stations)
     {
-        // Get ARTCC center for magnetic declination
-        LatLon artccCenter = GetArtccCenter(artccId);
-        double centerLat = artccCenter.Lat;
-        double centerLon = artccCenter.Lon;
-
         // Collect all altitude levels present
         var allLevels = new HashSet<int>();
         foreach (StationWinds station in stations)
@@ -225,15 +312,12 @@ public sealed class LiveWeatherService
 
             double avgSpeed = speedSum / count;
 
-            // Convert true → magnetic
-            double magDirection = MagneticDeclination.TrueToMagnetic(avgDirection, centerLat, centerLon);
-
             layers.Add(
                 new WindLayer
                 {
                     Id = $"fd-{level}",
                     Altitude = level,
-                    Direction = Math.Round(magDirection, 1),
+                    Direction = Math.Round(avgDirection, 1),
                     Speed = Math.Round(avgSpeed, 1),
                 }
             );
@@ -242,7 +326,7 @@ public sealed class LiveWeatherService
         return layers;
     }
 
-    public static WindLayer? BuildSurfaceWindLayer(List<MetarJson> metars, LatLon declinationReference)
+    public static WindLayer? BuildSurfaceWindLayer(List<MetarJson> metars)
     {
         // Parse each station's raw METAR so VRB winds, gusts, and dddVddd spreads all
         // contribute — the JSON Wdir/Wspd fields are the fallback when the text is absent.
@@ -340,70 +424,16 @@ public sealed class LiveWeatherService
             avgGust = null;
         }
 
-        // METAR text winds are TRUE (AIM 7-1-28; only ATIS/ASOS voice is magnetic) while
-        // WindLayer.Direction is magnetic — convert like the FD layers do, using the ARTCC
-        // center as the declination proxy.
-        double magDir = allVariable ? 0 : MagneticDeclination.TrueToMagnetic(avgDir, declinationReference.Lat, declinationReference.Lon);
         return new WindLayer
         {
             Id = "surface",
             Altitude = 0,
-            Direction = Math.Round(magDir, 1),
+            Direction = Math.Round(avgDir, 1),
             Speed = Math.Round(avgSpeed, 1),
             Gusts = avgGust,
             DirectionVariabilityDeg = halfSpreadCount > 0 ? Math.Round(halfSpreadSum / halfSpreadCount, 1) : null,
             Variable = allVariable ? true : null,
         };
-    }
-
-    /// <summary>
-    /// Returns the ARTCC's primary-airport position, used purely as a magnetic-declination proxy.
-    /// Unmapped ARTCCs fall back to mid-CONUS.
-    /// </summary>
-    public static LatLon GetArtccCenter(string artccId)
-    {
-        // Try to resolve the primary airport as a proxy for ARTCC center
-        string? primaryAirport = artccId.ToUpperInvariant() switch
-        {
-            "ZOA" => "SFO",
-            "ZLA" => "LAX",
-            "ZNY" => "JFK",
-            "ZBW" => "BOS",
-            "ZDC" => "IAD",
-            "ZTL" => "ATL",
-            "ZJX" => "JAX",
-            "ZMA" => "MIA",
-            "ZHU" => "IAH",
-            "ZAU" => "ORD",
-            "ZMP" => "MSP",
-            "ZKC" => "MCI",
-            "ZID" => "CVG",
-            "ZCL" => "CLE",
-            "ZFW" => "DFW",
-            "ZME" => "MEM",
-            "ZAB" => "ABQ",
-            "ZDV" => "DEN",
-            "ZLC" => "SLC",
-            "ZSE" => "SEA",
-            "ZAN" => "ANC",
-            "ZOB" => "CLE",
-            "ZHN" => "HNL",
-            "ZUA" => "GUM",
-            "ZSU" => "SJU",
-            _ => null,
-        };
-
-        if (primaryAirport is not null)
-        {
-            (double Lat, double Lon)? pos = NavigationDatabase.Instance.GetAirportPosition(primaryAirport);
-            if (pos is not null)
-            {
-                return new LatLon(pos.Value.Lat, pos.Value.Lon);
-            }
-        }
-
-        // Fallback: middle of CONUS
-        return new LatLon(39.0, -98.0);
     }
 
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
@@ -464,6 +494,9 @@ internal static partial class LiveWeatherServiceLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping unparseable METAR element: {Element}")]
     internal static partial void SkippingUnparseableMETARElement(this ILogger logger, Exception ex, string element);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Leaving out a METAR too old for the wind now: {RawOb}")]
+    internal static partial void LeavingOutOldReport(this ILogger logger, string rawOb);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No FD region mapping for ARTCC {Artcc}")]
     internal static partial void NoFDRegionMappingForARTCC(this ILogger logger, string artcc);

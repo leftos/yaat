@@ -70,7 +70,7 @@ public sealed class ScenarioDownloader(VnasTrainingClient client, LocalScenarioS
         string name = summary.Name ?? "";
         if (!StoreFiles.IsValidId(id))
         {
-            tally.Fail(id, name, "invalid id");
+            tally.Fail(id, name, LocalScenarioStore.UnusableIdText);
             return;
         }
 
@@ -89,7 +89,7 @@ public sealed class ScenarioDownloader(VnasTrainingClient client, LocalScenarioS
         {
             Log.ScenarioOfCouldNotBeStored(ex, id, artccId);
 
-            tally.Fail(id, name, "could not be stored: " + ex.Message);
+            tally.Fail(id, name, "could not save it: " + ex.Message);
         }
     }
 

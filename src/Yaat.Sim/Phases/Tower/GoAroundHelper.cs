@@ -260,7 +260,7 @@ internal static class GoAroundHelper
     /// unless ATC advises otherwise. An aircraft already flying a pattern keeps its direction; otherwise
     /// the side comes from the controller's last persistent MLT/MRT intent, then the pattern legs the
     /// aircraft has been flying (an <c>ERD 28R</c> survives a <c>CLAND</c>, which drops both direction
-    /// fields to signal full-stop intent), then the runway's L/R suffix, then left traffic (AIM 4-3-3.3).
+    /// fields to signal full-stop intent), then the runway's L/R suffix, then left traffic (AIM 4-3-3.c).
     /// IFR aircraft not already in a pattern return null — they fly the published missed approach or
     /// runway heading and await instructions.
     /// </summary>

@@ -16,16 +16,7 @@ public class UserPreferencesSttDeviceTests
     {
         var prefs = new UserPreferences();
 
-        prefs.SetSpeechSettings(
-            prefs.SpeechEnabled,
-            prefs.WhisperModelSize,
-            prefs.LlmModelPath,
-            prefs.LlmGpuLayers,
-            prefs.AutoFocusInputAfterSpeech,
-            prefs.SttEngine,
-            prefs.SttMode,
-            SttDevice.Gpu
-        );
+        prefs.SetSpeechSettings(prefs.SpeechEnabled, prefs.AutoFocusInputAfterSpeech, prefs.SttEngine, prefs.SttMode, SttDevice.Gpu);
 
         Assert.Equal(SttDevice.Gpu, prefs.SttDevice);
         Assert.Equal(SttDevice.Gpu, new UserPreferences().SttDevice);

@@ -5,7 +5,7 @@ namespace Yaat.Client.ViewModels.Authoring;
 
 /// <summary>
 /// One row of the Search and replace preview: a planned change with its include tick and its route check. A row whose
-/// change adds a route error starts unticked and can be ticked only once "write anyway" is (a new warning or note is shown
+/// change adds a route error starts unticked and can be ticked only once "apply anyway" is (a new warning or note is shown
 /// but does not hold the row back); a skipped change, and a route-field change the check refused to run on, can never be
 /// ticked.
 /// </summary>
@@ -75,7 +75,7 @@ public sealed partial class ScenarioSearchRowViewModel : ObservableObject
     /// <summary>Gets whether the change adds a route issue to its aircraft.</summary>
     public bool HasNewIssues { get; }
 
-    /// <summary>Gets whether the change adds a route error, which holds the row back until "write anyway" is ticked.</summary>
+    /// <summary>Gets whether the change adds a route error, which holds the row back until "apply anyway" is ticked.</summary>
     public bool HasNewError { get; }
 
     /// <summary>Gets whether the route check found nothing new.</summary>
@@ -84,7 +84,7 @@ public sealed partial class ScenarioSearchRowViewModel : ObservableObject
     /// <summary>Gets the route check column's text.</summary>
     public string RouteText { get; }
 
-    /// <summary>Gets whether the row shows its "write anyway" tick.</summary>
+    /// <summary>Gets whether the row shows its "apply anyway" tick.</summary>
     public bool ShowsWriteAnyway => HasNewError && (!_uncheckable);
 
     /// <summary>Gets whether the include tick can be set.</summary>
@@ -104,7 +104,7 @@ public sealed partial class ScenarioSearchRowViewModel : ObservableObject
         }
     }
 
-    /// <summary>Gets or sets whether Apply checked writes the row; it stays clear while it cannot be set.</summary>
+    /// <summary>Gets or sets whether Apply ticked writes the row; it stays clear while it cannot be set.</summary>
     public bool IsIncluded
     {
         get => _isIncluded;

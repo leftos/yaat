@@ -14,8 +14,8 @@ YAAT (Yet Another ATC Trainer) is an instructor/[RPO](#glossary) desktop client 
   - [Keyboard Shortcuts](#keyboard-shortcuts)
 - [Views](#views)
   - [Aircraft Right-Click Menu](#aircraft-right-click-menu)
-  - [Aircraft List](#aircraft-list-1)
-  - [Ground View](#ground-view-1)
+  - [Aircraft list](#aircraft-list-1)
+  - [Ground view](#ground-view-1)
   - [Radar](#radar-1)
   - [Flight Strips](#flight-strips)
   - [vTDLS](#vtdls)
@@ -63,7 +63,7 @@ YAAT (Yet Another ATC Trainer) is an instructor/[RPO](#glossary) desktop client 
 - [Customization](#customization)
   - [Autocomplete](#autocomplete)
   - [Macros](#macros)
-  - [Favorite Commands](#favorite-commands)
+  - [Favorite commands](#favorite-commands)
   - [Command History](#command-history)
   - [Settings](#settings)
   - [Window State](#window-state)
@@ -80,7 +80,7 @@ YAAT (Yet Another ATC Trainer) is an instructor/[RPO](#glossary) desktop client 
 
 The YAAT window has three areas:
 
-1. **Tab area** (top) — three views: Aircraft List, Ground View, Radar
+1. **Tab area** (top) — three views: Aircraft list, Ground view, Radar
 2. **Terminal panel** (bottom) — scrolling log of commands, responses, warnings, and errors
 3. **Command bar** (bottom edge) — where you type commands
 
@@ -90,13 +90,13 @@ The menu bar provides access to File (connect/disconnect), Scenario (load/unload
 
 When the server restarts for a planned deploy or upgrade, YAAT saves your active training room and pauses the scenario. An **amber banner** appears at the top of the main, radar, and ground windows with a live countdown (for example, "Server restarting for planned maintenance — session resumes in ~30s"). **Command input is disabled** while the countdown runs.
 
-After the server is back, the client **automatically rejoins the same room**. A short **green confirmation** appears (for example, "Reconnected to your room — session resumed at T+182s"), then the banner dismisses. Aircraft, routes, phases, strips, ASDEX/ERAM layout, line numbers, in-flight coordination items, and the room's kicked and invited members are restored from the save point; the scenario stays **paused** at the moment of the restart so you can resume when ready.
+After the server is back, the client **automatically rejoins the same room**. A short **green confirmation** appears (for example, "Reconnected to your room — session resumed at 3:02"), then the banner dismisses. Aircraft, routes, phases, strips, ASDEX/ERAM layout, line numbers, in-flight coordination items, and the room's kicked and invited members are restored from the save point; the scenario stays **paused** at the moment of the restart so you can resume when ready.
 
 This applies only to **planned** restarts announced by the server. An unexpected crash does not restore the session. Operators deploying the hosted server can read [docs/session-persistence.md](docs/session-persistence.md).
 
 ### Tabs and Pop-Out
 
-![Main window after Ground View and Radar have been popped out](docs/user-guide/img/main-window-popped-out.png)
+![Main window after Ground view and Radar have been popped out](docs/user-guide/img/main-window-popped-out.png)
 
 The **View** menu has three submenus: **Windows** (the pop-outs, new Ground window, new Radar window, Strips and vTDLS), **Bars** (the favorites bar and panel, the Notes window, the Rundowns window, the timeline bar) and **Layout** (saved layouts, Reset aircraft list columns).
 
@@ -106,11 +106,11 @@ The hotkeys work from any YAAT window, pop-outs included. When a view is popped 
 
 All views can be popped out simultaneously. Pop-out state and window positions are remembered across sessions.
 
-**View > Windows > New ground window…** opens an additional, independent copy of the Ground view ("Ground View #2 — KOAK", …). Because a second view has no obvious target, it asks which airport to base it on first: pick one of the ARTCC's airports (the scenario's primary airport is preselected) or type any airport the navigation database knows.
+**View > Windows > New ground window…** opens an additional, independent copy of the Ground view ("Ground view #2 — KOAK", …). Because a second view has no obvious target, it asks which airport to base it on first: pick one of the ARTCC's airports (the scenario's primary airport is preselected) or type any airport the navigation database knows.
 
 An extra Ground window shows that airport's ground layout (choosing the main view's airport simply shows the same layout again).
 
-Each extra window keeps its own centre, range, zoom, rotation, filters, DCB and datablock positions, and remembers them separately from the main view, per student position (per scenario when it has none; a live session with none keeps nothing); the selected aircraft is shared across every window and the Aircraft List, so clicking a target anywhere selects it everywhere.
+Each extra window keeps its own centre, range, zoom, rotation, filters, DCB and datablock positions, and remembers them separately from the main view, per student position (per scenario when it has none; a live session with none keeps nothing); the selected aircraft is shared across every window and the Aircraft list, so clicking a target anywhere selects it everywhere.
 
 Close an extra window to remove it; open extras (with their airports) are restored on the next launch and are saved in layouts. Settings toggles that apply app-wide act on the main Radar and Ground views only. The marker commands (`.ff`, `.markers`) act on the Radar that last took the focus.
 
@@ -120,7 +120,7 @@ The **Radar** tab of the main window (the third tab) is the instructor radar, de
 
 Docked in the main window, **Esc**, **Ctrl+M** and **Ctrl+Shift+T** reach the Radar only while keyboard focus is in it; Esc and Ctrl+T in the command box keep their own meaning. In the pop-out window they always reach the Radar.
 
-**View > Windows > New Radar window…** (after New ground window…) opens another Radar of the same facility, with no airport prompt, titled "YAAT Radar #2", "#3" and so on; a closed window's number is reused. Each extra window keeps its own range, centre, maps, markers and tools, saved per window when it closes and when YAAT exits, and opens with defaults the first time. Open extra windows are not reopened at startup.
+**View > Windows > New radar window…** (after New ground window…) opens another Radar of the same facility, with no airport prompt, titled "YAAT Radar #2", "#3" and so on; a closed window's number is reused. Each extra window keeps its own range, centre, maps, markers and tools, saved per window when it closes and when YAAT exits, and opens with defaults the first time. Open extra windows are not reopened at startup.
 
 Typed `.scope`, `.view`, map-tool and marker commands act on the Radar whose canvas last took the focus; closing that window sends them back to the main window's Radar. A window's own toolbar and cards (range step, MAP toggles, a card's close and dock) always act on that window, whichever Radar has the focus. Unload, restart, rewind, per-aircraft clears and the weather lines reach every open Radar. A measuring line or anchor shows only in the Radar window that placed it, and the next typed `.rbl A B` places on the Radar that took the focus last, the main window's Radar before any; closing the window that held it hands it back to the main window's Radar, and drops the lines and anchor that window held.
 
@@ -134,7 +134,7 @@ Applying a layout by name, saving with **Save current as layout…** and **Updat
 
 Window profiles saved by an earlier version appear as layouts with the same names. Useful for keeping separate GC and LC layouts (each with its own favorite sets) and switching between them in one click.
 
-**Always on Top:** Pin a window above all others per window in Settings › General › Windows (Main Window, Ground View, Radar, Aircraft List, Terminal, Flight Strips, Favorites).
+**Always on top:** Pin a window above all others per window in Settings › General › Windows (Main window, Ground view, Radar, Aircraft list, Terminal, Flight strips, Favorites).
 
 On Windows, the toggle is also available in the title-bar system menu (right-click the title bar or click the window icon). On macOS, the toggle is in the menu bar under Window → Always on Top while the pop-out is focused. On Linux, your window manager's title-bar context menu typically provides a native "Always on Top" item that reflects the same state.
 
@@ -209,7 +209,7 @@ A short sound plays when a **SAY** or **WRN** line appears, so a message or warn
 - **WRN** plays for a live warning line.
 - A cue never plays for the history of a loaded recording, for a channel whose toggle is off, or for a line the **Filter...** box hides. The same cue twice within half a second plays once.
 
-Each cue has its own switch and its own sound: three are shipped for each, or choose **Own file...** to pick a WAV file from your computer; the **Choose file...** button after the **Play** button opens the picker for that cue. A file longer than 5 seconds is not used: the default sound plays instead and a warning is logged once. A file you overwrite is picked up again on its next play. The **Play** button previews the choice at the **Cue volume**, which both cues share. The shipped sounds are CC0, credited in `NOTICE`.
+Each cue has its own switch and its own sound: three are shipped for each, or choose **Own file…** to pick a WAV file from your computer; the **Choose file…** button after the **Play** button opens the picker for that cue. A file longer than 5 seconds is not used: the default sound plays instead and a warning is logged once. A file you overwrite is picked up again on its next play. The **Play** button previews the choice at the **Sound volume**, which both cues share. The shipped sounds are CC0, credited in `NOTICE`.
 
 #### Multi-User Visibility
 
@@ -314,12 +314,18 @@ To the left of the command box, the **active-position selector** shows the [TCP]
 | Alt+Up / Alt+Down | Cycle command variant (signature-help overload — e.g. the multiple forms of `PUSH`) |
 | Numpad + | Select aircraft matching the typed callsign *(default)* |
 
+**A callsign that matches several aircraft.** Pressing **Enter** on such a command sends nothing and lists the matches above the command box, the first highlighted. Each row shows a number (1 to 9), the callsign, the type and route, and where the aircraft is.
+
+Press **1** to **9** (top row or number pad), use **Up / Down** and **Enter**, or click a row to put the full callsign in the line and send it at once. **Tab** puts it in without sending. **Esc** closes the list and keeps the line, and any other change to the line or cursor closes it too. A digit bound to push-to-talk keeps that job.
+
+This also covers a callsign later in the line (`SWA5 FOLLOW 1225`), after a `;` or `,` too. When the callsign is inside a macro or follows one, the line you complete is the macro's expansion. The Radar's entry, the measuring tool and favorite buttons show only the message.
+
 #### Global / Window
 
 | Key | Action |
 |-----|--------|
 | ~ (tilde) | Focus the command input from anywhere in the app *(default)* |
-| Ctrl+T | Take control of the selected aircraft, from any YAAT window including pop-outs *(default)* |
+| Ctrl+T | Assign self as RPO of the selected aircraft, from any YAAT window including pop-outs *(default)* |
 | Ctrl+Shift+T | In the Radar, docked with focus in it or popped out (Cmd+Shift+T on macOS): toggle TDM |
 | Ctrl+B | Drop a quick timeline bookmark, from any YAAT window *(default)* |
 | Ctrl+Shift+L / G / R / E / C / M | Pop out or dock the aircraft list / ground view / Radar / terminal / controllers / METAR *(default)* |
@@ -369,7 +375,7 @@ These keys reach the Radar only while keyboard focus is in it when it is docked 
 
 Route drawing and the heading vector start from the aircraft right-click menu or a EuroScope tag field.
 
-#### Ground View
+#### Ground view
 
 | Key | Action |
 |-----|--------|
@@ -378,7 +384,7 @@ Route drawing and the heading vector start from the aircraft right-click menu or
 | Click | Place a taxi-route waypoint (while drawing) |
 | Ctrl+D | Toggle the debug-info overlay |
 
-#### Aircraft List
+#### Aircraft list
 
 | Key | Action |
 |-----|--------|
@@ -414,7 +420,7 @@ The list keys apply once the vTDLS view has focus: click it or Tab into it, as t
 
 ### Aircraft Right-Click Menu
 
-Right-click an aircraft on the [Radar](#radar-1), the [Ground View](#ground-view-1) or the [Aircraft List](#aircraft-list-1) and the same menu opens on all three. It leads with a short list of **quick commands** for what the aircraft is doing right now, and keeps every other command one level down under **All Commands**. On the Radar the menu, and a tag field's menu or flyout, close by themselves when their aircraft is deleted or the traffic is cleared. From the top:
+Right-click an aircraft on the [Radar](#radar-1), the [Ground view](#ground-view-1) or the [Aircraft list](#aircraft-list-1) and the same menu opens on all three. It leads with a short list of **quick commands** for what the aircraft is doing right now, and keeps every other command one level down under **All commands**. On the Radar the menu, and a tag field's menu or flyout, close by themselves when their aircraft is deleted or the traffic is cleared. From the top:
 
 - The title (callsign and type), then the dimmed state line, a live-traffic shadow's last-update row, the route summary and hold status rows when they apply.
 
@@ -436,12 +442,12 @@ Right-click an aircraft on the [Radar](#radar-1), the [Ground View](#ground-view
 
   The Radar's map-point menu lists its Fly heading, Direct to, Append direct to and Hold left / right icons as text rows too, with Warp here after a separator; the ground's point menu simply drops its icons, its commands already being listed as text.
 
-  Each command row, here and under All Commands, shows at its right the command you would type for it, in your own command scheme's first alias for that command (`HOLD`, `CTO`, `CAPP`), so it follows any aliases you have changed: a row that can send two commands shows both (`A / B`) and one that can send three or more shows the first followed by `…`.
+  Each command row, here and under All commands, shows at its right the command you would type for it, in your own command scheme's first alias for that command (`HOLD`, `CTO`, `CAPP`), so it follows any aliases you have changed: a row that can send two commands shows both (`A / B`) and one that can send three or more shows the first followed by `…`.
 
-  Warp here shows `WARPG` at a taxi node and `WARP` at a map point. Rows that send no command of their own (Command…, Note…, Flag…, Edit flight plan…, Favorite Commands) show none.
-- **Command…** (a focused free-text command popup), **Note…** and [**Flag…**](#bookmarks), then **All Commands** and **Favorite Commands**, then Delete and the RPO items.
+  Warp here shows `WARPG` at a taxi node and `WARP` at a map point. Rows that send no command of their own (Command…, Note…, Flag…, Edit flight plan…, Favorite commands) show none.
+- **Command…** (a focused free-text command popup), **Note…** and [**Flag…**](#bookmarks), then **All commands** and **Favorite commands**, then Delete and the RPO items.
 
-  **Cleared approach** and **Expect approach** (the strip icon, and All Commands › Approach) open one flyout with a tab for every runway of the destination, labelled with its number of approaches (`28R 3`): the room's arrival runways first, in the room's order, then the rest, and a **Circling** tab last.
+  **Cleared approach** and **Expect approach** (the strip icon, and All commands › Approach) open one flyout with a tab for every runway of the destination, labelled with its number of approaches (`28R 3`): the room's arrival runways first, in the room's order, then the rest, and a **Circling** tab last.
 
   The flyout opens with a default row pinned above the tabs, `Cleared ILS 30 · default` (the expected approach, else the assigned runway's ILS, else its first published approach), focused so Enter sends it (`CAPP I30`).
 
@@ -451,13 +457,13 @@ Right-click an aircraft on the [Radar](#radar-1), the [Ground View](#ground-view
 
   An IFR aircraft airborne below FL180 also has a **Cancel IFR…** row, which asks for confirmation inline and sends `CIFR`. Reopening the flyout resets Force, the box and the tab.
 
-  The other approach commands (**Join approach**, **Cleared straight-in**, **Join straight-in**, **Cleared approach (force)**, **Join approach (force)** and **Join final approach course**, under All Commands › Approach, or as strip buttons in a custom quick list) open the same kind of flyout, titled with the command's name.
+  The other approach commands (**Join approach**, **Cleared straight-in**, **Join straight-in**, **Cleared approach (force)**, **Join approach (force)** and **Join final approach course**, under All commands › Approach, or as strip buttons in a custom quick list) open the same kind of flyout, titled with the command's name.
 
   Its default row names the likely approach (`Join ILS 30`, `Cleared straight-in ILS 30`, `Join final course ILS 30`): the expected approach, else the assigned runway's ILS, else its first published approach. Below it are one tab per runway with an instrument approach, then **Circling**, and the **Approach** box, which sends the command with the id you type.
 
   These flyouts have no visual rows, no airport row, no Force toggle and no Cancel IFR. The two (force) commands send the forced forms (`CAPPF`, `JAPPF`) on every row, and their title and rows carry an amber "!" force mark. A destination with no published approaches shows the Approach box alone. Every approach flyout, **Expect approach** included, has a title line naming its command.
 
-  **Maintain altitude** (the strip button of an IFR aircraft, and All Commands › Vectors › Altitude › Maintain altitude) opens a flyout beside the menu, titled `Maintain altitude` with `now 7,500 · assigned 10,000` at the right. The **Altitude** box ("e.g. 230 or 23000") holds focus; below it a list, at most 300 px tall, runs from the aircraft type's ceiling down, opening centred on the assigned altitude, else the current one.
+  **Maintain altitude** (the strip button of an IFR aircraft, and All commands › Vectors › Altitude › Maintain altitude) opens a flyout beside the menu, titled `Maintain altitude` with `now 7,500 · assigned 10,000` at the right. The **Altitude** box ("e.g. 230 or 23000") holds focus; below it a list, at most 300 px tall, runs from the aircraft type's ceiling down, opening centred on the assigned altitude, else the current one.
 
   Each row shows a mark, the altitude, a note and the command it sends. ↑ sends a climb (`CM 25000`) and ↓ a descent (`DM 25000`); ● marks the current altitude (`now`) and ◆ the assigned one (`assigned`), and clicking ● sends the verb toward the assignment. Where the minimum vectoring altitude is charted, an "MVA 5,000 here (sector SCK_M)" line sits in the list and the rows below it are greyed "below MVA", but they can still be picked.
 
@@ -467,18 +473,18 @@ Right-click an aircraft on the [Radar](#radar-1), the [Ground View](#ground-view
 
   The header shows the value and the command you would send, `—` and `···` until you point at an offered value. Pick a thousand in the **Thousands** column (from 17 down to the destination field's thousand, the current one marked "now"), then a hundred in the **Hundreds** column (000 to 900). Maintain sends `CM 5500` to climb or `DM 5500` to descend, At or above `CM A5500`, At or below `CM B5500`. A thousand is outlined when its +500 is a VFR cruising altitude for the track (odd thousands + 500 for 0-179°, even for 180-359°, 14 CFR 91.159) and more than 3,000 ft above the nearest airport. Values stop at 17,500.
 
-  **Temporary altitude…** and **Cruise…**, under All Commands › Track and coordination › Data block, each open a one-box flyout titled `Temporary altitude` or `Cruise` with `now 7,500` at the right. The box previews the command as you type (`TEMPALT 120`, `CRUISE 240`) and shows `Not a valid altitude` in red when the text cannot be read. Enter sends; Enter on an empty box closes the menu.
+  **Temporary altitude…** and **Cruise…**, under All commands › Track and coordination › Data block, each open a one-box flyout titled `Temporary altitude` or `Cruise` with `now 7,500` at the right. The box previews the command as you type (`TEMPALT 120`, `CRUISE 240`) and shows `Not a valid altitude` in red when the text cannot be read. Enter sends; Enter on an empty box closes the menu.
 
-  **Assign speed** (the strip button, and All Commands › Vectors › Speed › Assign speed and Speed…) opens a flyout beside the menu, titled `Assign speed` with `now 250 kt` at the right, followed by ` · M.75` where the Mach chips show.
+  **Assign speed** (the strip button, and All commands › Vectors › Speed › Assign speed and Speed…) opens a flyout beside the menu, titled `Assign speed` with `now 250 kt` at the right, followed by ` · M.75` where the Mach chips show.
 
   The **Speed (knots)** box ("e.g. 250") holds focus; its readout shows `SPD ···` faded while the box is empty, the command Enter would send (`SPD 250`) once it holds a speed, and `Not a valid speed` in red when the text cannot be read. Below it are **Resume normal speed** (`RNS`) and **Final approach speed** (`RFAS`, with the type's approach speed, `144 kt`).
 
   A **Knots** grid follows, eight chips to a row (`SPD 250`), and at or above FL240 a **Mach** grid (`M.78` sends `MACH .78`). The chip of the present speed, and of the present Mach, is filled; the assigned speed's chip is outlined, and so is the chip the box names. Hover a chip to see its command in the readout and its tooltip.
 
   Down from the box goes to Resume normal speed, then Final approach speed, then the grids; the arrow keys move within a grid, Enter sends, Enter on an empty box closes the menu, and Escape goes back to the strip button. Once a second the title, the marks and the final approach speed follow the aircraft.
-- The view's own items (the Radar's **Display** and **Draw route**, the ground's **Display**; the Aircraft List has none) come last under All Commands, after a separator. The Radar's map-point menu keeps its own canvas items at the top level. **Track**, **Data block** and **Squawk** are under All Commands › Track and coordination.
+- The view's own items (the Radar's **Display** and **Draw route**, the ground's **Display**; the Aircraft list has none) come last under All commands, after a separator. The Radar's map-point menu keeps its own canvas items at the top level. **Track**, **Data block** and **Squawk** are under All commands › Track and coordination.
 
-  **Track** lists only what the track's own state calls for, the same items on every view: an untracked aircraft gets **Initiate Track**; an aircraft being tracked gets **Initiate handoff…**, **Point out…** and **Drop track**; a handoff in progress gets **Accept handoff** and **Cancel handoff**; and a pointout awaiting an answer gets **Acknowledge pointout**. States that overlap show both groups, separated.
+  **Track** lists only what the track's own state calls for, the same items on every view: an untracked aircraft gets **Initiate track**; an aircraft being tracked gets **Initiate handoff…**, **Point out…** and **Drop track**; a handoff in progress gets **Accept handoff** and **Cancel handoff**; and a pointout awaiting an answer gets **Acknowledge pointout**. States that overlap show both groups, separated.
 
   **Initiate handoff…** and **Point out…** each open a flyout titled "Initiate handoff" or "Point out", with `{callsign} · owned by {code}` on the right. The box ("Hand off to" / "Point out to", placeholder "TCP, sector, callsign or frequency") has focus and shows the command Enter would send, `HO ···` or `PO ···` while it is empty.
 
@@ -487,7 +493,7 @@ Right-click an aircraft on the [Radar](#radar-1), the [Ground View](#ground-view
   Typing filters the rows by the start of the code, the name or a word of it, the callsign or the frequency, and outlines the first match; Enter sends it, and a click sends any row. The list is read when the flyout opens and does not move while it is open.
 
   The track's owner stays in the list, greyed and marked "owns the track", and cannot be picked. **Point out…** lists only positions with a STARS TCP. A code that matches no staffed position shows "Not a staffed position: sent as typed", and Enter sends what you typed for the sim to answer. Point out has a pointing-hand icon, so you can add it to the quick-command strip in **Settings › Input › Quick commands**.
-- **All Commands**: every command for the aircraft, grouped by task. A live-traffic aircraft you can assume starts with its assume items.
+- **All commands**: every command for the aircraft, grouped by task. A live-traffic aircraft you can assume starts with its assume items.
 
   Then come **Runway** (the tower's clearances), **Taxi** (the ground items, then Draw taxi route…), **Vectors** (labelled blocks Heading…, Altitude…, Speed… and Route, which holds Direct to, Append direct to, Proceed on course, Cross fix, Depart fix, Join airway, Join radial and Climb via SID), **Approach** (the approach commands, Join STAR, Descend via STAR, PTAC and the holds), **Pattern** (also Make left / right closed traffic and Follow traffic…), **Pilot reports** (Report field / traffic in sight, Report when…, Ask pilot to say…) and **Track and coordination** (labelled blocks Track, Data block, Squawk and Coordination, then Edit flight plan).
 
@@ -520,29 +526,29 @@ Right-click an aircraft on the [Radar](#radar-1), the [Ground View](#ground-view
 
 **Squawk shortcuts.** Two squawk commands lead a list when they apply, and are not repeated in the table. **Squawk normal** (`SQNORM`, a transponder box with a check mark) leads the ground lists (At parking through Lined up, and Rollout / exit) while the aircraft sits on the ground with its transponder in standby or off.
 
-**Squawk assigned code** (`SQ`, a box with a return arrow) leads every list except Live traffic whenever the datablock flags a [squawk mismatch](#squawk-beacon-code-mismatch). The same two commands are in the Squawk submenu (Squawk assigned code follows Squawk…) and under All Commands, and can be added to any situation in Settings › Quick commands.
+**Squawk assigned code** (`SQ`, a box with a return arrow) leads every list except Live traffic whenever the datablock flags a [squawk mismatch](#squawk-beacon-code-mismatch). The same two commands are in the Squawk submenu (Squawk assigned code follows Squawk…) and under All commands, and can be added to any situation in Settings › Quick commands.
 
-**Ident.** **Ident** (`IDENT`) follows Squawk assigned code in every list for an airborne aircraft (Departing through Go-around, VFR arrival and VFR departure), and is not repeated in the table. It shows only while no STARS or ERAM position tracks the aircraft, and hides once one does; All Commands keeps it always. It has no icon, so it is a text row. A customised airborne list gained it once when you upgraded, after its squawk rows (last when it had none); you can remove or move it like any other command.
+**Ident.** **Ident** (`IDENT`) follows Squawk assigned code in every list for an airborne aircraft (Departing through Go-around, VFR arrival and VFR departure), and is not repeated in the table. It shows only while no STARS or ERAM position tracks the aircraft, and hides once one does; All commands keeps it always. It has no icon, so it is a text row. A customised airborne list gained it once when you upgraded, after its squawk rows (last when it had none); you can remove or move it like any other command.
 
-**Handoff and pointout shortcuts.** Three more commands follow Squawk assigned code (and Ident, where the list has it) in every list except Live traffic, and show only while the handoff or pointout is pending. **Accept handoff** (`ACCEPT`, a bracket with a check mark) shows for every handoff in progress, whichever positions it is between; the other two go by direction relative to the position you act as (your own, or the one an `AS` selected). **Cancel handoff** (`CANCEL`, a bracket with a return arrow) for a handoff from your position; **Acknowledge pointout** (`OK`, a pointing hand with a check mark) for a pointout to your position. A handoff between two other positions shows no Cancel handoff, and a pointout between two other positions shows no Acknowledge pointout. All Commands › Track still lists them whichever way the handoff goes.
+**Handoff and pointout shortcuts.** Three more commands follow Squawk assigned code (and Ident, where the list has it) in every list except Live traffic, and show only while the handoff or pointout is pending. **Accept handoff** (`ACCEPT`, a bracket with a check mark) shows for every handoff in progress, whichever positions it is between; the other two go by direction relative to the position you act as (your own, or the one an `AS` selected). **Cancel handoff** (`CANCEL`, a bracket with a return arrow) for a handoff from your position; **Acknowledge pointout** (`OK`, a pointing hand with a check mark) for a pointout to your position. A handoff between two other positions shows no Cancel handoff, and a pointout between two other positions shows no Acknowledge pointout. All commands › Track still lists them whichever way the handoff goes.
 
 If you had customised a situation's quick commands, these three were added to it once when you upgraded, after Squawk assigned code. You can remove or move them in Settings › Quick commands like any other command, and a removed one stays removed.
 
-**Altitude…** (`CM`, the Maintain glyph) is the VFR aircraft's altitude command: it replaces Maintain altitude, which now shows for IFR aircraft only, in every list above, and Pattern, Final and VFR arrival gain it just before Land. With **VFR commands for IFR aircraft** set to All an IFR aircraft sees both. All Commands › Vectors › Altitude still holds only Maintain altitude. A customised list gained the row once when you upgraded: after its Maintain altitude (which became IFR only), or before Land in Pattern, Final and VFR arrival. It is removable like any other, and a removed one stays removed.
+**Altitude…** (`CM`, the Maintain glyph) is the VFR aircraft's altitude command: it replaces Maintain altitude, which now shows for IFR aircraft only, in every list above, and Pattern, Final and VFR arrival gain it just before Land. With **VFR commands for IFR aircraft** set to All an IFR aircraft sees both. All commands › Vectors › Altitude still holds only Maintain altitude. A customised list gained the row once when you upgraded: after its Maintain altitude (which became IFR only), or before Land in Pattern, Final and VFR arrival. It is removable like any other, and a removed one stays removed.
 
 **Helicopters.** The entries marked (helicopter) appear only for a helicopter, never for a fixed-wing aircraft.
 
-**Air taxi** is offered on the ground (at parking, holding on the ground, holding short, rollout / exit, where it waits until the helicopter is settled: after the landing rollout decelerates, at or below 30 kt in a rejected takeoff, and always while clearing or exiting the runway) and **Land** to a helicopter in the air, last in each list; a helicopter's quick list leaves out Push back and Push back to… (All Commands keeps them).
+**Air taxi** is offered on the ground (at parking, holding on the ground, holding short, rollout / exit, where it waits until the helicopter is settled: after the landing rollout decelerates, at or below 30 kt in a rejected takeoff, and always while clearing or exiting the runway) and **Land** to a helicopter in the air, last in each list; a helicopter's quick list leaves out Push back and Push back to… (All commands keeps them).
 
 Both open one flyout of destinations with the tabs **Pads · parking**, **Spots** and, for Air taxi, **Runways**, nearest first, refreshed every second. Type in the box (**Air taxi to** / **Land at {airport}**) to filter every tab by name, exact names first, then nearest; Enter sends the top match and sends nothing on an empty or unmatched box. Pads and parking send `@NAME`, spots `$NAME`.
 
 Pads · parking shows the helipads, the nearest eight parking positions and a line counting the rest (the filter reaches them). A runway row sends the bare runway (`ATXI 28R`, the full-length holding position on the helicopter's own side of the runway) and offers its other holding positions as chips (`ATXI 28R@E`); a row for the position the helicopter already holds at only sends through its chips.
 
-Land's flyout lists the airport the helicopter is bound for (the one the ground view shows when the client has no layout for it) and sends `APT {airport}, LAND …` when that is not its filed destination; its **Keep NODEL** box appends `NODEL` to what it sends.
+Land's flyout lists the airport the helicopter is bound for (the one the ground view shows when the client has no layout for it) and sends `APT {airport}, LAND …` when that is not its filed destination; its **Keep after landing** box appends `NODEL` to what it sends.
 
-An aircraft YAAT cannot place in a situation shows no quick commands; use All Commands. IFR-only and VFR-only commands follow the aircraft's flight rules, and the **VFR commands for IFR aircraft** setting lets the VFR ones through for IFR aircraft as it does in All Commands.
+An aircraft YAAT cannot place in a situation shows no quick commands; use All commands. IFR-only and VFR-only commands follow the aircraft's flight rules, and the **VFR commands for IFR aircraft** setting lets the VFR ones through for IFR aircraft as it does in All commands.
 
-**Why a quick command is missing.** A quick command shows only when the aircraft can take it right now; it is always still under All Commands.
+**Why a quick command is missing.** A quick command shows only when the aircraft can take it right now; it is always still under All commands.
 
 - **A VFR arrival keeps its arrival list while turned away.** Once it is a VFR arrival (inside 20 NM and heading for the field), a flight that is not a local one keeps the VFR arrival list out to about 22.5 NM whatever its heading, so vectoring it away from the field to set up a pattern entry does not change its menu. One with a pattern entry queued (`ERB`, `ELD`, …) keeps it at any distance and heading, except a local flight just after liftoff.
 
@@ -571,7 +577,7 @@ An aircraft YAAT cannot place in a situation shows no quick commands; use All Co
   A side with no exit it can make is not offered. An aircraft on a short pattern final is usually already inside 1 nm, so it rarely shows the list until the landing roll.
 - **Cleared for takeoff** shows while taxiing only near the departure runway, and at a hold-short only at the departure runway (there **Line up and wait** too, but not Resume taxi); neither shows while the aircraft is held for release.
 - **Resume taxi** on a moving aircraft shows only while the next hold-short on its route is a taxiway or spot bar (a runway bar takes **Cross**, and the pilot refuses `RES` there; at the departure runway the refusal says to issue CTO or LUAW). It does not show for an aircraft following another, whose route carries no hold-short. At a hold-short bar itself it still releases the aircraft as before.
-- **Cleared for takeoff** opens a flyout (the strip icon's, and All Commands › Runway › Cleared for takeoff). A VFR departure's flyout starts with an **Initial altitude** box (filled from a filed `VFR/045`, else "default climb"); every row below that takes an altitude appends it when the box is not blank.
+- **Cleared for takeoff** opens a flyout (the strip icon's, and All commands › Runway › Cleared for takeoff). A VFR departure's flyout starts with an **Initial altitude** box (filled from a filed `VFR/045`, else "default climb"); every row below that takes an altitude appends it when the box is not blank.
 
   The rows: Cleared for takeoff, Make left / right closed traffic, Straight out, Left / right crosswind departure, Left / right downwind departure, Left / right turnout (45°), Fly heading, On course (off with no destination, or a destination equal to the departure airport), Turn left / right direct, then a separator and a **Custom** box (the fixed `CTO` is drawn inside it; blank sends `CTO`, `28R` sends `CTO 28R`, and spaces are allowed, as in `RH 3000`).
 
@@ -597,18 +603,18 @@ An aircraft YAAT cannot place in a situation shows no quick commands; use All Co
   It shows once the aircraft has been given **Expect approach**, or when it is established on that approach's final course without one, and only while the aircraft is airborne and expects an instrument approach (a visual expectation has Cleared visual) that names a single procedure.
 
   It hides once the aircraft is cleared for the approach with descent, while a deferred clearance is waiting, on the ground, and after a go-around until you assign an altitude. The sim logs `[ExpectedFinal] {callsign} established on the final of its expected approach {approach}` once when the aircraft becomes established.
-- **Report field in sight…** hides for an IFR aircraft once the pilot has reported the field in sight, and comes back if the pilot loses sight of the field, goes around or the approach is reset. It opens a flyout (the strip icon's, and All Commands › Pilot reports) where you give the field advisory, in RPO and in solo training alike; with no destination field for the aircraft the entry is disabled (`· no destination field`) and the strip icon is faded.
+- **Report field in sight…** hides for an IFR aircraft once the pilot has reported the field in sight, and comes back if the pilot loses sight of the field, goes around or the approach is reset. It opens a flyout (the strip icon's, and All commands › Pilot reports) where you give the field advisory, in RPO and in solo training alike; with no destination field for the aircraft the entry is disabled (`· no destination field`) and the strip icon is faded.
 
   The **Field advisory** box takes the clock and miles (`12 5`), with the destination field named under it. The command beside it reads `RFIS ···` until both are in, then `RFIS {clock} {miles}`, and a grey hint says what is next (`next: ‹clock›`, `next: ‹miles›`, `complete · Enter sends`).
 
-  A clock dial (captioned `field`) and a **Miles** stepper (1-999) set the same two numbers and follow the box. A complete advisory shows the line the pilot will hear (`Field's at your 12 o'clock, 5 miles, report it in sight.`); the line under it always reads `not checked: the sim does not grade the field advisory`.
+  A clock dial (captioned `field`) and a **Miles** stepper (1-999) set the same two numbers and follow the box. A complete advisory shows the line the pilot will hear (`Field's at your 12 o'clock, 5 miles, report it in sight.`); the line under it always reads `not scored`.
 
   ![The Report field in sight flyout for a jet on the ILS 28R final into KOAK, with 12 11 filled in from the true position, the clock dial and Miles stepper, the line the pilot hears and the field's row naming the arrival runways](docs/user-guide/img/whats-new-field-advisory-flyout.png)
 
   The box starts with the true clock and miles, which follow the aircraft until you edit the box or the dial or stepper, or send. In solo training with **Pre-fill traffic advisories** set to **Left for the student** the box starts empty.
 
   The field's row at the bottom reads `● KOAK · Oakland San Francisco Bay · destination` and, live, the clock, miles and the runways (the room's arrival runways, else every runway) or `find it on the scope`. Enter sends; a refusal keeps the flyout open with the sim's reply and your values, and an incomplete advisory sends nothing. There is no radar cue.
-- **Report when…** (the strip icon, a speech bubble with radio arcs over it, and All Commands › Pilot reports) opens one flyout for every `REPORT`. The quick commands **At N-mile final…** and **At fix…** open the same flyout on their own box. The icon carries a small teal dot while any report is armed.
+- **Report when…** (the strip icon, a speech bubble with radio arcs over it, and All commands › Pilot reports) opens one flyout for every `REPORT`. The quick commands **At N-mile final…** and **At fix…** open the same flyout on their own box. The icon carries a small teal dot while any report is armed.
 
   While a report is armed, the flyout starts with **Stop reporting**: a row per armed report (Turning base, Midfield downwind, `{n}-mile final`, `Passing {FIX}`), each cancelling just that report (`REPORT OFF BASE`, `REPORT OFF MIDFIELD`, `REPORT OFF {n} FINAL`, `REPORT OFF {FIX}`), and **All reports** (`REPORT OFF`).
 
@@ -616,7 +622,7 @@ An aircraft YAAT cannot place in a situation shows no quick commands; use All Co
 
   The miles box refuses `Whole miles only` and `1 mile or more` and reads `Pilot: will report {n}-mile final`. The fix box refuses `Not a fix name` and `Not a known fix` (not while you are typing a suggested name) and reads `Pilot: will report passing {FIX}`. A refused box reads `can't send`; Enter in a box sends, and a click on its row only focuses the box.
 
-  The last group lists up to 6 points, each as `{NAME} · {d.d} NM · {bbb}°` (magnetic bearing), and a click sends `REPORT {NAME}`: **Reporting points · nearest first** (visual points within 10 NM) for a VFR aircraft, **Route fixes · in order** (the programmed route from the next fix) for an IFR one.
+  The last group lists up to 6 points, each as `{NAME} · {d.d} nm · {bbb}°` (magnetic bearing), and a click sends `REPORT {NAME}`: **Reporting points · nearest first** (visual points within 10 NM) for a VFR aircraft, **Route fixes · in order** (the programmed route from the next fix) for an IFR one.
 - **Cleared to land** hides on final once the aircraft is cleared to land.
 - **Cleared visual** is offered to IFR aircraft only (it is hidden, not greyed, for a VFR one), and shows only after an IFR aircraft reports the field or the preceding traffic in sight. It opens the **Cleared visual approach** flyout: a list of `Visual RWY n` rows, each sending `CVA n`, with no runway tabs, instrument approaches or Approach box.
 
@@ -627,9 +633,9 @@ An aircraft YAAT cannot place in a situation shows no quick commands; use All Co
   Before the field is reported no row has it and Enter sends nothing. The default runway is the assigned runway, else the runway of the active or expected approach, even when that approach is written in shorthand (an expected `R28L` at KOAK gives runway 28L; an expected visual, `VIS28R` from `EAPP VIS28R`, gives 28R). The entry is greyed with its reason when there is no destination or no runway data.
 
   Typing `CVA <airport>` without a runway clears a visual to an untowered field and the pilot picks the runway (most headwind within the tailwind limit, else the end aligned with its track); at a towered field a bare `CVA` clears the visual to the runway of the expected approach (`EAPP VIS28R` or `EAPP I28R`) or the arrival runway already assigned, and is refused when there is none. Autocomplete for `EAPP` offers `VIS{rwy}` (for example `VIS28R`) for each runway end of the aircraft's destination, after the published approaches.
-- **Fly heading** (the strip icon, and All Commands › Vectors › Heading › Fly heading, Turn left, Turn right, Turn left (degrees) and Turn right (degrees)) opens one flyout beside the menu, titled `Fly heading · now 270`. Turn left and Turn right open it with the toggle on that verb; the two degree entries open on Fly heading with focus on their side's 30° chip. **Present heading** stays a plain entry under All Commands › Vectors › Heading.
-- **Draw heading…** (All Commands › Vectors › Heading, after Fly heading, and an icon after Fly heading in the Departing, IFR enroute, IFR arrival, VFR flight following, VFR departure and Go-around lists, and just before Altitude… in the VFR arrival, Pattern and Final lists, the last two for VFR aircraft only) starts the Radar's [heading vector](#heading-mode) for the aircraft, in every datablock style. Other lists can add it in Settings › Quick commands. It is offered for the aircraft the AHDG field works on.
-- **Draw route…** (All Commands › Vectors › Heading, after Draw heading…) is the aircraft menu's twin of the Radar's Draw route (see the Radar view): it arms the Radar's route drawing for the aircraft, on the Radar the menu opened on, else the main one, and the waypoints you click are sent as `DCTF`. It sits right after Draw heading… in the VFR flight following, VFR departure, VFR arrival, Pattern and Final lists (Pattern and Final for VFR aircraft only); no IFR list carries it. Both rows are added once to a list you had customised, on the first start of a version that has them, where the default puts them and never twice; a row you remove afterwards stays removed, and the shareable quick-command lists file is not changed.
+- **Fly heading** (the strip icon, and All commands › Vectors › Heading › Fly heading, Turn left, Turn right, Turn left (degrees) and Turn right (degrees)) opens one flyout beside the menu, titled `Fly heading · now 270`. Turn left and Turn right open it with the toggle on that verb; the two degree entries open on Fly heading with focus on their side's 30° chip. **Present heading** stays a plain entry under All commands › Vectors › Heading.
+- **Draw heading…** (All commands › Vectors › Heading, after Fly heading, and an icon after Fly heading in the Departing, IFR enroute, IFR arrival, VFR flight following, VFR departure and Go-around lists, and just before Altitude… in the VFR arrival, Pattern and Final lists, the last two for VFR aircraft only) starts the Radar's [heading vector](#heading-mode) for the aircraft, in every datablock style. Other lists can add it in Settings › Quick commands. It is offered for the aircraft the AHDG field works on.
+- **Draw route…** (All commands › Vectors › Heading, after Draw heading…) is the aircraft menu's twin of the Radar's Draw route (see the Radar view): it arms the Radar's route drawing for the aircraft, on the Radar the menu opened on, else the main one, and the waypoints you click are sent as `DCTF`. It sits right after Draw heading… in the VFR flight following, VFR departure, VFR arrival, Pattern and Final lists (Pattern and Final for VFR aircraft only); no IFR list carries it. Both rows are added once to a list you had customised, on the first start of a version that has them, where the default puts them and never twice; a row you remove afterwards stays removed, and the shareable quick-command lists file is not changed.
 
   From the top: a **Present heading** row (`FPH`); a **Fly heading FH / Turn left TL / Turn right TR** toggle; a **Heading** box ("e.g. 250, or L180") that shows the command it would send; and a north-up compass rose between two columns of degree chips, **← Left by** and **Right by →** (5°, 10°, 15°, 20°, 30°, 45°, 60°, 90°). A readout under them names the heading you point at, the turn it makes and the command, for example `300 · a right turn of 30° · FH 300`.
 
@@ -642,7 +648,7 @@ An aircraft YAAT cannot place in a situation shows no quick commands; use All Co
 
   The last row shows the whole command, such as `WARP SFO 270 110 250`.
 
-  Heading, Altitude and Speed are optional. A typed value shows a green reading under its box (`heading 090 magnetic`, `→ 80,000 ft`, `250 kt indicated`). A blank one after the last filled box is left out (`—`, with `left out: the sim keeps …` in amber), and the aircraft keeps its present value. A blank one before a filled box has its present value put in its place, in amber (`kept: … sent in its place, since a gap would shift the slots`), because the sim reads the values left to right.
+  Heading, Altitude and Speed are optional. A typed value shows a green reading under its box (`heading 090 magnetic`, `→ 80,000 ft`, `250 kt indicated`). A blank one after the last filled box is left out (`—`, with `unchanged: …` in amber), and the aircraft keeps its present value. A blank one before a filled box has its present value put in its place, in amber (`unchanged: sends the present …`), because the sim reads the values left to right.
 
   When the present altitude rounds below 100 ft there is no altitude word to put in a blank Altitude's place, so a blank Altitude before a filled Speed is refused (`Blank before a filled field, and the present … ft has no word the sim reads as it: type an altitude`).
 
@@ -679,15 +685,15 @@ Pick a situation on the left: a blue ● marks one you changed from its default,
 
 Each row has a **≡** handle: drag it to move the row, or press Escape to cancel the drag. The list stays in one order: it sets the order of the commands within a group and the order of the groups on the strip. The flight-rules box sets which aircraft get the command: **Default** (the command's own rule, named in brackets), **Both**, **IFR only** or **VFR only**. **X** removes the row.
 
-**Add command…** opens a searchable list of commands grouped by family, leaving out those already in the list; select one and press **Add** or Enter, or double-click it. **Add custom** adds your own entry: a label, a command such as `FH 270`, and optionally a ground command, sent instead while the aircraft is on the ground.
+**Add command…** opens a searchable list of commands grouped by family, leaving out those already in the list; select one and press **Add** or Enter, or double-click it. **Add custom command** adds your own entry: a label, a command such as `FH 270`, and optionally a ground command, sent instead while the aircraft is on the ground.
 
 A custom command is sent as if you typed it, with your macros and command verbs, so editing a macro later changes what the entry does. While a custom entry has no label or a command YAAT cannot read, a ⚠ under it says why, and **Apply** and **OK** stay disabled.
 
-**Reset this situation** puts the selected situation back to its default list and **Reset all** puts every situation back; **Reset section** at the bottom of Settings does the same as Reset all. Every change, resets included, waits for **Apply** or **OK**, and **Cancel** discards it. Only the situations you changed are saved, so the ones you never touched pick up improved defaults in later versions.
+**Reset this situation** puts the selected situation back to its default list and **Reset all situations** puts every situation back; **Reset section** at the bottom of Settings does the same as Reset all situations. Every change, resets included, waits for **Apply** or **OK**, and **Cancel** discards it. Only the situations you changed are saved, so the ones you never touched pick up improved defaults in later versions.
 
-### Aircraft List
+### Aircraft list
 
-![Aircraft List with the OAK scenario's 18 aircraft](docs/user-guide/img/aircraft-list.png)
+![Aircraft list with the OAK scenario's 18 aircraft](docs/user-guide/img/aircraft-list.png)
 
 The default view. Shows all aircraft in your scenario, grouped into **Active** and **Delayed** sections. Click the group header row to collapse or expand each section. Use **View > Layout > Reset aircraft list columns** to restore defaults. Selecting an aircraft anywhere — clicking it on the Ground or Radar view, via a context menu, or by typing its callsign — automatically scrolls the list to bring its row into view.
 
@@ -698,7 +704,7 @@ The default view. Shows all aircraft in your scenario, grouped into **Active** a
 | Age | Live-traffic shadows only: seconds since the feed last delivered the track, in steps of 5 (0 for a fresh track), right-aligned; blank for a simulated aircraft. Sorting ascending puts the blanks last. A saved column order from before the column existed gets it right after Info |
 | Status | Spawn status (Active, Delayed, etc.) |
 | Type | Aircraft type code of the aircraft actually flying (e.g., B738/L) |
-| Filed | The flight plan's aircraft type, shown in amber only when it differs from **Type** (hover for "Filed as …"). An instructor hint; the matching datablock tint is a [Radar Display](#settings) setting |
+| Filed | The flight plan's aircraft type, shown in amber only when it differs from **Type** (hover for "Filed as …"). An instructor hint; the matching datablock tint is a [Datablocks and alerts](#settings) setting |
 | Name | Human-readable aircraft type (e.g., "Boeing 737-800", "Cessna Skyhawk 172") |
 | Rules | Flight rules ([IFR](#glossary) / [VFR](#glossary)); `UNKNOWN` for a live-traffic aircraft whose feed has not said which |
 | Dep / Dest | Departure and destination airports |
@@ -715,7 +721,7 @@ The default view. Shows all aircraft in your scenario, grouped into **Active** a
 | IAS | Indicated airspeed (kts) |
 | Mach | Mach number (shown when applicable) |
 | GS | Ground speed (kts) |
-| Wind | Wind at aircraft altitude (direction/speed) |
+| Wind | Wind at aircraft altitude (direction/speed), direction magnetic |
 | VS | Vertical speed (fpm) |
 | RPO | Assigned controller initials (see [Aircraft Assignments](#aircraft-assignments)) |
 | Owner | Track owner (sector code, e.g., "2B", or callsign). An owner in another facility carries the position symbol the student's scope shows after it, e.g. `3Y(1)`, unless the symbol repeats the owner's first or last letter or digit (a centre sector `C44` stays bare) |
@@ -731,7 +737,7 @@ The default view. Shows all aircraft in your scenario, grouped into **Active** a
 
 Click an aircraft row to select it, or type a callsign in the command input and press the aircraft select key. The selected row is highlighted and expands to show a details pane beneath it; the highlight stays visible even after focus moves to the command input. Press **Esc** to deselect. Click a column header to sort; click again to reverse.
 
-Drag column headers to rearrange. **Right-click any column header** to open the Column Chooser, where you can show/hide columns and reorder them. The Column Chooser also has an **alternating-row shading** toggle if you prefer striped rows. Click **Reset to Defaults** to restore the original layout.
+Drag column headers to rearrange. **Right-click any column header** to open the Column Chooser, where you can show/hide columns and reorder them. The Column Chooser also has an **alternating-row shading** toggle if you prefer striped rows. Click **Reset to defaults** to restore the original layout.
 
 **Show only active aircraft:** Use the checkbox in the Column Chooser to hide delayed aircraft. Column order, widths, visibility, sort state, and the active-only filter are remembered across sessions. An aircraft due to start lined up on a runway stays delayed while another aircraft is departing, landing, on, crossing or fouling that runway (either end) or on short final to it, and spawns on the first second the runway is clear; two starts on one runway spawn one at a time.
 
@@ -739,7 +745,7 @@ Drag column headers to rearrange. **Right-click any column header** to open the 
 
 **Import/Export layouts:** The **Export...** and **Import...** buttons in the Column Chooser open the [Import / Export](#importing-and-exporting-settings) window with **Aircraft list columns** ticked. An imported column layout shows in the chooser: **OK** applies it, **Cancel** drops it. Any other item you import there applies at once. Different training levels may benefit from different layouts — export one for each level and swap as needed.
 
-**Right-click context menu:** The same [aircraft menu](#aircraft-right-click-menu) the [Radar](#radar-1) and the [Ground View](#ground-view-1) show for that aircraft — quick commands and icon strip first, everything else under **All Commands** — so you can act on any aircraft without finding it on a scope.
+**Right-click context menu:** The same [aircraft menu](#aircraft-right-click-menu) the [Radar](#radar-1) and the [Ground view](#ground-view-1) show for that aircraft — quick commands and icon strip first, everything else under **All commands** — so you can act on any aircraft without finding it on a scope.
 
 Only the Radar's and the Ground view's own **Display** items and the Radar's own **Draw route** are missing, since the list has nothing to draw them on; **Draw heading…** and the quick command **Draw route…** are there and bring the Radar forward. Pickers such as Direct to, Hold at fix or Initiate handoff… open at the pointer, as on the scopes.
 
@@ -799,14 +805,14 @@ The **Dist** column shows distance in nautical miles from a reference fix. Defau
 
 To change the reference fix, **middle-click** the "Dist" column header. A flyout appears where you can type a fix name or [FRD](COMMANDS.md#fix-radial-distance-frd). Press **Enter** or click a suggestion to apply, **Escape** to cancel.
 
-### Ground View
+### Ground view
 
-![Ground View showing OAK ramp with scenario aircraft tagged at parking](docs/user-guide/img/ground-view.png)
+![Ground view showing OAK ramp with scenario aircraft tagged at parking](docs/user-guide/img/ground-view.png)
 
 An interactive airport surface map showing taxiways, runways, and aircraft positions. Useful for tower operations.
 
 - **Pan**: right-click and drag — panning works from anywhere on the surface, including from on top of an aircraft, a datablock, or a node. A right-click that *doesn't* drag opens the context menu instead, so the two gestures no longer compete for the same button
-- **Zoom**: mouse wheel (hold **Ctrl** for fine zoom) — scroll speed is adjustable under **Settings › Radar › Scroll / zoom sensitivity**
+- **Zoom**: mouse wheel (hold **Ctrl** for fine zoom) — scroll speed is adjustable under **Settings › Radar › Scroll sensitivity**
 - **Rotate**: Shift + mouse wheel (1° per notch)
 - **Select aircraft**: click an aircraft triangle on the map
 - **Hide or show a datablock**: **Shift+click** an aircraft or its datablock. The aircraft stays drawn and is not selected; Shift+click it, or its datablock's empty spot, again to bring the datablock back. Middle-click on a hidden datablock also shows it, the selected aircraft always shows its datablock, and **Show all datablocks** in the right-click menu on an empty spot of the map shows every hidden one. While you draw a push route, Shift+click places a marked point instead
@@ -827,7 +833,7 @@ An aircraft squawking a code other than its assigned one gets a [squawk-mismatch
 Below that, a hold / squawk-standby / auto-yield status line and any instructor note appear. When a departure is queued for a runway, the callsign line also gains a **runway + place-in-line** suffix such as `28R #2`, or `28R@E #2` for an intersection departure (see *Departure-queue numbers* below).
 
 **Right-click context menus:**
-- **When the click lands on more than one thing** — two aircraft whose symbols or datablocks overlap, or (with an aircraft selected) a parking, spot or helipad marker with another aircraft parked over it — a short list opens first, naming each one (`UAL238 (B738)`, `Parking A5`); pick the one you meant and its usual menu opens. In the Ground View the thing under the cursor comes first: a datablock's aircraft, else (with an aircraft selected) the stand the hover label names, listed even when it is a little farther from the click than the usual reach.
+- **When the click lands on more than one thing** — two aircraft whose symbols or datablocks overlap, or (with an aircraft selected) a parking, spot or helipad marker with another aircraft parked over it — a short list opens first, naming each one (`UAL238 (B738)`, `Parking A5`); pick the one you meant and its usual menu opens. In the Ground view the thing under the cursor comes first: a datablock's aircraft, else (with an aircraft selected) the stand the hover label names, listed even when it is a little farther from the click than the usual reach.
 
   The Radar does the same for overlapping aircraft. A click on exactly one thing opens its menu directly, as before, and so does a right-click on the selected aircraft at its own stand.
 - **Anywhere on the ground** — the click snaps to the nearest node, so the menu appears even on an open stretch of taxiway with no node directly under the cursor.
@@ -836,13 +842,13 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
 
   *With an aircraft on the ground selected* it opens that aircraft's point menu, which starts, under the title, with an icon strip of the taxi items that apply (Taxi here, Taxi to runway, Push to, Custom taxi…) and then the text items, starting with "Taxi here": the one route found, or a flyout of up to 3 ("Taxi via T U W": the fewest-turns, shortest and fastest routes, duplicates dropped), each row a route's label over its whole taxi command with its distance at the right, routes that cross runways automatically appending crossing commands (a route with variants is a bold title, e.g. "Taxi T S C · crosses 28L, 15", over them), each previewed on hover or when arrowed onto with Up, Down or Tab.
 
-  With no route found the strip button is faded and reads "Taxi here — No route found". The taxi ends at the node you clicked: a spot or parking node by name, any other node by its node number (`TAXI W B #1234`).
+  With one route, its text item previews it while you point at it; the strip icon previews nothing. With no route found the strip button is faded and reads "Taxi here — No route found". The taxi ends at the node you clicked: a spot or parking node by name, any other node by its node number (`TAXI W B #1234`).
 
   A node between a runway's hold line and the runway opens that exit's hold short menu instead, so the taxi stops at the line. When the exit has a hold short on each side of the runway, it uses the one nearer the aircraft by taxi route. The title names the hold short, such as `N45912 · C172 → HS 28R at B`, and "Warp here" still warps to the node you clicked.
 
   Then come "Push to {spot}" (on a parking or spot node, when the selected aircraft is at a stand or resting after a push and a tug can move it there), "Custom taxi…" (a taxi command box pre-filled from the node) and "Warp here". Below them come "Measure from here", "Draw taxi route…" (from that node) and "Push route…" (start a multi-point tug move at that node), offered only when the aircraft can push back and a tug can move it from where it stands to that node.
 
-  **"Warp here" on a gate or helipad parks the aircraft at that stand** — it comes to rest on the stand's heading, the Aircraft List names the stand, and the aircraft's menu switches to the *At Parking* items below, so you can push it back straight away. Warping anywhere else leaves it holding in position.
+  **"Warp here" on a gate or helipad parks the aircraft at that stand** — it comes to rest on the stand's heading, the Aircraft list names the stand, and the aircraft's menu switches to the *At Parking* items below, so you can push it back straight away. Warping anywhere else leaves it holding in position.
 
   An airborne aircraft selected gets the airborne point items as text rows ("Fly heading", "Direct to", "Hold at") instead of the taxi items. *With nothing selected* it carries only the [measuring](#measuring-distance-and-bearing) items.
 - **On a runway** — with a selected aircraft that can taxi, a right-click anywhere on a runway's surface or on a node of its centerline (away from its hold-short bars and threshold marker) opens the same icon strip and offers one "Taxi to runway" whose flyout has a tab for each end of every runway under the click, in runway order.
@@ -852,16 +858,19 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
   They run from where you clicked along the runway, not by tag. Each shows its routes, the first in bold, with the variants under them; a hold short with no route is dimmed over "No route found", and a tab where none has a route reads "none". Left and Right change tabs.
 
   Choosing a route sends the taxi, and the route previews on the map while you point at or arrow onto it. "Warp here" warps to the node nearest the click, and "Draw taxi route…" starts from that node.
+- **A menu over the route it previews** — while the mouse is on a row whose previewed taxi route runs under the menu, the menu, its submenus and its flyout fade to 15 %, so the route shows through; the row you point at stays solid and still takes your click.
+
+  This applies to "Taxi here", "Taxi to runway", "Preset taxi route" and the menu that ends a drawn route. The menu is solid again when you move off the rows, point at a route that is clear of it, change tab or close the menu or flyout. A preview from the keyboard never fades it.
 - <a id="behind-then-taxi"></a>**Behind traffic, then taxi** — with a ground aircraft selected, right-click the traffic and pick "Behind {traffic}, then taxi…" in the **For** section. It is offered wherever "Give way to {traffic}" is, and sends nothing yet.
 
-  The Ground View (the one you opened the menu on; from the Radar or the Aircraft List, the main Ground View) shows "{selected} behind {traffic}: right-click a destination · Esc cancels" and rings the traffic.
+  The Ground view (the one you opened the menu on; from the Radar or the Aircraft list, the main Ground view) shows "{selected} behind {traffic}: right-click a destination · Esc cancels" and rings the traffic.
 
   Right-click a destination. The menu is titled "Behind {traffic}" and offers only "Taxi here", "Taxi to runway" and "Draw taxi route…". Whatever you send from it, or from the finished drawn route (Send, or "Copy to command input"), starts with `BEHIND {traffic}`, so the aircraft waits where it stands for that traffic: `BEHIND UAL881 TAXI B HS 28R, CROSS 28L`.
 
-  One send ends it. So do Esc in the Ground View (after it has cancelled a measurement or a route being drawn), selecting another aircraft or none, either aircraft leaving, and picking "Behind …, then taxi…" again, which replaces it.
-- **On an aircraft** — the same [aircraft menu](#aircraft-right-click-menu) the [Radar](#radar-1) and the Aircraft List show, so every command is reachable from any view: the quick commands and icon strip for the aircraft's situation, then Command…, Note… and Flag…, **All Commands**, Favorite Commands and the ground's own **Display** (Taxi route, Show/Hide datablock, Reset datablock position once you have dragged it, Measure from {callsign}).
+  One send ends it. So do Esc in the Ground view (after it has cancelled a measurement or a route being drawn), selecting another aircraft or none, either aircraft leaving, and picking "Behind …, then taxi…" again, which replaces it.
+- **On an aircraft** — the same [aircraft menu](#aircraft-right-click-menu) the [Radar](#radar-1) and the Aircraft list show, so every command is reachable from any view: the quick commands and icon strip for the aircraft's situation, then Command…, Note… and Flag…, **All commands**, Favorite commands and the ground's own **Display** (Taxi route, Show/Hide datablock, Reset datablock position once you have dragged it, Measure from {callsign}).
 
-  Under All Commands sit the items below by phase, then the tower's clearances (Line up and wait, Cleared for takeoff, the landing clearances and the runway exits sit in **Runway**); **Taxi** holds the ground items with Draw taxi route… last, **Pilot reports** has Ask pilot to say…, **Track and coordination** has Coordination and Edit flight plan, and Warp… (airborne aircraft only) comes last. The ground items under All Commands, by phase:
+  Under All commands sit the items below by phase, then the tower's clearances (Line up and wait, Cleared for takeoff, the landing clearances and the runway exits sit in **Runway**); **Taxi** holds the ground items with Draw taxi route… last, **Pilot reports** has Ask pilot to say…, **Track and coordination** has Coordination and Edit flight plan, and Warp… (airborne aircraft only) comes last. The ground items under All commands, by phase:
   - *At Parking*: "Push back" (default — a straight-back push, the nose keeps the stand heading) and "Push back, face {taxiway}" per connected edge (use this, or a typed `PUSH Y A1` / `PUSH Y FACE S`, when the aircraft should end up aligned for its taxi out).
 
     Then a "Push back to…" submenu of the places a tug push can take the aircraft, in two sections sorted by distance: "Behind the aircraft" (badge TL or TW) and "Taxi spots" (badge S). A target with two or more facings shows "then face" under its name and one chip per direction (N, S, …) that picks which way the aircraft ends up facing; a target with one facing shows a dim "faces E" note. The strip button's flyout shows the same list and follows it as it fills. On a [layout override](#layout-overrides) the list is computed from that map rather than starting from the shipped targets, so it shows `Computing targets…` first.
@@ -904,13 +913,13 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
 
     If the row you reached with the keyboard leaves, the keyboard moves to the row now at that place (in "Follow…" the next row the filter shows, and the filter box when none is left; in "Give way to…" **Show n more** when only hidden rows remain).
 
-    Pointing at a "Hold short of…" stop, or moving the keyboard to it, boxes that bar on the ground view and draws your aircraft's route to it solid, without ringing an aircraft; a stop at the very start of the route boxes the bar with no route line. Leaving the stop falls back to the keyboard's stop, and closing the flyout or the menu clears it. The same ladder fills All Commands, without the live refill.
+    Pointing at a "Hold short of…" stop, or moving the keyboard to it, boxes that bar on the ground view and draws your aircraft's route to it solid, without ringing an aircraft; a stop at the very start of the route boxes the bar with no route line. Leaving the stop falls back to the keyboard's stop, and closing the flyout or the menu clears it. The same ladder fills All commands, without the live refill.
 
     Pointing at a row, or moving the keyboard to it, highlights that aircraft on the ground view with a ring (and lights its datablock on the radar) and draws a preview on the ground view: your aircraft's route solid, the row aircraft's route dashed and, for "Give way to…", an amber ring where the two routes meet. A "Give way to…" row whose aircraft is not predicted to meet your aircraft's route says "no conflict predicted" under its state (shown only while your aircraft has a taxi route).
 
     The preview follows the traffic as the open flyout refreshes. Leaving the row falls back to the keyboard's row, and closing the flyout or the menu clears the ring and the preview.
 
-    With no other aircraft on the ground, the icons stay in the strip but do nothing and the header line says why, the flyouts read "No other aircraft on the ground.", and under All Commands the entries are disabled with the reason beside them ("Follow… · no other aircraft on the ground"). "Give way to…" leaves out live-traffic aircraft on the surface
+    With no other aircraft on the ground, the icons stay in the strip but do nothing and the header line says why, the flyouts read "No other aircraft on the ground.", and under All commands the entries are disabled with the reason beside them ("Follow… · no other aircraft on the ground"). "Give way to…" leaves out live-traffic aircraft on the surface
   - *Holding In Position*: "Hold short of…" (when the aircraft has a route), "Resume taxi" (when the aircraft is actually held — `RES` only lifts a `HOLD`/`GIVEWAY` directive, and this phase is also where a `WARPG` or a completed taxi to a spot leaves an aircraft that is free to move), plus the same "Follow…" and "Give way to…" submenus
   - *Holding Short*: "Resume taxi", "Cross {rwy}", "Hold short of…" (the ladder above, from after the bar the aircraft is held at), and under **Runway** "Line up and wait" and "Cleared for takeoff" — all for the runway the aircraft is holding short of
   - *Holding After Exit / Holding After Pushback*: "Resume taxi" (when the aircraft is held), "Hold short of…" (when the aircraft has a route), "Follow…" submenu ("Give way to…" when a route exists). *Holding After Pushback* — where a completed push leaves the aircraft — also carries the same "Push back" / "Push back, face {taxiway}" / "Push back to…" / "Push route…" items as *At Parking*, so an aircraft resting where a push left it can be repositioned without taxiing first.
@@ -918,7 +927,7 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
     Its "Push back to…" targets are planned from where it stands, and a target that would leave it where it already is (such as the spot it is sitting on) is not offered
   - *Lined Up*: under **Runway**, "Cleared for takeoff", "Cancel takeoff clearance"
   - *On the ground (most phases)*: "Taxi to runway" flyout (below), "Preset taxi route" listing per-airport SOP routes when applicable (a flyout, below), both in the ground block beside "Hold position" and "Hold short of…", and "Draw taxi route…"
-  - *Taxi to runway*: the quick-command strip's Taxi to runway and All Commands › Taxi to runway open the same flyout, with one tab per runway end of the airport. The first tabs are the aircraft's assigned runway ("30 assigned") and the room's active departure runways ("28L departure"); the rest follow by runway number, labelled with the bare end ("28R"). The assigned and departure runways are searched when the flyout opens.
+  - *Taxi to runway*: the quick-command strip's Taxi to runway and All commands › Taxi to runway open the same flyout, with one tab per runway end of the airport. The first tabs are the aircraft's assigned runway ("30 assigned") and the room's active departure runways ("28L departure"); the rest follow by runway number, labelled with the bare end ("28R"). The assigned and departure runways are searched when the flyout opens.
 
     Any other runway is searched the first time you choose one of its tabs: both of that runway's tabs show a small spinner and the panel reads "Finding runway entries…" until the rows appear. A runway end with no entry is dimmed with "none" and its panel reads "No runway entry found"; a tab whose search failed stays "none" when you arrow onto it or reopen the flyout on it, and clicking it, or pressing Enter while it is selected, searches again.
 
@@ -968,7 +977,7 @@ A runway change issued while the aircraft is already on a pattern leg of the nei
 
 When no flyable size clears, the aircraft flies its normal pattern and says so once per pattern runway and side: in the RPO terminal as `N123 B738: pattern runway 28L crosses runway 30, tightest flyable 1.6 NM` (the narrowest size the type can fly), in solo mode as the pilot's call. The warning is voiced only for a circuit that is still ahead when it is due; a dropped one is owed by the next circuit on that runway and side. Parallel runways count as crossed too.
 
-![Ground View zoomed in on SWA546 rolling out on runway 30 just after touchdown](docs/user-guide/img/just-landed.png)
+![Ground view zoomed in on SWA546 rolling out on runway 30 just after touchdown](docs/user-guide/img/just-landed.png)
 
 **Expedite a runway exit ("without delay").** When you need a landed aircraft off the runway fast — to land or depart the next one — add `EXP` to its exit command (`ER EXP`, `ER W5 EXP`, `EL EXP`, `EXIT A3 EXP`), or type a bare `EXP` to one that is rolling out or already exiting.
 
@@ -1010,11 +1019,13 @@ A bare `EL`/`ER` on the side of the exit the `TAXI` implied, given while the rou
 
 If the exit is too close to make you get *"unable {taxiway}."*, and if it is already behind the aircraft *"Unable, no {taxiway} ahead"*. A `TAXI` whose first taxiway is not on the runway is joined from the first makeable exit that leads straight to it; if none does, the pilot says "unable" to that taxiway. A route that only runs along the landing runway is refused.
 
-With scenario auto-cross on (All runways, or Inactive runways only for the runways outside the active list), other runways on the route are crossed automatically, but the landing runway's own re-crossing (for example OAK 28R's left exit, which crosses 28L) waits for your `CROSS`. A go-around, an exit the pilot gives up, a different exit instruction, or the aircraft stopping with no exit ahead cancels the stored route; `CROSS` is then refused until you issue a new `TAXI`.
+With scenario auto-cross on (All runways, or Inactive runways only for the runways outside the active list), the route's runway crossings are cleared, the landing runway's own re-crossing among them (for example OAK 28R's left exit, which crosses 28L); an `HS` of a runway still holds the aircraft. A go-around, an exit the pilot gives up, a different exit instruction, or the aircraft stopping with no exit ahead cancels the stored route; `CROSS` is then refused until you issue a new `TAXI`.
 
-**Taxiing from where the aircraft already is.** A `TAXI` clearance need not name the taxiway the aircraft currently occupies — issue just the continuation (`TAXI W` to an aircraft sitting on W5, `TAXI E RWY 28R` to one on C) and the current taxiway is added to the route automatically when it joins the first cleared taxiway directly.
+**Taxiing from where the aircraft already is.** A `TAXI` clearance need not name the taxiway the aircraft currently occupies — issue just the continuation (`TAXI W` to an aircraft sitting on W5, `TAXI E RWY 28R` to one on C) and the current taxiway is added to the route automatically when it joins the first cleared taxiway directly or lies straight over a runway from it (`TAXI F` from D at Oakland reads as `TAXI D F`).
 
-The aircraft is never warned about the taxiway it is already on, and a `TAXI` issued just after a runway exit also clears finishing the crossing of that same runway. See [Command Reference](COMMANDS.md) for details and the across-a-runway exception.
+No warning names the taxiway it is on. A `TAXI` issued just after a runway exit also clears it past the bar it leaves that runway by; a later crossing, even over that bar, needs `CROSS`, and `HS`/`CROSS` then mean the way back. A route that turns straight back across the runway before the nose reaches that hold line crosses at once, and the response names the crossing. See [Command Reference](COMMANDS.md) for the across-a-runway exception.
+
+The Ground view's `HS` preview, crossing variants and "Hold short of…" ladder go by the way back too. A drawn route that leaves a runway over a hold line and later crosses back over it holds there only on the way back.
 
 **Where an open-ended taxi stops.** A `TAXI` clearance that ends on a taxiway with no destination and no turn hint (e.g. `TAXI C D`) taxis to where the route meets that final taxiway and **holds short of it**, not in the intersection — the clearance gave no onward direction, so the aircraft doesn't commit down the taxiway in a guessed direction. A bare `TAXI B` to an aircraft on C does the same: it stays on C and holds short of B.
 
@@ -1044,11 +1055,21 @@ An implied lane is named in the readback and flagged `[M1 not in clearance]`; ne
 
 When the route you gave falls one taxiway short — `TAXI D @NEW1` to an aircraft on E, where C joins E to D, or `RWY 28R TAXI F C HS 33` from OAK gate OLD1, where B is the way to 28R — the aircraft taxis as far as the clearance goes and **holds short of the missing taxiway**. The echo names it (`[Holding short of C: route to @NEW1 needs C, not in clearance]`), and on arrival the pilot calls "holding short of C at E, request further taxi".
 
+The hold comes before the missing taxiway is first driven. When your first taxiway can only be reached by turning back over one you did not clear, the `TAXI` is refused and the aircraft stays where it is (`Unable, route to F from D needs K, not in clearance`); naming the taxiway it is on first clears the turn, and an aircraft on a stand is not refused for this.
+
 `RES` and `CROSS` don't move it on from there; issue a new `TAXI` that includes the missing taxiway (`TAXI C D @NEW1`). A hold that would land on a runway is moved back to that runway's holding position, and the echo then names the runway but still the missing taxiway (SFO `TAXI A2 @B1`: `[Holding short of runway 01L/19R: route to @B1 needs M1, not in clearance]`). When no hold can be placed at all, the `TAXI` is refused with the taxiway it needs (`Unable, route to G from E needs C, not in clearance`).
 
 A `TAXI` that names only the taxiway the aircraft is already on (`TAXI B` on B, with at most `EXP`) gives it nowhere to go and is refused: `TAXI B rejected: already on B; give a destination or a further taxiway`. The aircraft stays where it is and the pilot says nothing.
 
-A bare `TAXI B` to an aircraft holding short of B at the end of an open-ended taxi is refused the same way (`holding short of B: give a direction (>B or <B) or a destination`). An aircraft holding short of a runway that gets a directed `TAXI` (`TAXI B C` from the 28L bar) is cleared across that runway by it, and the pilot reads the crossing back; the readback stops at the first hold short that stops the aircraft, and says nothing past it.
+A bare `TAXI B` to an aircraft holding short of B at the end of an open-ended taxi is refused the same way (`holding short of B: give a direction (>B or <B) or a destination`). In a room with an RPO, an aircraft holding short of a runway that gets a directed `TAXI` or a `TAXIAUTO` (`TAXI B C` from the 28L bar) is cleared across that runway by it at the bar it is holding at (the same runway at another bar is held short of), and the response and the pilot's readback name the crossing.
+
+In a solo session, and from an AI controller, it clears nothing there: give `CROSS`.
+
+A new `TAXI`, `TAXIAUTO` or `RTAXI` drops every `CROSS` not given with it (in the clearance itself or elsewhere in the same transmission), even one that has released a hold short while the aircraft has not yet moved. A crossing under way goes on.
+
+A `CROSS` ahead of the `TAXI` in the same line, in any form (bare, several runways, with an `HS` or a taxiway), clears its runways on the new route; one the route does not cross is passed over with no message. An `HS` in the `TAXI` wins over it. An `HS` given inside the `CROSS` does not carry to the new route, so give it in the `TAXI`. `CROSS, TAXI B W RWY 30` reads back as one route: "runway 30, taxi via B, cross runway 28R, hold short of runway 28L".
+
+A delayed or queued `TAXI` that carries a crossing adds a `[Deferred] cross 28R/10L` terminal line, and a scenario preset a `[Preset] cross 28R/10L` line. The readback stops at the first hold short that stops the aircraft, and says nothing past it.
 
 **The readback is the clearance as issued.** The echo and the pilot name the taxiways you cleared (plus the one the aircraft is on, when the route drives it). Ramp taxilanes the route adds on the way to a stand, and the numbered runway-entry connector a runway clearance implies at the runway's approach end (W → W1 to runway 30 at OAK), are not named.
 
@@ -1078,7 +1099,9 @@ An arriving pilot's taxi-in call asks for the remarks' stand, or a free stand of
 
 **Taxi to the gate by a route you name.** `TTP A B K` is `TAXI A B K @GATE`: the aircraft taxis along the taxiways you give to the stand in its flight-plan remarks, and the echo, log and readback show the full `TAXI`. It takes `HS`, `CROSS`, `NODEL` and `EXP` (`TTP A B HS 28L`). A bare `TTP`, or a path of hold shorts only, is refused: use `TAXIAUTO @GATE` to route automatically. `TTP` names no stand, so a stand token or `RWY` is refused too: use `TAXI … @{stand}` for another stand. A remarks gate or parking area resolves as for `TAXI … @GATE` above, including the refusal when the remarks name none.
 
-**A new taxi clearance drops stored clearances and names them.** A `TAXI`, `TAXIAUTO`, `RTAXI` or `ATXI` to an aircraft holding a takeoff, line-up and wait or landing clearance drops it, and the response ends with a note such as `(dropped: takeoff clearance for 28R; landing clearance for 28R)`. A taxi that changes the runway gets the runway-change warning instead of the takeoff or line-up part, and an aircraft already landed (rolling out, exiting or holding after the exit) has nothing to drop.
+**A new taxi clearance drops stored clearances and names them.** A `TAXI`, `TAXIAUTO`, `RTAXI` or `ATXI` to an aircraft holding a takeoff, line-up and wait or landing clearance drops it, and the response ends with a note such as `(dropped: takeoff clearance for 28R; landing clearance for 28R)`.
+
+A taxi that changes the runway gets the runway-change warning instead of the takeoff or line-up part, and an aircraft already landed (rolling out, exiting, holding after the exit, or following or holding in position after it) has no landing clearance to drop. `PUSH`, `PUSHM`, `PUSHP` and `WARPG` name a dropped clearance the same way, as in `(dropped: takeoff clearance for 30)`.
 
 **Changing the path, keeping the destination.** `RTAXI <path>` re-routes an aircraft that holds a taxi route to the same runway, stand or spot, so you type only the new path (`RTAXI B K A` instead of `TAXI B K A @B9`). It takes the `TAXI` arguments (`HS`, `CROSS`, `EXP`, `NODEL`) and the pilot reads it back exactly as the full `TAXI` would be read. A bare `TAXI` still means stop at the end of the path. The destination is kept; unstarted `CROSS` clearances, explicit hold shorts, `EXP` and queued ground commands are dropped, so restate the ones you still want. A crossing in progress is finished, and an aircraft held short of a runway the new route crosses stays held until `CROSS`. A takeoff or line-up clearance already given stays valid only when the new route reaches the same runway entry; otherwise a warning says it is void and must be re-issued. A stored landing clearance is dropped and named, as for `TAXI`. An aircraft held at the ramp edge of a full parking area keeps that area as its destination. Naming a different destination is refused (`RTAXI keeps runway 28L; use TAXI … to change the runway`), as is an aircraft with no taxi route, a route with no destination, or a finished taxi.
 
@@ -1177,7 +1200,7 @@ A taxiing aircraft slowed or stopped beside a parked or held aircraft shows it t
 
 **Departure-queue numbers.** A departure waiting for a runway shows the **runway and its place in line** on its ground datablock callsign — `UAL123 28R #1` for the aircraft next up, `28R #2`, `28R #3`, and so on for those behind it — so you can see at a glance which runway a clumped departure is waiting on and who goes next, even zoomed out.
 
-A departure that is **not going full length** names the intersection it enters from: `UAL123 28R@E #1` at KOAK taxiway Echo, versus a plain `28R #1` at Bravo, which is full length. The Aircraft List Info column says the same thing in words — *"holding short 28R @ E (#1)"*, *"taxi to RWY 28R (#2)"* — instead of a bare *"taxi to runway"*.
+A departure that is **not going full length** names the intersection it enters from: `UAL123 28R@E #1` at KOAK taxiway Echo, versus a plain `28R #1` at Bravo, which is full length. The Aircraft list Info column says the same thing in words — *"holding short 28R @ E (#1)"*, *"taxi to RWY 28R (#2)"* — instead of a bare *"taxi to runway"*.
 
 The aircraft holding short at the front is #1; those bunched right behind it (within about 600 ft of the hold short) fill in #2, #3, in order of distance. Each hold-short intersection is its own line, so a runway fed from two intersections can show a #1 at each.
 
@@ -1211,7 +1234,7 @@ If the way back onto its assigned route would enter a runway, or the clearing ro
 
 It says nothing when it has no assigned route left to lose. Give it a new `TAXI`, `CLRWY` or `FOLLOWG` to move it on.
 
-**Draw taxi route mode:** Right-click a node or aircraft and select "Draw taxi route…" to enter draw mode. The aircraft's menu offers it on the Radar and in the Aircraft List too: picking it there switches to the Ground View (or brings its window forward) and starts drawing on it.
+**Draw taxi route mode:** Right-click a node or aircraft and select "Draw taxi route…" to enter draw mode. The aircraft's menu offers it on the Radar and in the Aircraft list too: picking it there switches to the Ground view (or brings its window forward) and starts drawing on it.
 
 Click nodes to add waypoints — the route is computed via A* between consecutive waypoints. Hover shows a dashed preview. Right-click to finish. Backspace undoes the last waypoint, Escape cancels. The aircraft taxis **exactly the route you drew** — it commits the full path, so it won't substitute a parallel taxiway between your waypoints.
 
@@ -1219,7 +1242,7 @@ If you end the route inside a parking stand or spot, the aircraft taxis in and p
 
 **Copy to command input** drops the same readable command into the command bar so you can tweak it before sending — clean taxiway names pinned to your endpoint (a trailing `#node` when the route stops on open taxiway, or the `@parking` / `$spot` stand), so it still taxis exactly what you drew.
 
-**Push route mode:** With an aircraft at a stand or resting after a push selected, right-click it (or a ramp node) and select "Push route…" to build a multi-point tug move (from the Radar or the Aircraft List, the same item switches to the Ground View first).
+**Push route mode:** With an aircraft at a stand or resting after a push selected, right-click it (or a ramp node) and select "Push route…" to build a multi-point tug move (from the Radar or the Aircraft list, the same item switches to the Ground view first).
 
 Click each ramp point in order — a spot, a gate or any node — and the overlay draws the path the tug will actually drive from the first point on, coloured by leg: one colour where it pushes the aircraft tail-first, another where it pulls it nose-first, with a dot at every point where it stops and reverses.
 
@@ -1233,11 +1256,19 @@ The preview is planned by the same code the simulator runs, so what you see is w
 
 Right-clicking the last point's marker opens the same menu with **Send route** at the top. Right-click a new point (or Shift+right-click) to add it and send: one point sends a plain `PUSH` to it (`PUSH $7A`, `PUSH @B12`, `PUSH #1926`, `PUSH $7A/PULL`), two or more send `PUSHM`; Escape cancels. On an aircraft already under tow (Pushing back) one point sends `PUSHM` too, since `PUSH` is refused mid-tow: the tug re-plans from where it is to that point.
 
-**Push past a point.** `PUSHP A G N` (typed, from a parked aircraft or one holding after a pushback) pushes the aircraft onto taxiway A and on along it until the whole aircraft is past G, then stops facing north: the taxiway, the point (a crossing taxiway, `$spot`, `@gate` or `#node`) and the facing, in that order. The facing takes `N`, `FACE N`, `TAIL S`, `>N` or `<S` with a cardinal, and lines up along whichever way A runs.
+**Push past a point.** `PUSHP A G N` (typed, from a parked aircraft, one holding after a pushback or one stopped on a taxiway, a taxiway hold short included) pushes the aircraft onto taxiway A and on along it until the whole aircraft is past G, then stops facing north: the taxiway, the point (a crossing taxiway, `$spot`, `@gate` or `#node`) and the facing, in that order. The facing takes `N`, `FACE N`, `TAIL S`, `>N` or `<S` with a cardinal, and lines up along whichever way A runs.
 
 The tow follows A's bends in straight legs and ends lined up with its centreline.
 
 It takes no `/PUSH`, `/PULL` or forced form. Once under way it is not changed by another `PUSH` (`Unable, a push past a point cannot change a tow under way — PUSHM re-plans it, or TAXI out`) or a `PUSH FACE`/`TAIL` (`Unable, a push past a point keeps its plan — PUSHM re-plans it, or TAXI out`).
+
+**Push a taxiing aircraft back.** To move an aircraft back along the taxiway it is on, say to clear two that met head-on, give it `HOLD`, wait until it has stopped, then `PUSHP` with its own taxiway, a point behind it and the way it faces now. A rolling aircraft answers `Unable, still taxiing; HOLD first`; one holding short of or over a runway, lined up or following answers `Unable, cannot push from here`. From a taxiway hold short no `HOLD` is needed.
+
+A crew already on the taxiway reads back `push back on A, past G, face north`.
+
+The tug is there at once. The push ends the hold and the taxi route, and the answer ends `(taxi route cleared)`. A takeoff, line-up or landing clearance it was holding ends too and is named, as in `(dropped: takeoff clearance for 28R)`. A refused push changes nothing. `PUSH` and `PUSHM` still need a parked aircraft or one holding after a pushback.
+
+Before you push it, hold the other aircraft too and look at who is behind the one you push: with an aircraft closed up there the push can answer `Unable, SKW3398 is close behind`, or stop short of it with `(holds short of SKW3398)`. When the push is done, give a new `TAXI` with the runway.
 
 **Push notes on the terminal.** A push to a spot, gate or node keeps the whole aircraft — nose, tail and wingtips — clear of the taxiways behind the alley (outside each taxiway's object-free area, the zone taxiing traffic on it needs clear), and a push off a gate onto a spot usually goes straight back along the lead-in line, pivots onto the spot's lane and pulls forward onto the mark.
 
@@ -1267,8 +1298,9 @@ When a push accepts something you may want to know about, its readback on the te
 | `(taxiway A is 1300 ft away; long push)` | `PUSH A …` has to tow more than 500 ft across the ramp before the aircraft is lined up on A. | Check you meant A; the push is flown as given. |
 | `(nose 173 ft past G)` / `(nose 173 ft clear of G)` | A `PUSHP`: how far the nose ends past the point's clearance line, or `clear of` it when the aircraft was already past the point and never passes it. `(past point projected onto A)` follows when the point was not on A and was projected onto it. | Check that is the stop you meant. |
 | `(tows 700 ft; long push)` / `(stops in taxiway B's clearance)` | A `PUSHP` tows more than 500 ft in all, or its stop leaves the aircraft inside another taxiway's clearance. | Check the point and the taxiway; the push is flown as given. |
+| `(taxi route cleared)` | A `PUSHP` moved an aircraft that was taxiing: its route and hold shorts are gone. | Give it a new `TAXI` after the push. |
 | `(waits at the gate for SKW3398)` | The push is planned past an aircraft that can move off and waits on its stand for it (see above). A forced push never says it. | Nothing, or `BREAK` to push now, or `PUSHF` to force it. |
-| `(holds short of SKW3398)` | A plain push (not `PUSHF` / `PUSHMF`), or a push to a taxiway, spot or gate, or a `PUSHM`, is planned past an aircraft that is holding after its own push or held; the tug stops short of that aircraft until it moves. One note per aircraft. | Check the push is what you meant; `PUSHF` / `PUSHMF` force the path past the aircraft. |
+| `(holds short of SKW3398)` | A plain push (not `PUSHF` / `PUSHMF`), or a push to a taxiway, spot or gate, or a `PUSHM`, is planned past an aircraft that is holding after its own push or held; the tug stops short of that aircraft until it moves. A `PUSHP` off a stand also says it for an aircraft stopped in its way that is not held. One note per aircraft. | Check the push is what you meant; `PUSHF` / `PUSHMF` force the path past the aircraft. |
 | `(passes close to UAL300 at F10)` | No path keeps 25 ft from UAL300, parked at F10, so the push passes it as close as 10 ft and goes on past it. | Nothing, if that is acceptable; otherwise move the aircraft or choose another push. |
 | `(taxi out blocked by UAL462 at D3)` | A bare `PUSH` ends where the first turn the aircraft would fly taxiing out (toward the stand's usual way out; either way onto the taxilane where that is not known) comes within the safe distance of UAL462 at D3, and no longer straight back clears it. The push is flown; it takes the place of a holds-short note for that aircraft, and a passes-close note for it stays, ahead of this one. | Check the taxi out: move UAL462, or push another way. |
 | `(ends facing north, not south, to clear UAL300 at F10)` | A push to a taxiway was moved to another stop on it to clear UAL300, and the aircraft ends facing a way 45° or more from the usual push's. | Check that facing suits the taxi out; a push with its own facing (`PUSH A FACE S`) says what you want. |
@@ -1287,9 +1319,9 @@ A forced push skips YAAT's taxiway and parked-aircraft checks and never stops fo
 - **Show taxi route when hovering an aircraft** (on by default) — moving the mouse over an aircraft temporarily draws its route in white; it clears when the cursor leaves.
 - **Show all taxiing aircraft's routes** (off by default) — every taxiing aircraft's route is drawn at once.
 
-![Ground View zoomed in on SWA5456 taxiing out of the terminal 2 alley with its route via TE, U and W to runway 30 drawn in red](docs/user-guide/img/ground-taxi-route.png)
+![Ground view zoomed in on SWA5456 taxiing out of the terminal 2 alley with its route via TE, U and W to runway 30 drawn in red](docs/user-guide/img/ground-taxi-route.png)
 
-Right-click an aircraft on the Ground View and open **Display > Taxi route** to override the default for that one aircraft: **Always show** (pin it on), **Always hide** (pin it off), or **Follow "Show all" setting** (the default — tracks the global toggle). An explicit Always show / Always hide sticks even when you flip the global setting; pick Follow to return the aircraft to tracking it. Hovering always reveals a route, even one set to Always hide.
+Right-click an aircraft on the Ground view and open **Display > Taxi route** to override the default for that one aircraft: **Always show** (pin it on), **Always hide** (pin it off), or **Follow "Show all" setting** (the default — tracks the global toggle). An explicit Always show / Always hide sticks even when you flip the global setting; pick Follow to return the aircraft to tracking it. Hovering always reveals a route, even one set to Always hide.
 
 A drawn route starts at the aircraft. When the aircraft is not yet on a painted taxiway line — just pushed back onto the apron, cutting across a ramp between parallel lanes, or rolling out on a runway toward its exit — the first leg is the straight free-space drive it will make to reach the route, drawn in the same color as the rest.
 
@@ -1333,7 +1365,7 @@ Corner slowdowns, hold-short braking, and give-way yields still apply on top. `S
 - **ADW** — Arrival/Departure Window marks (see below). On by default; nothing is drawn at airports where no window is published.
 - **DCNF** — datablock deconfliction (see *Datablock deconfliction* below). Cycles off → **DCNF S** (snap) → **DCNF F** (free-form).
 - **RESET** — reset view to fit the airport
-- **LOCK / UNLK** — lock or unlock pan, zoom, and rotation.
+- **LOCK** — locks pan, zoom and rotation; lit while locked.
 
 **ADW markings:** Where a facility publishes an Arrival/Departure Window — the aid that lets a tower work converging runways without applying full intersecting-runway separation — the ground view draws it as a pair of yellow ticks across the arrival runway's final approach course, the same depiction CRC's ASDE-X shows.
 
@@ -1353,7 +1385,7 @@ When weather is loaded, wind direction/speed and altimeter setting are displayed
 
 ![The Radar under the Mixed profile with the classic navy bar of tiles, video maps and range rings](docs/user-guide/img/radar-view.png)
 
-The Radar shows video maps, target symbols, leader lines and datablocks in the look its profile picks: STARS, ERAM or Mixed, with the datablock setting able to swap every datablock for EuroScope tags.
+The Radar shows video maps, target symbols, leader lines and datablocks in the look its profile picks: STARS, ERAM or Mixed, with the datablock setting able to swap every datablock for EuroScope tags. True north is up under the ERAM profile, and magnetic north under STARS and Mixed.
 
 The bar across the top of the Radar follows the room's Radar profile: under STARS it is the STARS DCB, under ERAM the ERAM Master Toolbar, and under Mixed the classic navy bar of tiles described further down. Picking a profile (PROFILE on any of the three bars, or `.scope profile <stars|eram|mixed>`) swaps the bar at once, and every Radar window follows the room's profile. The datablock setting (DATABLOCK on any of the three bars, or `.scope datablock <default|euroscope>`) changes the datablock and leaves the bar alone.
 
@@ -1501,7 +1533,7 @@ With TDM off the aircraft are gone from the drawing and cannot be clicked, and T
 
 **DB** opens a tray of datablock settings: the toggles **4TH LINE**, **DWELL**, **ATPA DIST**, **ALERT CONES**, **MONITOR CONES** and **CA RING**, then the spinner **CHAR** (`CHAR 14`). **4TH LINE** off removes the ERAM block's line 4 type and destination (HSF notes stay). **DWELL** off stops the hover dwell; a block you locked with a Field-A click still dwells, and the VCI preview still follows the pointer. **ATPA DIST** shows or hides the ATPA in-trail distance on a STARS full block, at the right end of line 2 (`230 25 D/B738 3.2 ID`), and on a EuroScope tag at the end of the altitude line, after the assigned heading; it does not touch the cones. **ALERT CONES** (on by default) draws the cone of an ATPA pair in the Warning or Alert state, and **MONITOR CONES** (on by default) that of a pair in the Monitor state. **CA RING** (on by default) draws the ring of an ERAM conflict pair on each member; it leaves the 3 NM ring of a STARS pair and the CA line alone.
 
-**CHAR** is the datablock point size, 8 to 24; roll the wheel over it, wheel up for larger, and it stops at the limits. The ERAM Master Toolbar has no CHAR control: there, set it with `.scope db char` or your preferences (FONT steps sizes above it: see **ERAM font sizes**). It sizes only the datablocks drawn in **Compact** text (the system monospace font); a kind set to **Realistic** text in **Settings › Appearance › Scope text** draws in Terminus Bold at CRC's size for it and ignores CHAR. ATPA DIST and CHAR start from your preferences when the Radar opens (unless a saved state brings others) and never write back to them, and a later preference change does not reach an open Radar. The ERAM Master Toolbar's **DB FIELDS** menu also has **SAT COMM** (off by default): on, an ERAM block puts `*` after the callsign of a satcom-equipped flight (ICAO equipment `J5`–`J7` or `M1`–`M3`). The other CRC DB items (LDR DIR, LDR, CWT, REQ ALT, PORTAL) are not built.
+**CHAR** is the datablock point size, 8 to 24; roll the wheel over it, wheel up for larger, and it stops at the limits. The ERAM Master Toolbar has no CHAR control: there, set it with `.scope db char` or your preferences (FONT steps sizes above it: see **ERAM font sizes**). It sizes only the datablocks drawn in **Compact** text (the system monospace font); a kind set to **Realistic** text in **Settings › Appearance › Radar datablock text** draws in Terminus Bold at CRC's size for it and ignores CHAR. ATPA DIST and CHAR start from your preferences when the Radar opens (unless a saved state brings others) and never write back to them, and a later preference change does not reach an open Radar. The ERAM Master Toolbar's **DB FIELDS** menu also has **SAT COMM** (off by default): on, an ERAM block puts `*` after the callsign of a satcom-equipped flight (ICAO equipment `J5`–`J7` or `M1`–`M3`). The other CRC DB items (LDR DIR, LDR, CWT, REQ ALT, PORTAL) are not built.
 
 **VIEWS** is the button after DB. Its tray holds the toggles **SSA**, **LA/CA/MCI**, **RPO QUEUE**, **CRR**, **WX REPORT**, **ALTIM SET**, **CODE**, **POS CHECK** and **EMERG CHECK**, each lit while its view is open (the last two share one view, so only the list it shows is lit; see **ERAM check lists** below); a press toggles the view, or switches the Check List view to the other list, and keeps the tray open. The views sit in a dock, a 360 px column down the right of the window under the bar, which is hidden until a view is docked in it. Opening or closing it keeps the Radar's scale, so the RANGE shown follows the Radar's width, as when you resize the window.
 
@@ -1616,9 +1648,9 @@ Every toolbar action is also a command typed in the command box, and the status 
 
 `.scope map <starsId> <on|off>`, `.scope map clear`, `.scope others <full|partial>` (echoes `Radar others FULL (pinned)`), `.scope vector <0|0.5|1|1.5|2|2.5|3|4|8>` (echoes `Radar vector 2 MIN (pinned)`), `.scope vector <own|all>` (echoes `Radar vector OWN` or `ALL`; never pins),
 
-`.scope hist <0-10>` (echoes `Radar history 5 (pinned)`), `.scope auto` (echoes `Radar AUTO`), `.scope rings <jring|cone> <size> <callsign>` (size 1.0-9.9 in tenths or 10-30 whole; echoes `Radar J-ring 3.0 NM N123AB`, or `Radar cone 5.0 NM N123AB removed` when the same size was already there),
+`.scope hist <0-10>` (echoes `Radar history 5 (pinned)`), `.scope auto` (echoes `Radar AUTO`), `.scope rings <jring|cone> <size> <callsign>` (size 1.0-9.9 in tenths or 10-30 whole; echoes `Radar J-ring 3.0 nm N123AB`, or `Radar cone 5.0 nm N123AB removed` when the same size was already there),
 
-`.scope rings <dri5|dri3> <callsign>` (echoes `Radar DRI 5 NM N123AB`; DRI 3 above FL230 answers `DRI 3 needs FL230 or below`) and `.scope rings clear [callsign]` (echoes `Radar rings cleared`).
+`.scope rings <dri5|dri3> <callsign>` (echoes `Radar DRI 5 nm N123AB`; DRI 3 above FL230 answers `DRI 3 needs FL230 or below`) and `.scope rings clear [callsign]` (echoes `Radar rings cleared`).
 
 `.scope ptl <callsign>` toggles that track's predicted track line, drawn as its vector at the VECTOR length whatever VECTOR OWN or ALL says (none at 0 minutes or when the track is stationary; never saved, cleared on unload, restart and rewind; echoes `Radar PTL N123AB`, or `Radar PTL N123AB removed`) and `.scope ptl clear [callsign]` removes one or all (echoes `Radar PTL cleared` or `Radar PTL cleared N123AB`).
 
@@ -1670,7 +1702,7 @@ The handoff, `CST` and special-purpose texts blink (the last only on a correlate
 
 A Full or dwelled block also marks an ERAM point out above line 1, in the column left of the text, as CRC does: a yellow `P` while a point out from your ERAM sector is pending, or one to your sector is unacknowledged, and a white `A` when every point out shown is from your sector and acknowledged. A point out that has been cleared on the R-side shows nothing, and with no ERAM position there is no mark. A click on the mark selects the aircraft, as on the rest of the block, and clears nothing.
 
-The separate squawk-mismatch line and the STARS owner and scratchpad text do not appear in the ERAM block. Left-click a target or block to select that aircraft everywhere; **Ctrl+click** (**Cmd+click** on macOS) a target or block opens that aircraft's flight-plan editor instead of selecting it; a left click on empty map clears the selection (not while the Rings or measuring tool is armed, or when the click fills the entry); right-click opens the same aircraft menu as the other views, on the button's release, so a right-drag that starts on a target or block pans and opens no menu (with the **Display** submenu and **Draw route** last under All Commands, and **Settings for this view…** at the end; Display has **Hide datablock** / **Show datablock**, **Reset datablock position**, **Show nav route** / **Hide nav route** (which turns the pilot lens and its path on when needed and pins that track's path), **Measure from** / **Measure to**, **Leader direction**, **J-ring** and **Cone** as check-marked toggles of the Radar's own rings, and **Blank** / **Unblank**), and where several targets stack under the click a picker lists them so you choose which one's menu opens; right-click on an empty spot opens the point menu (the point's bearing and distance from the selected aircraft with a quick strip of Fly heading, Direct to, Hold left/right and Warp here when one is selected, the point's FRD and **Copy FRD**, **Measure from here** / **Measure to here**, **Remove measurement** near the click and **Clear measurements**, the MVA altitude inside an MVA sector, **Show all datablocks** and "Settings for this view…"); right-drag pans and the wheel zooms.
+The separate squawk-mismatch line and the STARS owner and scratchpad text do not appear in the ERAM block. Left-click a target or block to select that aircraft everywhere; **Ctrl+click** (**Cmd+click** on macOS) a target or block opens that aircraft's flight-plan editor instead of selecting it; a left click on empty map clears the selection (not while the Rings or measuring tool is armed, or when the click fills the entry); right-click opens the same aircraft menu as the other views, on the button's release, so a right-drag that starts on a target or block pans and opens no menu (with the **Display** submenu and **Draw route** last under All commands, and **Settings for this view…** at the end; Display has **Hide datablock** / **Show datablock**, **Reset datablock position**, **Show nav route** / **Hide nav route** (which turns the pilot lens and its path on when needed and pins that track's path), **Measure from** / **Measure to**, **Leader direction**, **J-ring** and **Cone** as check-marked toggles of the Radar's own rings, and **Blank** / **Unblank**), and where several targets stack under the click a picker lists them so you choose which one's menu opens; right-click on an empty spot opens the point menu (the point's bearing and distance from the selected aircraft with a quick strip of Fly heading, Direct to, Hold left/right and Warp here when one is selected, the point's FRD and **Copy FRD**, **Measure from here** / **Measure to here**, **Remove measurement** near the click and **Clear measurements**, the MVA altitude inside an MVA sector, **Show all datablocks** and "Settings for this view…"); right-drag pans and the wheel zooms.
 
 **Moving and hiding blocks.** Drag a datablock to move it; it stays where you drop it, and a plain click moves nothing. **Shift+click** a target symbol, or a block where no click has an action (the STARS callsign line, say), to hide its block and leader, and Shift+click again to show it. A hidden block still shows while its aircraft is selected, and the symbol stays. A press on an ERAM Field A, an HSF or VCI indicator or a field with an action keeps its own behaviour (Field A can still be dragged). Moved and hidden blocks last for the session only: unloading, restarting or rewinding the scenario brings them back. The aircraft menu's Display submenu has **Reset datablock position** and **Show datablock**; **Show all datablocks** in the right-click menu on an empty spot of the map shows every hidden block. With **Sync leader-line direction** on, a track drawn with a STARS block sits on the side of its symbol the student set until you drag it.
 
@@ -1700,9 +1732,9 @@ On a Full ERAM block, a left click on the HSF indicator runs `QS {callsign}`, wh
 
 Neither joins the Radar's Up and Ctrl+R entry history (both show in the main command history) or changes the preview text. **Shift+click** either one instead stages `QS {callsign}` or `QN // {callsign}` in the preview, and Enter sends it with the track as the pick. A QS entry with free text (`QS `HOLD UAL238`) sends the clicked track, its last word, as a pick.
 
-**Field menus.** A left click on a datablock field selects the track and, on an ERAM or EuroScope block, or on a STARS block when **Settings › Radar › Radar Display › STARS field menus** is on, opens that field's pick menu, with its submenu or flyout already open. A row click sends the command for the clicked aircraft and the status line reports it. **Shift+click** a row (or Shift+Enter on it) stages `$ {callsign} {command}` in the Radar's preview instead of sending, and the menu closes; Enter runs it. When the preview already holds a `$` entry for that aircraft, the command is added after it as `, {command}`. The right-click aircraft menu and the Ground and strips menus always send.
+**Field menus.** A left click on a datablock field selects the track and, on an ERAM or EuroScope block, or on a STARS block when **Settings › Radar › Datablocks and alerts › STARS field menus** is on, opens that field's pick menu, with its submenu or flyout already open. A row click sends the command for the clicked aircraft and the status line reports it. **Shift+click** a row (or Shift+Enter on it) stages `$ {callsign} {command}` in the Radar's preview instead of sending, and the menu closes; Enter runs it. When the preview already holds a `$` entry for that aircraft, the command is added after it as `, {command}`. The right-click aircraft menu and the Ground and strips menus always send.
 
-On an ERAM track the altitude, heading and speed open a menu in the style chosen under **Settings › Radar › Radar Display › ERAM field menus**: **Tabbed** (the default), **Side by side** or **Simple (CRC)**. The HSF fallback (line-4 notes) and the free-text popups are the same in every style.
+On an ERAM track the altitude, heading and speed open a menu in the style chosen under **Settings › Radar › Datablocks and alerts › ERAM field menus**: **Tabbed** (the default), **Side by side** or **Simple (CRC)**. The HSF fallback (line-4 notes) and the free-text popups are the same in every style.
 
 **Tabbed** opens one popup with an **ERAM | PILOT** tab strip above a single column. It never resizes, and opens on the tab of the last command you sent or staged from a tabbed popup or a Simple (CRC) menu; switching tabs alone remembers nothing. **Side by side** shows both columns at once. **Simple (CRC)** draws CRC's compact altitude, heading and speed menus, with an **ERAM | PILOT** chip row lit on the remembered tab. On ERAM a pick runs CRC's scope-data entry (`QZ`/`QQ` for altitude, `QS` for heading and speed); on PILOT it sends the pilot command (`CM`/`DM`, `FH`/`LT`/`RT`/`FPH`, `SPD`/`MACH`/`RNS`). Shift+click stages instead; Esc, the X cell or a click outside closes it.
 
@@ -1730,28 +1762,28 @@ While free text is set, line 4 shows only it, so the heading and speed are clear
 
 The handoff entry is Accept handoff for a handoff to the position you act as, Cancel handoff for one from it, and Initiate handoff… on an owned track with none; otherwise the click only selects. A field whose entry does not apply opens no menu. With the Rings tool armed, a click places a ring instead.
 
-**Draw route.** The aircraft menu's **Draw route** (last under All Commands, after a separator), its quick-command twin **Draw route…**, or a click on the EuroScope tag's Destination field, selects the aircraft and starts drawing a route for it. Neither is offered for a live-traffic shadow on the surface or an aircraft whose phase hides the flight commands (on the ground, landing or rolling). Starting turns the Rings tool off, and selecting another aircraft, an unload, a restart or a rewind cancels the route.
+**Draw route.** The aircraft menu's **Draw route** (last under All commands, after a separator), its quick-command twin **Draw route…**, or a click on the EuroScope tag's Destination field, selects the aircraft and starts drawing a route for it. Neither is offered for a live-traffic shadow on the surface or an aircraft whose phase hides the flight commands (on the ground, landing or rolling). Starting turns the Rings tool off, and selecting another aircraft, an unload, a restart or a rewind cancels the route.
 
-While drawing, the pointer is a cross. A left click places a waypoint, named by FRD or as `lat,lon` (a click within 20 px of a waypoint places none); Alt+left and the armed measuring tool still measure. The route draws amber legs, a diamond and name at each waypoint with its condition below, and a dashed rubber band to the pointer labelled with its FRD. A middle click on a waypoint opens its condition popup (a crossing altitude and commands to run there); a right click on a waypoint opens its menu: **Confirm route**, **Delete waypoint**, **Delete waypoints after** and **Cancel route**. **Enter** sends the route as `DCTF …;AT …` and **Backspace** undoes the last waypoint, both even with text in the entry. **Esc** cancels the route (see above), closing only the popup when one is open.
+While drawing, the pointer is a cross. A left click places a waypoint, named by FRD or as `lat,lon` (a click within 20 px of a waypoint places none); Alt+left and the armed measuring tool still measure. The route draws amber legs, a diamond and name at each waypoint with its condition below, and a dashed rubber band to the pointer labelled with its FRD. A middle click on a waypoint opens its condition popup (a crossing altitude and commands to run there); a right click on a waypoint opens its menu: **Send route**, **Delete waypoint**, **Delete waypoints after** and **Cancel route**. **Enter** sends the route as `DCTF …;AT …` and **Backspace** undoes the last waypoint, both even with text in the entry. **Esc** cancels the route (see above), closing only the popup when one is open.
 
 **Heading vector.** Pressing a EuroScope tag's assigned-heading field selects the aircraft and starts a heading vector; the field no longer opens the Fly heading menu. Drag from the field toward the map: the pointer is a cross, and the Radar draws the turn arc from the present heading at the aircraft type's turn rate, a straight line along the heading snapped to 5 degrees from the arc's end to the cursor's along-track distance (none when the cursor is behind the arc's end), and the label "heading, distance, time" in amber. Releasing the drag sends `FH {heading}` to the aircraft. A press that does not drag leaves the vector up, and the next left press anywhere sends the heading toward the press point: on another aircraft's symbol or block (that aircraft is not selected), with Alt held, or with the measuring tool armed (which measures nothing then). **Esc** or a right click cancels it and sends nothing, and closing the Radar window takes it down too. The field does nothing for a live-traffic shadow or an aircraft whose phase hides the flight commands, as the Destination field. Starting a heading vector cancels a route being drawn, and starting a route cancels a heading vector.
 
 Before a scenario or ARTCC is loaded the Radar has no video maps to offer; it takes the facility's maps and home centre when they load, and keeps its own toggles from then on. Its window position is remembered.
 
 **Right-click context menus:**
-- **On an aircraft**: the same [aircraft menu](#aircraft-right-click-menu) the [Ground View](#ground-view-1) and the [Aircraft List](#aircraft-list-1) show — only **Display** and **Draw route** are the radar's own.
+- **On an aircraft**: the same [aircraft menu](#aircraft-right-click-menu) the [Ground view](#ground-view-1) and the [Aircraft list](#aircraft-list-1) show — only **Display** and **Draw route** are the radar's own.
 
-  Under the title and its header rows come the quick commands and icon strip for the aircraft's situation, then Command…, Note… and Flag…, **All Commands**, Favorite Commands, and Display and Draw route.
+  Under the title and its header rows come the quick commands and icon strip for the aircraft's situation, then Command…, Note… and Flag…, **All commands**, Favorite commands, and Display and Draw route.
 
-  All Commands holds the ground items for an aircraft on the ground (Push back, Hold position, Hold short of…, Follow…, Give way to…, Cross — see the Ground View), under Taxi, and the groups Runway, Vectors, Approach, Pattern, Pilot reports and Track and coordination in that order (Vectors, Approach and Pattern are left out while the aircraft is on the ground or rolling on the runway).
+  All commands holds the ground items for an aircraft on the ground (Push back, Hold position, Hold short of…, Follow…, Give way to…, Cross — see the Ground view), under Taxi, and the groups Runway, Vectors, Approach, Pattern, Pilot reports and Track and coordination in that order (Vectors, Approach and Pattern are left out while the aircraft is on the ground or rolling on the runway).
 
-  After them come Draw taxi route… (which switches to the Ground View to draw), Ask pilot to say, Coordination, Edit flight plan and Warp… (airborne aircraft only); last Delete and the RPO items.
+  After them come Draw taxi route… (which switches to the Ground view to draw), Ask pilot to say, Coordination, Edit flight plan and Warp… (airborne aircraft only); last Delete and the RPO items.
 
   Approach offers per-runway visual-approach clearance with a smart default to the aircraft's assigned runway / active or expected approach runway.
 
   **Direct to…** and **Append direct to…** (Vectors › Route; also strip icons, each with its own glyph) open one flyout, titled "Direct to" or "Append direct to" with "→ {next fix}" while the aircraft navigates to a fix. While it does, a toggle switches between Direct to (`DCT`) and Append to route (`ADCT`); Append direct to is only offered then. The Fix box (placeholder "Fix name or FRD") shows the command Enter sends, or a red "Not a known fix".
 
-  Under the box, "Remaining route" lists the aircraft's route from the fix it is navigating to on (● marks the next fix): the fixes it is navigating through, then the filed route's fixes after them, then the destination, each once, with the distance and magnetic bearing from the aircraft ("31 NM · 184°", the heading it would fly) and the command.
+  Under the box, "Remaining route" lists the aircraft's route from the fix it is navigating to on (● marks the next fix): the fixes it is navigating through, then the filed route's fixes after them, then the destination, each once, with the distance and magnetic bearing from the aircraft ("31 nm · 184°", the heading it would fly) and the command.
 
   A fix the aircraft has passed greys to "passed" for as long as the flyout stays open but still sends; with no navigating-to fix the list is the whole route. Typing narrows the route rows and adds "All fixes · nearest first": the 50 nearest other fixes starting with your text, however far; an FRD (`RBL184031`) gets its own row with its distance and bearing.
 
@@ -1773,7 +1805,7 @@ Before a scenario or ARTCC is loaded the Radar has no video maps to offer; it ta
 
   Down from a box goes into the rows (the ● row first), Up from the top row returns to the Fix box, Tab moves between the boxes, Enter sends the outlined or focused row, and Escape goes back to the strip. The menu never sends `CFIX {fix}` or `DEPART {fix}` without its values.
 
-  **Hold at fix…** (a quick command for an airborne IFR aircraft, and the first entry of the holds block of All Commands › Approach for one; it sends `HOLDP`) opens a flyout titled "Hold at fix" with "→ {next fix}" while the aircraft navigates to a fix.
+  **Hold at fix…** (a quick command for an airborne IFR aircraft, and the first entry of the holds block of All commands › Approach for one; it sends `HOLDP`) opens a flyout titled "Hold at fix" with "→ {next fix}" while the aircraft navigates to a fix.
 
   The Fix box takes a fix's own name; an FRD is "Not a known fix". Under it are the "Inbound course (empty: default)" box, with the direction of holding beside it and, at a VOR, VORTAC or TACAN, the radial; the Legs chips 1 min, 1½ min, 5 NM and 10 NM; and the Turns toggle, Right or Left.
 
@@ -1787,7 +1819,7 @@ Before a scenario or ARTCC is loaded the Radar has no video maps to offer; it ta
 
   The list under the form is the Cross fix list: the route's fixes with a ● on the next one, then, as you type, the nearest other fixes starting with your text. Each row shows the whole `HOLDP` it would send and sends it on a click or Enter.
 
-  **Left 360s at fix…** and **Right 360s at fix…** (the holds block of All Commands › Approach; VFR aircraft in the air, and an IFR aircraft only with VFR commands for IFR set to All) open a flyout titled "Left 360s at fix" or "Right 360s at fix" with a Left 360s / Right 360s toggle. The Fix box takes a fix or an FRD and the command is `HFIXL SUNOL` or `HFIXR SUNOL`.
+  **Left 360s at fix…** and **Right 360s at fix…** (the holds block of All commands › Approach; VFR aircraft in the air, and an IFR aircraft only with VFR commands for IFR set to All) open a flyout titled "Left 360s at fix" or "Right 360s at fix" with a Left 360s / Right 360s toggle. The Fix box takes a fix or an FRD and the command is `HFIXL SUNOL` or `HFIXR SUNOL`.
 
   **Assign speed** opens a flyout (see the quick commands above) with **Resume normal speed** (`RNS`) and **Final approach speed** (`RFAS`, with the type's approach speed), then knots chips in tens from the type's approach speed up to a little above its schedule speeds at the aircraft's altitude, never above 250 kt below 10,000 ft unless the type is exempt. Only speeds the pilot would accept are offered: none past what the type can fly at its present or assigned altitude, and no Mach past its Mmo.
 
@@ -1797,17 +1829,17 @@ Before a scenario or ARTCC is loaded the Radar has no video maps to offer; it ta
 
   The Runway group's runway-aware items (Cleared to land, Touch and go, Cleared for the option, Go around, etc.) show the assigned runway in their label.
 
-  **Join airway…** (All Commands › Vectors › Route) opens a flyout titled "Join airway" with an Airway box (focused on open; it filters the rows by what you type). The box says "unknown airway" in red for a name the navigation data lacks and "military route: use CMTR" for a military training route such as IR149.
+  **Join airway…** (All commands › Vectors › Route) opens a flyout titled "Join airway" with an Airway box (focused on open; it filters the rows by what you type). The box says "unknown airway" in red for a name the navigation data lacks and "military route: use CMTR" for a military training route such as IR149.
 
-  Under the caption `Join V25` the rows come in two groups: "Filed" (marked ◆) and "Through the route and fixes within 30 NM · nearest first" (up to 12). Each row's note is the fix the aircraft proceeds to after intercepting the airway on its present heading, with distance and bearing (`SUNOL · 12 NM · 184°`), or "no segment ahead". A click sends `JAWY V25`.
+  Under the caption `Join V25` the rows come in two groups: "Filed" (marked ◆) and "Through the route and fixes within 30 nm · nearest first" (up to 12). Each row's note is the fix the aircraft proceeds to after intercepting the airway on its present heading, with distance and bearing (`SUNOL · 12 nm · 184°`), or "no segment ahead". A click sends `JAWY V25`.
 
-  **Join radial outbound…** and **Join radial inbound…** open one flyout whose title follows an Outbound `JRADO` / Inbound `JRADI` toggle. The "Fix (VOR, VORTAC or TACAN)" box refuses anything else ("not a VOR, VORTAC or TACAN"), and up to 12 "Navaids · nearest first" rows each show the radial the aircraft is on and its distance (`SFO · 123 radial · 9 NM`); a row click sends its command, such as `JRADO SFO123`.
+  **Join radial outbound…** and **Join radial inbound…** open one flyout whose title follows an Outbound `JRADO` / Inbound `JRADI` toggle. The "Fix (VOR, VORTAC or TACAN)" box refuses anything else ("not a VOR, VORTAC or TACAN"), and up to 12 "Navaids · nearest first" rows each show the radial the aircraft is on and its distance (`SFO · 123 radial · 9 nm`); a row click sends its command, such as `JRADO SFO123`.
 
   The "Radial (empty: the aircraft's)" box takes 001 to 360 ("Not a valid radial" otherwise), and the caption reads `Intercept the RBL 184 radial outbound`. The rose below shows the navaid in its centre: press or drag on it to fill the Radial box, and releasing sends.
 
   The flyout opens on the nearest navaid of the aircraft's route within 130 NM, else the nearest VOR, VORTAC or TACAN. Radials are magnetic, by the station's published variation.
 
-  **PTAC…** (All Commands › Approach, with the Cleared approach icon) opens a flyout titled "PTAC" with `hdg {hhh} · {alt}`, the aircraft's present heading and altitude, on the right. A PTAC / Forced toggle picks `PTAC` or `PTACF`; with Forced on the caption reads "skip the intercept-angle check" and the rows' commands turn amber.
+  **PTAC…** (All commands › Approach, with the Cleared approach icon) opens a flyout titled "PTAC" with `hdg {hhh} · {alt}`, the aircraft's present heading and altitude, on the right. A PTAC / Forced toggle picks `PTAC` or `PTACF`; with Forced on the caption reads "skip the intercept-angle check" and the rows' commands turn amber.
 
   The Heading and Altitude boxes can stay empty, which sends `PH` or `PA`: the placeholders say which value that is (`PH (assigned 250)` while a heading is assigned and the aircraft is on no route, else `PH (present 250)`; `PA (assigned 3,000)` or `PA (present 3,000)`). A bad value shows "Not a valid heading" or "Not a valid altitude".
 
@@ -1843,7 +1875,7 @@ Before a scenario or ARTCC is loaded the Radar has no video maps to offer; it ta
 
   If nothing in the list matches, Enter sends the verb with everything you typed, e.g. `RTIS 2 4 W SR22 35`, or `FOLLOWF` with Force on.
 
-  With no other aircraft airborne, the strip's buttons are faded and the All Commands entries are disabled (`· no other aircraft airborne`); with traffic airborne but none within 10 NM the list says `No other aircraft within 10 NM.` Follow traffic… is in All Commands › Pattern and is offered to any VFR aircraft aloft.
+  With no other aircraft airborne, the strip's buttons are faded and the All commands entries are disabled (`· no other aircraft airborne`); with traffic airborne but none within 10 NM the list says `No other aircraft within 10 NM.` Follow traffic… is in All commands › Pattern and is offered to any VFR aircraft aloft.
 
   In solo training, Report traffic in sight… opens the **solo advisory flyout** instead: you say the advisory and Enter sends the structured `RTIS`; there is no "any traffic" or callsign entry.
 
@@ -1857,9 +1889,9 @@ Before a scenario or ARTCC is loaded the Radar has no video maps to offer; it ta
 
   With **Pre-fill traffic advisories** set to **Left for the student**, rows drop the clock, miles and direction (`1,500 above · find it on the Radar`) and the radar bearing label is hidden. When nothing matches the list says `No aircraft matches {text}. In solo a callsign is not a call: pick an aircraft, or type the advisory.`
 
-  The folded **Builder** sets the call by part: tabs for **Radar clock**, **Nose**, **Pattern** and **Over fix** (greyed with the reason, such as `{callsign} is in no pattern leg` or `{callsign} is not within 2 NM of a reporting point`), a clock dial, a miles stepper (1-20), a direction pad, Type, Altitude with an **unknown** box (unchecking it takes the aircraft's own altitude), the pattern Side and Runway, and the reporting points within 2 NM of the aircraft (nearest first, up to 6; a TACAN or DME is no visual landmark and is never listed).
+  The folded **Builder** sets the call by part: tabs for **Radar clock**, **Nose**, **Pattern** and **Over fix** (greyed with the reason, such as `{callsign} is in no pattern leg` or `{callsign} is not within 2 nm of a reporting point`), a clock dial, a miles stepper (1-20), a direction pad, Type, Altitude with an **unknown** box (unchecking it takes the aircraft's own altitude), the pattern Side and Runway, and the reporting points within 2 NM of the aircraft (nearest first, up to 6; a TACAN or DME is no visual landmark and is never listed).
 
-  With **Live advisory check** on, a line under the box names the aircraft the call resolves to and grades each part as you type (`→ N22RX clock ✓ ±1 h miles ≈ 2 NM off direction ≈ 1 octant off altitude ✓ type ≈ is SR22 · imprecise`, or `· scores clean`; `✗ no traffic fits the sim would answer “…”` when nothing fits).
+  With **Live advisory check** on, a line under the box names the aircraft the call resolves to and grades each part as you type (`→ N22RX clock ✓ ±1 h miles ≈ 2 nm off direction ≈ 1 octant off altitude ✓ type ≈ is SR22 · imprecise`, or `· scores clean`; `✗ no traffic fits the sim would answer “…”` when nothing fits).
 
   It updates 300 ms after you stop typing and once after each burst of aircraft updates, flashing when an update changes it. It checks the same aircraft list the client shows, leaving out delayed spawns.
 
@@ -1876,7 +1908,7 @@ Before a scenario or ARTCC is loaded the Radar has no video maps to offer; it ta
 
   Under the strip come "Fly heading {hdg}" (the magnetic heading to the point, to the nearest 5°), a dimmed line saying which way and how far the aircraft turns to fly it (`FH 270 · left turn, 40°`, left out when it is already on that heading), and "Append direct to {FRD}" (while it is navigating to a fix).
 
-  An aircraft on the ground gets no "Warp here" at a map point, since a warp to a fix leaves the aircraft airborne; its taxi items and its ground warp ("Warp here" at a taxi node) are on the Ground View's node menu.
+  An aircraft on the ground gets no "Warp here" at a map point, since a warp to a fix leaves the aircraft airborne; its taxi items and its ground warp ("Warp here" at a taxi node) are on the Ground view's node menu.
 
 ##### Minimum Vectoring Altitude awareness
 
@@ -1903,7 +1935,7 @@ The MVA is the radar-vectoring floor from 7110.65 §5-6-1; it is a controller-ju
 
 ##### Measuring distance and bearing
 
-A range/bearing line (RBL) tool, matching CRC STARS' `*T`. It works the same way in the **Radar** and the **Ground View**; the Radar takes lines from Alt+drag, from clicks once the tool is armed (Ctrl+M) and from a typed `.rbl A B`. Each measurement belongs to the view it was drawn in — a Radar measurement never clutters the Ground view and vice versa — and a measurement drawn in one Radar window shows only in that window, but the views share one numbering pool, so measurement 3 always means the same line no matter where you type `.rbl 3`.
+A range/bearing line (RBL) tool, matching CRC STARS' `*T`. It works the same way in the **Radar** and the **Ground view**; the Radar takes lines from Alt+drag, from clicks once the tool is armed (Ctrl+M) and from a typed `.rbl A B`. Each measurement belongs to the view it was drawn in — a Radar measurement never clutters the Ground view and vice versa — and a measurement drawn in one Radar window shows only in that window, but the views share one numbering pool, so measurement 3 always means the same line no matter where you type `.rbl 3`.
 
 An endpoint can be a **fixed point** on the map or an **aircraft**. An endpoint placed on an aircraft **latches** to it: the line follows the aircraft as it flies or taxis, and the reading updates live. Latching is what makes the tool useful for watching a gap open or close rather than taking a single static measurement.
 
@@ -1950,13 +1982,13 @@ Up to **15** measurements can be down at once, matching STARS. Removing one free
 
 When no primary scratchpad has been entered, the slot falls back to showing the destination airport, exactly as it appears on the student's STARS scope — which tracks get that fallback (arrivals into the facility's primary airport, satellite arrivals, departures) is set by the facility's STARS configuration.
 
-Entering `SP1` overrides it, and clearing `SP1` empties the slot rather than restoring the destination. An aircraft approaching final without a landing clearance gets a flashing red `NoLndgClnc` line appended; opt out in **Settings › Radar › Radar Display**. A beacon-code mismatch (see below) adds a line right under the altitude line. An aircraft in a [conflict alert](#conflict-alerts) gets a flashing red `CA` (or `MCI`) field.
+Entering `SP1` overrides it, and clearing `SP1` empties the slot rather than restoring the destination. An aircraft approaching final without a landing clearance gets a flashing red `NoLndgClnc` line appended; opt out in **Settings › Radar › Datablocks and alerts**. A beacon-code mismatch (see below) adds a line right under the altitude line. An aircraft in a [conflict alert](#conflict-alerts) gets a flashing red `CA` (or `MCI`) field.
 
-The type token on line 2 is the *filed* type, as on the student's scope; it turns amber when the scenario's actual aircraft is a different type (an instructor aid, off via **Settings › Radar › Radar Display**). When an instructor [note](#assigning-a-note-to-an-aircraft) is set, an extra amber line is appended at the bottom of the block.
+The type token on line 2 is the *filed* type, as on the student's scope; it turns amber when the scenario's actual aircraft is a different type (an instructor aid, off via **Settings › Radar › Datablocks and alerts**). When an instructor [note](#assigning-a-note-to-an-aircraft) is set, an extra amber line is appended at the bottom of the block.
 
 ##### Conflict alerts
 
-When two aircraft come close enough to trigger the terminal conflict-alert logic, the Radar flags both of them: a red field flashes on each datablock, and a **3 nm ring** is drawn around each target. Turn it off in **Settings › Radar › Radar Display**; it is on by default.
+When two aircraft come close enough to trigger the terminal conflict-alert logic, the Radar flags both of them: a red field flashes on each datablock, and a **3 nm ring** is drawn around each target. Turn it off in **Settings › Radar › Datablocks and alerts**; it is on by default.
 
 The alert fires when two airborne Mode C aircraft are within **3 nm and 1000 ft** of each other, either right now or as projected 5 seconds ahead. It applies to **VFR and untracked traffic** too — useful for spotting conflicting VFR traffic you want to point out — and is suppressed for pairs that are diverging and for aircraft established in an approach corridor.
 
@@ -1973,7 +2005,7 @@ Once an alert starts it holds until the pair reaches **3.3 nm or 1100 ft** apart
 
 When an aircraft is squawking a transponder code that differs from the code assigned to it, the datablock surfaces the discrepancy the way CRC STARS does: a line showing the **reported code solid** followed by the **assigned code pulsing** next to it (for example `1200 0301`, where `0301` — the assigned code — dims on and off).
 
-It catches, for instance, a VFR aircraft still on `1200` after you assigned it a discrete code, or an aircraft that dialed in the wrong code. The indicator appears on the STARS datablock, the EuroScope tag, and the [Ground View](#ground-view-1) datablock; on the EuroScope tag, clicking it opens the squawk picker.
+It catches, for instance, a VFR aircraft still on `1200` after you assigned it a discrete code, or an aircraft that dialed in the wrong code. The indicator appears on the STARS datablock, the EuroScope tag, and the [Ground view](#ground-view-1) datablock; on the EuroScope tag, clicking it opens the squawk picker.
 
 It shows only while the aircraft is actively squawking Mode C (not standby/off), an assigned code exists, and the reported code is not an emergency/special code (`7500`/`7600`/`7700`, etc.) — those keep their own indication. Once the pilot squawks the assigned code (`SQ`), the line clears.
 
@@ -2008,24 +2040,26 @@ Each note is a single line, max 64 characters, and keeps the case you type. In a
 Set or edit a note any of these ways:
 
 - **Command bar**: type `NOTE Watch wake` to set, or a bare `NOTE` to clear.
-- **Right-click** the aircraft on the radar, the ground view or the Aircraft List → **Note…**, next to **Command…** below the quick-command icons (opens a text-entry popup).
+- **Right-click** the aircraft on the radar, the ground view or the Aircraft list → **Note…**, next to **Command…** below the quick-command icons (opens a text-entry popup).
 - **EuroScope tag**: click the amber note line (when one is already set).
 
 ##### ATPA cones and in-trail distance
 
 STARS ATPA (Automated Terminal Proximity Alert) watches arrivals established on the same final and compares each one's in-trail distance to the wake/radar separation it needs behind the aircraft ahead.
 
-Turn it on with **Settings › Radar › Radar Display › "Show ATPA cones and in-trail distance"** (off by default) and the Radar draws, for each trailing aircraft, a cone from its target toward its leader whose length is the required separation, with that distance labelled at the cone's midpoint, and adds the current in-trail distance (tenths of a mile, e.g. `3.2`) to its datablock.
+For each trailing aircraft the Radar draws a cone from its target toward its leader whose length is the required separation, with that distance labelled at the cone's midpoint. The toolbar's **ALERT CONES** and **MONITOR CONES** toggles switch the cones, which are on when a Radar opens with no saved state.
+
+**Settings › Radar › Datablocks and alerts › Show ATPA in-trail distance** (off by default) adds the current in-trail distance (tenths of a mile, e.g. `3.2`) to the trailing aircraft's datablock on a Radar opened afterwards with no saved state; **ATPA DIST** on the toolbar (**INTRAIL DISTANCE** on the STARS DCB) switches it on an open one.
 
 Colours follow STARS: **blue** while separation is healthy (Monitor), **yellow** when a loss is predicted within 45 seconds (Warning), **orange** when separation is lost or predicted within 24 seconds (Alert). The in-trail distance updates every frame. The volumes and separation rules come from the ARTCC's STARS adaptation for the student's facility; a scenario with no student position, or a facility with no ATPA volumes, shows nothing.
 
-YAAT shows every pair the server computes — unlike a CRC scope, it does not filter by which positions the volume lets see each cone. An ATPA cone replaces a manual **Cone** on that track (a **J-ring** still draws) and shares the **Instructor TPA cone half-angle** setting.
+YAAT shows every pair the server computes — unlike a CRC scope, it does not filter by which positions the volume lets see each cone. An ATPA cone replaces a manual **Cone** on that track (a **J-ring** still draws).
 
 #### TPA J-Rings and Cones
 
 The **Rings** tool (**TOOLS** in the toolbar) and the aircraft menu's **Display** submenu (**J-ring** and **Cone**) offer instructor-only proximity tools that emulate the STARS TPA J-Ring (`*J`) and Cone (`*P`) on **your** radar without touching the student's CRC scope.
 
-Pick a preset distance (or type `JRING 3` / `CONE 5`, 1–30 NM) to draw a blue ring of that radius, or a blue cone of that length projecting along the target's track, with the size labelled beside it; **Clear** (or a bare `JRING` / `CONE`) removes it. A track shows one or the other at a time, just like STARS. The Cone matches CRC's razor-thin 2° wedge by default — widen it for legibility under **Settings › Radar › Overlays › "Instructor TPA cone half-angle"**.
+Pick a preset distance (or type `JRING 3` / `CONE 5`, 1–30 NM) to draw a blue ring of that radius, or a blue cone of that length projecting along the target's track, with the size labelled beside it; **Clear** (or a bare `JRING` / `CONE`) removes it. A track shows one or the other at a time, just like STARS. The Cone is CRC's razor-thin wedge, 2° to each side of the track.
 
 #### EuroScope-Style Interactive Tags
 
@@ -2045,7 +2079,7 @@ Empty assigned fields show their identifier (`ASP`, `AHDG`, `(---)`), and the ne
 
 | Click on… | Opens |
 |---|---|
-| **Owner** initials (or `--` if no RPO assigned) | **Left-click**: take RPO control (assign aircraft to yourself). **Right-click**: opens the RPO assignment menu — Take control / Give up control / Give control to *(submenu of other RPOs in the room)* / Unassign. |
+| **Owner** initials (or `--` if no RPO assigned) | **Left-click**: assigns you as the RPO. **Right-click**: opens the RPO assignment menu — Assign self as RPO / Unassign self as RPO / Assign RPO *(submenu of other RPOs in the room)* / Unassign RPO. |
 | Owner **sector** (after the callsign; `1M`, with a `(symbol)` suffix for another facility) and the flashing **handoff** target (`>1J`) beside it | Left-click either: the **handoff** text-entry popup ("Position alias") for `HO <position>`; while a handoff is pending, an "Accept handoff" button appears. Nothing shows there while the track is unowned. |
 | **Destination** field | Enters **draw-route** mode — left-click waypoints on the map; right-click the last waypoint to confirm, Esc to cancel. |
 | **Next fix** field (after the destination; `COPX` when the aircraft flies to none) | **COPX point** list, for an aircraft in flight only (not on the ground, landing or rolling, and not a live-traffic shadow on the surface, as for the heading and draw-route fields). One row per fix ahead, `FIX - procedure` (the STAR, SID, airway or approach that gives it, else `direct`): the fixes the aircraft still flies first, then the filed route's, then the expected approach's own, then the destination; the departure airport is never listed. **Enter name** is last, for any other fix. A row sends `DCTF` with that fix, Shift+click stages it in the Radar's preview instead; **Enter name** sends `DCT`. A fix the aircraft crosses leaves the open list, and the row of the fix it flies to is lit. On a heading the list starts at the first fix still ahead and no row is lit. |
@@ -2057,7 +2091,7 @@ Empty assigned fields show their identifier (`ASP`, `AHDG`, `(---)`), and the ne
 | **Note** line (amber, bottom of tag when set) | Text-entry popup pre-filled with the current note. Enter submits, the Clear button (or a bare submit) clears it. |
 | **Squawk** / **ident** | **Squawk — {callsign}** flyout: Squawk Normal (`SN`), Squawk Standby (`SS`), Squawk VFR (`SQVFR`), Ident (`IDENT`) and Random Squawk (`RANDSQ`). For specific 4-digit codes use the typed command bar (`SQ 1234`), as the flyout's hint says. |
 
-The flyouts take their font size from **Settings › Appearance › Font Sizes › Radar Tag Flyouts**. **Shift+click** a flyout row or button (or Shift+Enter on it) stages `$ {callsign} {command}` in the Radar's preview instead of sending, as on the field menus. STARS, ERAM and Mixed keep the field menus.
+The flyouts take their font size from **Settings › Appearance › Font sizes › EuroScope tag flyouts**. **Shift+click** a flyout row or button (or Shift+Enter on it) stages `$ {callsign} {command}` in the Radar's preview instead of sending, as on the field menus. STARS, ERAM and Mixed keep the field menus.
 
 ##### Heading Mode
 
@@ -2065,7 +2099,7 @@ Two flows mirror EuroScope's pseudopilot UX, and the aircraft menu starts the sa
 
 - **Drag**: press-and-hold on `AHDG`, drag to a point on the map (the cursor turns to a crosshair, an elastic vector and turn-radius arc draw live), release on the target point. The bearing aircraft → release-point is computed (converted to magnetic) and dispatched as `FH <heading>`. A drag confirms only when the release is more than 10 px from the press; a slip, or a drag that returns within 10 px, leaves the mode active for the click-to-confirm below.
 - **Click-to-confirm**: click `AHDG` and release without dragging — the mode stays active. Move the cursor anywhere; the live preview follows. Left-click on the map to confirm.
-- **Draw heading…** in the aircraft menu: the vector starts armed with no button held, drawn toward where the pointer last was on the Radar, or straight ahead of the aircraft until it moves, with the same turn, leg and label; a left click sends `FH <heading>`. From the Aircraft List, or for an airborne aircraft in the Ground view, the Radar's tab or window comes forward first, with its pan and zoom unchanged. Starting it cancels a route being drawn.
+- **Draw heading…** in the aircraft menu: the vector starts armed with no button held, drawn toward where the pointer last was on the Radar, or straight ahead of the aircraft until it moves, with the same turn, leg and label; a left click sends `FH <heading>`. From the Aircraft list, or for an airborne aircraft in the Ground view, the Radar's tab or window comes forward first, with its pan and zoom unchanged. Starting it cancels a route being drawn.
 
 Headings snap to the nearest **5°** — the visual line, label, and dispatched `FH` value all reflect the same snapped value.
 
@@ -2086,20 +2120,20 @@ The bubble auto-clears after a few seconds — duration scales with text length 
 - **Off by default** (opt-in). SAY and pilot bubbles are disabled entirely in solo-training mode, where the pilot voice TTS already plays the transmission audibly.
 - **Works on the Ground view too** — same pref, same rendering.
 - **On the Radar** — the same five preferences (the toggle, always show ground bubbles, duration multiplier, keep until clicked, amber WARN) apply, SAY and pilot bubbles draw green and WARN bubbles amber, below the block (at the symbol when the block is hidden). Clicking a bubble dismisses it and leaves the selection alone; dragging pans as usual.
-- **Ground aircraft surface on the Radar view** when no Ground view is currently showing their airport. Taxiing aircraft are normally hidden on the radar, but if one makes a transmission while no visible Ground view is presenting its airport — you're on the radar, on a Ground view for a different airport, or the Ground view is docked behind another tab (Aircraft List, Strips, …) — its bubble pops onto the radar so the prompt isn't missed.
+- **Ground aircraft surface on the Radar view** when no Ground view is currently showing their airport. Taxiing aircraft are normally hidden on the radar, but if one makes a transmission while no visible Ground view is presenting its airport — you're on the radar, on a Ground view for a different airport, or the Ground view is docked behind another tab (Aircraft list, Strips, …) — its bubble pops onto the radar so the prompt isn't missed.
 
   When a Ground view is already showing that airport, the bubble stays there and isn't duplicated onto the radar.
-- **"Always show ground aircraft bubbles on the Radar view"** (opt-in, nested under the speech-bubble toggle) overrides that — ground aircraft bubbles then appear on the radar even when a Ground view for their airport is open and in focus.
-- **Duration multiplier** — the nested **"Duration multiplier"** value (0.25–4.00, default 1.00) scales how long every bubble lingers. The length-based 4–12 s base is multiplied by this factor, so 2.00 keeps bubbles up roughly twice as long.
-- **Keep bubbles on screen until clicked** (opt-in) — tick **"Keep bubbles on screen until clicked to dismiss"** to disable the auto-timeout entirely. Bubbles then stay up until you click them on the Radar or Ground view to acknowledge and dismiss them. This applies to both green SAY/pilot bubbles and amber WARN bubbles, and the duration multiplier is hidden while it's on (the timer no longer applies).
-- **Amber WARN bubbles** (opt-in) — tick **"Also show WARN messages as speech bubbles (amber)"** to also surface warning-channel messages (e.g. a cleared command queue, or a vector off procedure with no altitude) as an amber bubble on the relevant aircraft, distinct from the green pilot/SAY bubbles. WARN bubbles also show in solo-training mode, since warnings are for you (the controller) rather than the pilot.
+- **"Always show ground aircraft's bubbles on the Radar"** (opt-in, nested under the speech-bubble toggle) overrides that — ground aircraft bubbles then appear on the radar even when a Ground view for their airport is open and in focus.
+- **Bubble duration** — the nested **"Bubble duration (×)"** value (0.25–4.00, default 1.00) scales how long every bubble lingers. The length-based 4–12 s base is multiplied by this factor, so 2.00 keeps bubbles up roughly twice as long.
+- **Keep bubbles until clicked** (opt-in) — tick **"Keep bubbles until clicked"** to disable the auto-timeout entirely. Bubbles then stay up until you click them on the Radar or Ground view to acknowledge and dismiss them. This applies to both green SAY/pilot bubbles and amber WARN bubbles, and the bubble duration is hidden while it's on (the timer no longer applies).
+- **Amber WARN bubbles** (opt-in) — tick **"Also show warnings (WRN) as bubbles, in amber"** to also surface warning-channel messages (e.g. a cleared command queue, or a vector off procedure with no altitude) as an amber bubble on the relevant aircraft, distinct from the green pilot/SAY bubbles. WARN bubbles also show in solo-training mode, since warnings are for you (the controller) rather than the pilot.
 
 #### Mirroring the Student's STARS Scope
 
-The instructor radar can color and shape each aircraft's data block to match what the **student** sees on their STARS scope, so you can tell at a glance which tracks they own, which are pointed out to them, and how they've arranged their leader lines. These options live under **Settings › Radar › Student Scope Sync** and only take effect when the scenario defines a student position.
+The instructor radar can color and shape each aircraft's data block to match what the **student** sees on their STARS scope, so you can tell at a glance which tracks they own, which are pointed out to them, and how they've arranged their leader lines. These options live under **Settings › Radar › Student scope sync** and only take effect when the scenario defines a student position.
 
 - **Sync datablock colors** (on by default) — each data block takes the student's STARS color: **white** = the student owns the track, **green** = owned by another controller (or untracked), **yellow** = pointed out to the student, **cyan** = highlighted by the student. A pending point-out the student sent keeps the student's colour (white while owned) with the `PO` mark rather than turning yellow, as CRC shows the sender. An explicit RPO assignment tint still overrides the STARS color, and your own selection/highlight still take top priority.
-- **Mark limited datablocks with (LDB) / (PDB)** (on by default) — when the student sees only a limited block (an unassociated track) the callsign line is suffixed **(LDB)**; when they see a partial block (an associated track owned by another controller) it's suffixed **(PDB)**. You keep the full block; the marker just tells you what the student sees.
+- **Mark datablocks the student sees as limited or partial (LDB / PDB)** (on by default) — when the student sees only a limited block (an unassociated track) the callsign line is suffixed **(LDB)**; when they see a partial block (an associated track owned by another controller) it's suffixed **(PDB)**. You keep the full block; the marker just tells you what the student sees.
 - **Sync leader-line direction** (off by default) — point each data block's leader line in the direction the student set in STARS. Data blocks you've dragged keep their position; use **Reset datablock position** in the data block's right-click **Display** menu to snap one back so the leader sync re-applies.
 
 Video maps load automatically from the vNAS data API based on your [ARTCC](#glossary) ID.
@@ -2114,7 +2148,7 @@ The **Strips** tab is a YAAT-side reimplementation of CRC's vStrips. It renders 
 
 Strip state is owned by the server and broadcast to every client in the room — including any real CRC + vStrips clients connected to the same room. Mutations from CRC and the embedded tab all converge on the same authoritative state.
 
-The same view is also available in any browser at `/vstrips/` on the server (no install required), backed by the WASM [`Yaat.VStrips.Web`](tools/Yaat.VStrips.Web/) bundle. The browser strips (and TDLS) apps support the usual page-refresh shortcuts — **F5** and **Ctrl+R** (**Cmd+R** on macOS) — to reconnect after a hiccup. You rarely need them: after a dropped connection the page rejoins your room by itself and keeps your strips on screen meanwhile, and it remembers the bay you had selected for each facility, so a reload returns to it. If the page was open so long that your sign-in ended, the status line reads "Session expired — reload this page and sign in"; reload the page to sign in again.
+The same view is also available in any browser at `/vstrips/` on the server (no install required), backed by the WASM [`Yaat.VStrips.Web`](tools/Yaat.VStrips.Web/) bundle. The browser strips (and TDLS) apps support the usual page-refresh shortcuts — **F5** and **Ctrl+R** (**Cmd+R** on macOS) — to reconnect after a hiccup. You rarely need them: after a dropped connection the page rejoins your room by itself and keeps your strips on screen meanwhile, and it remembers the bay you had selected for each facility, so a reload returns to it. If the page was open so long that your sign-in ended, the status line reads "Sign-in expired — reload this page and sign in"; reload the page to sign in again.
 
 On a touch tablet such as an iPad, the browser strips and vTDLS apps work by touch. **Press and hold** (about half a second) on a strip or an empty rack to open the right-click menu; lifting your finger after the menu opens picks nothing. A **tap** selects a strip, and a **drag** starts after about 10 px of movement, so a small wobble does nothing.
 
@@ -2132,11 +2166,11 @@ A Mac with a touch display drags strips from the first touch.
 
 #### Opening the tab
 
-The Strips tab appears next to Aircraft List / Ground View / Radar as soon as the server tells the client which strip bays the student position can access. There is one **student entry** for the position you connected as, plus optional extra entries for any other facility your position can see.
+The Strips tab appears next to Aircraft list / Ground view / Radar as soon as the server tells the client which strip bays the student position can access. There is one **student entry** for the position you connected as, plus optional extra entries for any other facility your position can see.
 
 A facility is openable when it is your own, a facility below you in the tree (a TRACON working its child towers top-down), **or** a facility your own config links a bay from. That last case is the common one at a tower: KOAK's strips config links NorCal (NCT) and Oakland Bay (O90) bays for scanning strips outward, so both TRACONs can be opened as their own tabs — otherwise a strip you scanned to NorCal would be write-only. A facility's tab shows **all** of its bays, not just the linked ones.
 
-- **View → Windows → Strips → New strips tab…** opens a picker of accessible facilities and adds a new tab. Useful when you control a tower position and want both the local and TRACON bays visible at once.
+- **View → Windows → vStrips → New vStrips tab…** opens a picker of accessible facilities and adds a new tab. Useful when you control a tower position and want both the local and TRACON bays visible at once.
 
   Picking a facility that already has a tab opens a **second independent view** of it — each view keeps its own selected bay, so you can monitor two bays of the same facility side by side (pop one out and dock the other, or pop out both). Duplicate tabs are numbered — `Strips (Oakland Intl ATCT)` and `Strips (Oakland Intl ATCT) #2`.
 - **View → Windows → Strips → Pop out Strips (X)** detaches the tab into its own window. The student entry can be popped out and re-docked but not closed. Non-student entries also get a **Close Strips (X)** action.
@@ -2332,9 +2366,9 @@ The **vTDLS** tab is YAAT's emulation of vNAS's [Tower Data Link Services](https
 
 vTDLS state lives on the server and broadcasts over SignalR — there is no CRC topic counterpart, so trainees do not see a vTDLS view in their CRC. The same display is also available in any browser at `/vtdls/` on the server (no install), backed by the WASM `Yaat.VTdls.Web` bundle. On a touch tablet it works by touch as the browser strips app does (see Flight Strips).
 
-The browser page survives a dropped connection: after the automatic reconnect (or, when that gives up, its own reconnect every few seconds; a signed-in session that has ended reads "Session expired — reload this page and sign in") it rejoins the last room (even when the drop came during the first join), keeps its facility page when it is still accessible, and lists the items again; the status line reads "Reconnected — rejoining room <id>...". When a scenario is loaded or unloaded it refreshes the accessible facilities and loads a page, even if it joined before any scenario was loaded, or empties the page when none is accessible ("Scenario loaded — TDLS facility <name>", "Scenario unloaded — TDLS facility <name>", or "… — no TDLS facility accessible"). In the desktop client, choosing the facility already shown asks the server for the full vTDLS state again.
+The browser page survives a dropped connection: after the automatic reconnect (or, when that gives up, its own reconnect every few seconds; a signed-in session that has ended reads "Sign-in expired — reload this page and sign in") it rejoins the last room (even when the drop came during the first join), keeps its facility page when it is still accessible, and lists the items again; the status line reads "Reconnected — rejoining room <id>…". When a scenario is loaded or unloaded it refreshes the accessible facilities and loads a page, even if it joined before any scenario was loaded, or empties the page when none is accessible ("Scenario loaded — TDLS facility <name>", "Scenario unloaded — TDLS facility <name>", or "… — no TDLS facility to show"). In the desktop client, choosing the facility already shown asks the server for the full vTDLS state again.
 
-While connected, **Tools → Open TDLS in Browser** opens that page in your default browser with your initials/ARTCC/room pre-filled — the vTDLS counterpart to **Open Strips in Browser**. The browser page signs in with VATSIM itself (so your CID is verified there too).
+While connected, **Tools → Open vTDLS in browser** opens that page in your default browser with your initials/ARTCC/room pre-filled — the vTDLS counterpart to **Open vStrips in browser**. The browser page signs in with VATSIM itself (so your CID is verified there too).
 
 ![The OAK vTDLS tab with the DCL list holding the scenario's departures above empty PDC and CPDLC lists](docs/user-guide/img/vtdls-tab.png)
 
@@ -2363,7 +2397,7 @@ One list is the **active list**, and its header is bright green and bold (the ot
 
 Click a callsign in the DCL list to open the flight-plan editor at the bottom of the view. While the editor, or a sent PDC's review, is open, clicking another row does nothing, as in vTDLS: press **Cancel** (F10) or **Send** first. Pick a SID and transition from the dropdowns — the FE-configured defaults (Expect, Initial Alt, Dep Freq, Climbout, Contact Info, Local Info, etc.) auto-populate the empty fields.
 
-**Light and dark.** Under **Follow app theme** (the default) vTDLS follows YAAT's app theme (**Settings › Appearance › Theme**): every vTDLS tab switches when the theme does, and a tab you open takes the current theme. **Dark Mode** in the Facility Menu (click the facility ID) switches every tab to dark or light at once and saves the choice as the **TDLS theme** (Light or Dark), so it outlasts app theme switches and restarts. The **TDLS theme** setting (**Settings › Appearance › Theme**) sets it back to **Follow app theme**.
+**Light and dark.** Under **Follow app theme** (the default) vTDLS follows YAAT's app theme (**Settings › Appearance › Theme**): every vTDLS tab switches when the theme does, and a tab you open takes the current theme. **Dark Mode** in the Facility Menu (click the facility ID) switches every tab to dark or light at once and saves the choice as the **vTDLS theme** (Light or Dark), so it outlasts app theme switches and restarts. The **vTDLS theme** setting (**Settings › Appearance › Theme**) sets it back to **Follow app theme**.
 
 **Departure frequencies.** The Facility Menu (click the facility ID) has, below Dark Mode, three items for non-standard departure frequencies:
 
@@ -2393,7 +2427,7 @@ The **Maintain** box is never greyed out. Picking a real **Maintain** value clea
 
 While the client is disconnected from the server, Send and Dump are disabled and F4 and F12 do nothing.
 
-When something goes wrong the footer shows the reason in the warning colour in place of the status line: **TDLS configuration for <facility> not found** (the item's facility has no TDLS configuration; the row is released, so a second click retries), **Error opening <callsign>: <message>** (the editor could not open, also when a sent PDC carries no clearance), and **Error sending PDC: <message>** or **Error dumping flight plan: <message>** with the server's message (**no response from server** when none came). The error clears on your next selection, a successful send or dump, leaving the room, or a facility page loading.
+When something goes wrong the footer shows the reason in the warning colour in place of the status line: **TDLS configuration for <facility> not found** (the item's facility has no TDLS configuration; the row is released, so a second click retries), **Could not open <callsign>: <message>.** (the editor could not open, also when a sent PDC carries no clearance), and **Could not send the PDC: <message>** or **Could not dump the PDC: <message>** with the server's message (**the server did not answer** when none came). The error clears on your next selection, a successful send or dump, leaving the room, or a facility page loading.
 
 An item that arrives before the facility page has loaded is not listed; it appears once the page loads.
 
@@ -2418,7 +2452,7 @@ Pop-out state for the student vTDLS entry is saved in `preferences.json` under t
 
 ![Flight Plan Editor for SWA5456 (KOAK to KDEN)](docs/user-guide/img/flight-plan-editor.png)
 
-Double-click an aircraft row in the Aircraft List to open its Flight Plan Editor (FPE). You can also **Ctrl+Left-Click** an aircraft symbol or datablock in the Ground View or Radar.
+Double-click an aircraft row in the Aircraft list to open its Flight Plan Editor (FPE). You can also **Ctrl+Left-Click** an aircraft symbol or datablock in the Ground view or Radar.
 
 The FPE shows editable flight plan fields: beacon code, aircraft type, equipment suffix, ICAO equipment codes, departure, destination, cruise speed, altitude, route, and remarks. The ALT field accepts 3-digit altitude codes (e.g., `035` for 3,500ft) or prefixed formats: `VFR`, `VFR/035`, `OTP/035`.
 
@@ -2434,7 +2468,7 @@ If the aircraft the editor shows is deleted while it is open (auto-delete on par
 
 ### Session Report
 
-**Scenario > Session Report** opens the Session Report in its own window, which stays open while you keep working the radar. It scores separation, wake and advisory handling and lists coaching notes, an event timeline, approach outcomes, runway statistics and a per-aircraft debrief. In Solo Training the student is scored only for the traffic they work, and only their own commands count as evidence.
+**Scenario > Session report** opens the Session Report in its own window, which stays open while you keep working the radar. It scores separation, wake and advisory handling and lists coaching notes, an event timeline, approach outcomes, runway statistics and a per-aircraft debrief. In Solo Training the student is scored only for the traffic they work, and only their own commands count as evidence.
 
 See [Session Report](SOLO_TRAINING.md#session-report) in the Solo Training guide for what each part shows and how it is scored. If the window cannot open, the status bar shows "Session report error" and the cause is written to the client log.
 
@@ -2442,11 +2476,11 @@ See [Session Report](SOLO_TRAINING.md#session-report) in the Solo Training guide
 
 ![The View menu open on its Layout submenu, listing a saved layout named Tower cab, then Save layout "Tower cab" above Save current as layout…, From this scenario's views… (greyed out with no scenario loaded), Manage layouts… and Reset aircraft list columns](docs/user-guide/img/menu-view-layouts.png)
 
-Use **View > Layout > From this scenario's views…** to open the **Apply Layout** dialog, which copies settings into the current scenario from one of two sources: **Scenario views** (another scenario's saved Ground view settings, including selected video maps, range, brightness, labels, and filters; only scenarios with saved Ground settings are listed) or a **Saved layout** (window geometry, every pop-out window, extra Radar/Ground windows, favorites, open Strips/vTDLS tabs, and the Aircraft List column layout). The **Rundowns window** row, under **Tool windows**, reads open, closed or not saved.
+Use **View > Layout > From this scenario's views…** to open the **Copy Settings From** dialog, which copies settings into the current scenario from one of two sources: **Scenario views** (another scenario's saved Ground view settings, including selected video maps, range, brightness, labels, and filters; only scenarios with saved Ground settings are listed) or a **Saved layout** (window geometry, every pop-out window, extra Radar/Ground windows, favorites, open Strips/vTDLS tabs, and the Aircraft list column layout). The **Rundowns window** row, under **Tool windows**, reads open, closed or not saved.
 
 The **Terminal** row reads **docked · size 25%** (the terminal's share of the height) or **popped out**, and just **docked** for a layout saved before it recorded the size. Applying a docked layout restores the size; a layout with no saved size leaves the current one.
 
-The dialog shows your current value next to the source value for each setting, grouped into sections, and highlights the ones that differ. Tick the sections you want (**All** / **None** tick every section) and choose **Apply Selected** — matching sections start unticked, so you only copy real changes. For a saved layout the **Radar view** row shows popped out, docked or not saved (unavailable when the layout has no Radar state), the **Extra Radar windows** row lists the open ones (#2, #3), none, or not saved, and the window rows read **Radar window** and **Radar window #2**. When the source scenario's Ground view is at a different airport, the map-position rows are flagged, since copying them moves your view to that airport.
+The dialog shows your current value next to the source value for each setting, grouped into sections, and highlights the ones that differ. Tick the sections you want (**All** / **None** tick every section) and choose **Apply selected** — matching sections start unticked, so you only copy real changes. For a saved layout the **Radar view** row shows popped out, docked or not saved (unavailable when the layout has no Radar state), the **Extra Radar windows** row lists the open ones (#2, #3), none, or not saved, and the window rows read **Radar window** and **Radar window #2**. When the source scenario's Ground view is at a different airport, the map-position rows are flagged, since copying them moves your view to that airport.
 
 ---
 
@@ -2456,28 +2490,32 @@ The dialog shows your current value next to the source value for each setting, g
 
 ![Load Scenario dialog](docs/user-guide/img/load-scenario-dialog.png)
 
-**Scenario > Load Scenario...** opens a dialog with two tabs:
+**Scenario > Load scenario…** opens a dialog with two tabs:
 
-- **ARTCC Scenarios** (default) — lists training scenarios from the [vNAS](#glossary) data API for the room's ARTCC: normally your home ARTCC, or the one you picked when creating the room if you've been granted another ARTCC's scenarios (see [Visiting another ARTCC](#visiting-another-artcc)). Use the Facility filter to narrow by the facility code after the prefix at the start of each scenario's name (`OAK` in a name beginning `S1-OAK`); names without that prefix fall under `Unknown`.
+- **ARTCC scenarios** (default) — lists the training scenarios of your own ARTCC from the [vNAS](#glossary) data API, whatever room you are in and whatever scenario it runs. If you may load scenarios of more than one ARTCC, an **ARTCC** selector stands before the Facility filter and remembers your last pick (see [Visiting another ARTCC](#visiting-another-artcc)).
 
-  Without a connection, or when the server's list cannot be read, the tab lists the scenarios you downloaded earlier instead and says so (**Offline: 12 downloaded scenarios**, or **Offline: no downloaded scenarios for ZOA**); picking one loads it from disk. A downloaded file that cannot be read is named under the list. The rating gate applies only to the server's list. **Download for offline use** fetches every scenario of the ARTCC (**Downloading 3/12…**, then **11 downloaded, 1 updated, 0 failed**), naming each one that failed and why; **Download failed: …** or **Download cancelled.** report the other outcomes, and what had already arrived stays. Downloaded scenarios are kept in `%LOCALAPPDATA%/yaat/scenarios/`.
-- **Local Files** — **Load File…** opens a file picker for a single scenario JSON and loads it at once, leaving the browsed folder unchanged.
+  Use the Facility filter to narrow by the facility code after the prefix at the start of each scenario's name (`OAK` in a name beginning `S1-OAK`); names without that prefix fall under `Unknown`.
 
-  Below it, the **Recent** list shows the same local-file scenarios as **Scenario > Load Recent Scenario**; a file that has been moved or deleted shows "(missing)", dimmed, and cannot be loaded, and **Remove** drops the selected entry from the list. Under that, browse a local folder for ATCTrainer-format JSON scenario files, with Facility and Rating filters.
+  Scenarios above your VATSIM rating are left out, with a line saying how many. When the list cannot be read, the tab says why and shows **Retry**.
+- **Local files** — **Load file…** opens a file picker for a single scenario JSON and loads it at once, leaving the browsed folder unchanged.
+
+  A scenario file loads only when it is for an ARTCC whose scenarios you may load, or one you may edit scenarios for; a file of another ARTCC, or one that names none, is refused with the reason and the room keeps what it was running. A recording loads whatever its ARTCC (see [Save / Load Recordings](#save--load-recordings)).
+
+  Below it, the **Recent** list shows the same local-file scenarios as **Scenario > Load recent scenario**; a file that has been moved or deleted shows "(missing)", dimmed, and cannot be loaded, and **Remove** drops the selected entry from the list. Under that, browse a local folder for ATCTrainer-format JSON scenario files, with Facility and Rating filters.
 
 Select a scenario and click **Load** (or double-click). Aircraft spawn at their configured starting positions. The window title shows the room name and scenario name. To switch scenarios, load a new one — a confirmation dialog appears if one is already active.
 
 #### Layout overrides
 
-A layout override is a local airport map file (GeoJSON) that a load uses in place of the airport's vNAS map, for trying a map change before it is published. In the **Load Scenario** window, the **Layout overrides** section sits between the tabs and the buttons. **Add...** picks one or more `.geojson` or `.json` files, **Clear** removes every row and a row's **Remove** drops one.
+A layout override is a local airport map file (GeoJSON) that a load uses in place of the airport's vNAS map, for trying a map change before it is published. In the **Load scenario** window, the **Layout overrides** section sits between the tabs and the buttons. **Add...** picks one or more `.geojson` or `.json` files, **Clear** removes every row and a row's **Remove** drops one.
 
-Each row shows the file name (hover for the full path) and an airport box. The box is filled from the file name when the map's centre is within 10 nm of that airport; otherwise type the airport the map is of. A row with a problem says why underneath: no airport, a second override for the same airport, a missing or unreadable file, or a file over 900,000 bytes as sent. While any row has a problem, **Load** and **Load File…** are disabled and double-click does nothing.
+Each row shows the file name (hover for the full path) and an airport box. The box is filled from the file name when the map's centre is within 10 nm of that airport; otherwise type the airport the map is of. A row with a problem says why underneath: no airport, a second override for the same airport, a missing or unreadable file, or a file over 900,000 bytes as sent. While any row has a problem, **Load** and **Load file…** are disabled and double-click does nothing.
 
-Overrides apply to the load you start from this window, from either tab. **Load Recent Scenario**, the `--scenario` launch option, **Test in Room** and live traffic never apply them. The window remembers the files and airports you last loaded with, an empty list included, and fills them in next time; **Cancel** changes nothing. Settings export leaves them out.
+Overrides apply to the load you start from this window, from either tab. **Load recent scenario**, the `--scenario` launch option, **Test in Room** and live traffic never apply them. The window remembers the files and airports you last loaded with, an empty list included, and fills them in next time; **Cancel** changes nothing. Settings export leaves them out.
 
-The files are read again and uploaded when the load is sent, after the switch confirmation or the Scenario Setup dialog. A file that is missing, unreadable, too large or refused by the server stops the load before the scenario is sent: the status bar shows **Load error:** and the terminal **Load scenario failed:**, with the reason. The server refuses a map with no runway or no taxiway, and one that is not of the airport named.
+The files are read again and uploaded when the load is sent, after the switch confirmation or the Scenario setup dialog. A file that is missing, unreadable, too large or refused by the server stops the load before the scenario is sent: the status bar and the terminal show **Could not load the scenario:**, with the reason. The server refuses a map with no runway or no taxiway, and one that is not of the airport named.
 
-The override holds for the room until the next scenario or recording load, so a restart or rewind keeps it. The **Airport layouts** step names each override and its validation warnings, including one for an airport the scenario does not use, and the terminal shows `Airport layout override: OAK from oak.geojson`. The [Ground View](#ground-view) shows a **Local layout override** badge. CRC's video maps stay the vNAS ones, while ASDE-X hold bars follow the override.
+The override holds for the room until the next scenario or recording load, so a restart or rewind keeps it. The **Airport layouts** step names each override and its validation warnings, including one for an airport the scenario does not use, and the terminal shows `Airport layout override: OAK from oak.geojson`. The [Ground view](#ground-view) shows a **Local layout override** badge. CRC's video maps stay the vNAS ones, while ASDE-X hold bars follow the override.
 
 Recordings and checkpoints carry the override maps. One saved in an older or newer layout format reads the map file again, which can renumber its ground nodes. A recording whose override no longer parses does not load; a room restored after a server restart puts that airport on the live map instead. An uploaded file's content travels in recordings and bug report bundles, and its file name appears in the terminal and server logs without being pseudonymised.
 
@@ -2495,15 +2533,15 @@ The panel closes by itself when every step went well. A warning or a cross keeps
 
 An airport you first name after the load (an `ADD`, a `DEST`, a CRC flight-plan edit, an approach to a field the scenario never mentions) is never fetched mid-session, so it has runways only, as an airport with no map does: aircraft land, roll out, stop on the runway and are removed there, and `ADD` allows only a runway spawn (lined up ready for departure) there, refusing a parking or spot spawn with `<airport> has no ground map: only a runway spawn ready for departure is allowed`. An aircraft that lands at another field belongs to that field from touchdown, and its ground map, field elevation and runway commands follow it.
 
-The room's current scenario keeps running while the new one loads, and is replaced only once the new one is ready. If the scenario file cannot be read at all, the load stops at the first step and the current scenario carries on untouched. When the Scenario Setup dialog appears (see below), the panel closes while you choose and reopens when you confirm. Starting a live session shows the same panel, with a **Start live traffic** step at the end and no aircraft to build.
+The room's current scenario keeps running while the new one loads, and is replaced only once the new one is ready. If the scenario file cannot be read at all, the load stops at the first step and the current scenario carries on untouched. When the Scenario setup dialog appears (see below), the panel closes while you choose and reopens when you confirm. Starting a live session shows the same panel, with a **Start live traffic** step at the end and no aircraft to build.
 
-While any member's load is running, every client in the room — the loader's included — shows **Loading a scenario (by AB)…** in the status bar, and the terminal shows **AB is loading 'OAK Ground 7'…**. Load, Start Live Session, Unload, Restart and the timeline's rewind and skip controls are disabled until it ends; when it does, the status bar reads **Load by AB ended** unless another message has taken its place.
+While any member's load is running, every client in the room — the loader's included — shows **Loading a scenario (by AB)…** in the status bar, and the terminal shows **AB is loading 'OAK Ground 7'…**. Load, Start Live Session, Load recording, Unload, Restart and the timeline's rewind and skip controls are disabled until it ends; when it does, the status bar reads **AB's scenario load has ended** unless another message has taken its place.
 
 Loading a recording holds the room the same way, without the panel. Anything that reaches the server during a load anyway is turned down with **The room is loading a scenario. Try again when it has loaded.**, or, for a second load, **A scenario is already loading in this room (started by AB). Wait for it to finish.**
 
-When a scenario has multiple difficulty levels, YAAT shows a **Scenario Setup** dialog before loading. In solo training, the same dialog can also show workload pacing sliders for scenarios that have parking spawns or arrival generators. The sliders start from your **Settings › Scenario defaults › Solo training** values and apply to that load only; they do not change those defaults. A scenario loaded without the dialog uses the defaults as they are. See [Solo Training](#solo-training).
+When a scenario has multiple difficulty levels, YAAT shows a **Scenario setup** dialog before loading. In solo training, the same dialog can also show workload pacing sliders for scenarios that have parking spawns or arrival generators. The sliders start from your **Settings › Scenario defaults › Solo training** values and apply to that load only; they do not change those defaults. A scenario loaded without the dialog uses the defaults as they are. See [Solo Training](#solo-training).
 
-Both API and local scenarios appear in the **Scenario > Load Recent Scenario** menu for quick reloading; entries loaded from a local file are marked with a **(Local)** prefix to distinguish them from vNAS catalog scenarios.
+Both API and local scenarios appear in the **Scenario > Load recent scenario** menu for quick reloading; entries loaded from a local file are marked with a **(Local)** prefix to distinguish them from vNAS catalog scenarios.
 
 #### Choosing the active runways
 
@@ -2525,9 +2563,9 @@ In solo training, a scenario whose student position is above clearance delivery 
 
 The choices run from your own position down to Delivery, each naming every position you would work ("Tower, Ground and Delivery") with a one-line note on what that means for the calls you get. It starts on your own position only. Live sessions never ask, and neither does a scenario whose authors already chose the positions.
 
-**OK** sends the choice, and the popup closes once the server accepts it; **Cancel** keeps your own position only and sends nothing. The choice is kept for that scenario in the room, so reloading it or restarting starts on it. Switching **Solo training mode** on in the session flyout of a loaded scenario asks the same question.
+**OK** sends the choice, and the popup closes once the server accepts it; **Cancel** keeps your own position only and sends nothing. The choice is kept for that scenario in the room, so reloading it or restarting starts on it. Switching **Solo training mode** on in the Session settings panel of a loaded scenario asks the same question.
 
-Change it at any time in the session flyout's **Positions you work** row, which shows in a solo session whose student position is above Delivery: a change takes effect at once for the calls to come, and the server's refusal, if any, puts the row back and appears in the terminal.
+Change it at any time in the Session settings panel's **Positions you work** row, which shows in a solo session whose student position is above Delivery: a change takes effect at once for the calls to come, and the server's refusal, if any, puts the row back and appears in the terminal.
 
 What you get below your own position, by the lowest position you work:
 
@@ -2557,7 +2595,7 @@ He waits where he stopped if he reached 100 kt or more, if there is no way off a
 
 #### Changing the active runways mid-session
 
-**Scenario › Active Runways…** opens a window with the room's current runways, one row per airport, in any room that has a scenario loaded — solo and live sessions included, and for any member, not only the mentor who loaded it.
+**Scenario › Active runways…** opens a window with the room's current runways, one row per airport, in any room that has a scenario loaded — solo and live sessions included, and for any member, not only the mentor who loaded it.
 
 Type the runways the way the prompt takes them, and **Apply** sends one `ARWY` per airport whose text you changed, with the server's replies in the terminal. The window stays open so you can set several airports in a row, and a row the text cannot be read for shows why under it and sends nothing.
 
@@ -2567,7 +2605,7 @@ The window closes when the scenario does — an unload, leaving the room — or 
 
 ### Restarting a Scenario
 
-**Scenario > Restart Scenario** re-runs the loaded scenario from the beginning with freshly generated traffic — useful for retrying a situation you didn't like the outcome of. All aircraft are cleared, the clock returns to zero, and the bookmarks are discarded. The terminal keeps its lines unless **Settings › Terminal › Terminal History** is on, in which case it empties and shows one line, "Scenario restarted with new traffic". Your Up/Down command history is never cleared.
+**Scenario > Restart scenario** re-runs the loaded scenario from the beginning with freshly generated traffic — useful for retrying a situation you didn't like the outcome of. All aircraft are cleared, the clock returns to zero, and the bookmarks are discarded. The terminal keeps its lines unless **Settings › Terminal › Terminal history** is on, in which case it empties and shows one line, "Scenario restarted with new traffic". Your Up/Down command history is never cleared.
 
 The flight strips and PDC lists start over with the scenario's own strips; the only thing kept from the previous run is the **separators you placed**, which stay in their bays and racks. A confirmation dialog appears first.
 
@@ -2577,7 +2615,7 @@ This is not the same as **Jump to start** (⏮) on the timeline, which rewinds t
 
 ### Unloading a Scenario
 
-**Scenario > Unload Scenario** removes all aircraft from the current scenario. A confirmation dialog appears if multiple clients are connected.
+**Scenario > Unload scenario** deletes every aircraft and unloads the scenario, for everyone in the room. It asks first when the room has another connection, and says how many other people are in it; **Unload** goes ahead.
 
 ### Hold for Release
 
@@ -2603,7 +2641,7 @@ Select the departure and type `CFR <HHMM>` to release it with a window that runs
 
 This is an instructor aid only — it never blocks a takeoff. If the departure gets airborne **after** the window expires, **before** it opens, or is **still holding** when the window lapses, YAAT posts an amber warning to the terminal (and, if you've enabled warning speech bubbles, a bubble on the aircraft). The window tracks real-world (wall-clock) time, so it isn't affected by pausing, rewinding, or fast-forwarding.
 
-While a window is active, the departure's row in the **Aircraft List** shows a live `CFR M:SS` countdown in its Info column (amber, turning red `CFR EXP` once the window closes). To read the exact window and time remaining at any point, type `CFR CHECK` or use the **Check release window** icon in the aircraft's right-click menu.
+While a window is active, the departure's row in the **Aircraft list** shows a live `CFR M:SS` countdown in its Info column (amber, turning red `CFR EXP` once the window closes). To read the exact window and time remaining at any point, type `CFR CHECK` or use the **Check release window** icon in the aircraft's right-click menu.
 
 ### Timers
 
@@ -2618,37 +2656,37 @@ Timers count in **sim time** — they pause when the sim is paused and run faste
 
 ![Load Weather dialog](docs/user-guide/img/load-weather-dialog.png)
 
-**Scenario > Load Weather...** opens a dialog with two tabs:
+**Scenario > Load weather…** opens a dialog with two tabs:
 
-- **ARTCC Weather** (default) — lists weather profiles from the vNAS data API. Each entry shows the name and wind layer count.
-- **Local Files** — browse a local folder for ATCTrainer-format weather JSON files.
+- **ARTCC weather** (default) — lists weather profiles from the vNAS data API. Each entry shows the name and wind layer count.
+- **Local files** — browse a local folder for ATCTrainer-format weather JSON files.
 
-Select a profile and click **Load** (or double-click). Weather is room-level and persists across scenario loads/unloads; leaving the room drops it from your client, and joining a room shows that room's weather. Both API and local weather profiles appear in **Scenario > Load Recent Weather**.
+Select a profile and click **Load** (or double-click). Weather is room-level and persists across scenario loads/unloads; leaving the room drops it from your client, and joining a room shows that room's weather. Both API and local weather profiles appear in **Scenario > Load recent weather**.
 
 The active weather name is shown in the [METAR window](#viewing-metars) header, and the status bar reports each load. Clearing weather reports `Weather cleared` in the status bar.
 
-**Speed note:** Speed commands (`SPD`, `CM`, `DM`) assign [IAS](#glossary) (indicated airspeed). Aircraft ground speed — visible on the radar scope and aircraft grid — is derived from IAS + wind at altitude. Aircraft flying into a headwind show a lower ground speed than their assigned IAS. Aircraft on the ground are unaffected by wind.
+**Speed note:** Speed commands (`SPD`, `CM`, `DM`) assign [IAS](#glossary) (indicated airspeed). Aircraft ground speed — visible on the radar scope and aircraft grid — is derived from IAS + wind at altitude. Aircraft flying into a headwind show a lower ground speed than their assigned IAS. On the ground, wind does not affect an aircraft's movement, but it does affect its liftoff and touchdown speeds.
 
 ### Viewing METARs
 
 The **METAR** tab in the main window lists the METAR string for each airport in the currently active weather, with the station id labeled. Stations are listed **alphabetically**, and clicking the **☆ star** next to a station id favorites it **for the scenario's student position** (for the scenario itself when it has none), so every scenario with that position shares the stars — favorited stations surface to the top of the list (alphabetical among themselves) and stay favorited across sessions. Click the ★ again to unfavorite.
 
-The text is selectable so you can copy it; pop the tab out via **View > Windows > METAR** (**Ctrl+Shift+M**). The list reflects whatever weather is loaded — the scenario's default weather or a profile you loaded over it. With **no weather loaded**, it shows default standard conditions (calm wind, 10SM, clear, 29.92) for each of the scenario's airports rather than nothing, and for the airport every Ground View depicts.
+The text is selectable so you can copy it; pop the tab out via **View > Windows > METAR** (**Ctrl+Shift+M**). The list reflects whatever weather is loaded — the scenario's default weather or a profile you loaded over it. With **no weather loaded**, it shows default standard conditions (calm wind, 10SM, clear, 29.92) for each of the scenario's airports rather than nothing, and for the airport every Ground view depicts.
 
 ![The METAR window showing the default KOAK report for the loaded scenario](docs/user-guide/img/metar-window.png)
 
 The header shows the weather's name and, under it, a **Winds aloft:** line saying where the winds above the surface come from:
 
 - `Winds aloft: NOAA GFS 12Z 16 Oct, +4 h forecast` — a GFS grid: the forecast run (UTC) and the forecast hour the grid was fetched for. The hour does not advance as the session runs.
-- `Winds aloft: FAA FD forecast` — the FD winds aloft layers. For the client that loaded the weather, a failed grid adds the reason: `Winds aloft: FAA FD forecast · GFS unavailable (NOMADS request failed)`.
+- `Winds aloft: FAA FD forecast` — the FD winds aloft layers. For the client that loaded the weather, a failed grid adds the reason: `Winds aloft: FAA FD forecast · GFS unavailable (NOAA did not send the forecast)`.
 - `Winds aloft: none · METAR surface winds only` — live weather where the FD winds could not be fetched either.
-- `Winds aloft: NOAA GFS 12Z 16 Oct, +4 h forecast · saved file` — weather loaded from a saved file that carried its grid; `Winds aloft: FAA FD forecast · GFS grid not in the saved file` when the file names a grid it does not carry, or `Winds aloft: FAA FD forecast · GFS unavailable (<reason>)` when the server could not take the grid it carries. A saved weather with no FD winds aloft shows `Winds aloft: none · METAR surface winds only` followed by the same note.
+- `Winds aloft: NOAA GFS 12Z 16 Oct, +4 h forecast · saved file` — weather loaded from a saved file that carried its grid; `Winds aloft: FAA FD forecast · the saved file has no GFS wind data` when the file names a grid it does not carry, or `Winds aloft: FAA FD forecast · GFS unavailable (<reason>)` when the server could not take the grid it carries. A saved weather with no FD winds aloft shows `Winds aloft: none · METAR surface winds only` followed by the same note.
 - `Winds aloft: scenario weather` — winds authored in the scenario or a weather file.
 - `... · recorded` — a replay of a recording, flying the grid the recording carries.
 
 Everyone in the room sees the grid's line, including a client that joins later and a replay; only the client that loaded the weather sees the reason a grid failed. The line is hidden when no weather is loaded.
 
-The weather readout at the top-left of each **Ground View**, under its clock line, shows the wind and altimeter of the airport that view depicts; each **Radar** lists the stations of its position's airports. When the loaded weather has no METAR for those airports, the readout says so (`No METAR for SFO`) rather than showing another airport's weather.
+The weather readout at the top-left of each **Ground view**, under its clock line, shows the wind and altimeter of the airport that view depicts; each **Radar** lists the stations of its position's airports. When the loaded weather has no METAR for those airports, the readout says so (`No METAR for SFO`) rather than showing another airport's weather.
 
 For loaded weather profiles and timelines, the METARs are **reconstructed from the live simulated conditions** and re-issued like real observations: a routine METAR each hour at **:53Z**, plus an off-cycle **SPECI** whenever the wind, visibility, ceiling, or precipitation changes significantly (a basic subset of the real FAA SPECI criteria).
 
@@ -2658,15 +2696,17 @@ The reported observation reflects the conditions at the moment it was issued and
 
 **CRC's NEXRAD precipitation is real-world radar.** It shows when the room has no weather or live weather (including saved live weather, or any profile shaped like it: METARs and a surface wind layer at 0 ft). Loading any other weather profile or timeline clears it at once, and clearing the weather brings it back.
 
-The **Radar** draws the same precipitation under the ERAM profile, above the background and under the video maps: extreme cells solid cyan, heavy cells a cyan and black checker, moderate cells solid blue; light precipitation is not drawn. **ATC TOOLS > WX** opens CRC's Weather menu, whose **NX LVL** picks the levels drawn: **123** (all three, the default), **23**, **3** or **OFF**; a middle click steps up, a left click steps down, stopping at each end. NX 000/600 and WX1 to WX3 are drawn dimmed: YAAT does not simulate them. BRIGHT's **NEXRAD** cell sets the brightness. Under ERAM the METAR weather lines have no bar button; `.scope wx` still toggles them. The STARS and Mixed profiles and the Ground View draw none.
+The **Radar** draws the same precipitation under the ERAM profile, above the background and under the video maps: extreme cells solid cyan, heavy cells a cyan and black checker, moderate cells solid blue; light precipitation is not drawn. **ATC TOOLS > WX** opens CRC's Weather menu, whose **NX LVL** picks the levels drawn: **123** (all three, the default), **23**, **3** or **OFF**; a middle click steps up, a left click steps down, stopping at each end. NX 000/600 and WX1 to WX3 are drawn dimmed: YAAT does not simulate them. BRIGHT's **NEXRAD** cell sets the brightness. Under ERAM the METAR weather lines have no bar button; `.scope wx` still toggles them. The STARS and Mixed profiles and the Ground view draw none.
 
 ### Loading Live Weather
 
-**Scenario > Load Live Weather** fetches real-world METARs and winds aloft from aviationweather.gov. Requires a room, an ARTCC ID, and navdata. Navdata loads in the background at startup — the menu item stays disabled until it finishes, and the status bar reports when it is ready.
+**Scenario > Load live weather** fetches real-world METARs and winds aloft from aviationweather.gov. Requires a room, an ARTCC ID, and navdata. Navdata loads in the background at startup — the menu item stays disabled until it finishes, and the status bar reports when it is ready.
 
 The airports fetched are the underlying airports of every STARS facility in your ARTCC's vNAS configuration. When the configuration lists none (as for ZHN), live weather uses the loaded scenario's primary airport alone; with no scenario loaded, the status bar says `No airports found for ARTCC`. When the load finishes the status bar reports the result, for example `Loaded: Live Weather (15:52Z) · winds aloft: NOAA GFS 12Z 16 Oct, +4 h forecast`.
 
-Live weather builds wind layers from FAA Winds and Temperatures Aloft (FD) data at standard levels (3000–39000 ft) and a surface layer averaged from METARs. Wind directions are converted from true to magnetic heading automatically.
+Live weather builds wind layers from FAA Winds and Temperatures Aloft (FD) data at standard levels (3000–39000 ft) and a surface layer averaged from METARs. Wind directions are true, as METARs and forecasts give them, and the wind blows from that direction.
+
+In live weather an aircraft near a reporting airport, in the air or on the ground, flies that airport's own METAR wind and gust. Between airports winds blend by distance, giving way to the averaged surface layer 40 to 50 NM out. An arrival's approach speed and an airport's runway in use follow that airport's own report (else the nearest within 50 NM, else the averaged layer). Only each airport's newest report counts, none over 90 minutes old.
 
 Load Live Weather also downloads a NOAA GFS wind grid (0.25° forecast, newest posted cycle, the forecast hour nearest now) covering your ARTCC from NOMADS and sends it to the room, so winds aloft vary across the ARTCC instead of being one set of layers. The status bar shows the download while it runs, and the METAR window's **Winds aloft:** line names the grid's run afterwards (see [Viewing METARs](#viewing-metars)).
 
@@ -2674,30 +2714,40 @@ If the grid cannot be had (NOMADS down or slow, no cycle posted, the ARTCC box t
 
 If the FD winds aloft cannot be fetched either, the weather loads with METAR surface winds only and the terminal says `Live weather: FD winds aloft unavailable; METAR surface winds only.`
 
-**Clear weather:** **Scenario > Clear Weather** removes the active weather profile. All aircraft return to IAS = GS behavior.
+**Clear weather:** **Scenario > Clear weather** removes the active weather profile. All aircraft return to IAS = GS behavior.
 
-**Save weather:** **Scenario > Save Weather As...** exports the active weather profile to a JSON file. Live weather saved this way carries its GFS wind grid inside the file, whichever room member saves it (a member who did not load the weather fetches the grid from the server while saving), so loading it later sends the same grid to the room and the same winds come back on any server.
+**Save weather:** **Scenario > Save weather as…** exports the active weather profile to a JSON file. Live weather saved this way carries its GFS wind grid inside the file, whichever room member saves it (a member who did not load the weather fetches the grid from the server while saving), so loading it later sends the same grid to the room and the same winds come back on any server.
 
 If the server cannot supply the grid at save time, the file is saved without it and the status bar and terminal say `Saved without its GFS grid: <reason>`; that file loads on FD winds aloft like any file without a grid.
 
-A file whose grid is not in the file (`grid not in the saved file`), or whose grid the server could not take, loads on its FD winds aloft with the same warning; a file with no FD winds aloft loads on METAR surface winds only, and the warning says so. Loading a saved file that carries a grid reports `Weather loaded: <name> · winds aloft: NOAA GFS 12Z 16 Oct, +4 h forecast (saved file)` in the status bar.
+A file whose grid is not in the file (`the saved file has no GFS wind data`), or whose grid the server could not take, loads on its FD winds aloft with the same warning; a file with no FD winds aloft loads on METAR surface winds only, and the warning says so. Loading a saved file that carries a grid reports `Weather loaded: <name> · winds aloft: NOAA GFS 12Z 16 Oct, +4 h forecast (saved file)` in the status bar.
+
+A live weather file saved with magnetic directions flies as it did when it was saved; the aircraft list, runway selection and re-issued METARs read its numbers as true. Use **Load live weather** for current true directions.
 
 ### Weather Editor
 
 ![Weather Timeline Editor](docs/user-guide/img/weather-editor.png)
 
-**Scenario > New Weather...** opens the weather editor with a single empty period.
+**Scenario > New weather…** opens the weather editor with a single empty period.
 
-**Scenario > Edit Weather...** opens the editor pre-populated with the active weather. If a timeline is active, all periods are restored.
+**Scenario > Edit weather…** opens the editor pre-populated with the active weather. If a timeline is active, all periods are restored.
 
 The editor has two panels:
 
 - **Left panel** — period list. Use **+ Add** to create new periods and **- Remove** to delete the selected one (minimum one period). Each period shows its start time.
 - **Right panel** — selected period details: start time (minutes), transition duration (minutes), precipitation type, wind layers grid (altitude, direction, speed, gusts, ±Var, VRB), and METARs list.
 
-**Variable wind:** winds are no longer perfectly steady. A layer with **Gusts** produces real gusts — groundspeed readouts wobble, approach speeds rise (pilots fly Vref plus a wind additive on gusty days), headwinds shorten takeoff rolls and landing rollouts — and a **±Var (°)** value makes the direction wander within that arc around the mean (crab hunting on final). Checking **VRB** makes the wind light-and-variable: the direction wanders the full circle near the surface.
+Type a layer's direction as a true direction, as a METAR gives it: the column reads **Dir (°T)**. Every weather you load is read this way, whether it comes from a file, the vNAS data API or the editor. Weather applied from the editor, live weather included, flies its wind layers and not each airport's own wind.
 
-Re-issued METARs report what a real observing system would: the 2-minute mean wind (so successive reports differ slightly), the authored gust and `dddVddd` groups, `VRB` when the spread warrants it, and a `PK WND` remark when the 10-minute peak exceeds 25 knots. Each aircraft experiences its own decorrelated wobble, but everything shares the same mean wind — and layers without gusts or variability stay exactly steady, so existing scenarios behave as before.
+**Variable wind:** a layer with **Gusts** produces real gusts — groundspeed wobbles, approach speeds rise (jets and large turboprops add half the headwind plus the gust, up to 20 kt; pistons and turboprops to 12,500 lb add half the gust; helicopters none), headwinds shorten takeoff and landing rolls — and a **±Var (°)** value swings the direction within that arc around the mean (crab hunting on final).
+
+Checking **VRB** makes the wind light-and-variable: the direction wanders the full circle near the surface, and a gust still counts on approach.
+
+**Crosswind landings:** an arrival on final turns its nose into the wind (crabs) to stay on the centreline, judging the wind over the last few seconds rather than each gust, and keeps the crab until it touches down, when the nose swings straight along the runway. A crosswind alone does not send it around.
+
+Re-issued METARs report as a real station would: the 2-minute mean wind (so successive reports differ slightly), the authored gust and `dddVddd` groups, `VRB` when the spread warrants it, and a `PK WND` remark when the 10-minute peak exceeds 25 knots. Each aircraft experiences its own decorrelated wobble, but everything shares the same mean wind — and layers without gusts or variability stay steady.
+
+A saved live weather file loaded again is different: each station's METAR re-issues with that station's own wind, and a wind SPECI comes only for a station whose wind changed.
 
 **Saving format:** If the editor has a single period, it saves as a v1 weather profile (compatible with ATCTrainer). With two or more periods, it saves as a v2 weather timeline.
 
@@ -2748,7 +2798,7 @@ YAAT supports a **v2 weather JSON format** that defines time-based weather evolu
 - Wind layers interpolate linearly over the transition window, handling the 360°/0° boundary correctly.
 - If `transitionMinutes` is 0, all weather changes instantly.
 
-**Loading:** Load v2 weather files using **Scenario > Load Weather... > Local Files** — files with a `periods` array are detected automatically. The v1 format continues to work.
+**Loading:** Load v2 weather files using **Scenario > Load weather… > Local files** — files with a `periods` array are detected automatically. The v1 format continues to work.
 
 **Rewind:** Weather timelines are fully compatible with the rewind system. Rewinding past a transition boundary restores the correct interpolated weather.
 
@@ -2756,7 +2806,7 @@ YAAT supports a **v2 weather JSON format** that defines time-based weather evolu
 
 ![Aircraft Generators Editor](docs/user-guide/img/arrival-generators-editor.png)
 
-**Scenario > Edit Aircraft Generators...** opens an editor for the live generator list of the currently loaded scenario. Edits take effect immediately on the running sim — no scenario reload needed. The original scenario file on disk is untouched; use **Save As...** (mentors and instructors only) to persist a tuned variant to a new JSON file for later reuse.
+**Scenario > Edit aircraft generators…** opens an editor for the live generator list of the currently loaded scenario. Edits take effect immediately on the running sim — no scenario reload needed. The original scenario file on disk is untouched; use **Save as…** (mentors and instructors only) to persist a tuned variant to a new JSON file for later reuse.
 
 The editor has three tabs, one per generator kind. Each tab is a list of generators with **+ Add** / **- Remove** buttons on the left and the selected generator's details on the right.
 
@@ -2788,11 +2838,11 @@ VFR traffic transiting the airspace without landing. You set the arc they come *
 
 **Spawn placement:** VFR arrival and overflight spawn points are re-rolled until they are clear of Class B and Class C airspace and no closer than standard radar separation (3 NM *and* 1000 ft) to any existing aircraft — no aircraft is ever born inside controlled airspace on a VFR code or already in conflict. If a generator's ranges can't produce a clear point, it logs a warning and retries rather than spawning.
 
-**Cadence on Apply:** When you click **Apply to Sim**, a generator that keeps its id keeps its spawn cadence, so toggling one generator doesn't re-phase the others. A newly added generator starts one interval from now. Aircraft already spawned keep flying; only future spawns are affected.
+**Cadence on Apply:** When you click **Apply to sim**, a generator that keeps its id keeps its spawn cadence, so toggling one generator doesn't re-phase the others. A newly added generator starts one interval from now. Aircraft already spawned keep flying; only future spawns are affected.
 
-- **Apply to Sim** sends the new generator lists to the server and applies them immediately.
+- **Apply to sim** sends the new generator lists to the server and applies them immediately.
 - **Revert** restores the editor to the state it had when the window was opened (does not undo edits already applied to the sim).
-- **Save As...** fetches the room's loaded scenario JSON from the server and writes it with the edited `aircraftGenerators`, `vfrArrivalGenerators`, and `overflightGenerators` arrays to a new file. It is disabled unless you are a mentor or instructor, and it refuses before the file picker when the room's scenario changed since the editor opened (reopen the editor). A refusal reads `Save As failed: <reason>` in the editor's status line, for example when the scenario belongs to an ARTCC you may not work.
+- **Save as…** fetches the room's loaded scenario JSON from the server and writes it with the edited `aircraftGenerators`, `vfrArrivalGenerators`, and `overflightGenerators` arrays to a new file. It is disabled unless you are a mentor or instructor, and it refuses before the file picker when the room's scenario changed since the editor opened (reopen the editor). A refusal reads `Could not save the scenario: <reason>.` in the editor's status line, for example when the scenario belongs to an ARTCC you may not work.
 - **Close** closes the editor.
 
 **Recording / replay:** Edits are recorded as a `RecordedArrivalGeneratorsChange` action and replay deterministically.
@@ -2807,13 +2857,17 @@ The Scenario Editor creates and edits training scenarios inside YAAT and exports
 
 ### Opening the Editor
 
-**Tools > Scenario Editor...** opens the editor in its own window. It needs no connection and no loaded scenario. A second click brings the open window forward, and the window remembers its position and size.
+**Tools > Scenario editor…** opens the editor in its own window. It needs no connection and no loaded scenario. A second click brings the open window forward, and the window remembers its position and size.
 
-The editor works on one ARTCC at a time, chosen from the ARTCCs your account may edit: the server's list while you are connected, otherwise the list saved with your last sign-in, otherwise your Settings ARTCC. With one ARTCC the toolbar shows its name; with several it shows a selector, and the editor remembers your last pick (an ARTCC it switched to because the one shown dropped off the list is not remembered). The list is read again on **Refresh**, when you connect and when the connection comes back; the ARTCC shown stays while it is still listed. When a read no longer lists it, the editor switches away, first asking the unsaved-changes question; if you decline, you stay on it, and later reads that still lack it keep it without asking, until a read lists it again or you pick another ARTCC. A question already open, or a command still asking its questions (an import, an export, Compare, Merge server changes, Test in Room), is never interrupted: the question about a lost ARTCC waits until that flow ends. When no ARTCC can be shown, the toolbar and both tabs say why: "No ARTCCs to edit on this server.", "Offline. Connect, or set your ARTCC in Settings." or "ARTCC list unavailable: {reason}".
+The editor works on one ARTCC at a time, chosen from the ARTCCs your account may edit: the server's list while you are connected, otherwise the list saved with your last sign-in, otherwise your Settings ARTCC. With one ARTCC the toolbar shows its name; with several it shows a selector, and the editor remembers your last pick (an ARTCC it switched to because the one shown dropped off the list is not remembered).
+
+The list is read again on **Refresh**, when you connect and when the connection comes back; the ARTCC shown stays while it is still listed. When a read no longer lists it, the editor switches away, first asking the unsaved-changes question; if you decline, you stay on it, and later reads that still lack it keep it without asking, until a read lists it again or you pick another ARTCC.
+
+A question already open, or a command still asking its questions (an import, an export, Compare, Merge server changes, Test in Room), is never interrupted: the question about a lost ARTCC waits until that flow ends. When no ARTCC can be shown, the toolbar and both tabs say why: "This YAAT server lists no ARTCC you may edit.", "Offline. Connect, or set your ARTCC in Settings." or "ARTCC list unavailable: {reason}".
 
 ### The Scenario List
 
-The list on the left has two tabs. **Server** lists the ARTCC's scenarios as published on vNAS, downloaded when the window opens and on **Refresh**, with progress along the bottom. **Local** lists your working copies: the scenarios you edit, kept on this computer.
+The list on the left has two tabs. **vNAS** lists the ARTCC's scenarios as published on vNAS, downloaded when the window opens and on **Refresh**, with progress along the bottom. **Local** lists your working copies: the scenarios you edit, kept on this computer.
 
 A working copy is either started from a server scenario or local-only (made with New, Duplicate or Import). Icons on each row tell you about it; hover one for its meaning:
 
@@ -2826,7 +2880,9 @@ A working copy is either started from a server scenario or local-only (made with
 
 Each tab has a **Facility:** drop-down above its list. **All** comes first, then the facilities that tab's names carry, sorted ignoring case; a name without a prefix such as `C1-OAK` is grouped under **Unknown**. Picking a facility narrows only that tab's list, the counts in the tab headers stay the full counts, and a selected row the filter hides is deselected. A command that selects a row the filter would hide (New, Import, Duplicate, a merge, Open) sets that tab back to All, as does a chosen facility whose last scenario disappears. The filter starts at All each time the editor opens, returns to All when you switch ARTCC, and is not saved.
 
-A single click selects a row; a double-click, or Enter, opens it. Opening a Server row with no working copy starts one, so your edits never touch the downloaded scenario. The status line along the bottom reports what the last command did ("Created {name}.", "Duplicated {source} as {name}.", "Deleted {name}.", "Imported {name}."; for several files "Imported {n} of {m} files; {k} failed (see notices)." with no "; 0 failed" clause when none failed, and for one that failed "Couldn't import {file} (see notices).").
+A single click selects a row; a double-click, or Enter, opens it. Opening a vNAS row with no working copy starts one, so your edits never touch the downloaded scenario.
+
+The status line along the bottom reports what the last command did ("Created {name}.", "Duplicated {source} as {name}.", "Deleted {name}.", "Imported {name}."; for several files "Imported {n} of {m} files; {k} failed (see notices)." with no "; 0 failed" clause when none failed, and for one that failed "Could not import {file} (see notices).").
 
 The notices button lists anything that went wrong, headed "1 problem" or "{n} problems". A command's notices stay until that kind of command next succeeds (a later Export that writes its file clears the earlier Export notices); a refresh clears only its own. After New, Duplicate, Import, Delete, Start working copy, or an Open you cancel at the unsaved-changes question, the list selection stays on, or returns to, the copy open in the editor.
 
@@ -2836,26 +2892,52 @@ A menu bar (**File** and **Tools**) sits above the toolbar. The **File** menu an
 
 - **New scenario**: a new local-only scenario.
 - **Duplicate**: a local-only copy of the selected working copy, named "{name} (copy)", or "(copy 2)", "(copy 3)" and so on when that name is taken.
-- **Delete...**: deletes the selected working copy, after asking ('Delete the working copy "{name}"? Its text is kept as a backup unless backups are off in Settings.'; a copy linked to a server scenario adds "; its server link and merge base are deleted."). Its text is kept as a backup first (see Backups below).
-- **Import...**: adds scenario files (`.json`, or a `.zip` from Export JSON) as working copies. A zip must hold `{id}.json` and, optionally, `{id}.sidecar.json`; its sidecar is stored beside the new copy as its scenario sidecar. Compare… compares the scenario file only: for a zip the merge window notes "YAAT-only settings in this file are not merged; the working copy keeps its own.", and the zip's sidecar is not stored. Under a new id an existing sidecar is never replaced ("A scenario sidecar already exists for {id}; it was kept."), and with **Keep id** the old sidecar is backed up first and replaced. A zip that is not one of these is refused with "{file name} is not a scenario zip: it must hold {id}.json and, optionally, {id}.sidecar.json.", and one whose sidecar cannot be read imports the scenario alone ("The sidecar in {file name} could not be read; the scenario was imported without it."). A file whose scenario id is already taken asks what to do with it. **Compare…** (the default, so Enter presses it) shows the file beside the scenario that has the id in the merge window, two-way ("Compare import: {name}", the working copy or, with none, the server version as mine, the imported file as theirs), because the two share no saved base version and every difference is yours to choose; an open copy with unsaved edits is asked about first. **Apply** writes the merged scenario over the working copy (an open editor reloads it), or, for an id only the server holds, makes that scenario's working copy from it, still started from the server scenario; a merged id that is not the file's id is refused with "Not written: the merged scenario's id is not {id}". Once **Apply** has written, that file is done and the question is not asked again (a single file's status line reads "Merged {file} into {name}."); after **Cancel**, or a Compare that wrote nothing, the question is asked again. Compare… is never applied to the remaining files. **New id** imports the file as a separate local copy named "{name} (copy)" (or "(copy 2)", ...), **Keep id** replaces what holds the id, and **Skip** (also Esc or closing the dialog) leaves the file out.
+- **Delete...**: deletes the selected working copy, after asking ('Delete the working copy "{name}"? Its text is kept as a backup unless backups are off in Settings.'; a copy linked to a server scenario adds "The link to its server version is lost."). Its text is kept as a backup first (see Backups below).
+- **Import...**: adds scenario files (`.json`, or a `.zip` from Export JSON) as working copies. A zip must hold `{id}.json` and, optionally, `{id}.sidecar.json`; its sidecar is stored beside the new copy as its scenario sidecar. Compare… compares the scenario file only: for a zip the merge window notes "YAAT-only settings in this file are not merged; the working copy keeps its own.", and the zip's sidecar is not stored.
+
+  Under a new id an existing sidecar is never replaced ("{file name} already had a sidecar with YAAT-only settings; it was kept."), and with **Keep id** the old sidecar is backed up first and replaced. A zip that is not one of these is refused with "{file name} is not a scenario zip: it must hold {id}.json and, optionally, {id}.sidecar.json.", and one whose sidecar cannot be read imports the scenario alone ("The sidecar in {file name} could not be read; the scenario was imported without it.").
+
+  A file whose scenario id is already taken asks what to do with it. **Compare…** (the default, so Enter presses it) shows the file beside the scenario that has the id in the merge window, two-way ("Compare import: {name}", the working copy or, with none, the server version as mine, the imported file as theirs), because the two have no common starting version and you choose every difference; an open copy with unsaved edits is asked about first.
+
+  **Apply** writes the merged scenario over the working copy (an open editor reloads it), or, for an id only the server holds, makes that scenario's working copy from it, still started from the server scenario; a merged id that is not the file's id is refused with "Not written: the merged scenario's id is not {id}".
+
+  Once **Apply** has written, that file is done and the question is not asked again (a single file's status line reads "Merged {file} into {name}."); after **Cancel**, or a Compare that wrote nothing, the question is asked again. Compare… is never applied to the remaining files. **Import as a new copy** imports the file as a separate local copy named "{name} (copy)" (or "(copy 2)", ...), **Keep id** replaces what holds the id, and **Skip** (also Esc or closing the dialog) leaves the file out.
   A file an older YAATEdit wrote can hold empty numbers YAAT cannot read (a preset or initialization trigger with no time offset, a generator with an empty start offset, distance or time). The import stores it repaired, with each empty time offset as 0 and each empty generator number left unset, and says "{file}: imported; fixed N empty numbers YAAT could not read." Apply in the merge window, **Compare with…** and **Merge server changes…** repair the same way, and the editor repairs a copy stored before this fix when it opens it.
-- **Compare with…** (right-click menu, after **Merge server changes…**): opens the **Compare scenarios** window to compare any two scenarios of the ARTCC in the merge window. "Mine is the working copy Apply writes. Theirs is the scenario it is compared with." **Mine** lists the working copies, and **Theirs** the server scenarios (as "{name} (server)"), then the working copies (as "{name} (working copy)"), then **File…**, which asks for one scenario file, in a picker titled "Compare with a scenario file", once you press **Compare**. The row you right-clicked is preselected. **Compare** (the default) is off, with "Pick two different scenarios.", while both sides name the same scenario; the window remembers its size and place. With no working copy the notice says "Compare needs a working copy on the Mine side: start one first." A file whose artccId names another ARTCC is still compared, with the notice "{file name}: its artccId names another ARTCC; compared in {ARTCC}". An open copy with unsaved edits, on either side, is asked about first. The merge window is titled "Compare: {mine} with {theirs}", with mine captioned "working copy" and theirs "server version", "working copy" or "file". A copy compared with its own server scenario is three-way over "the server version this copy started from", like Merge server changes: **Apply** moves the base forward and clears the server-changed badge, and **Fresh copy beside** is offered. Any other pair has base "none" and the note "These two scenarios share no saved base version, so every difference is yours to choose.", and **Apply** writes the merged scenario over your working copy (an open editor reloads it).
+- **Compare with…** (right-click menu, after **Merge server changes…**): opens the **Compare scenarios** window to compare any two scenarios of the ARTCC in the merge window. "Mine: the working copy your choices are saved to. Theirs: the scenario to compare it with."
+
+  **Mine** lists the working copies, and **Theirs** the server scenarios (as "{name} (server)"), then the working copies (as "{name} (working copy)"), then **File…**, which asks for one scenario file, in a picker titled "Compare with a scenario file", once you press **Compare**. The row you right-clicked is preselected. **Compare** (the default) is off, with "Pick two different scenarios.", while both sides name the same scenario; the window remembers its size and place.
+
+  With no working copy the notice says "Compare changes a working copy, and this ARTCC has none. Double-click a scenario on the vNAS tab to start one." A file whose artccId names another ARTCC is still compared, with the notice "{file name}: written for another ARTCC; compared in {ARTCC}". An open copy with unsaved edits, on either side, is asked about first.
+
+  The merge window is titled "Compare: {mine} with {theirs}", with mine captioned "working copy" and theirs "server version", "working copy" or "file". A copy compared with its own server scenario is three-way over "the server version this copy started from", like Merge server changes: **Apply** moves the base forward and clears the server-changed badge, and **Add the server version as a new copy** is offered.
+
+  Any other pair has base "none" and the note "These two scenarios have no common starting version, so you choose every difference.", and **Apply** writes the merged scenario over your working copy (an open editor reloads it).
 - **Save a copy...**: writes the selected scenario to a file of your choice.
 - **Export JSON...**, **Export ATCTrainer-compatible JSON...** and **Export all unexported...**: see [Exporting JSON](#exporting-json).
 
-The toolbar keeps the ARTCC, **New**, **Duplicate**, **Test in Room** (below), **Refresh** (reads the ARTCC list again, then downloads the server scenarios again; enabled even when no ARTCC is shown), **Undo**, **Redo** and **Save**. **Tools > Spawn planner...** opens the [Spawn planner](#spawn-planner) over the open copy; it is greyed out while no copy is open. **Tools > Route composer...** opens the [Route composer](#route-composer) the same way. **Tools > Apply Route...** opens [Apply Route](#apply-route) for the selected aircraft; it is greyed out while none is selected. **Tools > Scenario metrics...** opens [Scenario metrics](#scenario-metrics) over the open copy; it is greyed out while no copy is open. **Tools > N-number finder...** opens the [N-number finder](#n-number-finder) over the open copy; it is greyed out while no copy is open. **Tools > Export RPO sheet...** opens the export window of [Routes and Timing](#routes-and-timing) over the shown ARTCC; it is greyed out only while no ARTCC is shown. **Tools > Search and replace...** opens [Search and replace](#search-and-replace) over the shown ARTCC; it is always enabled, and with no ARTCC shown a click opens nothing. **Tools > Procedure fixup...** opens [Procedure fixup](#procedure-fixup) over the shown ARTCC; it is always enabled, and with no ARTCC shown a click opens nothing.
+The toolbar keeps the ARTCC, **New**, **Duplicate**, **Test in Room** (below), **Refresh** (reads the ARTCC list again, then downloads the server scenarios again; enabled even when no ARTCC is shown), **Undo**, **Redo** and **Save**. **Tools > Spawn planner...** opens the [Spawn planner](#spawn-planner) over the open copy; it is greyed out while no copy is open. **Tools > Route composer...** opens the [Route composer](#route-composer) the same way.
+
+**Tools > Apply route...** opens [Apply Route](#apply-route) for the selected aircraft; it is greyed out while none is selected. **Tools > Scenario metrics...** opens [Scenario metrics](#scenario-metrics) over the open copy; it is greyed out while no copy is open. **Tools > N-number finder...** opens the [N-number finder](#n-number-finder) over the open copy; it is greyed out while no copy is open.
+
+**Tools > Export RPO sheet...** opens the export window of [Routes and Timing](#routes-and-timing) over the shown ARTCC; it is greyed out only while no ARTCC is shown. **Tools > Search and replace...** opens [Search and replace](#search-and-replace) over the shown ARTCC; it is always enabled, and with no ARTCC shown a click opens nothing.
+
+**Tools > Procedure fixup...** opens [Procedure fixup](#procedure-fixup) over the shown ARTCC; it is always enabled, and with no ARTCC shown a click opens nothing.
+
+Most greyed-out buttons and menu items of the editor and its windows say in their tooltip what they need.
 
 ### Comparing and merging
 
 The merge window shows two versions of a scenario side by side, **mine** (usually the working copy **Apply** writes) and **theirs**, and, when the two started from a saved version, that **base** too. It opens from three places:
 
-- **Merge server changes…** (right-click menu, on a working copy with the blue cloud icon): mine is the working copy and theirs the server version, three-way over "the server version this copy started from" ("Merge server changes: {name}"). A copy with no saved base is two-way, with the note "This copy has no saved base version, so every difference is yours to choose." **Apply** writes the merge onto the server version, so the blue cloud clears.
+- **Merge server changes…** (right-click menu, on a working copy with the blue cloud icon): mine is the working copy and theirs the server version, three-way over "the server version this copy started from" ("Merge server changes: {name}"). A copy with no saved base is two-way, with the note "YAAT has no record of the version this copy started from, so you choose every difference." **Apply** writes the merge onto the server version, so the blue cloud clears.
 
-  In the **Whole scenario** menu, **Take theirs for everything** chooses the server version for everything (**Apply** writes it), **Keep mine for every clash** keeps your edits, and **Fresh copy beside** makes a local-only copy of the server version instead.
+  In the **Whole scenario** menu, **Take theirs for everything, auto-merged changes too** chooses the server version for everything (**Apply** writes it), **Keep mine for every clash** (**Keep mine for every difference** when the merge is two-way) keeps your edits, and **Add the server version as a new copy** makes a local-only copy of the server version instead.
 - **Compare…** in the import id question: the imported file beside the scenario that has its id, as described under **Import...** above.
 - **Compare with…** (right-click menu): any two scenarios of the ARTCC, as described above.
 
-An open copy with unsaved edits is asked about first. **Apply** is on once every clash is chosen. It runs the editor's checks over the merged scenario, read with its scenario sidecar (the one kept beside the copy; the merge itself writes the scenario without it; TAXI routes are checked once the copy reopens in the editor); any errors and warnings show in one "Merged with problems" box (notes are left out of it), and **OK** applies the merge anyway. The checks run in the background: while **Apply** works, every choice, editor, **Previous** and **Next**, **Cancel**, **Fresh copy beside** and the close box are unavailable, and they come back if Apply fails.
+An open copy with unsaved edits is asked about first. **Apply** is on once every clash is chosen. It runs the editor's checks over the merged scenario, read with its scenario sidecar (the one kept beside the copy; the merge itself writes the scenario without it; TAXI routes are checked once the copy reopens in the editor); any errors and warnings show in one "Merged with problems" box (notes are left out of it), and **OK** applies the merge anyway.
+
+The checks run in the background: while **Apply** works, every choice, editor, **Previous** and **Next**, **Cancel**, **Add the server version as a new copy** and the close box are unavailable, and they come back if Apply fails.
 
 An open editor reloads the copy Apply wrote. **Cancel** or the close box writes nothing. On the **Aircraft** tab, ✎ on an aircraft opens it in the aircraft editor (MERGED AIRCRAFT), with the ARTCC's airports and positions in its pickers once they have loaded.
 
@@ -2863,9 +2945,11 @@ The panes name positions as the editor does, from the ARTCC config: the student 
 
 ### Test in Room
 
-**Test in Room** loads the selected working copy into the room you are in, so you can try it at once. It is available when you could load a scenario from the main window: connected, in a room, as a mentor or instructor, and with no load already running. A corrupt copy cannot be tested.
+**Test in Room** loads the selected working copy into the room you are in, so you can try it at once. It is available when you could load a scenario from the main window: connected, in a room, as a mentor or instructor, and with no load already running. A copy of any ARTCC you may edit can be tested. A corrupt copy cannot be tested.
 
-If the copy is open with unsaved edits, the editor first asks 'Save your changes to "{name}" before testing it in the room?', so the room runs what the editor shows. If the room already runs a scenario, the editor asks "Replace the running scenario?" in its own window; **No** leaves the room as it is, and **Yes** loads the copy without the main window asking again. A copy with difficulty levels or solo pacing still opens the main window's scenario setup dialog before it loads.
+If the copy is open with unsaved edits, the editor first asks 'Save your changes to "{name}" before testing it in the room? Discard changes tests the last saved version.', with **Save**, **Discard changes** and **Cancel**. If the room already runs a scenario, the editor asks "Replace the running scenario?" in its own window; **Cancel** leaves the room as it is, and **Replace** loads the copy without the main window asking again.
+
+A copy with difficulty levels or solo pacing still opens the main window's scenario setup dialog before it loads.
 
 The room runs the sidecar the editor shows, not the server's bundled one: the runways, the student's lowest position and the YAAT-only settings come from the sidecar file the editor shows, the one kept beside the copy. With no sidecar file or one that cannot be read, the room runs the copy with no sidecar at all. A sidecar that does not parse fails the load with "The Test in Room sidecar does not parse: {warnings}".
 
@@ -2877,7 +2961,15 @@ The open copy shows in two tabs beside the list.
 
 **General** is one scrolling page of collapsible sections, each collapsing to a one-line summary: the scenario's details and settings, ATC positions, initialization triggers, flight strip placements, and the generators: the arrival generators, then the YAAT-only VFR arrival and overflight generators, each of those two titled with a **YAAT-only** badge. A generator row's **Enabled** box is two-state, ticked unless the generator is set off: unticking turns the generator off, ticking removes the setting so it follows its start and stop times again. A generator whose sidecar sets it explicitly on (an older setting) shows ticked, runs from the start whatever its times and says so in its tooltip. The collapsed Generators header counts and summarizes all three lists. A pick from a list applies at once; a typed field applies when you leave it or press Enter. A value the field cannot take shows an error under it and changes nothing.
 
-The **Settings** section holds three YAAT-only fields, each with a **YAAT-only** badge. **Student lowest position** is the lowest position the solo student works: a pick of (none) then DEL up to the student position's own level (all five when the scenario has no student position or the position's level is unknown, or while the ARTCC config has not loaded); (none) removes the setting. A value already stored above the student's level stays listed until you pick a lower one, and the Checks warn about it (see below). **Live session** is a checkbox under Auto-delete that marks the scenario as a live-session scenario. **Active runways** has one labelled box per airport the scenario needs: the primary airport first, then each airport an `ARWY` initialization trigger names or the sidecar already lists a runway list for. The rest of the scenario's airports sit under a collapsed **Other airports ({n})** group; typing runways into one of those boxes leaves it there until the copy is next reloaded or an undo or redo runs, when it moves up with the others. Each box takes a runway list as the `ARWY` command does (`28L 28R`, `D28L A28R`); type `NONE` for no active runways and leave a box blank to remove that airport's entry. A list that does not parse shows its error under the box and changes nothing. An airport with no entry whose scenario has an initialization trigger running `ARWY` at time 0 shows "From ARWY trigger: {runways}" in its empty box; that is a hint, not a value. Each edit is one undo step ("Edit active runways", "Edit student lowest position", "Edit live session"). When sidecar writing is off (see Scenario sidecar) the two sidecar-only fields, Student lowest position and Active runways, are disabled and say why; **Live session** stays editable. Without navdata an Active runways box refuses a list with "Navdata not loaded: the runways can't be checked." An airport the sidecar lists under a key written before navdata loaded (a non-CONUS ICAO such as PHNL) is saved under its canonical key (HNL) when you edit its runways.
+The **Settings** section holds three YAAT-only fields, each with a **YAAT-only** badge. **Lowest position worked** is the lowest position the solo student works: a pick of None then DEL up to the student position's own level (all five when the scenario has no student position or the position's level is unknown, or while the ARTCC config has not loaded); None removes the setting.
+
+A value already stored above the student's level stays listed until you pick a lower one, and the Checks warn about it (see below). **Live session** is a checkbox under Auto-delete that marks the scenario as a live-session scenario. **Active runways** has one labelled box per airport the scenario needs: the primary airport first, then each airport an `ARWY` initialization trigger names or the sidecar already lists a runway list for.
+
+The rest of the scenario's airports sit under a collapsed **Other airports ({n})** group; typing runways into one of those boxes leaves it there until the copy is next reloaded or an undo or redo runs, when it moves up with the others. Each box takes a runway list as the `ARWY` command does (`28L 28R`, `D28L A28R`); type `NONE` for no active runways and leave a box blank to remove that airport's entry. A list that does not parse shows its error under the box and changes nothing.
+
+An airport with no entry whose scenario has an initialization trigger running `ARWY` at time 0 shows "From ARWY trigger: {runways}" in its empty box; that is a hint, not a value. Each edit is one undo step ("Edit active runways", "Edit lowest position worked", "Edit live session"). When sidecar writing is off (see Scenario sidecar) the two sidecar-only fields, Lowest position worked and Active runways, are disabled and say why; **Live session** stays editable.
+
+Without navdata an Active runways box refuses a list with "Navdata not loaded: the runways can't be checked." An airport the sidecar lists under a key written before navdata loaded (a non-CONUS ICAO such as PHNL) is saved under its canonical key (HNL) when you edit its runways.
 
 **Aircraft** lists the scenario's aircraft in a sortable grid (Callsign, Type, Transponder, Spawn delay, Airport, Start, Route, Presets, Auto-track) with **Add**, **Duplicate** and **Remove**. **Duplicate** and **Remove** act on every selected row: each copy goes right after its own original and the last copy is selected, and each is one undo step ("Duplicate {n} aircraft", "Remove {n} aircraft"). **Remove** with more than one row selected first asks "Remove {n} aircraft from this scenario? Undo brings them back." with **Remove** and **Cancel**; one selected row is removed at once. The grid remembers its column order, widths and sort on this computer.
 
@@ -2887,19 +2979,53 @@ The grid runs across the top of the tab (drag the bar under it to make it taller
 
 The command box of a preset command (and of an initialization trigger on the General tab) suggests as you type, as the command box does in a room. A popup under the box shows the typed command's signature line, then a list of commands, conditions and arguments, never callsigns. A preset's fixes and procedures come from that aircraft's own flight plan and its runways from the scenario's primary airport; a trigger has no aircraft. **Tab** takes the highlighted suggestion and keeps the cursor in the box (with nothing highlighted it moves on to the next field), **Up** and **Down** move the highlight, **Esc** closes the popup, and clicking a suggestion takes it. **Enter** closes the list and applies what you typed, never the highlighted suggestion.
 
-On the flight plan's **Route** line, **Find Route…** opens a flyout "Find Route · {callsign}" (✕ closes it) that searches for real routes between the plan's departure and destination (shown read-only as From → To). It starts from the start runway, the filed type and the airline of the callsign, as its caption says; **Runway**, **Suffix**, **Airline** and **Type** can each be overridden, then **Search** asks again. With a **Suffix** that is not RNAV-capable, navdata never offers a route that leaves a SID or joins a STAR at a VFR waypoint, and with a non-RNAV suffix none at an RNAV-only waypoint either, and none with a long direct leg between navaids or fixes (80 NM off the low structure, up to 260 NM between high-altitude navaids). A bar of pills shows each source and how many routes it gave (csko, navdata, preferred, history), or "failed" with its reason on a line of its own that ✕ dismisses; the history source needs a connection to a YAAT server. The list shows each **Route**, its **Sources** and, under **Filed**, how many flights filed it, with one note line per row; only the first ten routes that only navdata offers show until **Show all {N} navdata routes**. **Cruise altitude (ft)** previews what Apply would file for the chosen route: it is filled from the route when the flight plan's is empty, and otherwise the flight plan's is kept ("The flight plan already says {N}; it is kept."). Check **Also apply callsign {callsign} and type {type}** to take a callsign and type seen with that route. **Apply** writes the route, the cruise altitude only when it was empty, and the callsign and type only when checked, as one undo step ("Apply found route"); **Cancel**, Esc or a click outside closes the flyout without writing.
+On the flight plan's **Route** line, **Find route…** opens a flyout "Find route · {callsign}" (✕ closes it) that searches for real routes between the plan's departure and destination (shown read-only as From → To). It starts from the start runway, the filed type and the airline of the callsign, as its caption says; **Runway**, **Suffix**, **Airline** and **Type** can each be overridden, then **Search** asks again.
+
+With a **Suffix** that is not RNAV-capable, navdata never offers a route that leaves a SID or joins a STAR at a VFR waypoint, and with a non-RNAV suffix none at an RNAV-only waypoint either, and none with a long direct leg between navaids or fixes (80 NM off the low structure, up to 260 NM between high-altitude navaids).
+
+A bar of pills shows each source and how many routes it gave (csko, navdata, preferred, history), or "failed" with its reason on a line of its own that ✕ dismisses; the history source needs a connection to a YAAT server. The list shows each **Route**, its **Sources** and, under **Filed**, how many flights filed it, with one note line per row; only the first ten routes that only navdata offers show until **Show all {N} navdata routes**.
+
+**Cruise altitude (ft)** previews what Apply would file for the chosen route: it is filled from the route when the flight plan's is empty, and otherwise the flight plan's is kept ("The flight plan already says {N}; it is kept."). Check **Also apply callsign {callsign} and type {type}** to take a callsign and type seen with that route.
+
+**Apply** writes the route, the cruise altitude only when it was empty, and the callsign and type only when checked, as one undo step ("Apply found route"); **Cancel**, Esc or a click outside closes the flyout without writing.
 
 For a parking start, **Pick on map** beside the Parking field opens a map of the airport ("Pick parking — {airport}"): click a parking spot to select it, then double-click it or press **OK**.
 
-**Assign Gate**, beside **Pick on map**, opens the same map as "Assign gate — {airport}" with the airport's stands ranked for this aircraft. Each stand is coloured by its reason (green preferred, red too small, purple another airline's, grey taken) and listed on the right as "{stand}: {reason}": "preferred for {airline}", "fits", "too small (span cap {cap} ft)", "another airline's" or "taken until {time}". Three modes choose the stand **OK** writes. **Random** draws a free stand that fits, from the best tier. **In area** draws one inside the parking area picked in the drop-down. **From map** leaves the choice to your click. A stand that does not fit can still be clicked and assigned: the status line names the reason and says it is assigned anyway. When no free stand fits, nothing is selected and the status line reads "No free stand fits; parking unchanged". While navdata is still loading the picker notes "Navdata loading; ranking without airline tags". The pick is one "Edit parking" undo step, as with **Pick on map**.
+**Assign gate**, beside **Pick on map**, opens the same map as "Assign gate — {airport}" with the airport's stands ranked for this aircraft. Each stand is coloured by its reason (green preferred, red too small, purple another airline's, grey taken) and listed on the right as "{stand}: {reason}": "preferred for {airline}", "fits", "too small (span cap {cap} ft)", "another airline's" or "taken until {time}". Three modes choose the stand **OK** writes.
 
-**Undo** and **Redo** step through every edit, and their tooltips name the step. **Save** (or Ctrl+S) writes the copy, first applying the field you are typing in. A marker beside Save shows unsaved edits. While a save is being written, Save is disabled and the status line reads "Saving…" until it ends; you can keep editing, and undo and redo still work, with anything edited meanwhile staying unsaved. A close or switch question, another Save, **Test in Room** and opening another copy wait for the save first. If an import replaced the open copy's file while it had unsaved edits, Save asks before writing over the import: **Discard** reloads the import. An open copy with no unsaved edits reloads to the import without asking, even when the import replaced its file after it was read; if the import cannot be read, the editor says "Couldn't open {id}: {reason}" and nothing stays open. Opening another copy while this one has unsaved edits asks whether to save them; closing the window or switching ARTCC asks too, as described under Exporting JSON.
+**Anywhere** draws a free stand that fits, from the best tier. **In area** draws one inside the parking area picked in the drop-down. **On map** leaves the choice to your click. A stand that does not fit can still be clicked and assigned: the status line names the reason and says it is assigned anyway. When no free stand fits, nothing is selected and the status line reads "No free stand fits; parking unchanged".
 
-**Backups.** Before a save, an import that keeps an id over an existing copy, a merge or a delete replaces a working copy, YAAT keeps the copy's old text as a timestamped backup, `scenarios/_backups/{ARTCC}/{scenario id}/{date}-{time}.json` in the YAAT data folder (UTC). A save that changes nothing since the last backup adds none. Only the newest backups of each scenario are kept; set how many under **Tools > Settings > Session > Scenario Editor**, **Backups to keep per scenario** (0 to 100, default 10; 0 keeps none), and a lower number removes the extras at that scenario's next backup. If a backup cannot be written, nothing is saved, imported, merged or deleted and the editor says why. To restore one, import its file with **Import...**. A save that moves settings out of the copy into the sidecar (below) keeps one backup even with **Backups to keep per scenario** at 0. The copy's scenario sidecar (below) is backed up beside each of these, and before every save that writes it, as `scenarios/_backups/{ARTCC}/{scenario id}/sidecar/{date}-{time}.json`, by the same rules and pruned to the same number, with the same forced backup; if it cannot be backed up the editor says "Couldn't back up the scenario sidecar: {message}" and nothing is saved.
+While navdata is still loading the picker notes "Navdata is still loading, so airlines' own gates are not known yet". The pick is one "Edit parking" undo step, as with **Pick on map**.
 
-**Scenario sidecar.** The editor opens each copy merged with its scenario sidecar, so the YAAT-only settings (taxi time and RPO note, the VFR arrival and overflight generators, the live session, the active runways, the student's lowest position, the IFR generators' on/off switches) show and edit like any other field. The sidecar is `{scenario id}.sidecar.json` in the `local` folder beside the working copy in the YAAT data folder, and only this machine has it; scenario authoring (the editor, Test in Room, Export, the RPO sheet, merge **Apply**, **Duplicate**, an import) never uses **Sidecar checkout folder**, which is the Airport Editor's alone. A working copy made from a vNAS scenario (**Find and replace** saving one too), and a **Fresh copy beside**, start with a copy of the sidecar YAAT ships for that scenario id, taken once; after that the file is the author's own and the shipped one is not read again. Every save splits the copy: those settings go to the sidecar, the rest to the working copy (indented). Sidecar entries for an aircraft or generator the copy lacks are kept as they are. **Duplicate** also copies the source copy's sidecar to the new id (an import under **New id** copies none); a sidecar the new id already has is kept ("A scenario sidecar already exists for {newId}; it was kept."), and a copy that fails shows "Couldn't copy the scenario sidecar: {message}" with the scenario copy still made. Deleting a copy backs up and deletes its sidecar, and discarding a new copy deletes it.
+**Undo** and **Redo** step through every edit, and their tooltips name the step. **Save** (or Ctrl+S) writes the copy, first applying the field you are typing in. A marker beside Save shows unsaved edits. While a save is being written, Save is disabled and the status line reads "Saving…" until it ends; you can keep editing, and undo and redo still work, with anything edited meanwhile staying unsaved.
 
-A save, whether from Save, the close question or Export and Merge, checks the copy and the sidecar first. When either changed on disk since the editor opened it, a **Changed on disk** box names the file ("The scenario file for \"{name}\" changed on disk since it was opened.", the sidecar, or both) and offers **Overwrite**, which replaces the change on disk with your edits (for a changed sidecar, the Student lowest position and Active runways in the file are written as the editor shows them, a setting the editor lacks being removed), **Reload from disk**, which drops your edits and opens the files as they are now, and **Cancel** (the default, and Escape), which writes nothing. When the sidecar was already saved and only the scenario file changed, the box's first line adds "Your YAAT-only settings were already saved to the sidecar." and its advice reads "Overwrite replaces the change on disk with your edits. Reload from disk drops your edits to the scenario file, keeps what was already saved to the sidecar, and opens the files as they are now." Cancel leaves the status line "Nothing was saved: the file changed on disk since it was opened ({path}).", or "The sidecar was saved, the scenario file was not: it changed on disk since it was opened ({path})." when the sidecar was already written; the verdict comes first, so a long path is what gets trimmed. An import or merge the editor made itself asks only its own overwrite question. A sidecar that cannot be written reads "Couldn't write the sidecar: {message}", and nothing is saved. Sidecar writing turns off, with a line in the status bar saying why, when the sidecar file cannot be read or the copy has no place for a sidecar ("Sidecar writing is off: the working copy has no place for a sidecar."); the settings then stay in the working copy as before. Problems reading the sidecar show at open as "The scenario sidecar has problems: {warnings}". Save waits while a **Discard** reload is pending.
+A close or switch question, another Save, **Test in Room** and opening another copy wait for the save first. If an import replaced the open copy's file while it had unsaved edits, Save asks before writing over the import: **Discard changes** reloads the import. An open copy with no unsaved edits reloads to the import without asking, even when the import replaced its file after it was read; if the import cannot be read, the editor says "Could not open {name}: {reason}" and nothing stays open.
+
+Opening another copy while this one has unsaved edits asks whether to save them; closing the window or switching ARTCC asks too, as described under Exporting JSON.
+
+**Backups.** Before a save, an import that keeps an id over an existing copy, a merge or a delete replaces a working copy, YAAT keeps the copy's old text as a timestamped backup, `scenarios/_backups/{ARTCC}/{scenario id}/{date}-{time}.json` in the YAAT data folder (UTC). A save that changes nothing since the last backup adds none. Only the newest backups of each scenario are kept; set how many under **Tools > Settings > Session > Scenario Editor**, **Backups to keep per scenario** (0 to 100, default 10; 0 keeps none), and a lower number removes the extras at that scenario's next backup. If a backup cannot be written, nothing is saved, imported, merged or deleted and the editor says why. To restore one, import its file with **Import...**. A save that moves settings out of the copy into the sidecar (below) keeps one backup even with **Backups to keep per scenario** at 0. The copy's scenario sidecar (below) is backed up beside each of these, and before every save that writes it, as `scenarios/_backups/{ARTCC}/{scenario id}/sidecar/{date}-{time}.json`, by the same rules and pruned to the same number, with the same forced backup; if it cannot be backed up the editor says "Could not back up the scenario sidecar: {message}" and nothing is saved.
+
+**Scenario sidecar.** The editor opens each copy merged with its scenario sidecar, so the YAAT-only settings (taxi time and RPO note, the VFR arrival and overflight generators, the live session, the active runways, the lowest position worked, the IFR generators' on/off switches) show and edit like any other field.
+
+The sidecar is `{scenario id}.sidecar.json` in the `local` folder beside the working copy in the YAAT data folder, and only this machine has it; scenario authoring (the editor, Test in Room, Export, the RPO sheet, merge **Apply**, **Duplicate**, an import) never uses **Sidecar checkout folder**, which is the Airport Editor's alone.
+
+A working copy made from a vNAS scenario (**Search and replace** saving one too), and a copy made by **Add the server version as a new copy**, start with a copy of the sidecar YAAT ships for that scenario id, taken once; after that the file is the author's own and the shipped one is not read again. Every save splits the copy: those settings go to the sidecar, the rest to the working copy (indented). Sidecar entries for an aircraft or generator the copy lacks are kept as they are.
+
+**Duplicate** also copies the source copy's sidecar to the new id (an import under **Import as a new copy** copies none); a sidecar the new id already has is kept ("{new name} already had a sidecar with YAAT-only settings; it was kept."), and a copy that fails shows "Could not copy the scenario sidecar: {message}" with the scenario copy still made. Deleting a copy backs up and deletes its sidecar, and discarding a new copy deletes it.
+
+A save, whether from Save, the close question or Export and Merge, checks the copy and the sidecar first.
+
+When either changed on disk since the editor opened it, a **Changed on disk** box names the file ("The scenario file for \"{name}\" changed on disk since it was opened.", the sidecar, or both).
+
+It offers **Overwrite**, which replaces the change on disk with your edits (for a changed sidecar, the Lowest position worked and Active runways in the file are written as the editor shows them, a setting the editor lacks being removed), **Reload from disk**, which drops your edits and opens the files as they are now, and **Cancel** (the default, and Escape), which writes nothing.
+
+When the sidecar was already saved and only the scenario file changed, the box's first line adds "Your YAAT-only settings were already saved to the sidecar." and its advice reads "Overwrite replaces the change on disk with your edits. Reload from disk drops your edits to the scenario file, keeps what was already saved to the sidecar, and opens the files as they are now."
+
+Cancel leaves the status line "Nothing was saved: the file changed on disk since it was opened ({path}).", or "The sidecar was saved, the scenario file was not: it changed on disk since it was opened ({path})." when the sidecar was already written; the verdict comes first, so a long path is what gets trimmed.
+
+An import or merge the editor made itself asks only its own overwrite question. A sidecar that cannot be written reads "Could not write the scenario sidecar: {message}", and nothing is saved.
+
+Sidecar writing turns off, with a line in the status bar saying why, when the sidecar file cannot be read or the copy has no place for a sidecar ("Sidecar writing is off: the working copy has no place for a sidecar."); the settings then stay in the working copy as before. Problems reading the sidecar show at open as "The scenario sidecar has problems: {warnings}". Save waits while a **Discard changes** reload is pending.
 
 ### Spawn planner
 
@@ -2907,11 +3033,21 @@ A save, whether from Save, the close question or Export and Merge, checks the co
 
 The inputs are on the left, the results on the right.
 
-- **Filter** picks the aircraft to plan: **Flight rules**, **Start kind**, **Departure**, **Destination**, **Approach**, and **Not departing**, **Not arriving** and **Leave out callsigns** to exclude. A blank box matches any; the line under them says how many aircraft matched. Aircraft outside the filter keep their delays.
-- **Mode** is **Bands** or **Workload**. In **Bands** each row is a stretch of the scenario: **From (min)**, **To (min)**, the **Interval** between spawns, and **+ s** and **− s** of jitter; **Add band** and a row's **Remove** change the list, and a row shows its error or a warning (for example when bands are out of order) beneath it. In **Workload** you set **Start (%)** and **End (%)**, the **Interval at 100 % (s)** and **Interval at 0 % (s)**, **Jitter (s)** and the **Graph bucket (s)**, and tick **Place every matched aircraft** to fit all of them rather than as many as the curve allows. The curve is a list of **Control points** (**Time (min)** and **Percent**, with **Add point** and **Remove**); you can also drag the points on the graph. **Peaks**, **Peak (%)**, **Trough (%)** and **Auto-fill** lay out an alternating curve for you.
-- **Minimum same-origin gap** is the least time between two spawns from one origin (a departure airport, an arrival fix, or a runway for On Final starts). The note under it says it is a time between spawns, not a separation standard: 60 s suits departures and terminal fixes, and 90-120 s suits en route fixes, mixed speeds and starts on final (60 s at 150 kt is 2.5 NM, under the 3 NM radar minimum). For wake, a departure on the same runway waits 2 minutes behind a heavy and 3 behind a super, and arrivals need up to 6 NM behind a heavy and 8 behind a super on final, so a gap of 120 s, or 180 s with supers, keeps the plan clear of those waits.
+- **Filter** picks the aircraft to plan: **Flight rules**, **Traffic**, **Departure**, **Destination**, **Approach**, and **Leave out departures from**, **Leave out arrivals at** and **Leave out callsigns** to exclude. A blank box matches any; the line under them says how many aircraft matched. Aircraft outside the filter keep their delays.
+- **Mode** is **Bands** or **Workload**. In **Bands** each row is a stretch of the scenario: **From (min)**, **To (min)**, the **Interval** between spawns, and **Jitter + (s)** and **Jitter − (s)**; **Add band** and a row's **Remove** change the list, and a row shows its error or a warning (for example when bands are out of order) beneath it.
+
+  In **Workload** you set **Start (%)** and **End (%)**, the **Interval at 100 % (s)** and **Interval at 0 % (s)**, **Jitter (s)** and the **Graph step (s)**, and tick **Place every matched aircraft** to fit all of them rather than as many as the curve allows. The curve is a list of **Control points** (**Time (min)** and **Percent**, with **Add point** and **Remove**); you can also drag the points on the graph.
+
+  **Peaks**, **Peak (%)**, **Trough (%)** and **Auto-fill** lay out an alternating curve for you.
+- **Minimum same-origin gap** is the least time between two spawns from one origin (a departure airport, an arrival fix, or a runway for On Final starts). The note under it says it is a time between spawns, not a separation standard: 60 s suits departures and terminal fixes, 90-120 s suits en route fixes, mixed speeds and starts on final, and 120 s, or 180 s behind a super, also clears the wake waits.
+
+  Its tooltip gives the distances: 60 s at 150 kt is 2.5 nm, under the 3 nm radar minimum; for wake, a departure on the same runway waits 2 minutes behind a heavy and 3 behind a super, and arrivals need up to 6 nm behind a heavy and 8 behind a super on final.
 - **Order**: tick **Random order** to shuffle which aircraft takes which slot. The **Seed** makes the shuffle and the jitter repeatable, so the same seed gives the same times; **Reroll** picks a new one.
-- **Length**: **Planning length (min)** is how long the plan may run, and **Working time after the last spawn (min)** is the time the students need after the final spawn (the hint says about 10 min for a departure near the runway and 15-20 min for arrivals, en route traffic or long taxis). **Past the length** says what to do when spawns would run beyond the planning length: **Extend the planning length**, **Compress the intervals**, or **Leave the overrun**. **Extend** is offered whenever the last spawn leaves less than the working time, not only on an overrun, and is disabled when there is nothing to extend; it sets the planning length to the last spawn plus the working time and previews again. A plan that leaves less than the working time shows the warning "The last spawn at {time} leaves {s} s of the {n} min working time." Compressing can bring same-origin spawns closer than the minimum gap; the preview then warns "Compress the intervals would bring same-origin spawns to {gap} s apart, under the {minGap} s minimum gap."
+- **Length**: **Planning length (min)** is how long the plan may run, and **Working time after the last spawn (min)** is the time the students need after the final spawn (the hint says about 10 min for a departure near the runway and 15-20 min for arrivals, en route traffic or long taxis). **If spawns run past it** says what to do when spawns would run beyond the planning length: **Extend the planning length**, **Compress the intervals**, or **Leave the overrun**.
+
+  **Extend planning length** is offered whenever the last spawn leaves less than the working time, not only on an overrun, and is disabled when there is nothing to extend; it sets the planning length to the last spawn plus the working time and previews again. A plan that leaves less than the working time shows the warning "The last spawn at {time} leaves {m:ss} to work it; the plan asks for {n} min."
+
+  Compressing can bring same-origin spawns closer than the minimum gap; the preview then warns "Compressing the intervals would put same-origin spawns {gap} s apart, under your {minGap} s minimum gap."
 
 On the right, the graph shows the previewed spawns per bucket as bars, and in Workload mode the curve and its control points. Press within a few pixels of a point's dot and drag to move it: the row's **Time (min)** and **Percent** boxes and the curve follow, the time rounds to 0.1 min and the percent to a whole number, and the point stays inside the plot. **Esc**, or losing the pointer, puts the point back where you grabbed it; a plain click, or a press away from every dot, changes nothing. The cursor becomes a hand over a dot you can grab, and dragging never reorders the rows. **Start (%)** and **End (%)** are not on the graph and are not draggable. The table lists each planned aircraft's **Callsign**, **Type**, **Origin**, its delay **Now** and its **New** delay. **Unassigned** names the aircraft that could not be given a time, and **Warnings** lists the preview's warnings and any error, including a plan file that could not be read or written.
 
@@ -2926,48 +3062,64 @@ On the right, the graph shows the previewed spawns per bucket as bars, and in Wo
   A new point goes after the selected one, or at the end when none is selected.
   Drag a point to move it, right-click it for **Delete point** and **Insert after**, and press Delete to remove the selected one. **Ctrl+Z** and **Ctrl+Y** undo and redo each add, move and delete. Middle-drag pans and the wheel zooms.
 - **Reading the route.** Under the map, the nav-path text shows the route as it will be written and the line beneath it shows warnings or why a point cannot be written, such as a point that was displaced from where you clicked. The status bar says when navdata is still loading.
-- **Maps.** The **Maps** drop-down at the top right of the map lists every video map of the ARTCC's vNAS config, ordered by STARS id (maps without one last) and then name, all unticked. Ticking a map downloads just that map, draws it and keeps it for the next tick; with no room joined the download is cached, and with a room joined it is shared with the radar. If a map is not cached and you are offline, "The video map {Name} is not cached; it needs one online open." appears and the box unticks; "Could not load the video map {Name}: {message}" does the same for any other failure. When the list itself cannot be read the window says "Could not load the video maps of {ARTCC}: {message}".
-- **The route library.** The list on the left holds your saved routes for this ARTCC; **Show all ARTCCs** lists every one. Pick a route to edit it. Type a **Name** and a **Colour** (#RRGGBB), then **Save** writes the route; **New** starts an empty one and **Delete** removes the selected route.
-  When the route has unsaved changes (its name, colour or points differ from when it was loaded, saved or started), **New** or picking another route asks "The route "{name}" has unsaved changes." with **Save**, **Discard** and **Cancel**: Save writes it first (a save that fails keeps you on the route with its message), Discard drops the changes, and Cancel keeps the route, its points and its undo history. **Delete** never asks.
+- **Maps.** The **Maps** drop-down at the top right of the map lists every video map of the ARTCC's vNAS config, ordered by STARS id (maps without one last) and then name, all unticked. Ticking a map downloads just that map, draws it and keeps it for the next tick; with no room joined the download is cached, and with a room joined it is shared with the radar.
 
-The editor checks the scenario as you edit. Errors show in red and warnings in amber beside the field they are about, notes in grey-blue, and an aircraft row in the grid carries a marker for its findings. Notes are advisory: the scenario runs as written and the note says how YAAT treats it. On the General tab the hint sits under the Name, Minimum rating, Primary airport, Student position and Student lowest position boxes, under the Initialization triggers list and under each ATC position, VFR arrival and overflight generator row; adding a row keeps the hints, and removing or moving a row, undo, redo or an import clears them until the next check run.
+  If a map is not cached and you are offline, "The video map {Name} is not on this PC yet. Connect to the internet and tick it again." appears and the box unticks; "Could not load the video map {Name}: {message}" does the same for any other failure. When the list itself cannot be read the window says "Could not load the video maps of {ARTCC}: {message}".
+- **The route library.** The list on the left holds your saved routes for this ARTCC; **Show all ARTCCs** lists every one. Pick a route to edit it. Type a **Name** and a **Color (hex)** (#RRGGBB), then **Save** writes the route; **New** starts an empty one and **Delete** removes the selected route.
+  When the route has unsaved changes (its name, colour or points differ from when it was loaded, saved or started), **New** or picking another route asks "Save your changes to the route "{name}" before leaving it? Discard changes drops everything since the last save." with **Save**, **Discard changes** and **Cancel**: Save writes it first (a save that fails keeps you on the route with its message), Discard changes drops the changes, and Cancel keeps the route, its points and its undo history.
 
-An aircraft that parks at a stand, or whose first TAXI preset ends at one, warns "{callsign} and {other} both name stand {stand} at {airport}" when another aircraft at that airport names the same stand in a TAXI preset (two parked starts alone do not warn; **Assign Gate** already avoids a taken stand).
+  **Delete** never asks.
+
+The editor checks the scenario as you edit. Errors show in red and warnings in amber beside the field they are about, notes in grey-blue, and an aircraft row in the grid carries a marker for its findings. Notes are advisory: the scenario runs as written and the note says how YAAT treats it.
+
+On the General tab the hint sits under the Name, Minimum rating, Primary airport, Student position and Lowest position worked boxes, under the Initialization triggers list and under each ATC position, VFR arrival and overflight generator row; adding a row keeps the hints, and removing or moving a row, undo, redo or an import clears them until the next check run.
+
+An aircraft that parks at a stand, or whose first TAXI preset ends at one, warns "{callsign} and {other} both name stand {stand} at {airport}." when another aircraft at that airport names the same stand in a TAXI preset (two parked starts alone do not warn; **Assign gate** already avoids a taken stand).
 
 The checks also say:
 
-- **Type** (warning): "YAAT doesn't recognise type {type}; it will fly with generic jet performance." The type is read as YAAT flies it, so `B738/L` is fine, and a type YAAT flies as a sibling type (such as E55P) does not warn. A note says when the callsign's airline does not operate the type ("{airline} doesn't operate the {type} (YAAT fleet data).").
+- **Type** (warning): "YAAT doesn't recognize type {type}; it will fly with generic jet performance." The type is read as YAAT flies it, so `B738/L` is fine, and a type YAAT flies as a sibling type (such as E55P) does not warn. A note says when the callsign's airline does not operate the type ("{airline} doesn't operate the {type} (YAAT fleet data).").
 - **Start type** (note): "While HFR {departure} is armed, this departure does not spawn until released (REL)." for a delayed runway departure with a flight-plan departure, preset commands or not.
-- **Student lowest position** (warning): "Student lowest position {level} is above the student position {callsign} ({level}); the room ignores it." as a hint under the picker, with the Checks path Settings › Student lowest position; clicking it goes to the picker. It does not appear without a student position, for a student position of unknown level, or in the merge window's checks.
-- **The scenario as a whole**: a note when no initialization trigger runs ARWY and no airport has active runways in Active runways ("YAAT will ask the mentor to choose active runways when this scenario loads. Set them in Active runways."); a warning for a minimum rating YAAT does not recognise; a note when the name has no `S1-OAK`-style prefix (Load Scenario lists it under "Unknown"); a warning when the scenario has no aircraft and no generators. A generator warns when its initial distance is beyond its max distance, its min altitude is above its max altitude, a VFR arrival generator's direct-to does not resolve, or an overflight generator's exit distance is at or inside its max distance.
-- **Ground map** (warning): "vNAS has no ground map for {airport}. YAAT can't park or taxi aircraft there; only runway spawns work." under the Primary airport box when it is the scenario's primary airport, else in the Checks list at the scenario level. When the map could not be fetched or read, the field shows **Not checked** instead. The editor looks each map up once while it is open.
-- **Parking** (warning): "Parking spot \"{spot}\" isn't on the vNAS ground map for {airport}; YAAT may not be able to place this aircraft." when the map loaded and has stands. The merge window's Apply checks skip both ground-map checks.
+- **Lowest position worked** (warning): "Lowest position worked ({level}) is above the student position {callsign} ({level}); the room ignores it." as a hint under the picker, with the Checks path Settings › Lowest position worked; clicking it goes to the picker. It does not appear without a student position, for a student position of unknown level, or in the merge window's checks.
+- **The scenario as a whole**: a note when no initialization trigger runs ARWY and no airport has active runways in Active runways ("YAAT will ask the mentor to choose active runways when this scenario loads. Set them in Active runways."); a warning for a minimum rating YAAT does not recognize; a note when the name has no `S1-OAK`-style prefix (Load Scenario lists it under "Unknown"); a warning when the scenario has no aircraft and no generators. A generator warns when its initial distance is beyond its max distance, its min altitude is above its max altitude, a VFR arrival generator's direct-to does not resolve, or an overflight generator's exit distance is at or inside its max distance.
+- **Ground map** (warning): "vNAS has no ground map for {airport}. YAAT can't park or taxi aircraft there; runway and airborne starts still work." under the Primary airport box when it is the scenario's primary airport, else in the Checks list at the scenario level. When the map could not be fetched or read, the field shows **Not checked** instead. The editor looks each map up once while it is open.
+- **Parking** (warning): "Stand \"{spot}\" isn't on the vNAS ground map for {airport}; YAAT may not be able to place this aircraft." when the map loaded and has stands. The merge window's Apply checks skip both ground-map checks.
 A TAXI preset command the editor cannot route shows **Not checked**: the airport has no map, the destination is `@GATE` or a stand prefix, or the aircraft could not be placed.
 
 Strip preset steps are checked too. A strip step that would fail in a session, such as an annotation on a strip that is not on the rack or a move to a bay the student cannot use, shows as an error on that preset; an aircraft whose strip does not print where you might expect shows a note (an arrival's strip prints only when the aircraft is close, an approach student's strip appears at the takeoff roll). A strip step shows **Not checked** when the scenario's ARTCC config could not be read, no student position is set, or the aircraft is pattern traffic whose step names its arrival strip.
 
-**YAAT-only settings.** A purple **YAAT-only** badge marks each field that needs the scenario's sidecar: the VFR arrival and overflight generators, an arrival generator's **Enabled** checkbox, the General tab's **Student lowest position**, **Live session** and **Active runways**, and an aircraft's **Taxi time (seconds)** and **RPO note**. Hover it for "Needs the scenario's sidecar: a scenario that uses this is no longer ATCTrainer-compatible."
+**YAAT-only settings.** A purple **YAAT-only** badge marks each field that needs the scenario's sidecar: the VFR arrival and overflight generators, an arrival generator's **Enabled** checkbox, the General tab's **Lowest position worked**, **Live session** and **Active runways**, and an aircraft's **Taxi time (seconds)** and **RPO note**. Hover it for "Needs the scenario's sidecar: a scenario that uses this is no longer ATCTrainer-compatible."
 
 A chip in the status bar, left of **Checks**, shows "ATCTrainer-compatible" in green while the scenario uses none of them, else "YAAT-only: 1 setting" or "YAAT-only: {n} settings" in purple. Click it to list each setting; a link goes to its field (its tab opens, its section expands and the field is focused, and an aircraft field selects that aircraft). Each of the three General settings counts when set (Active runways once per airport with an entry) and links to its field.
 
-The **Checks** badge at the right of the status bar counts every finding of the open copy, scenario-wide and aircraft ones, in red (errors), amber (warnings) and grey-blue (notes); findings that are only "not checked" are left out. With none it shows muted, "Checks" with a check mark and "No problems", and cannot be clicked. Click it to list them under "{n} checks for {scenario name}" (the scenario id when it has no name), Error first, then Warning, then Info. Each row has a severity chip, the message and an underlined path such as "Settings › Minimum rating", "ATC positions › row 2", "Generators › VFR arrival 1" or "Aircraft › {callsign}". Click a row to close the list and go to the field: its tab opens, its section expands and its box is focused (for the triggers, the first row or **+ Add**); an aircraft finding selects the Aircraft tab and that aircraft. The Aircraft tab's header shows a glyph and "Empty scenario" when the scenario has no aircraft and no generators. The status bar's message, save message and checks text trim with an ellipsis (the full text is a tooltip) so the YAAT-only chip and this badge always stay in view. The status bar's text shows only "Navdata not loaded" and a failed run of the checks. An editor opened before navdata has loaded shows "Navdata not loaded: the scenario was not checked." and checks the scenario itself once the load ends.
+The **Checks** badge at the right of the status bar counts every finding of the open copy, scenario-wide and aircraft ones, in red (errors), amber (warnings) and grey-blue (notes); findings that are only "not checked" are left out. With none it shows muted, "Checks" with a check mark and "No problems", and cannot be clicked. Click it to list them under "{n} findings in {scenario name}" (the scenario id when it has no name), Error first, then Warning, then Info.
+
+Each row has a severity chip, the message and an underlined path such as "Settings › Minimum rating", "ATC positions › row 2", "Generators › VFR arrival 1" or "Aircraft › {callsign}". Click a row to close the list and go to the field: its tab opens, its section expands and its box is focused (for the triggers, the first row or **+ Add**); an aircraft finding selects the Aircraft tab and that aircraft.
+
+The Aircraft tab's header shows a glyph and "Empty scenario" when the scenario has no aircraft and no generators. The status bar's message, save message and checks text trim with an ellipsis (the full text is a tooltip) so the YAAT-only chip and this badge always stay in view. The status bar's text shows only "Not checked: navdata is not loaded." and a failed run of the checks. An editor opened before navdata has loaded shows that text and checks the scenario itself once the load ends.
 
 ### Apply Route
 
-Apply Route stamps a route and a profile onto the selected aircraft in one step. Open it from **Tools > Apply Route...** or the **Apply Route...** button beside the flight plan's Route line on the Aircraft tab; it needs an aircraft selected. The window "Apply Route — {callsign}" (titled "Refresh {n} aircraft" in Refresh mode) is modal over the editor, and a field you were typing in is applied first so the stamp starts from the aircraft as shown. The Aircraft tab's grid takes several rows: **Ctrl+click** adds or removes a row and **Shift+click** selects a range, and the last row you clicked stays the one the detail panel shows. A multi-selection also feeds [Refresh callsigns and routes](#refresh-callsigns-and-routes) below.
+Apply Route stamps a route and a profile onto the selected aircraft in one step. Open it from **Tools > Apply route...** or the **Apply route...** button beside the flight plan's Route line on the Aircraft tab; it needs an aircraft selected. The window "Apply Route — {callsign}" (titled "Update {n} aircraft" in Update mode) is modal over the editor, and a field you were typing in is applied first so the stamp starts from the aircraft as shown.
 
-- **Route.** The list holds your saved routes for the scenario's ARTCC; tick **All ARTCCs** to list every one. **Find Route...** opens the same search as on the Aircraft tab; its Apply hands the route to this window ("Found route: ...") and writes nothing yet.
+The Aircraft tab's grid takes several rows: **Ctrl+click** adds or removes a row and **Shift+click** selects a range, and the last row you clicked stays the one the detail panel shows. A multi-selection also feeds [Update callsigns and routes](#update-callsigns-and-routes) below.
+
+- **Route.** The list holds your saved routes for the scenario's ARTCC; tick **All ARTCCs** to list every one. **Find route...** opens the same search as on the Aircraft tab; its Apply hands the route to this window ("Found route: ...") and writes nothing yet.
 - **Profile.** Pick a profile to stamp. A profile sets the aircraft's starting conditions, flight plan, preset commands and auto-track, and carries pools to draw the type, callsign prefix, runway and parking from. A line under the list names a profile problem.
-- **Preview** draws the pools once and lists the **Changes**: each field, what it is **Now** and what it is **After Apply**, without touching the scenario. Warnings show above the list. **Apply** is off until a Preview, and picking another route, profile or aircraft clears the preview.
-- **Apply** writes the previewed changes as one undo step, "Apply Route", with the same draws, and closes the window. **Cancel** and the close box write nothing. A warning that starts with **Error:** names something the stamp could not write; **Apply** stays off while one shows, so fix the profile or the route and Preview again.
+- **Preview** draws the pools once and lists the **Changes**: each field, what it is **Now** and what it is **After**, without touching the scenario. Warnings show above the list. **Apply** is off until a Preview, and picking another route, profile or aircraft clears the preview.
+- **Apply** writes the previewed changes as one undo step, "Apply route", with the same draws, and closes the window. **Cancel** and the close box write nothing. A warning that starts with **Error:** names something the stamp could not write; **Apply** stays off while one shows, so fix the profile or the route and Preview again.
 
-#### Refresh callsigns and routes
+#### Update callsigns and routes
 
-The switch at the top of the window changes between **Apply to this aircraft** and **Refresh the selection ({n})**, which works over every aircraft selected on the Aircraft tab (one selected row is a selection of one) with the chosen route and profile. The heading and the window title read "Refresh {n} aircraft"; switching back restores "Apply Route — {callsign}".
+The switch at the top of the window changes between **Apply to this aircraft** and **Update the selection ({n})**, which works over every aircraft selected on the Aircraft tab (one selected row is a selection of one) with the chosen route and profile. The heading and the window title read "Update {n} aircraft"; switching back restores "Apply Route — {callsign}".
 
-- **Callsigns** re-rolls each aircraft's type and callsign from the profile's pools and copies the type into the filed flight plan's type. **Routes** writes the rest of the profile (airports, route and flight plan, starting conditions, presets, auto-track). Both are ticked; untick one to refresh only the other. Changing either clears the preview.
-- **Preview** lists each selected aircraft with its callsign and route now and after the refresh, ticked when the refresh changes it. An aircraft it leaves alone is greyed with the reason and cannot be ticked (and lists no warnings): the profile stamps Heavy only and the type is another wake class, no free callsign was found in the profile's pools (100 tries; a callsign is never renamed to a duplicate), a warning starting with **Error:**, no route is chosen or the route does not convert, or there is nothing to change. An aircraft the refresh changes lists its non-error warnings under its callsign and route lines, one amber warning triangle and the text each (such as a cruise altitude above the new type's ceiling, a fix joining a STAR mid-procedure, or an IFR cruise that does not fit the course). No two refreshed aircraft share a callsign, ignoring case.
-- **Refresh** writes the ticked aircraft as one undo step, "Refresh callsigns and routes", with the same draws as the preview, and leaves the window open with a line such as "{n} updated, {m} left unchanged." It is off until a Preview and while nothing is ticked. Changing the mode, route or profile clears the preview; changing the selection does not, and an aircraft deleted since the preview is left out.
+- **Callsigns** re-rolls each aircraft's type and callsign from the profile's pools and copies the type into the filed flight plan's type. **Routes** writes the rest of the profile (airports, route and flight plan, starting conditions, presets, auto-track). Both are ticked; untick one to update only the other. Changing either clears the preview.
+- **Preview** lists each selected aircraft with its callsign and route now and after the update, ticked when the update changes it.
+
+  An aircraft it leaves alone is greyed with the reason and cannot be ticked (and lists no warnings): the profile stamps Heavy only and the type is another wake class, no free callsign was found in the profile's pools (100 tries; a callsign is never renamed to a duplicate), a warning starting with **Error:**, no route is chosen or the route does not convert, or there is nothing to change.
+
+  An aircraft the update changes lists its non-error warnings under its callsign and route lines, one amber warning triangle and the text each (such as a cruise altitude above the new type's ceiling, a fix joining a STAR mid-procedure, or an IFR cruise that does not fit the course). No two updated aircraft share a callsign, ignoring case.
+- **Update** writes the ticked aircraft as one undo step, "Update callsigns and routes", with the same draws as the preview, and leaves the window open with a line such as "{n} updated, {m} left unchanged." It is off until a Preview and while nothing is ticked. Changing the mode, route or profile clears the preview; changing the selection does not, and an aircraft deleted since the preview is left out.
 
 The **Profiles** section at the bottom edits the profiles: **New**, **Save**, **Duplicate** and **Delete**, with a box for each setting. Three of the lists are text boxes:
 
@@ -2979,26 +3131,28 @@ A line that does not read shows "Line {n} of {list}: {reason}" under the profile
 
 ### Scenario metrics
 
-**Tools > Scenario metrics...** opens "Scenario metrics - {scenario}" over the open copy: a window of cards that count and rate the scenario's aircraft. The window is separate from the editor and stays open while you keep editing; only one is open at a time, a second click on the menu item brings it forward, and it closes when the open copy closes or another copy opens, and when the editor closes. The cards follow every edit, undo and redo.
+**Tools > Scenario metrics...** opens "Scenario metrics — {scenario}" over the open copy: a window of cards that count and rate the scenario's aircraft. The window is separate from the editor and stays open while you keep editing; only one is open at a time, a second click on the menu item brings it forward, and it closes when the open copy closes or another copy opens, and when the editor closes. The cards follow every edit, undo and redo.
 
-The line on top gives the total aircraft, how many are in the air and how many are on the ground. Below it, one card per kind of count lists each value with its number of aircraft: **Start Type**, **Difficulty**, **Aircraft Type**, **Transponder**, **Flight Rules**, **Departure Airport**, **Arrival Airport**, **Primary Airport** and **Expected Approach**. A blank value counts as "(none)".
+The line on top gives the total aircraft, how many are in the air and how many are on the ground. Below it, one card per kind of count lists each value with its number of aircraft: **Start kind**, **Difficulty**, **Aircraft type**, **Transponder**, **Flight rules**, **Departure**, **Destination**, **Airport** and **Approach**. A blank value counts as "(none)".
 
-- **Rate Per Interval** counts the aircraft that spawn in each interval of the scenario, the interval being the **Interval (minutes)** box on top (1 to 120, default 5). Intervals with no aircraft are left out.
-- **Hourly Rate** gives aircraft per hour over the stretch the aircraft spawn in: overall, then departures and arrivals or overflights for each airport. A group whose aircraft all spawn at one moment has no span and shows its count with "(no span)" instead of a rate.
+- **Rate per interval** counts the aircraft that spawn in each interval of the scenario, the interval being the **Interval (minutes)** box on top (1 to 120, default 5). Intervals with no aircraft are left out.
+- **Hourly rate** gives aircraft per hour over the stretch the aircraft spawn in: overall, then departures and arrivals or overflights for each airport. A group whose aircraft all spawn at one moment has no span and shows its count with "(all at one time)" instead of a rate.
 - Where the aircraft of a row differ in difficulty, the row adds cumulative tiers: **Easy** counts the Easy aircraft, **Medium** the Easy and Medium ones, and **Hard** all three, each as its own hourly rate. A custom difficulty level is reported alone, and a blank one is in no tier.
-- A departure (a parking or on-runway start) is timed by its taxi seconds when they are over 0, else by its spawn delay, as the line "(departures by taxi time when set)" says; every other aircraft is timed by its spawn delay alone.
+- A departure (a parking or on-runway start) is timed by its taxi seconds when they are over 0, else by its spawn delay, as the line "Departures count from their taxi time when one is set" says; every other aircraft is timed by its spawn delay alone.
 
-**Categories...** opens a dialog with one box per card, checked while the card is shown, and **Show All**. The cards you hide stay hidden the next time the window opens. In **Tools > Settings > Session > Scenario Editor**, **Scenario metrics interval (minutes)** sets the interval the window opens with, and **Reset hidden metric cards** shows every card again once you press **Apply** or **OK**.
+**Categories...** opens a dialog with one box per card, checked while the card is shown, and **Show all**. The cards you hide stay hidden the next time the window opens. In **Tools > Settings > Session > Scenario Editor**, **Scenario metrics interval (minutes)** sets the interval the window opens with, and **Show hidden metric cards** shows every card again once you press **Apply** or **OK**.
 
 ### Flight Strip Editor
 
-**Flight Strip Editor...** beside **Apply Route...** on the Aircraft tab opens "Flight Strip Editor: {callsign}" for the selected aircraft: its flight strip as vStrips draws it, where it starts, and the strip changes its preset commands make over time. The window is separate from the editor; only one is open, it follows the aircraft you select, and it closes when the open copy closes or another copy opens, and when the editor closes.
+**Flight Strip Editor...** beside **Apply route...** on the Aircraft tab opens "Flight Strip Editor — {callsign}" for the selected aircraft: its flight strip as vStrips draws it, where it starts, and the strip changes its preset commands make over time. The window is separate from the editor; only one is open, it follows the aircraft you select, and it closes when the open copy closes or another copy opens, and when the editor closes.
 
 Every change is written to the aircraft's preset commands at once as one undo step.
 
-Renaming the aircraft keeps its strip steps: when its callsign changes on the Aircraft tab, by the N-number finder, by a found route's Apply, by Apply Route or Refresh callsigns and routes, or by Search and replace on the Callsign field, the strip ids a preset command names (`ARRIVAL_{callsign}`, `STRIP_{callsign}`) and the half-strip keys (`HSO`, `HSS`, `HSD`, `HSM`) that use the old callsign follow it in every aircraft's presets, in the same undo step. Other text and other callsigns are left as typed.
+Renaming the aircraft keeps its strip steps: when its callsign changes on the Aircraft tab, by the N-number finder, by a found route's Apply, by Apply route or Update callsigns and routes, or by Search and replace on the Callsign field, the strip ids a preset command names (`ARRIVAL_{callsign}`, `STRIP_{callsign}`) and the half-strip keys (`HSO`, `HSS`, `HSD`, `HSM`) that use the old callsign follow it in every aircraft's presets, in the same undo step.
 
-- **Starts in [bay] rack [n]** sets where the strip is when the aircraft spawns: **YAAT default** (the window says where that is, such as the first Ground bay for a tower student) or a bay the student position can use, with its rack. An arrival's strip prints to the arrival printer, so its row is read-only. Without a downloaded ARTCC config or a student position the bay pickers are disabled; set the student position on the General tab.
+Other text and other callsigns are left as typed.
+
+- **Spawn bay [bay] rack [n]** sets where the strip is when the aircraft spawns: **YAAT default** (the window says where that is, such as the first Ground bay for a tower student) or a bay the student position can use, with its rack. An arrival's strip prints to the arrival printer, so its row is read-only. Without a downloaded ARTCC config or a student position the bay pickers are disabled; set the student position on the General tab.
 - **Showing the strip at T+** is the time after spawn the strip is drawn at (typed as in the preset list's T+ column), with **-15 s** and **+15 s**, and where the strip is then ("In OAK / Ground 1, rack 1", "Strip deleted").
 - **Full strip** and **Half-strip** tabs: an aircraft has a full strip or a half-strip, not both. While its steps are all of one kind the other tab is disabled, and hovering over it says "This aircraft has a half-strip. An aircraft has one or the other, not both." (or a full strip).
 - **The strip** (Full strip tab): the blue-outlined boxes (8A, 8B and 10 to 18) are the controller annotation boxes. Type in one and press Enter or Tab to record the text at the time shown; Escape cancels (the hint under the strip says so). While the strip is not in a bay at the time shown (still in the printer, waiting for the takeoff roll, or deleted) the boxes cannot be typed in, and hovering over one says why. A "?" shows as a check mark, and commas and semicolons are removed because they split commands.
@@ -3006,31 +3160,37 @@ Renaming the aircraft keeps its strip steps: when its callsign changes on the Ai
   The printed boxes come from the flight plan; the beacon, CID and times are filled in by YAAT when the session runs, so they show as `####`, `###` and `P----`. Hover over a box for what it holds.
 
   A line under the strip says where it prints from: "Printed from the flight plan", or for an aircraft with no flight plan "No flight plan: printed from the FP preset at T+0:30", naming the earliest of its `DA`, `FP` and `VP` presets. A `DA` at offset 0 that the session joins after a `CFIX` is not previewed. With no flight plan and none of those presets, a dashed box reads "No flight plan and no DA, FP or VP preset: YAAT prints no strip for this aircraft" in place of the strip.
-- **The half-strip** (Half-strip tab) is drawn at the time shown, and dimmed while there is none then ("No half-strip at this time. Type lines (optional), pick a bay and create one."). The first line is the callsign, which YAAT writes; the blue cells are lines 2 to 6 (type and press Enter or Tab). With none, pick a bay and rack under **Create in** and press **+ Create half-strip**; lines typed first go into the new half-strip. A create at a time where the half-strip is deleted is refused until you move the time. With one, the status says where it is ("In OAK / Local 1, rack 2, slot 1 · slid right · offset"), **Move to** a bay, rack and slot (slot 1 is the bottom; 0 or blank also puts it at the bottom) with **+ Move half**, and **+ Offset half**, **+ Slide half** and **+ Delete half** add those changes at the time shown.
+- **The half-strip** (Half-strip tab) is drawn at the time shown, and dimmed while there is none then ("No half-strip at this time. Type lines (optional), pick a bay and create one."). The first line is the callsign, which YAAT writes; the blue cells are lines 2 to 6 (type and press Enter or Tab). With none, pick a bay and rack under **Create in** and press **+ Create half-strip**; lines typed first go into the new half-strip.
+
+  A create at a time where the half-strip is deleted is refused until you move the time. With one, the status says where it is ("In OAK / Local 1, rack 2, slot 1 · slid right · offset"), **Move to** a bay, rack and slot (slot 1 is the bottom; 0 or blank also puts it at the bottom) with **+ Move half-strip**, and **+ Offset half-strip**, **+ Slide half-strip** and **+ Delete half-strip** add those changes at the time shown.
 - **Strip timeline** lists the strip moves, annotations, offsets and deletes, and the half-strip steps ("Half create", "Half amend", "Half move", "Half offset", "Half slide", "Half delete"), and the locked rows (below), in time order: edit a T+ to move a change, **Show** to draw the strip at that time, **Delete** to remove it. The change at the time shown is highlighted.
 - **Move to [bay] rack [n] slot [n]** with **+ Move** adds a move at the time shown (slot 1 is the bottom; 0 or blank appends at the top, above the strips already there), **+ Offset** offsets the strip and **+ Delete strip** removes it.
 - **Locked rows** are strip commands from this aircraft's other presets (with a condition, inside a compound command, or for a keyed or bay-scoped half-strip). They read "Locked · {kind}", then when they run ("at SUNOL", "after WAIT 5", "after WAIT 5, at SUNOL", "at SUNOL, then 5s"), what they do, and "← {preset}" with the preset's command in dim type.
 
   A command that provably names another aircraft's strip says "not this strip ({key})" in orange. A step that waits for a condition shows its time as "at or after {m:ss}".
 
-  A locked row has **Show** but no **Delete** and no editable time; **Edit in Preset Commands** (a link on a second line under the row) selects its preset in the Aircraft tab, highlighted until your next edit.
+  A locked row has **Show** but no **Delete** and no editable time; **Edit in Preset commands** (a link on a second line under the row) selects its preset in the Aircraft tab, highlighted until your next edit.
 
   `SCAN`, `SEP`, `RSORT` and `BLANK` commands from other presets are not listed.
 
   A locked row that targets this aircraft's strip at a known time (after a `WAIT`, or in a preset of its own) still changes the strip shown at its time, as the session runs it; one that waits for a condition is not applied and the checks say "Not checked: this step waits for a condition". An aircraft with no flight plan and a `DA`, `FP` or `VP` preset has no strip until the earliest fires, then the strip is in the departure printer.
-- **Checks** lists this aircraft's strip findings, the same ones shown beside its preset commands: a warning on the spawn-bay row when the stored bay is not one the student position can target ("spawn bay {bay} is not available to {position}; YAAT default applies"), and when the aircraft gets no strip at spawn, as an overflight or an approach student's airborne departure does ("spawn bay is not used: this aircraft gets no strip at spawn"); a half-strip step with no half-strip ("No half-strip matching '{callsign}'"), a second create (every later half-strip step then fails with "Multiple half-strips match"), and an aircraft with both full-strip and half-strip steps. A location- or state-dependent error on one of this aircraft's own steps that follows a conditional step from another preset shows as a warning, "{message} (may differ: {step} at or after T+m:ss may have changed the strip first)", since that step may have changed the strip first.
+- **Checks** lists this aircraft's strip findings, the same ones shown beside its preset commands: a warning on the spawn-bay row when the stored bay is not one the student position can target ("{position} has no spawn bay {bay}; the YAAT default applies."), and when the aircraft gets no strip at spawn, as an overflight or an approach student's airborne departure does ("The spawn bay is not used: this aircraft gets no strip at spawn."); a half-strip step with no half-strip ("No half-strip matching '{callsign}'"), a second create (every later half-strip step then fails with "{callsign} has several half-strips; name the bay: …"), and an aircraft with both full-strip and half-strip steps. A location- or state-dependent error on one of this aircraft's own steps that follows a conditional step from another preset shows as a warning, "{message}, unless {step}, which runs at T+m:ss or later, has changed the strip first.", since that step may have changed the strip first.
 
 Removing an aircraft removes it from the strip placements too, in the same undo step; a duplicated aircraft starts with no placement.
 
 ### N-number finder
 
-**Tools > N-number finder...** opens "N-number finder - {scenario}" over the open copy: a list of US-registered aircraft whose owner's ZIP code is near the scenario's primary airport, to give an aircraft a real callsign and type. Each row shows the N-number, the type, the make and model, **Registered near** (the owner's city and state) and **Distance (NM)** from the primary airport, nearest first. The window is separate from the editor and stays open while you keep editing; only one is open at a time, and it closes when the open copy closes or another copy opens, and when the editor closes. A scenario with no primary airport shows "The scenario has no primary airport."
+**Tools > N-number finder...** opens "N-number finder — {scenario}" over the open copy: a list of US-registered aircraft whose owner's ZIP code is near the scenario's primary airport, to give an aircraft a real callsign and type. Each row shows the N-number, the type, the make and model, **Registered near** (the owner's city and state) and **Distance (NM)** from the primary airport, nearest first.
+
+The window is separate from the editor and stays open while you keep editing; only one is open at a time, and it closes when the open copy closes or another copy opens, and when the editor closes. A scenario with no primary airport shows "The scenario has no primary airport. Set one on the General tab."
 
 The distance is to the centre of the owner's ZIP code, not to where the aircraft is based, so "registered near" is a guide to what local traffic looks like, not a position.
 
-**Radius (NM)** (1 to 250, default 25), **Rows** (1 to 2000, default 400), **Type** (an aircraft type designator such as C172, blank for any) and **Hide helicopters** (on by default) narrow the list. The radius, rows and helicopter choice are remembered, and are also set in **Tools > Settings > Session > Scenario Editor**.
+**Radius (NM)** (1 to 250, default 25), **Max rows** (1 to 2000, default 400), **Type** (an aircraft type designator such as C172, blank for any) and **Hide helicopters** (on by default) narrow the list. The radius, rows and helicopter choice are remembered, and are also set in **Tools > Settings > Session > Scenario Editor**.
 
-**The FAA registry is downloaded when you ask.** Until then the window says the registry has not been downloaded and offers **Download** (with the size when the servers report it). The download shows its stage and a progress bar with **Cancel**; the FAA registry and ZIP code centroids are fetched once and kept on this computer. A registry older than 30 days still works and shows how old it is with **Rebuild**; a failed download shows the reason with **Try again**, and a registry already on disk stays in use.
+**The FAA registry is downloaded when you ask.** Until then the window says the registry has not been downloaded and offers **Download** (with the size when the servers report it). The download shows its stage and a progress bar with **Cancel**; the FAA registry and ZIP code centroids are fetched once and kept on this computer.
+
+A registry older than 30 days still works and shows how old it is with **Download again**; a failed download shows the reason with **Try again**, and a registry already on disk stays in use.
 
 Select a row and press **Use for selected aircraft** to set the selected Aircraft tab aircraft's callsign to the N-number and its type to the registered type, as one undo step ("Set N-number"). The filed type's count, heavy indicator and equipment suffix stay. A row whose N-number another aircraft of the scenario already uses is greyed out and cannot be used. The button is off while no aircraft is selected.
 
@@ -3040,9 +3200,11 @@ Credit: aircraft registry data is from the FAA, and ZIP code centroids are from 
 
 **Tools > Export RPO sheet...** writes an Excel workbook (.xlsx) for the RPOs who fly a session: one sheet per scenario, listing its aircraft with their times, routes and notes. It is enabled whenever an ARTCC is shown, with or without a copy open. Only one window is open at a time, a second click brings it forward, and it stays open while you open other copies. It closes when you switch to another ARTCC (the next click opens one for the new ARTCC) and when the editor closes.
 
-The window, "Export RPO sheet - {ARTCC}", lists the shown ARTCC's working copies, each with a tick box, its name and its id; every copy starts ticked. Each copy is read merged with the scenario sidecar kept beside it, so the sheet carries the sidecar's taxi times and RPO notes; a sidecar that cannot be read leaves the copy read as it is, never skipped. A copy whose file is not a readable scenario is listed greyed out with "(unreadable)" and is never written. **Select all** ticks every readable copy and **Select none** clears them; the line beside them counts how many are ticked. When the ARTCC has no working copies the list says "No working copies". **Export...** is enabled while at least one copy is ticked.
+The window, "Export RPO sheet — {ARTCC}", lists the shown ARTCC's working copies, each with a tick box, its name and its id; every copy starts ticked. Each copy is read merged with the scenario sidecar kept beside it, so the sheet carries the sidecar's taxi times and RPO notes; a sidecar that cannot be read leaves the copy read as it is, never skipped. A copy whose file is not a readable scenario is listed greyed out with "(unreadable)" and is never written.
 
-**Export...** asks where to save the workbook, offering "{ARTCC}-RPO-sheet.xlsx". When the copy open in the editor is ticked and has unsaved changes, it first asks whether to save them, as before a JSON export: **Yes** saves and goes on, **No** writes the copy as last saved, and **Cancel** writes nothing. The line at the bottom then says "Wrote {n} scenarios to {file}" ("1 scenario" for one), with any unreadable copies it skipped, or why nothing was written.
+**Select all** ticks every readable copy and **Select none** clears them; the line beside them counts how many are ticked. When the ARTCC has no working copies the list says "No working copies". **Export...** is enabled while at least one copy is ticked.
+
+**Export...** asks where to save the workbook, offering "{ARTCC}-RPO-sheet.xlsx". When the copy open in the editor is ticked and has unsaved changes, it first asks whether to save them, as before a JSON export: **Save** saves and goes on, **Discard changes** writes the copy as last saved, and **Cancel** writes nothing. The line at the bottom then says "Wrote {n} scenarios to {file}" ("1 scenario" for one), naming any copies it could not read, or why nothing was written.
 
 The workbook reads the working copies as saved on this computer, so it needs no server connection, and it leaves them untouched. Writing it is not an export of the scenarios, so the Unexported badge stays as it was.
 
@@ -3063,17 +3225,25 @@ An aircraft starting at parking or on the runway is a departure; every other air
 
 ### Search and Replace
 
-**Tools > Search and replace...** finds aircraft across every working copy and server scenario of the shown ARTCC and rewrites values in them, such as a changed fix name in every route. The menu item is always enabled; with no ARTCC shown a click opens nothing. One window is open at a time, a second click brings it forward, and it stays open while you open other copies. It closes when you switch to another ARTCC and when the editor closes.
+**Tools > Search and replace...** finds aircraft across every working copy and server version of the shown ARTCC and rewrites values in them, such as a changed fix name in every route. The menu item is always enabled; with no ARTCC shown a click opens nothing. One window is open at a time, a second click brings it forward, and it stays open while you open other copies. It closes when you switch to another ARTCC and when the editor closes.
 
-The window, "Search and replace - {ARTCC}", has three blocks:
+The window, "Search and replace — {ARTCC}", has three blocks:
 
-- **Filter.** Each row is a field (an aircraft field such as Callsign, Route or Preset commands, or Scenario name), a comparison (Contains, Equals, Starts with, Ends with, Does not contain, Does not equal, Is empty, Is not empty; none is case-sensitive), a value and a **Regex** tick that reads the value as a regular expression. **+ Add condition** adds a row and **remove** deletes one. **Match All** selects aircraft meeting every row, **Match Any** those meeting at least one. A regex that is invalid or takes over a second stops the run with a message naming the row.
-- **Replace.** Each **Find** → **Replace with** pair replaces its text inside the value of every ticked field, and **+ Add pair** adds another. Pairs apply in order, each on what the pair before left, so A to B followed by B to C turns A into C. **Fields** ticks the fields the replacement writes; Route and Nav path start ticked. **In** names what is searched: all working copies and server scenarios of the ARTCC.
-- **Preview.** **Preview** lists every change it would make, headed "Preview — nothing written yet" with a count of hits and scenarios. A row shows the scenario, callsign, field, old and new value, and its route check. A row of the copy open in the editor is marked "open in editor (undo step, unsaved)", and a row of a server scenario "mirror → new working copy". A server scenario that already has a working copy is searched through that copy. A scenario that cannot be read is left out, and the status line says how many.
+- **Filter.** Each row is a field (an aircraft field such as Callsign, Route or Preset commands, or Scenario name), a comparison (Contains, Equals, Starts with, Ends with, Does not contain, Does not equal, Is empty, Is not empty; none is case-sensitive), a value and a **Regex** tick that reads the value as a regular expression. **+ Add condition** adds a row and **Remove** deletes one. **Match All** selects aircraft meeting every row, **Match Any** those meeting at least one.
 
-The route check runs each changed route against the current navdata and shows only what the change adds: "No new findings", or "New error", "New warning" and "New note" lines. A row that adds an error starts unticked and can be ticked only after its **write anyway** box is; a new warning or note is shown without holding the row back. A change that could not be made shows "Not changed" with the reason and cannot be ticked. When navdata is not loaded the check does not run, a route change cannot be ticked, and the window says why.
+  A regex that is invalid or takes over a second stops the run with a message naming the row.
+- **Replace.** Each **Find** → **Replace with** pair replaces its text inside the value of every ticked field, and **+ Add pair** adds another. Pairs apply in order, each on what the pair before left, so A to B followed by B to C turns A into C. **Fields** ticks the fields the replacement writes; Route and Navigation path start ticked. **In** names what is searched: all working copies and server versions of the ARTCC.
+- **Preview.** **Preview** lists every change it would make, headed "Preview: nothing is written until you apply" with a count of hits and scenarios. A row shows the scenario, callsign, field, old and new value, and its route check. A row of the copy open in the editor is marked "open in the editor: changed there, not saved", and a row of a server scenario "server version → new working copy". A server scenario that already has a working copy is searched through that copy.
 
-**Apply checked (n)** writes the ticked rows. Before a copy is changed, YAAT keeps its old text as a backup, as under Backups above. A server scenario's rows are written to a new working copy of it. The copy open in the editor is not written: its rows become one unsaved undo step named "Search and replace", and its file changes at Save; if the open copy changed since the preview, its rows are refused and you preview again. The status line reads "Last apply {time}: saved {n}, skipped {n} (route check), {n} left as an unsaved undo step in the editor", with one line per scenario below it. **Revert last apply** puts back the copies that apply wrote and deletes the working copies it made from server scenarios; the open copy's line says "open in the editor: use Undo there". The revert lasts while the window is open.
+  A scenario that cannot be read is left out, and the status line says how many.
+
+The route check runs each changed route against the current navdata and shows only what the change adds: "No new findings", or "New error", "New warning" and "New note" lines. A row that adds an error starts unticked and can be ticked only after its **apply anyway** box is; a new warning or note is shown without holding the row back. A change that could not be made shows "Not changed" with the reason and cannot be ticked.
+
+When navdata is not loaded the check does not run, a route change cannot be ticked, and the window says why.
+
+**Apply ticked (n)** writes the ticked rows. Before a copy is changed, YAAT keeps its old text as a backup, as under Backups above. A server scenario's rows are written to a new working copy of it. The copy open in the editor is not written: its rows become one unsaved undo step named "Search and replace", and its file changes at Save; if the open copy changed since the preview, its rows are refused and you preview again.
+
+The status line reads "Last apply {time}: {n} changes saved, {n} skipped by the route check, {n} made in the open scenario and not saved yet", with one line per scenario below it. **Revert last apply** puts back the copies that apply wrote and deletes the working copies it made from server scenarios; the open copy's line says "open in the editor: use Undo there". The revert lasts while the window is open.
 
 ### Procedure Fixup
 
@@ -3081,10 +3251,12 @@ The route check runs each changed route against the current navdata and shows on
 
 A name is out of date when its exact name is not published but the same base name is. SIDs are judged against the aircraft's departure airport and STARs against its destination. Routes, nav paths, presets and Initialization triggers are all read. A procedure that is retired with no current version, or that is not published at the airport, is only listed, never rewritten. Altitudes are never changed.
 
-The window, "Procedure fixup - {ARTCC}", has these parts:
+The window, "Procedure fixup — {ARTCC}", has these parts:
 
 - **Scope.** "This scenario" appears only while a copy of that ARTCC is open in the editor, and is then the default; "All working copies in {ARTCC}" covers every working copy of the ARTCC. Server scenarios are never read. **Refresh** analyses again.
-- **The list.** Grouped by scenario, then by aircraft, with the scenario's counts as "{n} AUTO · {n} SUGGEST · {n} LIST · {n} REFUSE". The copy open in the editor is marked "open in editor (undo step, unsaved)". A row shows the old name, an arrow and the new one, the reason and, where there are several, the candidates. Only AUTO and SUGGEST rows have a checkbox: AUTO rows start ticked and SUGGEST rows unticked. LIST and REFUSE rows are read-only.
+- **The list.** Grouped by scenario, then by aircraft, with the scenario's counts as "{n} Rename · {n} Suggested · {n} By hand · {n} Left as is" (only the actions it has). The copy open in the editor is marked "open in the editor: changed there, not saved". A row shows its action, the old name, an arrow and the new one, the reason and, where there are several, "Choose from:" with them. Only Rename and Suggested rows have a checkbox: Rename rows start ticked and Suggested rows unticked.
+
+  By hand and Left as is rows are read-only.
 - **Fix selected (n).** Writes the ticked rows; the hint beside it reads "Nothing changes until Fix selected". A closed copy is written to its file. The open copy is not written: its fixes become one unsaved undo step named "Procedure fixup", and its file changes at Save. One result line per copy then reads "written", "unchanged" with the reason, "failed" with the reason, or "fixed in the editor, unsaved", and the list is analysed again.
 
 ### Exporting JSON
@@ -3095,7 +3267,13 @@ YAAT never sends anything to vNAS: export the JSON, then upload it on the vNAS s
 - **Export ATCTrainer-compatible JSON...** leaves out the fields YAAT does not model and the YAAT-only parts, and is always one `.json` file.
 - **Export all unexported...** writes every copy with unexported changes, as full JSON, into a folder you pick; a copy with a scenario sidecar is a `.zip` there.
 
-If the copy is open with unsaved edits, the editor asks first: **Yes** saves and exports, **No** drops the edits and exports the last saved file, **Cancel** stops. If an import reloads the copy while this question is open, **Yes** and **No** are judged again over what is open then, and **Cancel** still stops; the same holds for the question before Merge server changes and Test in Room. A copy with validation errors is not exported. YAAT-only parts (YAAT's own generators, live-session settings, taxi time, RPO notes, and the sidecar's active runways and student lowest position) are named in a warning. The checks and that warning read the copy merged with the sidecar kept beside it, while the file is written from the copy alone: a full export's warning then ends "Its YAAT-only settings in the sidecar are not in the exported file." and an ATCTrainer-compatible export names those parts as dropped. A target folder inside the vNAS cache is refused. Exporting clears the **Unexported** badge, judged by exactly the copy and sidecar text the export wrote and zipped (one read of both): a save that lands after the export read them leaves the copy flagged **Unexported**.
+If the copy is open with unsaved edits, the editor asks first: **Save** saves and exports, **Discard changes** drops the edits and exports the last saved file, **Cancel** stops. If an import reloads the copy while this question is open, **Save** and **Discard changes** are judged again over what is open then, and **Cancel** still stops; the same holds for the question before Merge server changes and Test in Room. A copy with validation errors is not exported.
+
+YAAT-only parts (YAAT's own generators, live-session settings, taxi time, RPO notes, and the sidecar's active runways and lowest position worked) are named in a warning: a full export lists what it writes under "Kept in the file, though only YAAT reads them:", and an ATCTrainer-compatible export lists what it drops under "Left out, because only YAAT reads them:". A warning names the sidecar's Lowest position worked as "lowest position worked {level}".
+
+The checks and that warning read the copy merged with the sidecar kept beside it, while the file is written from the copy alone: a full export's warning lists what only the sidecar holds under "Not in the exported file, because only the scenario sidecar holds them:", and an ATCTrainer-compatible export lists those parts as left out. A target folder inside the vNAS cache is refused.
+
+Exporting clears the **Unexported** badge, judged by exactly the copy and sidecar text the export wrote and zipped (one read of both): a save that lands after the export read them leaves the copy flagged **Unexported**.
 
 **Closing or switching ARTCC.** Closing the Scenario Editor or switching ARTCC asks first when copies have changes you have not exported. A copy counts as unexported when it was never exported or differs from its last export, so a new scenario asks on every close until you export it.
 
@@ -3107,7 +3285,7 @@ If the copy is open with unsaved edits, the editor asks first: **Yes** saves and
 
 ### Airport Editor
 
-**Tools > Airport Editor...** opens an airport map in its own window; the toolbar's **File** menu holds **Open from vNAS cache…** (by airport id), **Open file…**, **Open folder…** (a folder holding one `.geojson` map), **Export GeoJSON…** (Ctrl+S) and **Write sidecar**. The airport's imagery draws under the map (toggle it with **Imagery**); pan with the middle mouse button, with **Space** held and a left drag, or with the scroll wheel (a two-finger scroll on a trackpad), zoom with **Ctrl** and the scroll wheel, and click a feature to inspect it. Drawing, placing, dragging, property edits and the right-click menu edits below are there, and **File > Export GeoJSON…** saves the map as a file.
+**Tools > Airport editor…** opens an airport map in its own window; the toolbar's **File** menu holds **Open from vNAS cache…** (by airport id), **Open file…**, **Open folder…** (a folder holding one `.geojson` map), **Export GeoJSON…** (Ctrl+S) and **Write sidecar**. The airport's imagery draws under the map (toggle it with **Imagery**); pan with the middle mouse button, with **Space** held and a left drag, or with the scroll wheel (a two-finger scroll on a trackpad), zoom with **Ctrl** and the scroll wheel, and click a feature to inspect it. Drawing, placing, dragging, property edits and the right-click menu edits below are there, and **File > Export GeoJSON…** saves the map as a file.
 
 **Drawing and placing.** With no map open the window shows the centred hint "Open a map from the File menu to start editing." and the mode buttons below and their keys are off until a map opens (**Imagery** and **Graph** are unchanged). After **Delete** the toolbar has a separator and eight toggles: **Select** (the mode each map opens in), **Taxiway**, **Runway**, **Parking**, **Spot**, **Helipad**, **Probe** and **Fillet** (both below). Pick one with the button or its key (Esc, T, R, P, S, H, F; the tooltips name them; Probe has no key); the toolbar buttons never take keyboard focus, so the keys work right after a click, and the bottom-left HUD names the mode. For a taxiway, click each vertex, then double-click the last one or press Enter to finish; for a runway, click its two ends; for parking, a spot or a helipad, click once. Clicks snap to nearby map points within the snap distance (see **Editing properties** and Settings > Ground) and to the drawing's own vertices (magenta crosshair), and the drawing in progress shows as white vertices with a dashed line to the cursor. **Esc** cancels a drag or a drawing, otherwise returns to Select, otherwise clears the selection. Each new feature is named for you (TWY1, RWY1, PARK1, SPOT1, HELI1, using the lowest number not yet taken), selected, and added as one undo step ("Undo Draw taxiway", "Undo Place parking"); the mode stays, so you can keep drawing.
 
@@ -3135,15 +3313,49 @@ Before an export overwrites a file whose text holds comment lines, the editor as
 
 The map tints a marked taxiway rose (Movement area) or violet (Non-movement), with a small legend. Marks stay in the editor until you write them.
 
-**Gate areas.** With a named stand selected, the Properties panel has a **Gate area** section for the airport's `parkingAreas` entries (the areas a flight-plan remark such as `PARKING SIGNATURE` names). The **Area** drop-down lists the areas that cover the stand and keeps your pick while you select other things; **New area** starts one holding the stand, and the **Name** box renames it (Enter or leaving the box applies it, Esc restores it; an empty name, or one another area already has, is refused under the box). **Airlines** lists the area's three-letter ICAO operator codes as chips, each removable with the ×; type a code and press Enter to add one, with suggestions that show the airline's name and list the airlines YAAT's data has serving the airport first. A two-letter (IATA) code or a malformed one is refused, an unknown code is warned about and still added, and the first airline added to an untagged area says that tagged areas are kept for the listed airlines, so other airlines and general-aviation callsigns are not assigned there. A regional carrier flies under its own code (SKW, RPA), so a mainline gate also needs those. An area with no airline shows "Any airline (untagged)". **Largest Airplane Design Group (by wingspan)** picks the area's `maxAdg`, `I` to `VI`, or **Estimate (no maxAdg)** to write none; beside it the section shows the estimate from the layout's stand spacing and its tightest stand, warns when the pick is larger than the spacing suggests for some stands or larger than the airport's own design group (from its widest runway), and notes that only an ADG VI area takes a wingspan of 262 ft or more. **Stands** lists the area's stands as chips (a name the layout does not hold says "not in this layout"); **Add {stand} to area** and **Remove {stand} from area** change the selected stand's membership, and the × on a chip takes that stand out. Removing the last stand deletes the area ("Area '{name}' removed: it had no stands left."). Warnings name a stand another area already covers (the sim matches areas in order and the first wins) and an area that matches no stand. A stand that is not a parking stand (`nonGateParking`) is refused, and so is a stand edit of an area whose stands follow a `{n}` pattern: edit those in the sidecar file.
+**Gate areas.** With a named stand selected, the Properties panel has a **Gate area** section for the airport's `parkingAreas` entries (the areas a flight-plan remark such as `PARKING SIGNATURE` names).
+
+The **Area** drop-down lists the areas that cover the stand and keeps your pick while you select other things; **New area** starts one holding the stand, and the **Name** box renames it (Enter or leaving the box applies it, Esc restores it; an empty name, or one another area already has, is refused under the box).
+
+**Airlines** lists the area's three-letter ICAO operator codes as chips, each removable with the ×; type a code and press Enter to add one, with suggestions that show the airline's name and list the airlines YAAT's data has serving the airport first.
+
+A two-letter (IATA) code or a malformed one is refused, an unknown code is warned about and still added, and the first airline added to an untagged area says that tagged areas are kept for the listed airlines, so other airlines and general-aviation callsigns are not assigned there. A regional carrier flies under its own code (SKW, RPA), so a mainline gate also needs those. An area with no airline shows "Any airline (untagged)".
+
+**Largest Airplane Design Group (by wingspan)** picks the area's `maxAdg`, `I` to `VI`, or **Not set: YAAT estimates it from the stand spacing** to write none; beside it the section shows the estimate from the layout's stand spacing and its tightest stand, warns when the pick is larger than the spacing suggests for some stands or larger than the airport's own design group (from its widest runway), and notes that only an ADG VI area takes a wingspan of 262 ft or more.
+
+**Stands** lists the area's stands as chips (a name the layout does not hold says "not on this map"); **Add {stand} to area** and **Remove {stand} from area** change the selected stand's membership, and the × on a chip takes that stand out. Removing the last stand deletes the area ("Area '{name}' removed: it had no stands left.").
+
+Warnings name a stand another area already covers (the sim matches areas in order and the first wins) and an area that matches no stand. A stand that is not a parking stand (`nonGateParking`) or is flagged as a helipad is refused, and so is a stand edit of an area whose stands follow a `{n}` pattern: edit those in the sidecar file.
 
 The map tints each stand an area covers in that area's colour (the areas take turns in a two-colour palette, orange `#f0a050` and violet `#c8a0f0`) with a legend of the areas, the written file's first and then the airport's other sidecars' (each "in {file}", the path shortened when long), capped with an "and {n} more" row. The tint follows every map edit, and the Gate area drop-down keeps its pick. **Ctrl+click** a named stand adds it to the shown area, or removes it when the area already covers it; a refusal reads on the status line. A Ctrl+click on an unnamed point, a taxiway, or with no area shown selects as a plain click. Gate areas stay in the editor, as marks do, until you write them. When the sidecar is read again and a name you had changed to now matches an area of the reloaded file, the area takes the next "Area {n}" and the status line reads "Area '{old}' was renamed to '{new}': {file} already has an area with that name."
 
+**Helipads.** With a named parking selected, the **Helipad (YAAT sidecar)** checkbox lists it under the airport sidecar's `helipads`: YAAT builds it as a helipad while the map keeps the ATCTrainer parking type. The map file does not change and **Undo** does not cover the box; the flag stays in the editor until **Write sidecar**. A flagged stand is never arrival parking, so it cannot be tagged into a gate area.
+
 **Graph and issues.** The **Graph** toggle in the toolbar (off each time the window opens, and kept until it closes) draws over the map the ground graph YAAT builds from it: cyan edges (dashed for ramp edges), lilac fillet arcs, node dots, red-ringed orphan nodes, orange-ringed stands no taxiway reaches, and amber warning or red error triangles where an issue has a place, with a Graph legend. While it is on, an **Issues ({n})** panel beside the map lists one row per issue with "Error" or "Warning" and its message (a named node with no edges reads "{Type} {Name} has no edges.", such as "Spot SPOT1 has no edges."; an unnamed one keeps the validator's "Node #…" text); click a row to centre the map on it, keeping the zoom. The status bar always shows the issue count ("No issues", "1 issue", "{n} issues", amber when there are any), a "Validating…" chip while the graph rebuilds and a red "Parse failed" chip when the map cannot be parsed (then no graph or legend is drawn). The graph rebuilds 300 ms after your last edit, and at once when a map opens.
 
-**Writing the sidecar.** **File > Write sidecar**, beside **Export GeoJSON…**, writes the marks, the gate areas and the corner fillet overrides into `{ARTCC}/Airports/{airport}.json` in the YAAT source checkout chosen under **Settings > Ground > Sidecar checkout folder**: the airport's last-loading sidecar when it has one, else a new file holding only `airportId` and what you edited. Only the `movementAreaTaxiways`, `nonMovementTaxilanes`, `parkingAreas` and `cornerFillets` keys change; every other key, its text, its order and the file's line ends stay as they were. Within `parkingAreas` only an entry you edited is rewritten (a new area is appended at the end, and a new area named as one the file already has is refused with "An area named '{name}' already exists in {file}." rather than written over it), and every other entry keeps its text. `cornerFillets` is spliced the same way: an override you left alone keeps its text, a changed one is rewritten in place (its `note` kept), one you removed or left with no edit is deleted and a new one is appended; the corner fillet baseline is the checkout's sidecar when one is set, else the loaded sidecars. A name marked one way is removed from the other list, and **Inferred** removes it from both. Without a checkout the status line (and the menu item's tooltip) reads "Write sidecar needs a YAAT source checkout. Choose one under Settings > Ground > Sidecar checkout folder."; a map whose airport or ARTCC YAAT cannot tell is refused with what is missing; a sidecar whose `cornerFillets` is not a list, or whose override entry spells a key in another case (such as `RadiusFt`), is left untouched and named; an override that pins only one tangent is refused ("The corner of {A} and {B} pins one tangent only; a sidecar entry pins both or neither."). Write sidecar waits for a check of the map still running. Fillet overrides the latest check rejected are left out, the file keeps what it had for that corner, and the line adds " Left out {n} rejected fillet override(s): {list}."; when the last check of the map failed, everything but the fillet overrides is written and the line adds " Fillet overrides not written: the last check of the map failed." On success the line reads "Wrote {file}. Run the precompute check before committing: dotnet run -c Release --project tools/Yaat.PrecomputeCache -- --check." Open a pull request with the changed file.
+**Writing the sidecar.** **File > Write sidecar**, beside **Export GeoJSON…**, writes the marks, the gate areas, the corner fillet overrides and the helipad flags into `{ARTCC}/Airports/{airport}.json` in the YAAT source checkout chosen under **Settings > Ground > Sidecar checkout folder**: the airport's last-loading sidecar when it has one, else a new file holding only `airportId` and what you edited.
 
-**Unsaved edits.** Closing the window while the map has edits you have not exported asks "Export your changes to {name} before closing?"; opening another map asks "Export your changes to {name} before opening {target}?", where {target} is the airport id you typed, the file name or the folder name. **Export…** exports first (and goes on only once the export is written), **Discard** drops the edits, and **Cancel** keeps the map open with them. With no edits since the map was opened or last exported, nothing is asked. Quitting YAAT closes the editor without asking. Marks, gate areas and corner fillet overrides not yet written with **Write sidecar** are asked about the same way ("Sidecar changes not written: the movement-area marks and corner fillet overrides for {airport} are kept only in this editor", naming only the kinds that are unwritten): **Write and close** (**Write and open** before another map opens) writes them first and goes on only once they are written (a write that left fillet edits out keeps the window open, its status line saying what was left out), **Discard** drops those edits and **Cancel** keeps the map open with them.
+Only the `movementAreaTaxiways`, `nonMovementTaxilanes`, `parkingAreas`, `cornerFillets` and `helipads` keys change; every other key, its text, its order and the file's line ends stay as they were.
+
+Within `parkingAreas` only an entry you edited is rewritten (a new area is appended at the end, and a new area named as one the file already has is refused with 'An area named "{name}" already exists in {file}.' rather than written over it), and every other entry keeps its text.
+
+`cornerFillets` is spliced the same way: an override you left alone keeps its text, a changed one is rewritten in place (its `note` kept), one you removed or left with no edit is deleted and a new one is appended; the corner fillet baseline is the checkout's sidecar when one is set, else the loaded sidecars. A name marked one way is removed from the other list, and **Inferred** removes it from both.
+
+Without a checkout the status line (and the menu item's tooltip) reads "Write sidecar needs a YAAT source checkout.
+
+Choose one under Settings › Ground › Sidecar checkout folder."; a map whose airport or ARTCC YAAT cannot tell is refused with what is missing; a sidecar whose `cornerFillets` is not a list, or whose override entry spells a key in another case (such as `RadiusFt`), is left untouched and named; an override that pins only one tangent is refused ("The corner of {A} and {B} pins one tangent only; a sidecar entry pins both or neither.").
+
+Write sidecar waits for a check of the map still running. Fillet overrides the latest check rejected are left out, the file keeps what it had for that corner, and the line adds " Left out {n} rejected fillet override(s): {list}."; when the last check of the map failed, everything but the fillet overrides is written and the line adds " Fillet overrides not written: the last check of the map failed." On success the line reads "Wrote {file}.
+
+Run the precompute check before committing: dotnet run -c Release --project tools/Yaat.PrecomputeCache -- --check." Open a pull request with the changed file.
+
+**Unsaved edits.** Closing the window while the map has edits you have not exported asks "Export your changes to {name} before closing?"; opening another map asks "Export your changes to {name} before opening {target}?", where {target} is the airport id you typed, the file name or the folder name. **Export…** exports first (and goes on only once the export is written), **Discard** drops the edits, and **Cancel** keeps the map open with them.
+
+With no edits since the map was opened or last exported, nothing is asked. Quitting YAAT closes the editor without asking.
+
+Marks, gate areas, corner fillet overrides and helipad flags not yet written with **Write sidecar** are asked about the same way ("Sidecar changes not written: the movement-area marks and corner fillet overrides for {airport} are kept only in this editor", naming only the kinds that are unwritten).
+
+**Write and close** (**Write and open** before another map opens) writes them first and goes on only once they are written (a write that left fillet edits out keeps the window open, its status line saying what was left out), **Discard** drops those edits and **Cancel** keeps the map open with them.
 
 ---
 
@@ -3155,7 +3367,7 @@ The full student-facing tutorial is now [Solo Training Guide](SOLO_TRAINING.md).
 
 Use these USER_GUIDE sections as the UI reference while following the tutorial:
 
-- [Settings](#settings) - enable Solo Training Mode and optional pilot voice.
+- [Settings](#settings) - enable Solo training mode and optional pilot voice.
 - [Loading a Scenario](#loading-a-scenario) - load ARTCC scenarios or local ATCTrainer-format files.
 - [Choosing the positions you work](#choosing-the-positions-you-work) - which positions below your own you work, and what the simulated tower and delivery do for the rest.
 - [Aircraft Generators Editor](#aircraft-generators-editor) - inspect and edit generated traffic workload.
@@ -3192,7 +3404,7 @@ A call to you on a different position is still spoken: a pilot monitoring an AI 
 
 ## Commands
 
-YAAT has a comprehensive command system for controlling aircraft. Commands are typed in the command bar and sent with **Enter**. **Help → Command Cheatsheet** opens [`docs/command-cheatsheet.html`](docs/command-cheatsheet.html) in your default browser — a filterable, searchable reference covering every verb.
+YAAT has a comprehensive command system for controlling aircraft. Commands are typed in the command bar and sent with **Enter**. **Help → Command cheatsheet** opens [`docs/command-cheatsheet.html`](docs/command-cheatsheet.html) in your default browser — a filterable, searchable reference covering every verb.
 
 **Quick examples:**
 
@@ -3232,6 +3444,14 @@ When a command references a fix that has a friendly name in the ARTCC data — a
 In solo training, VFR aircraft respect FAA Class B/C entry gates: Class B requires `CLBRV` (`RMOB [minutes]` keeps the pilot outside it, and stops any implicit clearance into it, until `CLBRV`; a pattern or approach whose path enters it orbits outside it, says so and asks for the bravo (a pattern entry, MLT/MRT, approach or PTAC clearance that would carry the path in says so in its readback, "that'll take us into the bravo, request bravo clearance"), or under `RMOB` asks for nothing, and resumes once cleared or vectored, or on its own once its path clears the Class B; in an RPO session nothing holds and the instructor gets one warning, "{callsign}: present course enters the {area} Class B uncleared in {n} s (RPO session: no hold)", or "cleared path enters" when it is caught at the clearance), which clears the aircraft into that one Class B only and lapses on a full-stop landing or after the aircraft has left it for two minutes; Class C requires the pilot's initial call plus a successful controller command using that aircraft's callsign. Use `STBY` or `ROGER` when you only want to establish two-way communications.
 
 **See the [Command Reference](COMMANDS.md) for the complete list of every command, alias, syntax detail, and example.**
+
+**Contact and monitor.** `CT` tells a pilot to contact another controller, and `MON` tells a pilot on the ground to monitor one. A bare `CT` or `MON` takes the handoff target.
+
+Otherwise name `TWR`, `GND`, `DEP`, `APP` or `CTR` (the position of that kind for the aircraft's airport), a radio name (`CT OAKLAND TOWER`), a frequency, a position callsign or a TCP code. Where positions on different frequencies fit and YAAT cannot choose, the command asks for the frequency. The [Command Reference](COMMANDS.md) has the rules.
+
+By voice, say "contact" or "monitor" with the facility ("contact ground"), its name ("contact Hayward tower") or a frequency, with or without "point" ("contact tower one two zero point two"); for ground, "point seven" alone is 121.7. A frequency wins over a name. A transfer you withhold or put off ("do not contact tower", "when airborne contact departure"), or one whose frequency cannot be read, is not taken as a transfer.
+
+"Push onto Alpha approved, face southwest" gives `PUSH A FACE SW`. "Behind Delta five twelve, taxi via Alpha Charlie" makes the aircraft wait for that traffic (`GIVEWAY DAL512 TAXI A C`), and a contact said after it goes in front as its own step (`CT 121.7; GIVEWAY DAL512 TAXI A C`). If the taxi route or the traffic cannot be read, the phrase gives no command.
 
 **Airports as fixes.** To send an aircraft to an airport, use its ICAO id (`DCT KPAO`). A command that flies to a fix refuses the bare letter id (`DCT PAO`) as an unknown fix, and command completion no longer offers it. A US navaid of the same id (`SAC`), or a fix of that id within 1 NM of the airport (`IAD`), is still accepted, as are ids with a digit (`O27`) and ids of airports with no ICAO id (`HEY`).
 
@@ -3532,7 +3752,7 @@ The altitude block flies itself. A training route publishes a block for **each s
 
 Aircraft established on an IR or VR accelerate past 250 knots — that waiver is the whole point of the route system — and `SPD` still overrides it.
 
-The **MTR** column in the Aircraft List shows the route and its current block in controller shorthand (`IR149 050B060`), and the protected corridor either side of the centerline draws on the radar under **Show nav route**. The corridor is drawn from the published widths, which are often different left and right of centerline.
+The **MTR** column in the Aircraft list shows the route and its current block in controller shorthand (`IR149 050B060`), and the protected corridor either side of the centerline draws on the radar under **Show nav route**. The corridor is drawn from the published widths, which are often different left and right of centerline.
 
 `CMTR` is for training routes and `CAR` for refueling — each rejects the other's routes and tells you which to use. Clearing a second aircraft into an occupied route, or assigning an altitude outside the published block, warns you rather than refusing.
 
@@ -3563,19 +3783,19 @@ When a scenario is loaded and **View > Bars > Timeline bar** is checked (it is o
 
 A jump restarts from a checkpoint the room keeps every minute (or, skipping ahead in playback, from where the room stands) and re-runs only the seconds after it, so even a long session jumps in moments; a jump inside the first minute re-runs from the start. Once a jump has run about a third of a second, every member of the room sees a centred **Rewinding to mm:ss — by AB** overlay with a progress bar, AB being the initials of whoever asked. While a jump runs anywhere in the room, the jump buttons, the elapsed time, the bookmark markers and the slider are disabled, so nobody queues a second re-run behind it. Jumps your own client asks for during one become a single follow-up jump to the latest target. A jump lands on a whole scenario second, which is what the elapsed time and the slider then show.
 
-![The timeline bar after a rewind to 1:00 of a 2:00 tape, with the PLAYBACK badge, the Take Control button and two gold bookmark ticks on the rail](docs/user-guide/img/timeline-playback.png)
+![The timeline bar after a rewind to 1:00 of a 2:00 tape, with the PLAYBACK badge, the Take control button and two gold bookmark ticks on the rail](docs/user-guide/img/timeline-playback.png)
 
-After rewinding, the simulation enters **Playback Mode**. The timeline bar shows "PLAYBACK" and a "Take Control" button. In playback mode:
+After rewinding, the simulation enters **Playback Mode**. The timeline bar shows "PLAYBACK" and a "Take control" button. In playback mode:
 
 - The simulation replays all previously recorded commands at their original timestamps
-- The terminal shows only the recorded lines whose time the playback has reached, and later lines appear in their recorded place as playback reaches them. Scrubbing back hides the lines you've rewound past, and Take Control drops the lines not yet reached. Your own lines always show
+- The terminal shows only the recorded lines whose time the playback has reached, and later lines appear in their recorded place as playback reaches them. Scrubbing back hides the lines you've rewound past, and Take control drops the lines not yet reached. Your own lines always show
 - Press **play** to watch the tape run forward from where you scrubbed to, and **pause** to stop again. Playing the tape never shortens it — you can scrub back and forth as often as you like
 - The simulation auto-pauses when it reaches the end of the recorded tape
 - Pausing, placing or jumping to a bookmark, flagging with `FLAG` or **Flag…**, and asking `SHOWAT` / `SHOWCOND` all leave the recording alone, so they're safe to use mid-playback
-- CRC cannot take control: while the room replays a tape, a STARS or ERAM entry that changes state answers `ROOM REPLAYING` (ERAM shows it as an error), and strips, clearances, hold annotations, CRR, ASDEX and SAID changes from CRC and vStrips strip requests and ink are refused (vStrips shows `ROOM REPLAYING`); readouts still work. Only a YAAT member's command, Radar entry or the Take Control button ends playback
-- Press **Take Control**, or issue any other command, to exit playback and resume live operation. Either way you're asked to confirm first, since it discards everything on the tape after the point you scrubbed to and can't be undone. Once you confirm, every member's terminal shows `{initials} took control at {m:ss} — the tape after it was discarded` (it is kept in the terminal log); **Go Live** and a live session's tape end add no such line
+- CRC cannot take control: while the room replays a tape, a STARS or ERAM entry that changes state answers `ROOM REPLAYING` (ERAM shows it as an error), and strips, clearances, hold annotations, CRR, ASDEX and SAID changes from CRC and vStrips strip requests and ink are refused (vStrips shows `ROOM REPLAYING`); readouts still work. Only a YAAT member's command, Radar entry or the Take control button ends playback
+- Press **Take control**, or issue any other command, to exit playback and resume live operation. Either way you're asked to confirm first, since it discards everything on the tape after the point you scrubbed to and can't be undone. Once you confirm, every member's terminal shows `{initials} took control at {m:ss} — the tape after it was discarded` (it is kept in the terminal log); **Go live** and a live session's tape end add no such line
 
-![The confirmation shown before Take Control, warning that the replay stops and the rest of the playback timeline is discarded, with Take Control and Cancel buttons](docs/user-guide/img/take-control-dialog.png)
+![The confirmation shown before Take control, warning that the replay stops and the rest of the playback timeline is discarded, with Take control and Cancel buttons](docs/user-guide/img/take-control-dialog.png)
 
 #### Command bubbles in a replay
 
@@ -3584,7 +3804,7 @@ While a scenario replays from the Timeline Bar, the Radar and Ground views show 
 - **Lifetime** — each bubble stays 4 seconds of playing time, so pausing freezes them. An aircraft stacks up to 3, the newest on top.
 - **Every command gets one** — at any replay speed, each command the replay passes shows a bubble.
 - **A jump clears them** — a seek, skip or rewind, yours or another member's, removes every bubble, and at the new position only commands from the last 4 seconds before it get one.
-- **They end with the replay** — Take Control, Go Live or leaving playback removes them.
+- **They end with the replay** — Take control, Go live or leaving playback removes them.
 - **Hidden datablocks** — an aircraft whose datablock is hidden gets none.
 - **No clicks** — clicking a replay bubble does nothing.
 - **What counts** — lines with blank initials and lines that are not commands get none. CRC flight-plan entries and CRC track actions (handoffs and their accept or cancel, point-outs, drops, CA inhibit and acknowledge, ghosts, coordination) show **CRC**, with the command as the terminal shows it (`HO 4U`, `TRACK`, `DROP`). A datablock reposition, a refused action and an ERAM entry get none.
@@ -3623,14 +3843,14 @@ The flag stands at the second you clicked (from the terminal, the line's second)
 
 **Bookmarks are shared across the room.** They sync through the server, so every RPO connected to the same room sees the same bookmarks on their timeline, tagged with the initials of whoever added each one. Anyone in the room can rename or delete any bookmark, and a bookmark placed by one RPO shows up on everyone's timeline immediately. A newly joining RPO is seeded with the existing bookmarks.
 
-Bookmarks are saved into the recording when you **Save Recording** or **Save Bug Report Bundle**, and reappear when you load that recording — so your highlight marks travel with the file for debriefs. Loading a recording shows its bookmarks to everyone in the room, not just whoever loaded it. Rewinding the timeline never drops a bookmark. (After **Take Control** exits playback, existing bookmarks are kept; any beyond the current live time sit at the right edge of the bar.)
+Bookmarks are saved into the recording when you **Save recording** or **Save bug report bundle**, and reappear when you load that recording — so your highlight marks travel with the file for debriefs. Loading a recording shows its bookmarks to everyone in the room, not just whoever loaded it. Rewinding the timeline never drops a bookmark. (After **Take control** exits playback, existing bookmarks are kept; any beyond the current live time sit at the right edge of the bar.)
 
 ### Save / Load Recordings
 
 Under the **Scenario** menu:
 
-- **Save Recording...** — exports the current session (scenario + all recorded actions) to a `.yaat-recording.zip` file
-- **Load Recording...** — loads a previously saved recording; enters playback mode at t=0
+- **Save recording…** — exports the current session (scenario + all recorded actions) to a `.yaat-recording.zip` file
+- **Load recording…** — loads a previously saved recording; enters playback mode at t=0. Like loading a scenario, it needs a mentor, facility training staff or an instructor, and it is greyed out for anyone else; the recording's ARTCC does not matter
 
 Recordings are self-contained archives that include the scenario definition, RNG seed, weather state, periodic state snapshots, and all user actions with timestamps. They can be shared between users for review or training.
 
@@ -3640,7 +3860,7 @@ A loaded solo recording comes up in solo mode, so its replay speaks every pilot 
 
 ### Filing a Bug Report
 
-**Scenario → File Bug Report...** is the quickest way to report a problem. It asks for a title, what happened, what you expected, and the callsigns involved, then:
+**Scenario → File bug report…** is the quickest way to report a problem. It asks for a title, what happened, what you expected, and the callsigns involved, then:
 
 ![The empty File Bug Report form with Title, What happened, What did you expect and Callsigns fields](docs/user-guide/img/file-bug-report-dialog.png)
 
@@ -3650,11 +3870,11 @@ A loaded solo recording comes up in solo mode, so its replay speaks every pilot 
 2. opens a new GitHub issue in your browser with your answers and your YAAT version, OS and scenario already filled in;
 3. opens the folder with the bundle selected. Drag the bundle into the issue before you submit it, since GitHub can't attach it for you.
 
-**Scenario → Save Bug Report Bundle...** saves the same room bundle to a location you choose, without opening an issue.
+**Scenario → Save bug report bundle…** saves the same room bundle to a location you choose, without opening an issue.
 
 ### Export Room as Scenario
 
-**Scenario > Export Room as Scenario...** (mentors, training staff and instructors) saves the room as it is right now as a new ATCTrainer-format scenario file, so a live-traffic session or an interesting moment can be replayed later as its own scenario. It works in any room with a scenario loaded, live-traffic sessions included. Weather is not exported.
+**Scenario > Export room as scenario…** (mentors, training staff and instructors) saves the room as it is right now as a new ATCTrainer-format scenario file, so a live-traffic session or an interesting moment can be replayed later as its own scenario. It works in any room with a scenario loaded, live-traffic sessions included. Weather is not exported.
 
 Every aircraft becomes a starting condition:
 
@@ -3682,14 +3902,14 @@ Some ARTCCs ship geometry with YAAT itself; a room starts with whatever its faci
 
 Two mentor/instructor actions under the **Tools** menu manage it:
 
-- **Export ASDE-X / SAID Temp Data...** — pick a folder and YAAT writes one `{FACILITY}.json` per facility, in the format the project ships geometry in. Draw something worth keeping, export it, and send it in so every install gets it.
-- **Reset ASDE-X / SAID Temp Data to Defaults...** — discards everything drawn and puts each facility back on the geometry shipped with the project. This changes the server, not just your room, and cannot be undone — but it is the only way to undo a bad draw or bring back something that was deleted.
+- **Export ASDE-X / SAID temp data…** — pick a folder and YAAT writes one `{FACILITY}.json` per facility, in the format the project ships geometry in. Draw something worth keeping, export it, and send it in so every install gets it.
+- **Reset ASDE-X / SAID temp data to defaults…** — deletes every area, label and SET drawn on this room's surface displays, and the copy the server keeps for new rooms, and puts each facility back on the geometry shipped with the project. Other rooms keep their drawings. It cannot be undone — but it is the only way to undo a bad draw or bring back something that was deleted.
 
 ### Traffic Feed
 
 Every room's traffic is also served as a JSON feed in the shape of the public VATSIM datafeed, so a tool built to read VATSIM traffic (vTBFM, for one) can watch a YAAT room instead.
 
-While you are connected and in a room, **Tools → Copy traffic feed URL** puts that room's feed address on the clipboard; the status line confirms **Traffic feed URL copied**, or says **Failed to copy the traffic feed URL**. The item is greyed out until you are connected and in a room. Point the other tool's datafeed setting at the URL.
+While you are connected and in a room, **Tools → Copy traffic feed URL** puts that room's feed address on the clipboard; the status line confirms **Traffic feed URL copied**, or says **Could not copy the traffic feed URL:** and why. The item is greyed out until you are connected and in a room. Point the other tool's datafeed setting at the URL.
 
 The feed lists every aircraft in the room, ground and air, and its timestamp is the room's simulation time, not the real clock: it holds still while the room is paused and follows the sim rate and rewinds. A room with no scenario loaded has no simulation time, so the feed answers 503 until one loads (vTBFM idles until it sees a valid timestamp). The feed needs no login, so anyone holding the URL can read that room's traffic while the room exists; the room id in the URL is the only secret.
 
@@ -3697,22 +3917,22 @@ The feed lists every aircraft in the room, ground and air, and its timestamp is 
 
 ![Radar with four live-traffic shadows (dashed targets) among the scenario aircraft and the LIVE indicator in the status bar](docs/user-guide/img/live-traffic.png)
 
-On servers that carry a live-traffic (FAA SWIM) feed, the session-settings (⚙) flyout offers **Live Traffic (SWIM)**. With it on, the real aircraft inside your room's airspace — the tower's or TRACON's airports and Class B/C, or the center's boundary — appear as **shadow targets**: they follow the feed sweep by sweep and dead-reckon between sweeps, exactly where the aircraft is right now.
+On servers that carry a live-traffic (FAA SWIM) feed, Session settings (⚙) offers **Live traffic (SWIM)**. With it on, the real aircraft inside your room's airspace — the tower's or TRACON's airports and Class B/C, or the center's boundary — appear as **shadow targets**: they follow the feed sweep by sweep and dead-reckon between sweeps, exactly where the aircraft is right now.
 
-- **Starting a live session** — you don't need a scenario. **Scenario > Start Live Session...**
+- **Starting a live session** — you don't need a scenario. **Scenario > Start live session…**
 
-  (mentors, training staff and instructors, on a server with the feed) opens a picker: choose the facility and the position you'll work on the left, the room's **primary airport** below (it sets the Ground View, surface traffic, flight strips and the radar centre: a tower offers itself, a TRACON the airports it controls with its primary pre-selected, a center every airport in the ARTCC with its main TRACON's primary pre-selected; your last choice is remembered) and an optional altitude ceiling.
+  (mentors, training staff and instructors, on a server with the feed) opens a picker of your own ARTCC, or of another you have been granted ([Visiting another ARTCC](#visiting-another-artcc)) in its **ARTCC** selector: choose the facility and the position you'll work on the left, the room's **primary airport** below (it sets the Ground view, surface traffic, flight strips and the radar centre: a tower offers itself, a TRACON the airports it controls with its primary pre-selected, a center every airport in the ARTCC with its main TRACON's primary pre-selected; your last choice is remembered) and an optional altitude ceiling.
 
   **Start** opens the room at that position with no authored traffic: the radar centres on the airport, the ground layout loads, live traffic is on, the clock runs, and the current live weather (METARs and winds) is fetched so the room matches what the real aircraft are flying in. Everything else — assuming aircraft, tracking, strips, recordings — works as in a scenario.
 - **Live, paused, playback** — a live session's badge at the right of the timeline reads `LIVE` while the room follows real time, `PAUSED` while paused (the shadows freeze while the real aircraft fly on without you), and `PLAYBACK` after you rewind (the room's own recording plays back; real traffic replays exactly as it was seen). A red `LIVE · feed lost` means the server has lost the feed.
 
-  **Go Live** (shown while paused or in playback) drops back into real time at once, and when a playback reaches the end of the tape a live session simply runs on into live traffic instead of pausing. Pausing works like a DVR on servers that keep a feed log: when you resume, the room **continues from the moment you paused**, behind real time — the badge reads `LIVE −02:00` and the terminal says `live traffic continues from 17:42:10Z, behind real time — Go Live to rejoin`.
+  **Go live** (shown while paused or in playback) drops back into real time at once, and when a playback reaches the end of the tape a live session simply runs on into live traffic instead of pausing. Pausing works like a DVR on servers that keep a feed log: when you resume, the room **continues from the moment you paused**, behind real time — the badge reads `LIVE −02:00` and the terminal says `live traffic continues from 17:42:10Z, behind real time — Go live to rejoin`.
 
   Click the badge to see how far back the server's feed log reaches (up to about a day), drag the slider or type a UTC time and **Go to** it: every aircraft you had assumed is dropped (it belonged to the time you're leaving), the shadows are re-acquired at the new time, and `PREPARING` shows for a few seconds while the feed is rebuilt.
 
-  **Start Live Session...** also takes a *Start at (UTC)* time to open a session in the past straight away. At most two rooms can be behind real time at once. **Go Live** from anywhere drops back to now: every shadow is re-acquired where the aircraft really are and the terminal says how far real traffic moved on. On a server without a feed log, resuming rejoins real time the same way.
+  **Start live session…** also takes a *Start at (UTC)* time to open a session in the past straight away. At most two rooms can be behind real time at once. **Go live** from anywhere drops back to now: every shadow is re-acquired where the aircraft really are and the terminal says how far real traffic moved on. On a server without a feed log, resuming rejoins real time the same way.
 
-- **How they look** — on the radar a shadow's position symbol is drawn **dashed** instead of solid; on the Ground View its silhouette is an outline instead of a filled shape. The datablock is a normal datablock, and the Info column reads `LIVE`.
+- **How they look** — on the radar a shadow's position symbol is drawn **dashed** instead of solid; on the Ground view its silhouette is an outline instead of a filled shape. The datablock is a normal datablock, and the Info column reads `LIVE`.
 
   When the feed has not said whether a shadow is VFR or IFR, its Rules column reads `UNK`; otherwise it shows the feed's VFR or IFR even when no other flight-plan data came with it. Until someone takes it, a shadow with unknown rules, or with no flight plan on a code other than a VFR code (1200, 1202, 1203, 1255, 1277), is drawn **unlinked**: a STARS Limited block (beacon code, altitude, ident) or an ERAM beacon block, with no flight-plan fields, no VFR or IFR marker, no reported-versus-assigned code line and no MVA tint.
 
@@ -3742,11 +3962,11 @@ On servers that carry a live-traffic (FAA SWIM) feed, the session-settings (⚙)
   Right-click the aircraft and pick **Release to live feed** (directly above **Delete**; on the radar it is under **Sim Control**), or type `UNASSUME UAL123`: it removes the simulated aircraft and releases the callsign to the feed — if the feed still tracks the real aircraft, its shadow reappears on the next update where the aircraft really is (if the feed has since dropped it, nothing comes back: the aircraft is simply gone).
 
   `UNASSUME` is refused for an aircraft that is still a shadow or was never live traffic. Neither `ASSUME` nor `UNASSUME` can be chained with other commands.
-- **Assume many at once** — **Assume Live Traffic…** in the session-settings (⚙) flyout (shown while live traffic is on) assumes every airborne live aircraft, or those within a radius of an airport, fix or FRD (the centre starts at your primary airport), optionally only VFR or only IFR (an aircraft whose rules are unknown is in neither).
+- **Assume many at once** — **Assume live traffic…** in Session settings ⚙ (shown while live traffic is on) assumes every airborne live aircraft, or those within a radius of an airport, fix or FRD (the centre starts at your primary airport), optionally only VFR or only IFR (an aircraft whose rules are unknown is in neither).
 
-  Aircraft on the ground and stale targets are skipped, and the terminal sums it up: `Assumed 7 of 10 live aircraft (2 on the ground, 1 stale)`. To take a hand-picked set instead, select the rows in the Aircraft List and right-click **Assume selected live traffic**. Each aircraft is assumed exactly as a typed `ASSUME` would, so `UNASSUME` and `DEL` work on them as usual — assume everything, then delete what you don't want.
-- **Altitude ceiling** — **Live Traffic Ceiling** next to the toggle caps which aircraft are mirrored (0 = automatic: the tower cab's visibility ceiling, 15,000 ft for a TRACON, the center's boundary for a center room).
-- **Traffic filters** — the picker's **Filters** tab (and, mid-session, **Live Traffic Filters...** in the session-settings ⚙ flyout) narrows which real aircraft the room shadows, in three ways.
+  Aircraft on the ground and coasting shadows are skipped, and the terminal sums it up: `Assumed 7 of 10 live-traffic shadows (2 on the ground, 1 coasting)`. To take a hand-picked set instead, select the rows in the Aircraft list and right-click **Assume selected live traffic**. Each aircraft is assumed exactly as a typed `ASSUME` would, so `UNASSUME` and `DEL` work on them as usual — assume everything, then delete what you don't want.
+- **Altitude ceiling** — **Live traffic ceiling** next to the toggle caps which aircraft are mirrored (0 = automatic: the tower cab's visibility ceiling, 15,000 ft for a TRACON, the center's boundary for a center room).
+- **Traffic filters** — the picker's **Filters** tab (and, mid-session, **Live traffic filters…** in Session settings ⚙) narrows which real aircraft the room shadows, in three ways.
 
   The first is **VFR only / IFR only / both** (a target with no flight plan counts as VFR when it squawks a VFR conspicuity code like 1200; one on a discrete code with no plan, or with a plan whose rules the feed has not given, is *unknown* — often VFR flight following — and only appears under "both").
 
@@ -3755,7 +3975,7 @@ On servers that carry a live-traffic (FAA SWIM) feed, the session-settings (⚙)
   The third keeps aircraft **only within a radius** of an airport, fix, or fix-radial-distance (e.g. `OAK090010`), which *replaces* the room's normal lateral scope so you can watch a corner post or a satellite field the facility geometry wouldn't cover (the ceiling still applies).
 
   Tightening a filter removes the now-excluded shadows at once; loosening one lets them reappear on their next update. Filter changes apply to every RPO in the room and are remembered with your last live-session choice.
-- **Aircraft List** — right-click the `LIVE · …` indicator in the status bar to choose whether the list shows everything, hides live traffic, or shows only live traffic; the choice is remembered.
+- **Aircraft list** — right-click the `LIVE · …` indicator in the status bar to choose whether the list shows everything, hides live traffic, or shows only live traffic; the choice is remembered.
 - **Status bar** — while the toggle is on, the bottom-right of the window shows the feed's health for your room: `LIVE · 42 tracks · 3 s` (tracks currently mirrored and the age of the feed's last message), `LIVE · disconnected` while the server has lost the feed, or `LIVE · not configured`.
 - **Real time only** — the sim-rate picker is locked at 1× while live traffic is on, and the toggle is refused while the session is warped.
 - **Recordings and rewinding** — shadows are recorded sweep by sweep, so a saved recording or a bug bundle replays them exactly as you saw them, and rewinding keeps them in step.
@@ -3769,15 +3989,15 @@ On servers that carry a live-traffic (FAA SWIM) feed, the session-settings (⚙)
 
 When multiple instructors/RPOs are in the same room, aircraft can be assigned to specific members for sole control.
 
-**Context menu:** Right-click an aircraft in the Aircraft List, Ground View, or Radar:
-- **Take control** — assign the aircraft to yourself
-- **Give up control** — unassign the aircraft
-- **Give control > [initials]** — assign to another room member
-- **Unassign** — remove any assignment
+**Context menu:** Right-click an aircraft in the Aircraft list, Ground view, or Radar:
+- **Assign self as RPO** — assign the aircraft to yourself
+- **Unassign self as RPO** — unassign the aircraft
+- **Assign RPO > [initials]** — assign to another room member
+- **Unassign RPO** — remove any assignment
 
 The items act on the aircraft you right-clicked.
 
-**Keybind:** Press **Ctrl+T** (configurable) with an aircraft selected to take control instantly, from any YAAT window including a popped-out Radar, terminal or aircraft list. With no aircraft selected the key does nothing.
+**Keybind:** Press **Ctrl+T** (configurable) with an aircraft selected to assign yourself as its RPO at once, from any YAAT window including a popped-out Radar, terminal or aircraft list. With no aircraft selected the key does nothing.
 
 **Terminal commands:**
 - `TAKE` — assign the selected aircraft to yourself
@@ -3793,15 +4013,17 @@ All three support callsign prefix: `AAL123 TAKE`, `AAL123 GIVE AB`, `AAL123 GIVE
 **Visual indicators:**
 - The **RPO** column shows assigned controller initials
 - The radar datablock shows `[INITIALS]` on line 3
-- Optional color tint: in **Settings › Radar**, enable **Tint my assigned aircraft** (default green `#00FF00`); **Tint unassigned aircraft** colours aircraft with no RPO, and **Assigned to other RPOs** (default orange `#FFA500`) colours those held by someone else
+- Optional color tint: in **Settings › Radar**, enable **Tint my assigned aircraft** (default green `#00FF00`); **Tint unassigned aircraft** colours aircraft with no RPO, and **Tint aircraft assigned to other RPOs** (default orange `#FFA500`) colours those held by someone else
 
 Assignments are cleared when a member leaves (the other RPOs' lists and tints update at once), an aircraft is deleted, or the scenario is unloaded.
 
 ### Visiting another ARTCC
 
-Your scenarios normally come from your home ARTCC, which YAAT resolves from your VATSIM/VATUSA profile. A visiting controller whom another facility's Training Administrator has approved to mentor there can ask the server operator for access to that ARTCC's scenarios as well. Honolulu (HCF) controllers get Guam (ZUA) this way without asking.
+You load scenarios of your home ARTCC, which YAAT resolves from your VATSIM/VATUSA profile. A visiting controller whom another facility's Training Administrator has approved to mentor there can ask the server operator for access to that ARTCC's scenarios as well. Honolulu (HCF) controllers get Guam (ZUA) this way without asking.
 
-Once granted, the room list shows an ARTCC picker next to **Create Room**: pick the ARTCC for the session and the room is created for it — the scenario list, live-session picker, weather, and CRC alias file all follow the room's ARTCC, and switch back to your home ARTCC when you leave. Without a grant there is no picker and nothing changes. A grant only widens which scenarios you can load; whether you can run sessions at all still comes from your VATUSA mentor or facility training staff role (FE, TA, ATM or DATM) at your home facility, or your instructor rating.
+Once granted, **Scenario > Load scenario…** shows an **ARTCC** selector: pick whose scenarios to list. **Scenario > Start live session…** has the same selector, for the ARTCC whose positions to choose from. Without a grant there is no selector and nothing changes. A grant only widens which scenarios you can load; whether you can run sessions at all still comes from your VATUSA mentor or facility training staff role (FE, TA, ATM or DATM) at your home facility, or your instructor rating.
+
+A room belongs to no ARTCC: it works in the ARTCC of the scenario it is running, and in its creator's home ARTCC until one is loaded. Joining a room of another facility never changes what you may load: the scenario list and **Start live session…** offer only your own ARTCC and those you have been granted. The weather, video maps and CRC alias file follow the loaded scenario's ARTCC, and your own while none is loaded. The weather radar picture follows it too, a few seconds after a load when the server has no recent picture of that ARTCC.
 
 The room list shows only the rooms of your own ARTCC and of any ARTCC you have been granted, plus any room you are already in; rooms of other facilities are not listed. Each room is labelled with its scenario's ARTCC, or its creator's while no scenario is loaded, and once you have joined, the room's title follows that label: it changes when a scenario, a recording or a live session is loaded into the room, by you or another member, and when the scenario is unloaded.
 
@@ -3814,9 +4036,9 @@ Open **Room > Members...** for one window that shows everyone in the current tra
 - **Members** — everyone connected to the room over YAAT: instructors, any RPOs you've pulled in, and any [vStrips](#flight-strips) or [vTDLS](#vtdls) browser tabs, plus any [Tower Cab 3D](#tower-cab-3d) viewer. Each row shows initials (the CID when Tower Cab 3D's user has no YAAT connection in the room), a badge naming which app that connection is running (**YAAT Client**, **Flight Strips**, **vTDLS**, **Tower Cab 3D**), CID, ARTCC, and the time it joined.
 
   Click **Kick** to remove. A kick on any row removes the whole person from the room: their desktop client, [vStrips](#flight-strips) and [vTDLS](#vtdls) tabs, CRC clients and Tower Cab 3D viewer all leave it, and that CID cannot rejoin until an instructor pulls it back in, which holds across a [planned server restart](#planned-server-maintenance). Kicking yourself or the room's creator does nothing. The list reads "No members in room" when empty.
-- **CRC Students** — CRC clients bound to the room (display name, position, active status). Click **Kick** to remove (they return to the lobby, and their CRC shows a server message: "You were kicked from this room. Wait for an instructor to pull you back in."). Like any kick it removes everything of that CID from the room and keeps it out until pulled back in; **Pull** from the **YAAT Lobby** or **CRC Lobby** lifts the ban. Only instructors and mentors can kick or pull.
-- **YAAT Lobby** — every signed-in controller connected with the main client who is not in a room (name, CID, rating), instructors and training staff included and shown as "{Name} (instructor)". Click **Pull** to bring one into your room; they immediately start working the position and their status line reads "Pulled into {room} by {your initials}" (a restored or sibling-connection auto-join reads "Joined {room}"), and a pulled instructor keeps their normal instructor powers. A refused pull reads "Could not pull {name}: {reason}", where the reason is "you are not in a room", "they are not connected to the lobby" or "they are already in a room".
-- **CRC Lobby** — CRC clients not in any room (display name, ARTCC, position). Click **Pull** to bring one into your room.
+- **CRC students** — CRC clients bound to the room (display name, position, active status). Click **Kick** to remove (they return to the lobby, and their CRC shows a server message: "You were kicked from this room. Wait for an instructor to pull you back in."). Like any kick it removes everything of that CID from the room and keeps it out until pulled back in; **Pull** from the **YAAT lobby** or **CRC lobby** lifts the ban. Only instructors and mentors can kick or pull.
+- **YAAT lobby** — every signed-in controller connected with the main client who is not in a room (name, CID, rating), instructors and training staff included and shown as "{Name} (instructor)". Click **Pull** to bring one into your room; they immediately start working the position and their status line reads "Pulled into {room} by {your initials}" (a restored or sibling-connection auto-join reads "Joined {room}"), and a pulled instructor keeps their normal instructor powers. A refused pull reads "Could not pull {name}: {reason}", where the reason is "you are not in a room", "they are not connected to the lobby" or "they are already in a room".
+- **CRC lobby** — CRC clients not in any room (display name, ARTCC, position). Click **Pull** to bring one into your room.
 
 **Notes:**
 - A CRC client whose CID matches a YAAT client already in a room is bound to that room automatically.
@@ -3895,7 +4117,7 @@ Once CRC is configured:
    ![CRC's Connect to VATSIM dialog with the Environment list open and YAAT1 selected](docs/user-guide/img/crc-environment-selector.png)
 
 3. The student connects with their VATSIM credentials
-4. In YAAT, open **Room > Members...** and click **Pull** next to the student in the **CRC Lobby** to bring them into your room — they immediately start seeing your room's traffic
+4. In YAAT, open **Room > Members...** and click **Pull** next to the student in the **CRC lobby** to bring them into your room — they immediately start seeing your room's traffic
 
 If the student's VATSIM CID matches a YAAT client in the room, they're pulled in automatically.
 
@@ -3918,7 +4140,7 @@ Tower Cab 3D also works without CRC. Signed in under a CID that has joined a roo
 As you type in the command bar, a popup appears with matching suggestions:
 
 - **Command verbs** — matching verbs with syntax hints (e.g., `FH  Fly Heading {270}`)
-- **Callsigns** — aircraft matching what you've typed, showing type and route
+- **Callsigns** — aircraft whose callsign contains the whole word the cursor is in (so typing `ASA` in front of `1225` offers only `ASA1225`), showing type and route
 - **Command arguments** — context-specific options after typing a verb:
   - **CTO modifiers** — direction and traffic pattern modifiers for cleared-for-takeoff (IFR: heading only; VFR: all modifiers including pattern, on-course, direct-to)
   - **Runway designators** — for ELD, ERD, EF, CROSS, CLAND, LAHSO, CVA
@@ -3952,7 +4174,7 @@ Open **Settings › Macros** to create, edit, and manage macros. Each macro has 
 **Worked example — a one-key OAK terminal taxi route:**
 
 1. Open **Tools > Settings** and click **Macros** in the sidebar.
-2. Click **Add Macro**. A new row appears.
+2. Click **Add macro**. A new row appears.
 3. Set **Name** to `OAK30TRM` and **Expansion** to `TAXI W V T`.
 4. Press **OK** to save the macro and close Settings.
 5. Select an aircraft on the OAK ramp, then type `!OAK30TRM` and press Enter — the aircraft is cleared to taxi via W, V, T.
@@ -4015,7 +4237,7 @@ Macros work anywhere in a compound command. Command history records the original
 
 #### Import / Export
 
-**Settings › Macros** has **Import…**, **Export…** and **Export Selected…** (available once you select rows). Each opens the [Import / Export](#importing-and-exporting-settings) window with Macros ticked; **Export Selected…** exports only the selected macros. A macro file is a `.yaat-macros.json`. On import, a macro whose name you already have is listed with **Skip**, **Overwrite** or **Rename**, and the import waits for **Apply** or **OK** in Settings.
+**Settings › Macros** has **Import…**, **Export…** and **Export selected…** (available once you select rows). Each opens the [Import / Export](#importing-and-exporting-settings) window with Macros ticked; **Export selected…** exports only the selected macros. A macro file is a `.yaat-macros.json`. On import, a macro whose name you already have is listed with **Skip**, **Overwrite** or **Rename**, and the import waits for **Apply** or **OK** in Settings.
 
 ### CRC Aliases
 
@@ -4043,9 +4265,9 @@ Aliases that use `$dep`, `$arr`, `$route`, `$fullroute`, or `$urlescape(…)` re
 - `CRC .FF …` → the `CRC` prefix forces alias resolution, reaching an alias that a YAAT built-in command would otherwise shadow
 - `.reloadaliases` → re-reads the files after you edit them in CRC; when two loads overlap (a reload while the startup load is still running), only the last one started replaces the whole table and the earlier one prints nothing
 
-YAAT's own dot commands win on a name collision; the load message in the terminal names any alias that got shadowed. Set a custom folder in **Settings › Macros › CRC Aliases** if your CRC install isn't in the default location.
+YAAT's own dot commands win on a name collision; the load message in the terminal names any alias that got shadowed. Set a custom folder in **Settings › Macros › CRC aliases** if your CRC install isn't in the default location.
 
-### Favorite Commands
+### Favorite commands
 
 The favorites bar sits below the command input and provides quick-access buttons for frequently used commands.
 
@@ -4062,7 +4284,7 @@ The favorites bar sits below the command input and provides quick-access buttons
 - Click **Panel** or use **View > Bars > Favorites panel…** for a larger pop-out panel with **Air**, **Ground**, **Vehicle**, and **Airport** tabs. The panel follows your selection: picking an aircraft on the ground opens the **Ground** tab and an airborne one the **Air** tab (**Vehicle** and **Airport** are only ever chosen by hand, and a tab you click stays until the next selection).
 
   Buttons fill the grid edge to edge from the top-left, and the tallest favorite's height sets the row height for its tab. The panel's status bar shows which aircraft a favorite will act on (your current selection) and the result of your last click. Because favorites act on the selected aircraft, select one in the main window first; the panel floats freely, so you can bring the main window forward to change your selection.
-- In the pop-out panel, set **Cols** for a fixed grid, click **Batch** to add a screenful of blank slots to the active tab, then right-click each slot to fill in its label and command. Click **Blank** for a single extra slot: with one set visible it goes to that set; with several visible, an **Add Blank** flyout asks which set or sets (tick one or more in its **In** list, then **Add**; **Add** stays disabled until one is ticked, **Cancel** closes it); with none visible it goes to Global, and Global is shown. Visible airport and scenario sets count. **Batch** and **+** pre-check the sole visible set in their **In** list, nothing when several are visible (the add stays disabled until you tick one), and Global when none is.
+- In the pop-out panel, set **Columns** for a fixed grid, click **Several blanks** to add a screenful of blank slots to the active tab, then right-click each slot to fill in its label and command. Click **Blank** for a single extra slot: with one set visible it goes to that set; with several visible, an **Add Blank** flyout asks which set or sets (tick one or more in its **Sets** list, then **Add**; **Add** stays disabled until one is ticked, **Cancel** closes it); with none visible it goes to Global, and Global is shown. Visible airport and scenario sets count. **Several blanks** and **+** pre-check the sole visible set in their **Sets** list, nothing when several are visible (the add stays disabled until you tick one), and Global when none is.
 
   Blank slots reserve button-sized space so you can line up commands in predictable positions; click-hold-drag favorites or blank slots to rearrange them, or right-click to move left/right, insert blanks before/after, change category/sets/height, or delete.
 
@@ -4070,9 +4292,9 @@ The favorites bar sits below the command input and provides quick-access buttons
 
   **Cut** then **Paste** moves the button itself rather than copying it: the same button lands on the target slot, takes that slot's tab and height (the button is shared, so that shows in every set linking it), and leaves a blank slot of its old size where it was cut from. Other sets that hold the button keep it. Pasting into a set that already holds the button does nothing. A new **Copy** replaces a pending cut, and a cut is cleared after one paste.
 
-  **Delete settings** (on its own row above **Delete** and **Save**; tooltip "Empty this button in this set, keeping its place and size") turns the slot into a blank of the same tab and height in this set only. The button stays in its other sets, or shows under **Not in any set** in the Favorites Editor if this was its only set. A blank slot's menu has neither **Cut** nor **Delete settings**.
+  **Empty this button** (on its own row above **Delete** and **Save**; tooltip "Leaves a blank slot of the same size in this set only.") turns the slot into a blank of the same tab and height in this set only. The button stays in its other sets, or shows under **Not in any set** in the Favorites Editor if this was its only set. A blank slot's menu has neither **Cut** nor **Empty this button**.
 
-  A blank slot can be set to **All** too. For an **All** favorite, **Move Left/Right** and **Blank Before/After** act on the tab that was showing when you opened its menu. The same drag and move controls are available from the main favorites bar.
+  A blank slot can be set to **All** too. For an **All** favorite, **Move left/right** and **Blank before/after** act on the tab that was showing when you opened its menu. The same drag and move controls are available from the main favorites bar.
 - **Right-click the command input** with text present to choose **Save as favorite…** — the add dialog opens with the command pre-filled, so you only need to type a label.
 
 ![Favorites panel](docs/user-guide/img/favorites-panel.png)
@@ -4085,7 +4307,7 @@ A favorite's command text may hold the placeholders a [macro](#parameters) takes
 
 One value fills every field of the same name, and a field left blank comes back as `&name`. **Ctrl+Click** (**Cmd+Click** on a Mac) appends the text as before and selects its first field. Clicking another favorite while a field is empty adds it to the box and sends nothing.
 
-In an aircraft's right-click menu, **Favorite Commands**, a favorite with fields selects that aircraft and replaces the command box's text with the favorite's. `$1` is not a field, and an `&` you type by hand is sent as it is. A favorite without fields is sent at once.
+In an aircraft's right-click menu, **Favorite commands**, a favorite with fields selects that aircraft and replaces the command box's text with the favorite's. `$1` is not a field, and an `&` you type by hand is sent as it is. A favorite without fields is sent at once.
 
 A [route-fix alias](#route-fix-aliases) is not a field: a favorite holding only aliases, such as `DCT &nav2`, sends at once.
 
@@ -4104,13 +4326,13 @@ Each row has a check, the label and **▲**/**▼** buttons that move the set ea
 
 The airport and scenario rows are slots: they keep their place when the active airport or scenario changes, and a slot with no set is hidden but keeps its place. A set that is new, duplicated or imported starts last. Until you move anything, the bar shows Global, the active airport, the active scenario, then loaded named sets in the order you loaded them.
 
-A favorite can be in **several sets at once**, and it's the *same* favorite everywhere — edit its label or command from any button and every appearance updates. The add, edit, and batch-add dialogs have an **In** checkbox list of all sets; check as many as you want (at least one to save). When editing, the checkboxes show where the favorite currently lives — moving it is unchecking one place and checking another. **Delete** in the edit dialog removes the favorite from *every* set.
+A favorite can be in **several sets at once**, and it's the *same* favorite everywhere — edit its label or command from any button and every appearance updates. The add, edit, and batch-add dialogs have a **Sets** checkbox list of all sets; check as many as you want (at least one to save). When editing, the checkboxes show where the favorite currently lives — moving it is unchecking one place and checking another. **Delete** in the edit dialog removes the favorite from *every* set.
 
 Airport sets are useful for airport- or position-specific presets that don't apply elsewhere. For example, while running a FLL departure scenario you can save `T T3 B` as a favorite labeled "T3 B" checked into **Airport (FLL)** — that button appears for other FLL scenarios too, while staying hidden at other airports.
 
 - The **Favorites Editor** lists every set on the left (named sets have a **Loaded** checkbox) plus **Not in any set**, which holds favorites you removed from their last set — nothing is lost until you explicitly delete it.
 
-  The right pane lists the selected set's favorites with multi-select: **Move Up/Down** reorders within the set, **Link to…** shows the selection in another set as well (the same favorite in both, so an edit changes both), **Duplicate to…** copies it into another set as new favorites (an edit changes only that copy), **Move to…** transfers it, **Remove** takes it out of the current set only, and **Delete** destroys it everywhere.
+  The right pane lists the selected set's favorites with multi-select: **Move up/down** reorders within the set, **Link to…** shows the selection in another set as well (the same favorite in both, so an edit changes both), **Duplicate to…** copies it into another set as new favorites (an edit changes only that copy), **Move to…** transfers it, **Remove** takes it out of the current set only, and **Delete** destroys it everywhere.
 
   Link, Duplicate and Move each open a list of every other set plus **New set…**.
 
@@ -4154,7 +4376,7 @@ Open **Settings** (via **Tools > Settings**, or **Ctrl+,** from any YAAT window)
 
 **Tools > Settings** and **Ctrl+,** open on General. The last item of every Radar, Ground, Aircraft list and Terminal right-click menu, aircraft menus included, **Settings for this view…**, opens on that view's section.
 
-**Speech settings…** in the mic status menu, the blue **Download the speech model in Settings > Speech** link in the status bar (shown only while speech is on and a push-to-talk was refused because the model is not downloaded), the **Voice settings** button on the pilot-voice banner and the **Settings…** button in the Speech Debug window open on Speech. **Live traffic…** in the live-traffic status menu opens the session-settings (⚙) flyout, since live traffic is set per room.
+**Speech settings…** in the mic status menu, the blue **Download the speech model in Settings > Speech** link in the status bar (shown only while speech is on and a push-to-talk was refused because the model is not downloaded), the **Voice settings** button on the pilot-voice banner and the **Settings…** button in the Speech Debug window open on Speech. **Live traffic…** in the live-traffic status menu opens Session settings (⚙), since live traffic is set per room.
 
 Settings is modal over every YAAT window, pop-outs included. While it is open the other windows keep their normal look, so the live preview shows true colours, but they ignore clicks, keys and gestures, and clicking one brings Settings to the front. The windows Settings opens itself (Import / Export, file pickers, confirmations) work as usual. When Settings closes, keyboard focus goes back to where it was before Settings opened, or to the command input when that place is gone or was a menu.
 
@@ -4169,11 +4391,11 @@ The buttons along the bottom:
 - **Cancel** (or Escape, or closing the window) discards every change you have not applied. Changes you applied stay.
 - **Reset section** (bottom-left) puts every setting in the section you are viewing back to its default. The reset is an ordinary change: Apply or OK saves it, Cancel discards it.
 
-  Its tooltip says what it covers where that differs: General keeps your initials, Command verbs puts every command's verbs back to the built-in ones, Macros clears every macro and sets the CRC aliases folder back to auto-detect, Quick commands puts every situation's quick commands back to their defaults, and Speech keeps downloaded models, the CUDA runtime, the Piper voice pack and saved samples.
+  Its tooltip says what it covers where that differs: General keeps your initials, Command verbs puts every command's verbs back to the built-in ones, Macros clears every macro and sets the CRC aliases folder back to auto-detect, Quick commands puts every situation's quick commands back to their defaults, and Speech keeps downloaded models, the GPU runtime, the Piper voice pack and saved recordings.
 
   Aircraft list and Strips and vTDLS have no settings of their own, so the button is greyed out there.
 
-A few Speech actions happen the moment you click them and are not undone by Cancel: downloading or deleting a speech or LLM model, downloading or uninstalling the CUDA runtime, **Delete all saved samples**, and downloading or deleting the Piper voice pack. Each is labelled *Takes effect at once; Cancel doesn't undo it.* An import made from inside Settings, by contrast, waits for Apply or OK like any other change (see [Importing and exporting settings](#importing-and-exporting-settings)).
+A few Speech actions happen the moment you click them and are not undone by Cancel: downloading or deleting a speech model, downloading or removing the GPU runtime, **Delete all saved recordings**, and downloading or deleting the Piper voice pack. A note at the top of the Speech page says so. An import made from inside Settings, by contrast, waits for Apply or OK like any other change (see [Importing and exporting settings](#importing-and-exporting-settings)).
 
 Blue links such as **Font sizes → Appearance** or **Always on top → General** jump to the section that holds a related setting. Each view section links to its font size or zoom and to its Always on top checkbox; Ground also links to the speech bubbles and scroll sensitivity on Radar, Keys links to the push-to-talk key on Speech, and Speech links to the microphone on Audio devices.
 
@@ -4183,23 +4405,23 @@ While the window is open, the aircraft list, terminal and interface font sizes, 
 
 ![The Import / Export window on its Export tab with nothing ticked, listing the items, what each holds and the file type each exports as](docs/user-guide/img/import-export-hub.png)
 
-The **Import / Export** window saves your settings to a file, to back them up or share them, and loads them from one. It covers seven items: **Preferences** (every Settings section), **Macros**, **Command verbs**, **Favorites**, **Aircraft list columns**, **Layouts** and **Scope pref sets and state**. The last is listed on the Export tab only while the Radar has a saved file, and an older YAAT version skips it.
+The **Import / Export** window saves your settings to a file, to back them up or share them, and loads them from one. It covers seven items: **Preferences** (every Settings section), **Macros**, **Command verbs**, **Favorites**, **Aircraft list columns**, **Layouts** and **Radar pref sets and state**. The last is listed on the Export tab only while the Radar has a saved file, and an older YAAT version skips it.
 
-Open it from **Tools > Import / Export...** or **Settings › General › Import / Export...**, which open it on the Export tab with nothing ticked, or from a feature's own buttons, which tick that item: **Import…** / **Export…** in Settings › Command verbs, **Import…** / **Export…** / **Export Selected…** in Settings › Macros, **Import** / **Export** in the Favorites Panel header, and **Import...** / **Export...** in the Aircraft List's Column Chooser.
+Open it from **Tools > Import / export…** or **Settings › General › Import / Export…**, which open it on the Export tab with nothing ticked, or from a feature's own buttons, which tick that item: **Import…** / **Export…** in Settings › Command verbs, **Import…** / **Export…** / **Export selected…** in Settings › Macros, **Import** / **Export** in the Favorites Panel header, and **Import...** / **Export...** in the aircraft list's Column Chooser.
 
 - **Export:** tick the items and press **Export…**. Two or more go into one `.yaat-settings.zip`. Exported alone, macros (`.yaat-macros.json`), command verbs (`.yaat-verbs.json`), favorites (`.yaat-favlibrary.zip`) and the column layout (`.yaat-grid-layout.json`) keep their own file type, so older YAAT versions can import them; preferences and layouts always go in a `.yaat-settings.zip`.
 
-  Favorites offer **All sets** (the whole library) or one set by name, which exports as a `.yaat-favset.zip`. **Export Selected…** in Settings › Macros exports only the macro rows you selected.
-- **Import:** choose a file and the window lists what it holds, with the item you opened it for ticked (every item when you opened it with none). Macros, favorites, layouts and the Scope pref sets and state can **Merge** or **Replace**; preferences, command verbs and the column layout always replace, so their rows have no Merge/Replace choice.
+  Favorites offer **All sets** (the whole library) or one set by name, which exports as a `.yaat-favset.zip`. **Export selected…** in Settings › Macros exports only the macro rows you selected.
+- **Import:** choose a file and the window lists what it holds, with the item you opened it for ticked (every item when you opened it with none). Macros, favorites, layouts and the Radar pref sets and state can **Merge** or **Replace**; preferences, command verbs and the column layout always replace, so their rows have no Merge/Replace choice.
 
   A line under each item says what the import will do to yours, for example *Adds the file's 6 macros to yours; 2 names clash, listed below.*, *Deletes your 14 macros, then adds the file's 6.*, *Changes only the 3 commands the file lists; every other command keeps its verbs.* or *Sets the 40 settings the file carries; every other setting stays as it is.*
 
   Under Merge, an entry that clashes with one of yours (a macro or layout of the same name, a favorite set of the same name or id) is listed with **Skip**, **Overwrite** or **Rename**. A command-verbs file changes the verbs of each command it lists and skips any command this version doesn't know. Nothing changes until you press **Import**, and a summary then says what each item did.
 
-  The Scope item carries the Radar's pref sets and its saved views, per student position and per scenario. Under Merge, pref sets join yours per facility by name, a clash listed with Skip, Overwrite or Rename, and a saved view replaces your file for that position or scenario; under Replace each file in the bundle replaces your own and the others stay. The summary reads *Scope pref sets and state: 2 added, 1 overwritten, 0 renamed, 0 skipped* (or *replaced with 3*). A file the Radar cannot keep is skipped with its reason, for example *it is not a JSON object* or *it was written by a newer YAAT (version 2)*. If a file cannot be written the import stops there, naming it (*; stopped: '…' could not be written: …*), and the files before it stay imported. After an import an open Radar reloads its own saved view at once; the others only refresh their pref-set list. Opened from inside Settings, it waits for **Apply**, and a refused write then shows *Scope import: …* on the status bar.
+  The **Radar pref sets and state** item carries the Radar's pref sets and its saved views, per student position and per scenario. Under Merge, pref sets join yours per facility by name, a clash listed with Skip, Overwrite or Rename, and a saved view replaces your file for that position or scenario; under Replace each file in the bundle replaces your own and the others stay. The summary reads *Radar pref sets and state: 2 added, 1 overwritten, 0 renamed, 0 skipped* (or *replaced with 3*). A file the Radar cannot keep is skipped with its reason, for example *it is not a JSON object* or *it was written by a newer YAAT (version 2)*. If a file cannot be written the import stops there, naming it (*; stopped: '…' could not be written: …*), and the files before it stay imported. After an import an open Radar reloads its own saved view at once; the others only refresh their pref-set list. Opened from inside Settings, it waits for **Apply**, and a refused write then shows *Radar import: …* on the status bar.
 - **Back up all settings first:** this checkbox beside **Import** is ticked by default and YAAT remembers your choice. While it is ticked, every import, Merge or Replace, first saves every item (the Scope's files too) as they stand to `backups/settings-backup-<date>-<time>.yaat-settings.zip` in the YAAT data folder (`%LOCALAPPDATA%\yaat`), with `-2`, `-3` added when two backups land in the same second; opened from inside Settings, the backup holds what Settings shows, unapplied edits included.
 
-  There is no file picker. If the backup cannot be made or written, nothing is imported and the window says why. Afterwards the window shows **Backed up all settings to** *file name* with an **Open Folder** button that opens the backups folder.
+  There is no file picker. If the backup cannot be made or written, nothing is imported and the window says why. Afterwards the window shows **Backed up all settings to** *file name* with an **Open folder** button that opens the backups folder.
 
 Where an import lands depends on where you opened the window. Opened from inside Settings, the import is a pending change like any other: **Apply** or **OK** saves it and **Cancel** drops it, and an export there saves what Settings shows, unapplied edits included. Opened from the Tools menu or the Favorites Panel, an import applies at once. Opened from the Column Chooser, an imported column layout shows in the chooser (OK applies it, Cancel drops it) and any other item applies at once.
 
@@ -4208,11 +4430,11 @@ Where an import lands depends on where you opened the window. Opened from inside
 | Setting | What it does | Default |
 |---------|--------------|---------|
 | **Initials (2 letters)** | Your operating initials, shown in the terminal panel so other RPOs can see who issued each command. Suggested from your name at sign-in and auto-uppercased; stays editable. **Reset section** keeps them. | *(from your name)* |
-| **ARTCC** | Read-only. Filled in automatically from your VATSIM/VATUSA profile (US controllers from VATUSA, everyone else from their VATSIM subdivision) and re-resolves on its own if you transfer facilities. While you're in a room it shows that room's ARTCC (see [Visiting another ARTCC](#visiting-another-artcc)). | *(auto)* |
+| **ARTCC** | Read-only. Filled in automatically from your VATSIM/VATUSA profile (US controllers from VATUSA, everyone else from their VATSIM subdivision) and re-resolves on its own if you transfer facilities. Joining a room of another ARTCC does not change it (see [Visiting another ARTCC](#visiting-another-artcc)). | *(auto)* |
 | **Discord → Show the scenario I'm running as my Discord status** | While a scenario is loaded, your Discord profile shows its name, the ARTCC and the airport, with a timer counting from when the scenario started (someone who joins a running room gets the room's elapsed time, not a fresh zero). Nothing is shown when no scenario is loaded, and the room and the other people in it are never shown. Needs the Discord desktop app running on the same computer — without it the setting does nothing. Uncheck it and press **Apply** or **OK** to remove the status straight away. | On |
-| **Settings Files → Import / Export...** | Opens the [Import / Export](#importing-and-exporting-settings) window with nothing ticked. An import from it waits for **Apply** or **OK**, and **Cancel** drops it. | — |
+| **Settings files → Import / Export…** | Opens the [Import / Export](#importing-and-exporting-settings) window with nothing ticked. An import from it waits for **Apply** or **OK**, and **Cancel** drops it. | — |
 | **Windows → Bring all windows to front together** | Clicking any YAAT window raises all YAAT windows above other apps, like CRC — no more clicking each window individually after Discord or a browser covered them. Minimized windows stay minimized, and the window you clicked keeps focus. | On |
-| **Windows → Always on Top** (Main Window, Ground View, Radar, Aircraft List, Terminal, Flight Strips, Favorites) | Pins that window above all others; the Radar and Ground View settings also apply to their extra windows. Also toggled from the title-bar menu or the Window menu described above. | Off |
+| **Windows → Always on top** (Main window, Ground view, Radar, Aircraft list, Terminal, Flight strips, Favorites) | Pins that window above all others; the Radar and Ground View settings also apply to their extra windows. Also toggled from the title-bar menu or the Window menu described above. | Off |
 
 Your VATSIM CID, name, and controller rating also come from **VATSIM sign-in** when you connect — they are not entered by hand. See [Signing in with VATSIM](#signing-in-with-vatsim).
 
@@ -4220,23 +4442,23 @@ Your VATSIM CID, name, and controller rating also come from **VATSIM sign-in** w
 
 **App theme** — **Dark** (the default), **Light** or **Match system** (follows the operating system's light or dark mode and switches when it does). Picking one shows it at once across YAAT; **Cancel** puts the saved theme back. The Radar view, the Ground view and the maps stay dark in every theme, as do the menus opened on them from empty space or a map item; an aircraft's right-click menu follows the theme wherever it opens. The terminal, vStrips' panels around the strips and vTDLS follow the theme; the flight strips themselves keep their paper colors.
 
-**TDLS theme** — **Follow app theme** (the default), **Light** or **Dark** for vTDLS alone. It previews at once, **Cancel** puts the saved one back, and closing Settings keeps a Dark Mode toggle you made in the Facility Menu meanwhile. Searching Settings for "windows" finds **App theme**.
+**vTDLS theme** — **Follow app theme** (the default), **Light** or **Dark** for vTDLS alone. It previews at once, **Cancel** puts the saved one back, and closing Settings keeps a Dark Mode toggle you made in the Facility Menu meanwhile. Searching Settings for "windows" finds **App theme**.
 
-**Font Sizes** — each is an independent point size, range 8–24 unless noted. The Aircraft List also responds to Ctrl+Plus / Ctrl+Minus / Ctrl+0 while focused.
+**Font sizes** — each is an independent point size, range 8–24 unless noted. The Aircraft list also responds to Ctrl+Plus / Ctrl+Minus / Ctrl+0 while focused.
 
 | Setting | What it sizes | Default |
 |---------|--------------|---------|
-| **Aircraft List** | The aircraft-list rows. | 12 |
-| **Radar Datablock** | STARS/ERAM datablocks on the Radar view, when their Scope text is Compact; ERAM's FONT sizes above 1 add to it. | 12 |
-| **Radar Tag Flyouts** | The pop-out field editors on radar tags. | 12 |
-| **Ground Datablock** | Datablocks on the Ground view. | 12 |
-| **Ground Labels (taxi/runway/node)** | Taxiway, runway, and node labels on the Ground view. | 13 |
-| **Terminal (output + input)** | The terminal panel and command-input box. | 12 |
+| **Aircraft list** | The aircraft-list rows. | 12 |
+| **Radar datablock** | STARS/ERAM datablocks on the Radar view, when their Radar datablock text is Compact; ERAM's FONT sizes above 1 add to it. | 12 |
+| **EuroScope tag flyouts** | The pop-out field editors on radar tags. | 12 |
+| **Ground datablock** | Datablocks on the Ground view. | 12 |
+| **Ground labels (taxiway, runway, node)** | Taxiway, runway, and node labels on the Ground view. | 13 |
+| **Terminal (output and input)** | The terminal panel and command-input box. | 12 |
 | **Interface (tabs, buttons, lists)** | Tabs, buttons, lists, and the Controllers / METAR panels. | 12 |
-| **Strips Zoom %** | Page-zoom for the whole Flight Strips panel (50–200%). Also adjustable with the panel's on-screen zoom buttons. | 80% |
-| **vTDLS Zoom %** | Page-zoom for the whole vTDLS panel (50–200%). | 100% |
+| **Strips zoom (%)** | Page-zoom for the whole Flight Strips panel (50–200%). Also adjustable with the panel's on-screen zoom buttons. | 80% |
+| **vTDLS zoom (%)** | Page-zoom for the whole vTDLS panel (50–200%). | 100% |
 
-**Scope text** — how the Radar draws datablock text, chosen separately for STARS and ERAM. **STARS text** and **ERAM text** each pick **Compact** (the system monospace font at the Radar's CHAR size; the default) or **Realistic** (Terminus Bold, the bitmap-style face CRC draws with, at CRC's text sizes). **STARS size** (0–6, default 2) and **ERAM size** (0–4, default 1) pick the realistic size and are available only while that kind is Realistic; the ERAM toolbar's FONT sizes step up from **ERAM size**. A Mixed Radar draws each kind in its own style and size; the range readout, the pilot lens's queue badge and check-in tag follow the track's font, and speech bubbles stay Compact.
+**Radar datablock text** — how the Radar draws datablock text, chosen separately for STARS and ERAM. **STARS text** and **ERAM text** each pick **Compact** (the system monospace font at the Radar's CHAR size; the default) or **Realistic** (Terminus Bold, the bitmap-style face CRC draws with, at CRC's text sizes). **STARS size (Realistic only)** (0–6, default 2) and **ERAM size (Realistic only)** (0–4, default 1) pick the realistic size and are available only while that kind is Realistic; the ERAM toolbar's FONT sizes step up from **ERAM size**. A Mixed Radar draws each kind in its own style and size; the range readout, the pilot lens's queue badge and check-in tag follow the track's font, and speech bubbles stay Compact.
 
 **Graphics** *(macOS only)*:
 
@@ -4246,79 +4468,79 @@ Your VATSIM CID, name, and controller rating also come from **VATSIM sign-in** w
 
 #### Scenario defaults
 
-These are your **defaults** for new rooms, applied when *you* load a scenario. The room's live values, which affect every RPO in it, are in the session-settings (⚙) flyout on the command bar.
+These are your **defaults** for new rooms, applied when *you* load a scenario. The room's live values, which affect every RPO in it, are in Session settings (⚙) on the command bar.
 
-A number you type into one of the flyout's boxes is sent to the room about a second after you stop typing, so "15" never goes out as "1". Pressing **Enter**, moving to another control or closing the flyout sends it at once, and a spinner arrow, arrow key or mouse wheel step sends after a fifth of a second, so holding an arrow sends one value.
+A number you type into one of the Session settings boxes is sent to the room about a second after you stop typing, so "15" never goes out as "1". Pressing **Enter**, moving to another control or closing the panel sends it at once, and a spinner arrow, arrow key or mouse wheel step sends after a fifth of a second, so holding an arrow sends one value.
 
-**Delete departures beyond (nm)** is the exception: it is destructive, so it never sends while you pause, only on Enter, leaving the box or closing the flyout, and a blank box (off) sends the same way. While a typed value is waiting, a change another RPO makes to that setting does not overwrite your box. Leaving the room, disconnecting, or loading a scenario or recording drops a value that was never sent.
+**Auto-delete departures beyond (nm)** is the exception: it is destructive, so it never sends while you pause, only on Enter, leaving the box or closing the panel, and a blank box (off) sends the same way. While a typed value is waiting, a change another RPO makes to that setting does not overwrite your box. Leaving the room, disconnecting, or loading a scenario or recording drops a value that was never sent.
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
 | **Solo training mode** | Aircraft make their own pilot transmissions, and typed natural-language ATC commands can be mapped to YAAT commands after normal parsing fails. See [Solo Training](#solo-training). | Off |
-| **Pilot go-around probability (default)** | Per-approach chance (0–100%) that AI aircraft in solo training spontaneously go around on final. Seeds new scenarios that have no saved override; also settable per-scenario. | 0% |
-| **Solo training → Parking call-up interval** | How often parked aircraft make their first ready-to-taxi call in solo training: **Paused**, or once per 10–120 seconds in 10-second steps. The Scenario Setup dialog starts from this value. | Once per 20 sec |
-| **Solo training → Arrival generator rate** | The share of generated arrivals that spawn in solo training, 0–100% in 5% steps. The Scenario Setup dialog starts from this value. | 100% |
-| **Solo training → Pre-fill traffic advisories** | Whether the traffic-advisory values are shown (**True values**) or left for you to fill in (**Left for the student**). The session-settings (⚙) flyout shows your own copy under **Solo Training Mode**, which returns to this default when you join another room or load a scenario or recording; a reconnect keeps it. The solo Report traffic in sight… flyout reads it: with **Left for the student** its rows drop the clock, miles and direction and the radar bearing label is hidden. | True values |
-| **Solo training → Live advisory check** | Grades the advisory you type in the solo Report traffic in sight… flyout as you type it, naming the aircraft it resolves to. Same session copy and reset rule as the pre-fill. | Off |
+| **Pilot go-around probability** | Per-approach chance (0–100%) that AI aircraft in solo training spontaneously go around on final. Seeds new scenarios that have no saved override; also settable per-scenario. | 0% |
+| **Solo pacing and advisories → Parking call-up interval** | How often parked aircraft make their first ready-to-taxi call in solo training: **Paused**, or once per 10–120 seconds in 10-second steps. The Scenario setup dialog starts from this value. | Once per 20 sec |
+| **Solo pacing and advisories → Arrival generator rate** | The share of generated arrivals that spawn in solo training, 0–100% in 5% steps. The Scenario setup dialog starts from this value. | 100% |
+| **Solo pacing and advisories → Pre-fill traffic advisories** | Whether the traffic-advisory values are shown (**True values**) or left for you to fill in (**Left for the student**). Session settings (⚙) shows your own copy under **Solo training mode**, which returns to this default when you join another room or load a scenario or recording; a reconnect keeps it. The solo Report traffic in sight… flyout reads it: with **Left for the student** its rows drop the clock, miles and direction and the radar bearing label is hidden. | True values |
+| **Solo pacing and advisories → Live advisory check** | Grades the advisory you type in the solo Report traffic in sight… flyout as you type it, naming the aircraft it resolves to. Same session copy and reset rule as the pre-fill. | Off |
 | **Auto-accept the student's outgoing handoffs** | Handoffs you send to unattended positions are accepted automatically. See [Auto-Accept](#auto-accept). | On |
 | **Delay (seconds)** *(when auto-accept on)* | Handoffs you send are auto-accepted after this delay. 0 = immediate. | 5 |
 | **Command run delay — Min / Max (seconds)** | Commands take effect after a random delay in this range, simulating pilot reaction / FMC setup time. Set both equal for a fixed delay; set Max to 0 to disable. See [Command Run Delay](#command-run-delay). | 0 / 0 |
-| **Default Auto-Delete** | Your default rule for removing aircraft after landing/parking: Use Scenario Setting, Never, On Landing, or On Parking. See [Auto-Delete](#auto-delete). | Use Scenario Setting |
+| **Auto-delete** | Your default rule for removing aircraft after landing/parking: Use the scenario's setting, Never, On landing, or On parking. See [Auto-Delete](#auto-delete). | Use the scenario's setting |
 | **Auto-delete departures beyond (nm)** | Removes an airborne departure from the primary airport once it is farther than this many nm (1–500) from the airport, whatever the auto-delete rule above says. Leave blank to keep departures. See [Auto-Delete](#auto-delete). | Blank (off) |
-| **Validate DCT fixes against programmed route** | Rejects a `DCT` to a fix not in the aircraft's route or expected approach. Use `DCTF` to override; requires `EAPP` to program approach fixes. | Off |
+| **Refuse DCT to fixes off the route** | Rejects a `DCT` to a fix not in the aircraft's route or expected approach. Use `DCTF` to override; requires `EAPP` to program approach fixes. | Off |
 
-**Simulation Shortcuts** (sub-group) — see [Simulation Shortcuts](#simulation-shortcuts) for the full detail:
+**Automatic behavior** (sub-group) — see [Automatic behavior](#automatic-behavior) for the full detail:
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
 | **Auto-clear aircraft to land** (GND / TWR / APP / CTR) | Aircraft on final are cleared to land automatically without a `CLAND`, per position type. | On / Off / On / On |
-| **Aircraft cross runways automatically** | **Off**: every runway crossing needs a `CROSS`. **All runways**: taxiing aircraft cross every runway without a `CROSS`, except the runway bar a `TAXI` with no destination ends at: the aircraft holds short there until a `CROSS`. **Inactive runways only**: crossings of runways in the airport's active-runway list (`ARWY`) still need a `CROSS`, and with none set every runway counts as inactive; changing the list re-checks routes already assigned. Hold-short commands and destination-runway hold-shorts still apply. Inactive runways only is a training convenience; in real operations every runway crossing needs an explicit crossing clearance (FAA 7110.65 3-7-2.c). | Off |
-| **Auto pull-up to hold short of parallel runway after landing** | After exiting the landing runway, aircraft automatically taxi up to the parallel runway's hold-short without a `TAXI`. | On |
-| **Automatic go-arounds: Runway occupied** | An arrival about 30 seconds from the threshold goes around on its own ("going around, traffic on the runway") when another aircraft is on its runway — unless, by the time the arrival reaches the threshold, that aircraft will have **taxied clear of the runway**, or will be far enough down it that 7110.65 3-10-3 allows the landing anyway. A preceding arrival still rolling out is judged on the exit it is heading for and how fast it is actually slowing, so a landing behind traffic that vacates in time is allowed (3-10-6.a) while one behind traffic that will still be on the pavement is not. An aircraft lined up and waiting, stopped on the runway, or a helicopter on it always sends the arrival around. An aircraft crossing the runway is judged by what the arriving pilot sees: one whose tail will be past the far runway edge by the threshold lets the landing go ahead, wherever it then stops short of its hold line; one that will stop with a part still on the runway sends the arrival around from about 30 seconds out ("crossing the runway, stopping on the runway" in the terminal log); and one still moving that will not be past the edge in time is watched, the arrival going around only if, at about 100 ft above the runway, it still will not clear in time ("crossing the runway, not past the runway edge in N s"). A preceding arrival turning off onto an exit lets the landing go ahead when its tail will be past the runway edge by the threshold, and so does a departure on an intersecting runway that is airborne past the far edge or will be past it in time (7110.65 3-10-4.a.1); one that will not is watched the same way, with the terminal log reading "departure across the runway, not past the intersection in N s". A moving preceding arrival rolling out, or a departure rolling or airborne, is watched the same way; one lined up, stopped, held, rejecting its takeoff or a helicopter still sends the arrival around from about 30 seconds out. An aircraft past the runway's hold line with every part off the pavement never sends it around, however it is held; it draws the "traffic past the hold line" warning instead. The terminal log names the aircraft that blocked the runway, so you can tell a go-around your own crossing caused from one the arrival sequence caused. A base follower that breaks off only because its lead is still occupying the runway goes around under this checkbox too. A simulated tower obeys it as well: with it off, a simulated-tower arrival cleared to land lands on an occupied runway. Turn off to let trainees see the consequence of clearing a landing onto an occupied runway. Before it comes to a go-around, the simulated approach controller slows the arrival while **Auto arrival spacing behind traffic on the runway** is on. The go-around still fires when slowing cannot open the gap. | On |
+| **Aircraft cross runways automatically** | **Off**: every runway crossing needs a `CROSS`. **All runways**: taxiing aircraft cross every runway without a `CROSS`, except the runway bar a `TAXI` with no destination ends at: the aircraft holds short there until a `CROSS`. A crossing the mode covers needs no `CROSS`, the landing runway's included, unless you give an `HS` of that runway, and turning the mode on sends across an aircraft already holding at one. An arrival that pulled up to a parallel runway on its own still waits there for a `TAXI` or `CROSS`. A `FOLLOWG` follower sent across this way (its last taxi route runs through that bar) stops at the next runway bar as before. **Inactive runways only**: crossings of runways in the airport's active-runway list (`ARWY`) still need a `CROSS`, and with none set every runway counts as inactive; changing the list re-checks routes already assigned. Hold-short commands and destination-runway hold-shorts still apply. Inactive runways only is a training convenience; in real operations every runway crossing needs an explicit crossing clearance (FAA 7110.65 3-7-2.c). | Off |
+| **Taxi up to the parallel runway after landing** | After exiting the landing runway, aircraft automatically taxi up to the parallel runway's hold-short without a `TAXI`. | On |
+| **Automatic go-arounds: Runway occupied** | An arrival about 30 seconds from the threshold goes around on its own ("going around, traffic on the runway") when another aircraft is on its runway — unless, by the time the arrival reaches the threshold, that aircraft will have **taxied clear of the runway**, or will be far enough down it that 7110.65 3-10-3 allows the landing anyway. A preceding arrival still rolling out is judged on the exit it is heading for and how fast it is actually slowing, so a landing behind traffic that vacates in time is allowed (3-10-6.a) while one behind traffic that will still be on the pavement is not. An aircraft lined up and waiting, stopped on the runway, or a helicopter on it always sends the arrival around. An aircraft crossing the runway is judged by what the arriving pilot sees: one whose tail will be past the far runway edge by the threshold lets the landing go ahead, wherever it then stops short of its hold line; one that will stop with a part still on the runway sends the arrival around from about 30 seconds out ("crossing the runway, stopping on the runway" in the terminal log); and one still moving that will not be past the edge in time is watched, the arrival going around only if, at about 100 ft above the runway, it still will not clear in time ("crossing the runway, not past the runway edge in N s"). A preceding arrival turning off onto an exit lets the landing go ahead when its tail will be past the runway edge by the threshold, and so does a departure on an intersecting runway that is airborne past the far edge or will be past it in time (7110.65 3-10-4.a.1); one that will not is watched the same way, with the terminal log reading "departure across the runway, not past the intersection in N s". A moving preceding arrival rolling out, or a departure rolling or airborne, is watched the same way; one lined up, stopped, held, rejecting its takeoff or a helicopter still sends the arrival around from about 30 seconds out. An aircraft past the runway's hold line with every part off the pavement never sends it around, however it is held; it draws the "traffic past the hold line" warning instead. The terminal log names the aircraft that blocked the runway, so you can tell a go-around your own crossing caused from one the arrival sequence caused. A base follower that breaks off only because its lead is still occupying the runway goes around under this checkbox too. A simulated tower obeys it as well: with it off, a simulated-tower arrival cleared to land lands on an occupied runway. Turn off to let trainees see the consequence of clearing a landing onto an occupied runway. Before it comes to a go-around, the simulated approach controller slows the arrival while **Space arrivals behind traffic on the runway** is on. The go-around still fires when slowing cannot open the gap. | On |
 | **Automatic go-arounds: Traffic spacing** | Pilots go around on their own when they cannot keep spacing behind the traffic they follow: a follower on final that closes on its lead, a follower on base or late on base ("unable to maintain separation"), and a pilot close in (about 1,000 ft above the field or lower) who loses sight of the traffic it follows while the field is not in sight. Off, a follower that cannot keep spacing may still report "unable to maintain separation" and drop the follow, and a pilot who loses the traffic still reports it (the lost-sight call and, for an IFR follower, the "visual separation terminated" warning) and keeps the approach. | On |
 | **Automatic go-arounds: Approach quality** | Pilots go around on their own when the approach is not good: unstable, too high at the missed approach point (checked once), not lined up with the runway, or close in having lost sight of the field. Off, an unstable, high or misaligned arrival lands anyway, which can mean a long or off-centre landing, and a pilot who loses the field still reports it (the field-loss call) and keeps the approach. A pilot who loses both the traffic and the field is covered by either checkbox. The go-around for no landing clearance (200 ft AGL, or minimums on an instrument approach) is always on, and the solo **Pilot go-around probability** is its own setting. | On |
-| **Run scenario strip moves** | Scenario presets move flight strips between bays as scripted. Off, those moves (`STRIP` and `HSM`, whether a preset, a block a preset created or a preset's `WAIT` holds them) are skipped so you push the strips by hand, and the terminal shows "Scenario strip moves are off: skipped STRIP Local for UAL123" for each one; strips still print and annotations, offsets and the rest still apply, and a `STRIP` you type or a CRC drag always works. The session-settings (⚙) flyout has the same checkbox, **Run Scenario Strip Moves**, under **Auto Go-Arounds:** (**Runway Occupied**, **Traffic Spacing**, **Approach Quality**, the same three checkboxes; changing them prints "Auto go-arounds: runway occupied, traffic spacing, approach quality" in the terminal, listing the ones on, or "Auto go-arounds: none"); toggling it prints "Scenario strip moves: on" or "Scenario strip moves: off" in the terminal. | On |
-| **Auto rejected takeoff when the runway is blocked ahead** | A departure on its takeoff roll aborts on its own ("aborting takeoff, traffic on the runway") when another aircraft the pilot notices ([Warnings](#warnings)) blocks the runway ahead, including a preceding departure that is still on the runway and would not be clear in time (one that has rejected its own takeoff counts whether or not it would be clear) — always below the low-speed threshold (~80 kt for a jet), at higher speed only when the blocker sits inside the liftoff-plus-climb margin and cannot be safely overflown. The aircraft brakes at maximum effort, reports "stopped on the runway, standing by", and holds in position awaiting a taxi instruction or a fresh clearance (in solo training, the [simulated tower](#choosing-the-positions-you-work) may order it off the runway). A departure that hasn't started its roll yet, one just rolling out of its line-up included, declines the clearance instead ("unable, traffic on the runway"), stops and holds; the [simulated tower](#choosing-the-positions-you-work) clears it again, with the same departure and altitude, once the runway is free and its usual delay has run from the refusal (in an RPO room nobody does). One still at or taxiing to its departure bar refuses for noticed traffic whatever this setting says, and the warning for a roll that begins with the runway not clear does not depend on it either. Turn off to let trainees see the consequence of clearing a takeoff into an occupied runway. | On |
-| **Auto arrival spacing behind traffic on the runway** (GND / TWR) | The simulated approach controller slows a scenario arrival whose leader will still be on the runway when it reaches the threshold — from 20 nm out on its expected approach, before the approach clearance fires, and in every session, not only solo training — and the terminal log shows each in-trail speed reduction. Clearing the arrival for the approach (`CAPP` or `PTAC`) while a reduction is in force restates the speed in the terminal log, since an approach clearance otherwise cancels assigned speeds. Approach adjusts speed only until the arrival is 10 nm out or you accept its handoff, whichever comes first; a reduction already given stays in force after that, as it would on a real handoff, until you assign a speed yourself or the aircraft is 5 nm out. Inside 10 nm, when you are working a Ground position, the simulated tower instead tells the trailing arrival to reduce to final approach speed, and that instruction stays in force to touchdown. Set per student position: with you on Approach or Center you are the approach controller, so the spacing does not run and the session checkbox is greyed out. Turn off to deliver scenario arrivals exactly as scripted. Off by default for Tower, where a scenario's tight arrival spacing is often deliberate; updating from 0.13.1 turns the Tower checkbox off once. | On / Off |
+| **Run scenario strip moves** | Scenario presets move flight strips between bays as scripted. Off, those moves (`STRIP` and `HSM`, whether a preset, a block a preset created or a preset's `WAIT` holds them) are skipped so you push the strips by hand, and the terminal shows "Scenario strip moves are off: skipped STRIP Local for UAL123" for each one; strips still print and annotations, offsets and the rest still apply, and a `STRIP` you type or a CRC drag always works. Session settings (⚙) has the same checkbox, **Run scenario strip moves**, under **Automatic go-arounds** (**Runway occupied**, **Traffic spacing**, **Approach quality**, the same three checkboxes; changing them prints "Auto go-arounds: runway occupied, traffic spacing, approach quality" in the terminal, listing the ones on, or "Auto go-arounds: none"); toggling it prints "Scenario strip moves: on" or "Scenario strip moves: off" in the terminal. | On |
+| **Reject takeoffs when the runway is blocked ahead** | A departure on its takeoff roll aborts on its own ("aborting takeoff, traffic on the runway") when another aircraft the pilot notices ([Warnings](#warnings)) blocks the runway ahead, including a preceding departure that is still on the runway and would not be clear in time (one that has rejected its own takeoff counts whether or not it would be clear) — always below the low-speed threshold (~80 kt for a jet), at higher speed only when the blocker sits inside the liftoff-plus-climb margin and cannot be safely overflown. The aircraft brakes at maximum effort, reports "stopped on the runway, standing by", and holds in position awaiting a taxi instruction or a fresh clearance (in solo training, the [simulated tower](#choosing-the-positions-you-work) may order it off the runway). A departure that hasn't started its roll yet, one just rolling out of its line-up included, declines the clearance instead ("unable, traffic on the runway"), stops and holds; the [simulated tower](#choosing-the-positions-you-work) clears it again, with the same departure and altitude, once the runway is free and its usual delay has run from the refusal (in an RPO room nobody does). One still at or taxiing to its departure bar refuses for noticed traffic whatever this setting says, and the warning for a roll that begins with the runway not clear does not depend on it either. Turn off to let trainees see the consequence of clearing a takeoff into an occupied runway. | On |
+| **Space arrivals behind traffic on the runway** (GND / TWR) | The simulated approach controller slows a scenario arrival whose leader will still be on the runway when it reaches the threshold — from 20 nm out on its expected approach, before the approach clearance fires, and in every session, not only solo training — and the terminal log shows each in-trail speed reduction. Clearing the arrival for the approach (`CAPP` or `PTAC`) while a reduction is in force restates the speed in the terminal log, since an approach clearance otherwise cancels assigned speeds. Approach adjusts speed only until the arrival is 10 nm out or you accept its handoff, whichever comes first; a reduction already given stays in force after that, as it would on a real handoff, until you assign a speed yourself or the aircraft is 5 nm out. Inside 10 nm, when you are working a Ground position, the simulated tower instead tells the trailing arrival to reduce to final approach speed, and that instruction stays in force to touchdown. Set per student position: with you on Approach or Center you are the approach controller, so the spacing does not run and the session checkbox is greyed out. Turn off to deliver scenario arrivals exactly as scripted. Off by default for Tower, where a scenario's tight arrival spacing is often deliberate; updating from 0.13.1 turns the Tower checkbox off once. | On / Off |
 | **VFR commands for IFR aircraft** | How much of the VFR-only command set you can give an IFR aircraft without `CIFR` first. The aircraft stays IFR either way. | Enter final (EF) only |
-| **Show sim-initiated pilot transmissions as pilot speech (RPO mode)** | Renders auto-generated pilot reports (traffic in sight, holding short, going around, etc.) as green pilot speech in the terminal, the speech bubble and the terminal history, showing the pilot's written line without the callsign (the callsign is in its column) instead of orange Warning text. | Off |
+| **Show automatic pilot reports as pilot speech (RPO mode)** | Renders auto-generated pilot reports (traffic in sight, holding short, going around, etc.) as green pilot speech in the terminal, the speech bubble and the terminal history, showing the pilot's written line without the callsign (the callsign is in its column) instead of orange Warning text. | Off |
 
-**Room only: set in the session flyout** (the card at the bottom) lists the settings that have no default here, because they belong to the room and any RPO in it changes them from the command bar or a tool window: [Live Traffic](#live-traffic) (SWIM on or off, the ceiling, the filters, and assuming live traffic) and [releases](#hold-for-release) (the hold-for-release rundown, in the **Rundowns** window under **View > Bars**).
+**Set in the room, not here** (the card at the bottom) lists the settings that have no default here, because they belong to the room and any RPO in it changes them from the command bar or a tool window: [Live Traffic](#live-traffic) (SWIM on or off, the ceiling, the filters, and assuming live traffic) and [releases](#hold-for-release) (the hold-for-release rundown, in the **Rundowns** window under **View > Bars**).
 
 #### Radar
 
-![Settings on its Radar section, with the links to Appearance and General at the top and the Radar Display options below](docs/user-guide/img/settings-radar.png)
+![Settings on its Radar section, with the links to Appearance and General at the top and the Datablocks and alerts options below](docs/user-guide/img/settings-radar.png)
 
 Links at the top: **Font sizes → Appearance**, **Always on top → General**.
 
-**Radar Display**:
+**Datablocks and alerts**:
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
 | **ERAM field menus** | What a click on an ERAM block's altitude, heading or speed opens: **Simple (CRC)** (CRC's compact menu with an ERAM \| PILOT chip row), **Tabbed** (the detailed popup, one column at a time behind an ERAM \| PILOT tab strip that opens on the tab you last sent from) or **Side by side** (both columns at once). See **Field menus** under [Radar](#radar). | Tabbed |
 | **STARS field menus** | Whether a click on a STARS block's altitude, ground speed, squawk or ident, or line 3 opens a pick menu, in the **ERAM field menus** style. Off, as in CRC's STARS, those clicks only select the track; the instructor note still opens its note box. See **Field menus** under [Radar](#radar). | Off |
-| **Flash 'NoLndgClnc' on datablock when approaching final without landing clearance** | Flashes a red `NoLndgClnc` line on the radar datablock once the aircraft reaches the no-landing-clearance warning point, until clearance is granted. | On |
-| **Show conflict alerts (CA) on the radar** | Flashes a red `CA` / `MCI` field carrying live separation on both datablocks of a conflicting pair, and rings each target at 3 nm. See [Conflict alerts](#conflict-alerts). | On |
-| **Show ATPA cones and in-trail distance on the radar** | For arrivals in trail on the same final, draws the STARS ATPA cone (blue / yellow / orange by Monitor / Warning / Alert) from the trailing aircraft toward its leader and adds the in-trail distance to its datablock. See [ATPA cones and in-trail distance](#atpa-cones-and-in-trail-distance). | Off |
-| **Highlight filed-vs-actual aircraft type mismatches** | Tints the aircraft-type token on datablock line 2 amber when the scenario's actual aircraft differs from the type on its flight plan — an A388 arriving with a B744 filed, say. An instructor aid: the student's STARS shows only the filed type, and the ground view only the actual one. The Aircraft List's **Filed** column shows the same mismatches whatever this setting says; hide it through the column chooser. | On |
+| **Flash NoLndgClnc on arrivals with no landing clearance** | Flashes a red `NoLndgClnc` line on the radar datablock once the aircraft reaches the no-landing-clearance warning point, until clearance is granted. | On |
+| **Show conflict alerts (CA)** | Flashes a red `CA` / `MCI` field carrying live separation on both datablocks of a conflicting pair, and rings each target at 3 nm. See [Conflict alerts](#conflict-alerts). | On |
+| **Show ATPA in-trail distance** | For arrivals in trail on the same final, adds the in-trail distance to the trailing aircraft's datablock. It applies to a Radar opened afterwards with no saved state; on an open Radar its toolbar switches the distance, and the cones have their own toggles there. See [ATPA cones and in-trail distance](#atpa-cones-and-in-trail-distance). | Off |
+| **Highlight aircraft whose type is not the one filed** | Tints the aircraft-type token on datablock line 2 amber when the scenario's actual aircraft differs from the type on its flight plan — an A388 arriving with a B744 filed, say. An instructor aid: the student's STARS shows only the filed type, and the ground view only the actual one. The Aircraft list's **Filed** column shows the same mismatches whatever this setting says; hide it through the column chooser. | On |
 
-**Toolbar Scale** — the size each Scope bar is drawn at, one scale per bar kind. A change shows on the open Scope at once and is undone by **Cancel**; a typed value snaps to the nearest 10%, and the Radar section's **Reset** returns all three to 100%. The bar's submenus, menus and tray, and the SHOW tile a hidden bar leaves, scale with it; a bar wider than the window scrolls sideways as before.
+**Toolbar scale** — the size each Scope bar is drawn at, one scale per bar kind. A change shows on the open Scope at once and is undone by **Cancel**; a typed value snaps to the nearest 10%, and the Radar section's **Reset** returns all three to 100%. The bar's submenus, menus and tray, and the SHOW tile a hidden bar leaves, scale with it; a bar wider than the window scrolls sideways as before.
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
 | **STARS DCB scale** | Scales the STARS DCB, the bar under the STARS profile, from 50% to 300% in 10% steps. | 100% |
-| **ERAM toolbar scale** | Scales the ERAM Master Toolbar, the bar under the ERAM profile, from 50% to 300% in 10% steps. | 100% |
-| **YAAT Scope bar scale** | Scales the YAAT Scope bar, the bar under the Mixed profile, from 50% to 300% in 10% steps. | 100% |
+| **ERAM Master Toolbar scale** | Scales the ERAM Master Toolbar, the bar under the ERAM profile, from 50% to 300% in 10% steps. | 100% |
+| **Mixed toolbar scale** | Scales the YAAT Scope bar, the bar under the Mixed profile, from 50% to 300% in 10% steps. | 100% |
 
-**Student Scope Sync** — mirror how the student sees each track in STARS. See [Mirroring the Student's STARS Scope](#mirroring-the-students-stars-scope).
+**Student scope sync** — mirror how the student sees each track in STARS. See [Mirroring the Student's STARS Scope](#mirroring-the-students-stars-scope).
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
 | **Sync datablock colors to the student's STARS scope** | Colors each datablock the way the student sees it (white = owned by student, green = owned by another controller, yellow = pointed out to the student, cyan = highlighted; a point-out the student sent keeps the student's colour). | On |
-| **Mark limited datablocks with (LDB) / (PDB)** | Appends `(LDB)` when the student sees only a limited (unassociated) block, and `(PDB)` for a partial block owned by another controller, while you keep the full datablock. | On |
+| **Mark datablocks the student sees as limited or partial (LDB / PDB)** | Appends `(LDB)` when the student sees only a limited (unassociated) block, and `(PDB)` for a partial block owned by another controller, while you keep the full datablock. | On |
 | **Sync leader-line direction to the student's scope** | Orients each datablock's leader line the way the student set it on that aircraft in STARS. Only a direction set on an individual aircraft syncs: CRC keeps the student's default leader direction (DCB LDR DIR) on the student's PC, so an aircraft with no direction of its own keeps YAAT's default. Datablocks you've dragged keep their position. | Off |
 
-**Ground Display**:
+**Datablocks and taxi routes**:
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
@@ -4326,35 +4548,34 @@ Links at the top: **Font sizes → Appearance**, **Always on top → General**.
 | **Show taxi route when hovering an aircraft** | Hovering an aircraft temporarily draws its taxi route. | On |
 | **Show all taxiing aircraft's routes** | Draws every taxiing aircraft's route by default. Opt an aircraft out with right-click > Display > Taxi route > Always hide. | Off |
 
-**Overlays** — the speech bubbles and scroll sensitivity here apply to the Ground view too:
+**Overlays**, **Speech bubbles** and **Scrolling** — the speech bubbles and scroll sensitivity here apply to the Ground view too:
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
-| **Tint datablock altitude by MVA** (GND / TWR / APP / CTR) | Draws an airborne IFR aircraft's datablock altitude red below its charted Minimum Vectoring Altitude and amber within 100 ft. Defaults seed each scenario by the student's position type; toggle live with the **MVA** tile on the Radar toolbar. | Off / Off / On / On |
+| **Color datablock altitude by MVA** (GND / TWR / APP / CTR) | Draws an airborne IFR aircraft's datablock altitude red below its charted Minimum Vectoring Altitude and amber within 100 ft. Defaults seed each scenario by the student's position type; toggle live with the **MVA** tile on the Radar toolbar. | Off / Off / On / On |
 | **Show speech bubbles for SAY and pilot transmissions** | `SAY`-family verbs and RPO pilot transmissions briefly overlay the aircraft with a transient bubble on the Radar and Ground views. See [Speech Bubbles](#speech-bubbles). | Off |
-| **Keep bubbles on screen until clicked to dismiss** *(when bubbles on)* | Bubbles ignore the duration timer and stay until you click them. | Off |
-| **Duration multiplier** *(when not stay-until-clicked)* | Scales how long a bubble stays up (0.25–4.00); base length is derived from the message length. | 1.00 |
-| **Also show WARN messages as speech bubbles (amber)** | Warning-channel messages overlay the aircraft as an amber bubble, distinct from green pilot/SAY bubbles. | Off |
-| **Always show ground aircraft bubbles on the Radar view** | Show ground aircraft bubbles on the Radar view even when a Ground view for that airport is open and focused. | Off |
-| **Instructor TPA cone half-angle (°)** | Width of the instructor Cone overlay and of ATPA cones (1–30°); raise it to make the wedge easier to read. Never shown on the student's CRC. | 2° |
-| **Scroll / zoom sensitivity** | Scales mouse-wheel / trackpad scroll speed when zooming the Radar and Ground views and stepping the toolbar spinners (10–100%). Lower it to tame a too-fast Mac trackpad. | 100% |
+| **Keep bubbles until clicked** *(when bubbles on)* | Bubbles ignore the duration timer and stay until you click them. | Off |
+| **Bubble duration (×)** *(when not stay-until-clicked)* | Scales how long a bubble stays up (0.25–4.00); base length is derived from the message length. | 1.00 |
+| **Also show warnings (WRN) as bubbles, in amber** | Warning-channel messages overlay the aircraft as an amber bubble, distinct from green pilot/SAY bubbles. | Off |
+| **Always show ground aircraft's bubbles on the Radar** | Show ground aircraft bubbles on the Radar view even when a Ground view for that airport is open and focused. | Off |
+| **Scroll sensitivity** | Scales mouse-wheel / trackpad scroll speed when zooming the Radar and Ground views and stepping the toolbar spinners (10–100%). Lower it to tame a too-fast Mac trackpad. | 100% |
 
-**Radar View** colors — every color is a picker:
+**Aircraft colors** — every color is a picker:
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
-| **Tint my assigned aircraft** + **Tint Color** | Colors targets and datablocks of aircraft assigned to you. | Off / `#00FF00` (green) |
-| **Tint unassigned aircraft** + **Tint Color** | Colors aircraft with no RPO assigned. | Off / `#888888` (gray) |
-| **Assigned to other RPOs** + **Tint Color** | Colors aircraft assigned to an RPO who is not you. Found in Settings search as "other rpo". | Off / `#FFA500` (orange) |
-| **Selected Aircraft Color** | Symbol and datablock color for the currently selected aircraft. | `#FFFFFF` (white) |
+| **Tint my assigned aircraft** + **Tint color** | Colors targets and datablocks of aircraft assigned to you. | Off / `#00FF00` (green) |
+| **Tint unassigned aircraft** + **Tint color** | Colors aircraft with no RPO assigned. | Off / `#888888` (gray) |
+| **Tint aircraft assigned to other RPOs** + **Tint color** | Colors aircraft assigned to an RPO who is not you. Found in Settings search as "other rpo". | Off / `#FFA500` (orange) |
+| **Selected aircraft color** | Symbol and datablock color for the currently selected aircraft. | `#FFFFFF` (white) |
 
 #### Ground
 
-![Settings on its Ground section, with the Ground Display options and the start of the Ground View colors](docs/user-guide/img/settings-ground.png)
+![Settings on its Ground section, with the Datablocks and taxi routes options and the start of the Colors card](docs/user-guide/img/settings-ground.png)
 
 Links at the top: **Font sizes → Appearance**, **Speech bubbles → Radar**, **Scroll sensitivity → Radar**, **Always on top → General**.
 
-**Ground Display**:
+**Datablocks and taxi routes**:
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
@@ -4362,44 +4583,44 @@ Links at the top: **Font sizes → Appearance**, **Speech bubbles → Radar**, *
 | **Show taxi route when hovering an aircraft** | Hovering an aircraft temporarily draws its taxi route. | On |
 | **Show all taxiing aircraft's routes** | Draws every taxiing aircraft's route by default. Opt an aircraft out with right-click > Display > Taxi route > Always hide. | Off |
 
-**Ground View** colors — every color is a picker:
+**Colors** — every color is a picker:
 
 | Setting | Default |
 |---------|---------|
-| **Background Color** | `#0E0E1A` |
-| **Taxiway Color** | `#787882` |
-| **Taxiway Label Color** | `#A0A0AA` |
-| **RAMP Edge Color** | `#50505A` |
-| **Hold Short Color** | `#DCC83C` |
-| **Runway Fill Color** | `#3C3C3C` |
-| **Runway Outline Color** | `#646464` |
-| **Aircraft Color** | `#FFFFFF` |
-| **Datablock Text Color** | `#00E600` |
+| **Background color** | `#0E0E1A` |
+| **Taxiway color** | `#787882` |
+| **Taxiway label color** | `#A0A0AA` |
+| **Ramp lane color** | `#50505A` |
+| **Hold short color** | `#DCC83C` |
+| **Runway fill color** | `#3C3C3C` |
+| **Runway outline color** | `#646464` |
+| **Aircraft color** | `#FFFFFF` |
+| **Datablock text color** | `#00E600` |
 | **Brightness** | 100% — scales the opacity of infrastructure (taxiways, runways, nodes) while keeping aircraft at full visibility. |
 
-**Layer Brightness** — independent opacity for each ground layer (Satellite and Video Map come from vNAS tower-cab data):
+**Layer brightness** — independent opacity for each ground layer (Satellite and Video Map come from vNAS tower-cab data):
 
 | Setting | Default |
 |---------|---------|
-| **Satellite Image** | 50% |
-| **Video Map Overlay** | 70% |
-| **YAAT Layout** | 100% |
+| **Satellite image** | 50% |
+| **Video map overlay** | 70% |
+| **YAAT layout** | 100% |
 
-**Airport Editor Imagery** — whether the [Airport Editor](#airport-editor) draws the airport's vNAS tower cab image under its map, and how bright:
+**Airport Editor imagery** — whether the [Airport Editor](#airport-editor) draws the airport's vNAS tower cab image under its map, and how bright:
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
 | **Show imagery under the Airport Editor's map** | Draws the airport's vNAS tower cab image under the editor's map. The editor's **Imagery** button sets the same toggle. | On |
-| **Imagery Brightness** | How bright that image draws, 0 to 100%. | 50% |
+| **Imagery brightness** | How bright that image draws, 0 to 100%. | 50% |
 
-**Airport Editor Snapping** — where a vertex or point drawn or dragged in the [Airport Editor](#airport-editor) lands exactly on a nearby map point; searching Settings for "snap" or "airport editor" finds them:
+**Airport Editor snapping** — where a vertex or point drawn or dragged in the [Airport Editor](#airport-editor) lands exactly on a nearby map point; searching Settings for "snap" or "airport editor" finds them:
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
 | **Snap distance (ft)** | How close, 0 to 100 feet, a checked target must be to catch the point; 0 turns snapping off. | 10 |
 | **Snap to taxiway vertices**, **runway vertices**, **parking positions**, **spots**, **helipads** | Which kinds of target the point snaps to. | All on |
 
-**Sidecar checkout folder** — the YAAT source checkout (a clone or worktree of the yaat repository) the [Airport Editor](#airport-editor)'s **Write sidecar** writes into (scenario authoring does not use it), with **Browse...** and **Clear**; searching Settings for "sidecar" finds it. An edit written there reaches a hosted server only once it is merged into YAAT and released. A hint under the field says whether the folder is a YAAT source checkout or why it is not. It is a path on this machine, so it is never part of an exported settings bundle. Default: none.
+**Sidecar checkout folder** — the YAAT source checkout (a clone or worktree of the yaat repository) the [Airport Editor](#airport-editor)'s **Write sidecar** writes into (scenario authoring does not use it), with **Browse…** and **Clear**; searching Settings for "sidecar" finds it. An edit written there reaches a hosted server only once it is merged into YAAT and released. A hint under the field says whether the folder is a YAAT source checkout or why it is not. It is a path on this machine, so it is never part of an exported settings bundle. Default: none.
 
 #### Aircraft list
 
@@ -4407,25 +4628,25 @@ No settings of its own: links to its font size (**Font size → Appearance**) an
 
 #### Strips and vTDLS
 
-No settings of its own: links to the Strips and vTDLS zoom (**Zoom → Appearance**) and their Always on top checkbox (**Always on top → General**). The terminal colors for vTDLS and flight-strip lines are in Terminal.
+No settings of its own: links to the Strips and vTDLS zoom (**Zoom → Appearance**) and the flight strips' Always on top checkbox (**Flight strips always on top → General**). The terminal colors for vTDLS and flight-strip lines are in Terminal.
 
 #### Terminal
 
 Links at the top: **Font size → Appearance**, **Always on top → General**.
 
-**Terminal Channels** — foreground color per terminal channel. Applied colors take effect in the live terminal at once. The defaults below are the Dark theme's; in Light, each channel still at its default shows a darker equivalent so it stays readable, and a channel you changed keeps your color in both themes.
+**Terminal colors** — foreground color per terminal channel. Applied colors take effect in the live terminal at once. The defaults below are the Dark theme's; in Light, each channel still at its default shows a darker equivalent so it stays readable, and a channel you changed keeps your color in both themes.
 
 | Channel | Default | Channel | Default |
 |---------|---------|---------|---------|
-| **Command** | `#FFFFFF` | **Warning** | `#FFA500` |
+| **Command** | `#FFFFFF` | **Warning (WRN)** | `#FFA500` |
 | **Response** | `#D3D3D3` | **Error** | `#FF0000` |
 | **System** | `#808080` | **Chat** | `#00FFFF` |
 | **SAY (controller)** | `#32CD32` | **vTDLS (PDC)** | `#FFB000` |
-| **Pilot Speech** | `#32CD32` | **Flight strips** | `#C586C0` |
+| **Pilot speech** | `#32CD32` | **Flight strips** | `#C586C0` |
 
-**Sounds** — one short sound per channel, described under [Sound Cues](#sound-cues). **Play a sound for SAY and pilot speech** (on) has a **SAY sound** list (Soft tap, Soft pop, Glass tick, Own file...) and **Play** button; the hint "SAY sounds only when the transmission is not spoken aloud." sits beside it, and a **Choose file...** button after **Play** (tooltip "Picks a WAV file of your own for the SAY sound.") picks the own file. **Play a sound for WRN** (on) has a **WRN sound** list (Low chime, Mid chime, Glass ding, Own file...), **Play** and **Choose file...** (tooltip "Picks a WAV file of your own for the WRN sound."). An own file over 5 seconds long is ignored in favour of the default. **Cue volume** (0-100, default 60) is shared. A picked file shows as "Own file: name"; its path stays on this machine and is not part of an exported settings bundle.
+**Sounds** — one short sound per channel, described under [Sound Cues](#sound-cues). **Play a sound for SAY and pilot speech** (on) has a **SAY sound** list (Soft tap, Soft pop, Glass tick, Own file…) and **Play** button; the hint "The SAY sound plays only when the transmission is not spoken aloud." sits beside it, and a **Choose file…** button after **Play** (tooltip "Picks a WAV file of your own for the SAY sound.") picks the own file. **Play a sound for warnings (WRN)** (on) has a **WRN sound** list (Low chime, Mid chime, Glass ding, Own file…), **Play** and **Choose file…** (tooltip "Picks a WAV file of your own for the WRN sound."). An own file over 5 seconds long is ignored in favour of the default. **Sound volume** (0-100, default 60) is shared. A picked file shows as "Own file: name"; its path stays on this machine and is not part of an exported settings bundle.
 
-**Terminal History** — one checkbox, **Clear the terminal when a scenario loads or restarts** (off by default). On, each run starts with an empty terminal: the lines are cleared when any member starts a scenario load or a live session in the room (the load's own warnings and "loaded scenario" lines that follow are kept), and when the scenario restarts, which leaves one local System line, "Scenario restarted with new traffic".
+**Terminal history** — one checkbox, **Clear the terminal when a scenario loads or restarts** (off by default). On, each run starts with an empty terminal: the lines are cleared when any member starts a scenario load or a live session in the room (the load's own warnings and "loaded scenario" lines that follow are kept), and when the scenario restarts, which leaves one local System line, "Scenario restarted with new traffic".
 
 Joining a room, reconnecting and loading or unloading a recording keep the lines. Your Up/Down command history is not affected.
 
@@ -4433,26 +4654,25 @@ Joining a room, reconnecting and loading or unloading a recording keep the lines
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
-| **Signature Help Placement** | Whether the command signature-help tooltip appears **Above** or **Below** the command input. | Above |
-| **Auto-expand highlighted suggestion on Enter** | The top suggestion is highlighted automatically once you've typed part of a value; Enter inserts the highlighted suggestion before sending (like Tab then Enter). When off, Enter sends the typed text as-is. | On |
+| **Insert the highlighted suggestion on Enter** | The top suggestion is highlighted automatically once you've typed part of a value; Enter inserts the highlighted suggestion before sending (like Tab then Enter). When off, Enter sends the typed text as-is. | On |
 
 #### Command verbs
 
-An editable grid mapping each command to the verb(s) you type for it, so you can rename or add aliases. Columns: **Command** (read-only), **Verb(s)** (editable, comma-separated aliases), and **Example** (read-only). A **Try it out** box above the grid runs whatever you type through macro expansion and the command parser live, showing the canonical result in green or an error in red; Enter in the box does not close Settings. **Reset section** restores the built-in verbs.
+An editable grid mapping each command to the verb(s) you type for it, so you can rename or add aliases. Columns: **Command** (read-only), **Verbs** (editable, comma-separated aliases), and **Example** (read-only). A **Try it out** box below the grid runs whatever you type through macro expansion and the command parser live, showing the canonical result in green or an error in red; Enter in the box does not close Settings. **Reset section** restores the built-in verbs.
 
 **Export…** and **Import…** open the [Import / Export](#importing-and-exporting-settings) window with Command verbs ticked. Exported alone, every command's verbs save as a `.yaat-verbs.json` you can share; importing one replaces the verbs of each command the file lists and leaves the rest untouched (the window's summary says how many changed and names any command the file mentions that this version doesn't know). Neither the import nor your edits take effect until you press **Apply** or **OK**.
 
 #### Macros
 
-Define reusable `!NAME` command shortcuts — an editable grid of **Name / Expansion / Preview** plus **Add Macro**, **Import…**, **Export…**, **Export Selected…** (enabled once rows are selected; all three open the [Import / Export](#importing-and-exporting-settings) window with Macros ticked), and per-row delete.
+Define reusable `!NAME` command shortcuts — an editable grid of **Name / Expansion / Preview** plus **Add macro**, **Import…**, **Export…**, **Export selected…** (enabled once rows are selected; all three open the [Import / Export](#importing-and-exporting-settings) window with Macros ticked), and per-row delete.
 
-The **CRC Aliases** folder above the grid (with **Browse…**) says where YAAT reads your CRC alias files; leave it blank to find the installed CRC on its own (see [CRC aliases](#crc-aliases)). **Reset section** removes every macro and sets the folder back to auto-detect. See the full [Macros](#macros) section for syntax and worked examples.
+The **CRC aliases** folder above the grid (with **Browse…**) says where YAAT reads your CRC alias files; leave it blank to find the installed CRC on its own (see [CRC aliases](#crc-aliases)). **Reset section** removes every macro and sets the folder back to auto-detect. See the full [Macros](#macros) section for syntax and worked examples.
 
 #### Quick commands
 
 ![Settings on its Quick commands section, with the situation list, the At parking menu preview and that situation's six commands](docs/user-guide/img/settings-quick-commands.png)
 
-Each situation's quick commands on the aircraft right-click menu: the situation list, a menu preview, the selected situation's commands (drag to reorder, flight rules per command, custom commands with their own label), **Add command…**, **Add custom**, **Reset this situation** and **Reset all**. **Reset section** does the same as Reset all. See [Changing the quick commands](#aircraft-right-click-menu) under the right-click menu for the details.
+Each situation's quick commands on the aircraft right-click menu: the situation list, a menu preview, the selected situation's commands (drag to reorder, flight rules per command, custom commands with their own label), **Add command…**, **Add custom command**, **Reset this situation** and **Reset all situations**. **Reset section** does the same as Reset all situations. See [Changing the quick commands](#aircraft-right-click-menu) under the right-click menu for the details.
 
 #### Keys
 
@@ -4464,30 +4684,30 @@ Click a button, then press the key or combo to rebind it. While a button is wait
 
 | Keybind | What it does | Default |
 |---------|--------------|---------|
-| **Aircraft Select Key** | In the command input, selects the aircraft matching the typed callsign without sending a command. | Numpad + |
-| **Focus Command Input Key** | From anywhere in the app, moves focus to the command input. | ~ (tilde) |
-| **Take Control Key** | Assigns the selected aircraft to yourself (RPO take control), from any YAAT window; does nothing with no aircraft selected. | Ctrl+T |
-| **Quick Bookmark Key** | Drops an unnamed bookmark on the timeline at the current position, from any YAAT window. | Ctrl+B |
-| **Radar dialect (STARS Δ / ERAM clear weather) key** | In the Radar with keyboard focus, types a backtick: the STARS delta, or on ERAM the clear-weather marker. Takes part in the clash check; Reset restores the computed default. | Ctrl+` while another key is the bare backtick (Focus Command Input is by default), else the bare backtick |
+| **Select aircraft** | In the command input, selects the aircraft matching the typed callsign without sending a command. | Numpad + |
+| **Focus command input** | From anywhere in the app, moves focus to the command input. | ~ (tilde) |
+| **Assign self as RPO** | Assigns the selected aircraft to yourself, from any YAAT window; does nothing with no aircraft selected. | Ctrl+T |
+| **Add bookmark** | Drops an unnamed bookmark on the timeline at the current position, from any YAAT window. | Ctrl+B |
+| **STARS Δ / ERAM clear weather** | In the Radar with keyboard focus, types a backtick: the STARS delta, or on ERAM the clear-weather marker. Takes part in the clash check; Reset restores the computed default. | Ctrl+` while another key is the bare backtick (Focus Command Input is by default), else the bare backtick |
 
 #### Speech
 
-Two collapsible groups, each toggled by its header checkbox. The model, CUDA, saved-sample and voice-pack buttons act at once, and Cancel does not undo them (see above). Speech-to-text runs the rasr-parakeet v2 model on sherpa-onnx by default, or Whisper on LM-Kit.NET (Community Edition); language-model inference is powered by LM-Kit.NET too. The rasr-parakeet model is built with Llama and used under the Llama 3.2 Community License (**Help › About** says so, and the NOTICE file lists every third-party model and library). Airline telephony data is derived from OpenFlights (ODbL 1.0).
+Two collapsible groups, each toggled by its header checkbox. The model, GPU runtime, saved-recording and voice-pack buttons act at once, and Cancel does not undo them (see above). Speech-to-text runs the rasr-parakeet v2 model on sherpa-onnx. The rasr-parakeet model is built with Llama and used under the Llama 3.2 Community License (**Help › About** says so, and the NOTICE file lists every third-party model and library). Airline telephony data is derived from OpenFlights (ODbL 1.0).
 
-**Speech-to-text (STT)** — enable (default **Off**) to expand:
+**Speech recognition (push-to-talk)** — enable (default **Off**) to expand:
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
-| **Auto-focus command input after PTT** | Focuses the command input after a PTT transcript so you can press Enter to send without mousing. | On |
-| **Speech model** | Speech-to-text model picker with three cards: **rasr-parakeet v2 · fp32** (default, ~2.55 GB, best on a GPU or a fast CPU), **rasr-parakeet v2 · int8** (~0.67 GB, best on a CPU with little memory) and the legacy **Whisper (LM-Kit)** (size per Whisper model, chosen below). Each card has **Download** / **Cancel** / **Delete** buttons, a size and downloaded indicator and a **View licence** link. A rasr model must be downloaded before push-to-talk works; while it is missing, a push-to-talk is refused and the status bar offers a link here. | rasr-parakeet v2 · fp32 |
+| **Focus the command input after push-to-talk** | Focuses the command input after a PTT transcript so you can press Enter to send without mousing. | On |
+| **Speech model** | Speech-to-text model picker with two cards: **rasr-parakeet v2 · fp32** (default, ~2.55 GB, best on a GPU or a fast CPU) and **rasr-parakeet v2 · int8** (~0.67 GB, best on a CPU with little memory). Each card has **Download** / **Cancel** / **Delete** buttons, a size and downloaded indicator and a **View license** link. A model must be downloaded before push-to-talk works; while it is missing, a push-to-talk is refused and the status bar offers a link here. | rasr-parakeet v2 · fp32 |
 | **Benchmark this machine…** | Opens the Speech benchmark window (below). The line beside the button reads *Never run on this machine*, *Running 3 of 8…*, or the last run's date and counts, followed by this setting's own latency and memory when its row ran. Each model card's **Measured** row shows the same figures for the selected mode and device, or *Not measured: run the benchmark*. Hidden when Settings has no benchmark to open. | — |
-| **Mode** | **Accurate** weighs several hypotheses against the room's callsigns, fixes and taxiways; **Fast** takes the best guess only, at the lowest latency. Accurate is disabled, with the reason beside it, for Whisper or when the speech native cannot run it; speech then runs Fast. In Accurate mode a callsign the recognizer is not sure of is never staged: the status bar reads `Say again: callsign unclear` (with `(best guess DAL34)` when there is one) and the command box holds what you said, callsign words included. Pressing Enter on that unchanged text sends nothing and shows the status again; edit it first, then Enter sends as usual. | Accurate |
+| **Mode** | **Accurate** weighs several hypotheses against the room's callsigns, fixes and taxiways; **Fast** takes the best guess only, at the lowest latency. Accurate is disabled, with the reason beside it, when the speech native cannot run it; speech then runs Fast. In Accurate mode a callsign the recognizer is not sure of is never staged: the status bar reads `Say again: callsign unclear` (with `(best guess DAL34)` when there is one) and the command box holds what you said, callsign words included. Pressing Enter on that unchanged text sends nothing and shows the status again; edit it first, then Enter sends as usual. | Accurate |
 | **Device** | **CPU** or **GPU (NVIDIA CUDA)** for the speech model, with the GPU check's result beside it. The GPU needs an NVIDIA driver 580 or newer on Windows or Linux x64 and the GPU runtime: **Download GPU runtime (~1.1 GB)** below the option installs it and **Remove GPU runtime** deletes it, and until it is installed the GPU option reads "Needs the GPU runtime below". Switching to the GPU takes a restart of YAAT. When GPU is chosen but the speech model still loads on the CPU, the reason shows here too and clears once a later load reaches the GPU. | CPU |
-| **LLM Model** | Command-interpretation model picker (download/delete), or **Browse…** for a custom GGUF. | Qwen 3.5 4B |
-| **Acceleration** | GPU backend summary for the language model (reads *Detecting GPUs…* for a moment after Settings opens); on supported Windows GPUs, install/uninstall the optional NVIDIA CUDA 13 runtime LM-Kit uses. The speech model's own GPU runtime is downloaded and removed under **Device**. **LLM GPU layers** offloads N layers (−1 = auto, 0 = CPU only). | GPU layers: −1 (auto) |
-| **PTT key** | Hold-to-record key; click to capture a new one. The microphone is set in Audio devices (the **Microphone → Audio devices** link under the key). | Right Ctrl |
+| **Push-to-talk key** | Hold-to-record key; click to capture a new one. The microphone is set in Audio devices (the **Microphone → Audio devices** link under the key). | Right Ctrl |
 | **Automatically send my push-to-talk recordings to the YAAT developers** | Sends each recording, its transcripts and the scenario context to the official YAAT server, tagged with your VATSIM CID. Turning it on also turns on local capture (below). See [Speech recognition debugging](#speech-recognition-debugging). | Off |
-| **Save my push-to-talk samples locally for review** + **Max retained audio** | Opt-in local capture of PTT audio + pipeline trace for troubleshooting; nothing is uploaded unless the setting above is on. Retention 10–500 MB (oldest drop when full). Buttons: **Open samples folder**, **Delete all saved samples**. See [Speech recognition debugging](#speech-recognition-debugging). | Off / 50 MB |
+| **Save my push-to-talk recordings on this computer** + **Keep up to** | Opt-in local capture of PTT audio + pipeline trace for troubleshooting; nothing is uploaded unless the setting above is on. Retention 10–500 MB (the oldest are deleted when it is full). Buttons: **Open recordings folder**, **Delete all saved recordings**. See [Speech recognition debugging](#speech-recognition-debugging). | Off / 50 MB |
+
+**What lands in the command box.** YAAT's phraseology rules turn what you said into a command for you to check and send with Enter. When no rule matches, the box holds the callsign and the words you said, or the whole transcript when no callsign was heard, for you to correct.
 
 **Speech benchmark.** **Benchmark this machine…** opens a window that runs each downloaded model in each mode on each device on 12 short clips and measures latency and memory on this machine. Push-to-talk is off during a run: YAAT unloads its speech models first and reloads them afterwards, and the window shows that wait. **Run benchmark** (**Run again** after the first run) starts it and **Cancel** stops it; closing the window mid-run asks *Cancel the run?*.
 
@@ -4497,11 +4717,11 @@ The table has a row per model, mode and device. **Load**, **p50 ms**, **p90 ms**
 
 Pick a row and press **Apply** to save its model, mode and device at once. An open Settings window shows the new choice, so its OK or Apply keeps it, and Cancel does not undo it. The speech engine swaps without a restart when the model or mode changed; a Device change shows *Restart YAAT to apply* in the benchmark window. The window stays usable while Settings is open.
 
-**Text-to-speech (TTS)** — enable (default **Off**) to expand:
+**Pilot voice** — enable (default **Off**) to expand:
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
-| **Solo pilot voice — Volume** | Speaks typed solo-training pilot transmissions with the local Piper voice pack. | 80% |
+| **Solo pilot voice — Volume** | Speaks pilot transmissions in solo training with the Piper voice pack, on this computer. | 80% |
 | **Speed** | How fast solo pilots speak, from 0.75× to 1.5× in 0.05 steps; 1.00× is the voice's natural pace. Pitch is unchanged. In solo sessions pilots speak about 10% faster than this setting while the frequency is busy. | 1.10× |
 | **Radio effect** | Applies a radio-style filter to the pilot voice. | On |
 | **Piper voice pack** | Download / delete the local voice pack (shared across app upgrades). | — |
@@ -4514,21 +4734,21 @@ The first time you unpause such a session (Pause button, typed `UNPAUSE` or the 
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
-| **Input device** | Microphone YAAT records from for push-to-talk speech recognition. Leave on **(System default)** to follow whichever mic Windows is set to. | (System default) |
+| **Input device** | Microphone YAAT records from for push-to-talk speech recognition. **(System default)** follows your computer's own setting. | (System default) |
 | **Output device** | Used for pilot text-to-speech playback and the SAY and WRN [sound cues](#sound-cues). | (System default) |
 
 #### Server admin
 
 | Setting | What it does | Default |
 |---------|--------------|---------|
-| **Server Admin Mode** + **Admin Password** | Lets you see all scenarios running on the server, filter the aircraft list by scenario, and manage aircraft across all scenarios. Requires the server admin password. | Off |
+| **Server admin mode** + **Admin password** | Lets you see all scenarios running on the server, filter the aircraft list by scenario, and manage aircraft across all scenarios. Requires the server admin password. | Off |
 
 #### Keeping YAAT current with the server
 
 Before signing you in, YAAT asks the server which client versions it accepts. Two things can happen:
 
 - **Your build is too old for that server** — the connection stops before the VATSIM browser opens, and the status line tells you which version the server needs and which you're running. Update and reconnect; nothing else you do in YAAT will get you in.
-- **Your build works but is behind** — you connect normally and get a dismissible banner naming the version the server recommends. **Check for Update** starts the usual update flow; **Dismiss** hides it for the session.
+- **Your build works but is behind** — you connect normally and get a dismissible banner naming the version the server recommends. **Check for updates** starts the usual update flow; **Dismiss** hides it for the session.
 
 If the server can't be reached or is older than this check, YAAT connects as it always did — the check never blocks you on its own uncertainty.
 
@@ -4539,12 +4759,12 @@ VATSIM login page, and after you authorize, YAAT receives your verified identity
 rating) and connects. There is nothing to type — the old manual CID field is gone. Your session is
 remembered, so subsequent connects don't reopen the browser unless it has expired.
 
-Deployed servers admit **mentors, training staff and instructors** with full control: you can create rooms and load scenarios if you hold a VATUSA mentor role or a facility training staff role (FE, TA, ATM or DATM) at your home facility, or if your VATSIM rating is Instructor (I1/I2/I3) or higher.
+Deployed servers admit **mentors, training staff and instructors** with full control: you can create rooms and load scenarios and recordings if you hold a VATUSA mentor role or a facility training staff role (FE, TA, ATM or DATM) at your home facility, or if your VATSIM rating is Instructor (I1/I2/I3) or higher.
 
 Any other signed-in VATSIM controller — a **non-mentor** — connects in limited mode: they wait on a
-"waiting for room assignment" screen until an instructor pulls them into a room from the **YAAT Lobby**
+"waiting for room assignment" screen until an instructor pulls them into a room from the **YAAT lobby**
 (see [Room Members](#room-members)), then work the position like any room member. The only things they
-can't do are create a room and load or unload a scenario; those menu items are greyed out. They *can*
+can't do are create a room, load a recording and load or unload a scenario; those menu items are greyed out. They *can*
 restart the loaded scenario (see [Restarting a Scenario](#restarting-a-scenario)).
 
 Note this limit is about your **rating**, not the position you work. Anyone in a room can work an
@@ -4558,22 +4778,22 @@ advanced, or instructor material) are gated by **your verified VATSIM rating**. 
 at or below your rating; higher-rated scenarios are hidden in the picker, with an inline note showing how
 many are filtered. There are no training keys to enter anymore — access follows your real rating.
 
-The **Local Files** tab is not gated. Trainer authors and developers can load any scenario JSON they have on disk.
+The **Local files** tab is not gated. Trainer authors and developers can load any scenario JSON they have on disk.
 
-#### Simulation Shortcuts
+#### Automatic behavior
 
-Optional shortcuts in **Settings › Scenario defaults › Simulation Shortcuts** simplify tower operations for trainees. The values you set here are your **defaults** for new rooms, applied when *you* load a scenario; they do not change a session that's already running. To adjust these for the live session — which affects every RPO in it — use the session-settings (⚙) flyout on the command bar instead.
+Optional shortcuts in **Settings › Scenario defaults › Automatic behavior** simplify tower operations for trainees. The values you set here are your **defaults** for new rooms, applied when *you* load a scenario; they do not change a session that's already running. To adjust these for the live session — which affects every RPO in it — use Session settings (⚙) on the command bar instead.
 
-The room has one auto cleared-to-land switch and one auto arrival spacing switch, loaded from your default for the student's position type, so the flyout labels them with it: **Auto cleared-to-land (TWR)**, **Auto arrival spacing (TWR)**. With no GND, TWR, APP or CTR student position the labels carry no suffix.
+The room has one auto cleared-to-land switch and one auto arrival spacing switch, loaded from your default for the student's position type, so Session settings labels them with it: **Auto-clear aircraft to land (TWR)**, **Space arrivals behind traffic on the runway (TWR)**. With no GND, TWR, APP or CTR student position the labels carry no suffix.
 
 - **Auto-clear aircraft to land** — Aircraft on final are automatically cleared to land without requiring a CLAND command. Configured per position type (GND, TWR, APP, CTR). Defaults: GND on, TWR off, APP on, CTR on — so only tower controllers must issue explicit landing clearances.
-- **Aircraft cross runways automatically** — A three-way choice (the session flyout calls it **Auto Cross-Runway**): **Off**, **All runways** (taxiing aircraft cross every runway without stopping for a CROSS command) or **Inactive runways only** (crossings of runways in the active-runway list still need a CROSS; with none set, every runway counts as inactive).
+- **Aircraft cross runways automatically** — A three-way choice (Session settings has the same choice): **Off**, **All runways** (taxiing aircraft cross every runway without stopping for a CROSS command) or **Inactive runways only** (crossings of runways in the active-runway list still need a CROSS; with none set, every runway counts as inactive).
 
   Explicit hold-short commands and destination runway hold-shorts still apply. Inactive runways only is a training convenience; in real operations every runway crossing needs an explicit crossing clearance (FAA 7110.65 3-7-2.c). A saved setting that was on becomes All runways.
-- **Live Traffic (SWIM)** *(session flyout only)* — Mirrors real aircraft from the server's live-traffic feed into the room as read-only shadow targets (they follow the feed, coast when it drops out, and disappear when they leave the room's airspace); `DEL` hides one, **Assume control** makes one yours. See [Live Traffic](#live-traffic).
+- **Live traffic (SWIM)** *(Session settings panel only)* — Mirrors real aircraft from the server's live-traffic feed into the room as read-only shadow targets (they follow the feed, coast when it drops out, and disappear when they leave the room's airspace); `DEL` hides one, **Assume control** makes one yours. See [Live Traffic](#live-traffic).
 
-  Only shown when the server you are connected to has live traffic enabled (each deployment carries its own `LiveTraffic:Enabled` flag; servers run from source have it on). Off by default; cannot be combined with `WARP` above 1×, and shows nothing until the server's SWIM feed is connected. **Live Traffic Ceiling** below it caps the mirrored altitude (0 = automatic).
-- **Pull up to parallel runway after landing** — When an aircraft lands and vacates between two parallel runways, it automatically taxis up to hold short of the parallel runway (e.g. SFO 19L exit G → 19R, OAK 28L exit G/H → 28R) instead of stopping at the landing runway's exit — but only when the parallel hold-short is the next thing along the same taxiway with no intersection in between.
+  Only shown when the server you are connected to has live traffic enabled (each deployment carries its own `LiveTraffic:Enabled` flag; servers run from source have it on). Off by default; needs sim rate 1x, and shows nothing until the server's SWIM feed is connected. **Live traffic ceiling** below it caps the mirrored altitude (0 = automatic).
+- **Pull up to parallel runway after landing** — When an aircraft lands and vacates between two parallel runways, it automatically taxis up to hold short of the parallel runway (e.g. SFO 19L exit G → 19R, OAK 28L exit G/H → 28R) instead of stopping at the landing runway's exit — but only when the parallel hold-short is the next thing along the same taxiway with no intersection in between. It waits there for your `TAXI` or `CROSS`; auto-cross does not take it across.
 
   A bare `CROSS` then takes it across without a prior TAXI. **On by default**; the aircraft still always waits for an explicit CROSS before entering the parallel.
 
@@ -4581,7 +4801,7 @@ The room has one auto cleared-to-land switch and one auto arrival spacing switch
 
   After the exit, `CROSS 19R` is accepted when the first runway hold line ahead on the exit taxiway is 19R's, however far: the aircraft taxis to it, crosses and holds past the far side. A bare `CROSS` crosses whichever runway's line is first ahead.
 - **VFR commands for IFR aircraft** — Most arrivals at a busy field are visuals, and moving one to the parallel runway shouldn't take three commands. This chooses how much of the VFR-only set (pattern entry and maneuvers, touch-and-go, stop-and-go, cleared for the option, low approach with `MLT`/`MRT`, VFR holds, `FOLLOW`, `CM A`/`CM B`, and the pattern `CTO` modifiers) an IFR aircraft can receive without a `CIFR` first. A bare `LA` is accepted under every choice:
-  - **Never — require CIFR first** — the strict behavior: cancel IFR before any of them.
+  - **None: issue CIFR first** — the strict behavior: cancel IFR before any of them.
   - **Enter final (EF) only** *(default)* — `EF` works on an IFR aircraft, so `EF 28L` moves a visual arrival to the parallel in one command. Everything else still needs `CIFR`.
   - **All VFR commands** — the whole set works on an IFR aircraft.
 
@@ -4594,13 +4814,13 @@ The room has one auto cleared-to-land switch and one auto arrival spacing switch
   **The aircraft stays IFR.** Nothing about the flight plan changes — datablock, strip, and filed altitude are untouched. When a pattern entry moves an IFR aircraft to a runway it is granted a visual approach clearance for that runway, the same way `CVAF` does (the field-in-sight report is assumed) — an IFR aircraft is never left flying a final without one.
 
   The first time you use one of these on a given IFR aircraft the terminal notes it, so it's never silent. Unlike the other shortcuts here this one is **yours alone**: it applies to the commands you issue, and other RPOs in the room keep their own setting. Context menus follow it too — a VFR-only item simply isn't offered for an IFR aircraft when the setting doesn't allow it.
-- **Show sim-initiated pilot transmissions as pilot speech (RPO mode)** — Auto-generated pilot reports (traffic in sight, holding short, going around, midfield/short-final reminders, lost-sight, etc.) render in green as the pilot's written line ("holding short runway 28R.", with N172SP in the callsign column) instead of the default orange Warning text ("N172SP holding short runway 28R at B"). Default off — preserves prior behavior on upgrade.
+- **Show automatic pilot reports as pilot speech (RPO mode)** — Auto-generated pilot reports (traffic in sight, holding short, going around, midfield/short-final reminders, lost-sight, etc.) render in green as the pilot's written line ("holding short runway 28R.", with N172SP in the callsign column) instead of the default orange Warning text ("N172SP holding short runway 28R at B"). Default off — preserves prior behavior on upgrade.
 
 #### Auto-Accept
 
 Handoffs to unattended positions can be automatically accepted. Three cases apply, by who sends and who receives. A handoff **the student sends** is accepted after a configurable delay. A handoff **the student receives** is never auto-accepted, even while the student's CRC client is disconnected: you accept it by hand, just as you would on the network. A handoff **between two positions neither of which the student works** is accepted 5 seconds after it starts, whatever the delay says, so traffic keeps flowing even when you have auto-accept switched off. A sector whose airspace consolidates onto the student's position counts as the student's; a sector with the same code in another facility does not.
 
-Enable the delay for the student's outgoing handoffs by default for new rooms in **Settings › Scenario defaults › Auto-accept the student's outgoing handoffs**. In a running room, the session-settings (⚙) flyout's **Auto-accept outgoing handoffs after** checkbox turns it on or off for everyone in the room, with the delay (0–60 seconds) in the box beside it; the box is greyed out while the checkbox is off and keeps its value for when you turn it back on.
+Enable the delay for the student's outgoing handoffs by default for new rooms in **Settings › Scenario defaults › Auto-accept the student's outgoing handoffs**. In a running room, the Session settings (⚙) panel's **Auto-accept the student's outgoing handoffs after** checkbox turns it on or off for everyone in the room, with the delay (0–60 seconds) in the box beside it; the box is greyed out while the checkbox is off and keeps its value for when you turn it back on.
 
 In **solo training mode** the delay for handoffs you send is never shorter than 5 seconds (and auto-accept stays on even if you switched it off), so you see each handoff you start sit pending before the receiving position takes it; outside solo mode the configured delay applies as set.
 
@@ -4614,7 +4834,7 @@ In solo mode a point-out you file to a simulated position is approved on that po
 
 #### Command Run Delay
 
-A teaching aid that makes aircraft take time to comply with your instructions, simulating how long a real pilot needs to read back the clearance and set up the FMC / autopilot panel. Set a **min–max range (seconds)** in **Settings › Scenario defaults › Command run delay** (or live, per session, in the session-settings flyout on the command bar).
+A teaching aid that makes aircraft take time to comply with your instructions, simulating how long a real pilot needs to read back the clearance and set up the FMC / autopilot panel. Set a **min–max range (seconds)** in **Settings › Scenario defaults › Command run delay** (or live, per session, in the Session settings panel on the command bar).
 
 Each command waits a random delay in that range before the aircraft acts — set both to the same number for a fixed delay, or set the max to 0 to turn it off (the default). A few seconds (3–8) is realistic.
 
@@ -4630,13 +4850,13 @@ Commands you time yourself with `WAIT`/`BEHIND` keep their own timing and don't 
 
 #### Auto-Delete
 
-Scenarios can define an `autoDeleteMode` that removes aircraft after landing or parking. Override in **Settings › Scenario defaults › Default Auto-Delete** (options: "Use Scenario Setting", "Never", "On Landing", "On Parking").
+Scenarios can define an `autoDeleteMode` that removes aircraft after landing or parking. Override in **Settings › Scenario defaults › Auto-delete** (options: "Use the scenario's setting", "Never", "On landing", "On parking").
 
 When a scenario leaves the mode unset (`None`, the ATCTrainer default) but keeps spawning traffic — timed spawns or any generator — YAAT deletes arrivals when they reach their parking spot, so the field does not fill up with aircraft that have nowhere to go. A static scenario (initial aircraft only) keeps its parked arrivals; they can be taxied out again as departures. "Never" in Settings keeps them everywhere.
 
 To exempt a specific aircraft, append `NODEL` to `CLAND`, `TAXI`, `EL`, `ER`, or `EXIT` commands.
 
-**Departures** can be cleaned up by distance instead. Set **Settings › Scenario defaults › Auto-delete departures beyond (nm)** as your default, or change it for the running session with **Delete departures beyond (nm)** in the session-settings (⚙) flyout. Once an airborne aircraft filed out of the primary airport is farther than that from the field, it is removed, whether or not someone is tracking it and whatever the auto-delete mode above (even "Never").
+**Departures** can be cleaned up by distance instead. Set **Settings › Scenario defaults › Auto-delete departures beyond (nm)** as your default, or change it for the running session with **Auto-delete departures beyond (nm)** in Session settings (⚙). Once an airborne aircraft filed out of the primary airport is farther than that from the field, it is removed, whether or not someone is tracking it and whatever the auto-delete mode above (even "Never").
 
 A local flight filed back to the primary airport (closed traffic, practice approaches) is kept, and so are live-traffic aircraft. To keep one departure, issue `NODEL` against it, or taxi it out with `TAXI … NODEL`. A removed departure shows as **Departed** on the Session Report's Aircraft tab. The setting is off (blank) by default and accepts 1–500 nm.
 
@@ -4650,13 +4870,13 @@ It goes with the transcript at each recognition stage and the scenario context (
 
 Recordings made while you're offline or connected to another server are sent the next time you connect to the official one. Sharing keeps local capture (below) on, since recordings are sent from the local store. Change it at any time with **"Automatically send my push-to-talk recordings to the YAAT developers"** in **Settings › Speech**. Turning it off stops sending and drops anything not yet sent.
 
-**Enable capture.** In **Settings › Speech**, tick **"Save my push-to-talk samples locally for review"** and pick a retention cap (10–500 MB; oldest samples drop when full). Unless automatic sharing is on, nothing leaves your machine until you explicitly export, as described below. Use **Open samples folder** to browse the on-disk store, or **Delete all saved samples** to wipe everything.
+**Enable capture.** In **Settings › Speech**, tick **"Save my push-to-talk recordings on this computer"** and pick a retention cap (10–500 MB; the oldest are deleted when it is full). Unless automatic sharing is on, nothing leaves your machine until you explicitly export, as described below. Use **Open recordings folder** to browse the on-disk store, or **Delete all saved recordings** to wipe everything.
 
-**Speech Debug window.** Click the mic-status indicator (top-right of the main window) and pick **"Show speech recognition debugging…"**. The header names the engine speech recognition is running, for example `Running: rasr-parakeet v2 · fp32 · Accurate · CPU` (the model, the mode in effect and the device, read when the window opens; Whisper always reads CPU), and shows an orange `GPU unavailable: …` line when startup or a model load fell back from the GPU (the line updates while the window is open). The window shows recent push-to-talk sessions as a flowchart — mic → transcription → callsign extract → rule mapper → LLM fallback → final command — with playback for any session whose audio is still on disk. A session's detail shows the transcription **Mode** (`Fast`, `Accurate` or `unknown`) and, when a context decode ran, `Decode 12 ms`; the Transcription card lists the **N-best** hypotheses under the raw transcript (accurate mode) and a **Context decode** result (`Resolved`, `Say again`, `No callsign`, `not run`, or an orange `Fell back to fast: …` when the accurate decode failed), with `Best guess: …` on a say-again. Sessions appear here even with capture off (in-memory trace only); audio playback and export require capture on.
+**Speech Debug window.** Click the mic-status indicator (top-right of the main window) and pick **"Show speech recognition debugging…"**. The header names the engine speech recognition is running, for example `Running: rasr-parakeet v2 · fp32 · Accurate · CPU` (the model, the mode in effect and the device, read when the window opens), and shows an orange `GPU unavailable: …` line when startup or a model load fell back from the GPU (the line updates while the window is open). The window shows recent push-to-talk sessions as a flowchart — mic → transcription → callsign extract → rule mapper → final command — with playback for any session whose audio is still on disk. A session's detail shows the transcription **Mode** (`Fast`, `Accurate` or `unknown`) and, when a context decode ran, `Decode 12 ms`; the Transcription card lists the **N-best** hypotheses under the raw transcript (accurate mode) and a **Context decode** result (`Resolved`, `Say again`, `No callsign`, `not run`, or an orange `Fell back to fast: …` when the accurate decode failed), with `Best guess: …` on a say-again. Sessions appear here even with capture off (in-memory trace only); audio playback and export require capture on.
 
 **Export a bundle for the devs.** Tick the rows you want to share (only rows with saved audio are checkable), then click **Export selected…** to save a `.yaat-speech-sample.zip` bundle. The bundle includes the WAV recordings, per-stage transcripts, and active scenario context (callsigns, fixes, runways) — no other YAAT state is included. Attach the bundle to a GitHub issue and we'll feed it back into the pipeline.
 
-Use **Export this sample…** on a single session if you only want to share one.
+Use **Export this recording…** on a single transmission if you only want to share one.
 
 ### Window State
 
@@ -4664,9 +4884,9 @@ YAAT remembers window size and position for the main window and all pop-out wind
 
 ### Updating YAAT
 
-Installed builds check for a new release shortly after startup and show a banner across the bottom of the window when one is available — **Update Now** downloads and installs it, then restarts YAAT; **Later** hides the banner until the next launch.
+Installed builds check for a new release shortly after startup and show a banner across the bottom of the window when one is available — **Update now** downloads and installs it, then restarts YAAT; **Later** hides the banner until the next launch.
 
-**Help → Check for Updates…** runs the same check on demand and always tells you the result:
+**Help → Check for updates…** runs the same check on demand and always tells you the result:
 
 - **An update is available** — YAAT offers to download and install it right away. Decline and the banner stays up, so you can update later without checking again.
 - **You're up to date** — confirms the version you're running.

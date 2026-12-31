@@ -9,26 +9,10 @@
     <StackPanel Margin="16,8,16,16" Spacing="12">
       <Border Classes="card">
         <StackPanel Spacing="12">
-          <TextBlock Text="Command Input" FontWeight="SemiBold" />
           <StackPanel Spacing="4">
-            <TextBlock Text="Signature Help Placement:" Foreground="{DynamicResource SubtleTextBrush}" />
-            <ComboBox
-              ItemsSource="{Binding SignatureHelpPlacementOptions}"
-              SelectedIndex="{Binding SelectedSignatureHelpPlacementIndex}"
-              Width="120"
-              HorizontalAlignment="Left"
-            />
+            <CheckBox Content="Insert the highlighted suggestion on Enter" IsChecked="{Binding AutoExpandSuggestionOnEnter}" />
             <TextBlock
-              Text="Controls whether the command signature help tooltip appears above or below the command input."
-              TextWrapping="Wrap"
-              Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="{DynamicResource UiFontSizeSmall}"
-            />
-          </StackPanel>
-          <StackPanel Spacing="4">
-            <CheckBox Content="Auto-expand highlighted suggestion on Enter" IsChecked="{Binding AutoExpandSuggestionOnEnter}" />
-            <TextBlock
-              Text="The top suggestion is highlighted automatically once you've typed part of a value (or manually via Up/Down); pressing Enter inserts the highlighted suggestion before sending — equivalent to pressing Tab then Enter. When off, Enter sends the typed text as-is."
+              Text="The top suggestion is highlighted once you've typed part of a value; Up and Down move the highlight. On, Enter inserts it and sends, like Tab then Enter. Off, Enter sends the text as typed."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"

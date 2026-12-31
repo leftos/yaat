@@ -63,7 +63,7 @@ public class PhraseologyMapperTraceTests
     [Fact]
     public void Condition_Prefix_Is_Captured_In_Trace()
     {
-        var ctx = new MapContext(ActiveCallsigns: [], ProgrammedFixes: ["CEPIN"]);
+        var ctx = new MapContext(ActiveCallsigns: [], ProgrammedFixes: ["CEPIN"]) { SpokenText = null };
         (MapResult? result, RuleMapperTrace? trace) = PhraseologyMapper.MapWithTrace("at cepin climb and maintain five thousand", ctx);
         Assert.NotNull(result);
         Assert.Equal("AT CEPIN CM 5000", result!.CanonicalCommand);

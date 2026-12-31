@@ -55,7 +55,7 @@ public sealed record CrossingAnswer(string? BlockedBy, CrossingBlock? Cause)
 }
 
 /// <summary>
-/// Whether a tower may let an aircraft cross a runway right now (7110.65 §3-1-3, §3-7-2.a.7). A departure releases the crossing
+/// Whether a tower may let an aircraft cross a runway right now (7110.65 §3-1-3, §3-7-2.g). A departure releases the crossing
 /// once it is its own length past it, or airborne and turned away. A lander releases it once its landing roll is complete and it is
 /// past by the lander margin; one turning off, once it is past by that margin or when its exit lies wholly before the crossing. An
 /// aircraft taxiing along the runway releases it past the same margin, when it leaves the runway ahead. An aircraft that may turn back
@@ -128,7 +128,7 @@ public static class CrossingGate
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a defined RunwayUserKind value"),
         };
 
-    /// <summary>Whether the aircraft, though it uses the runway, no longer closes this crossing (§3-7-2.a.7).</summary>
+    /// <summary>Whether the aircraft, though it uses the runway, no longer closes this crossing (§3-7-2.g).</summary>
     private static bool Releases(RunwayUser user, CrossingQuestion question, string runwayId)
     {
         if (user.MayTurnBack)
@@ -148,7 +148,7 @@ public static class CrossingGate
 
     /// <summary>
     /// A departure releases the crossing turned away, or at least its own length past the farther bar known, whatever its height
-    /// (§3-7-2.a.7.1).
+    /// (§3-7-2.g.1).
     /// </summary>
     private static bool DepartureReleases(RunwayUser user, CrossingQuestion question, string runwayId)
     {

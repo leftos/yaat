@@ -102,7 +102,7 @@ fallback — may block on the network. The layout path is built around that cons
 
 The ground-data service caches null entries on purpose: the per-sub-tick `aircraft.Ground.Layout ?? ResolveGroundLayout(aircraft)` fallback then costs a dictionary hit, and it is also the self-heal path once a background fetch lands.
 
-The sim never fetches a layout mid-session. An airport the scenario JSON never names (a typed `ADD` or `DEST`, a CRC-filed `DA`/`VP`, an approach clearance to a field no flight plan names) has no layout: the room's pin answers "no layout" at once, so the field has runways only, and a rewind reads the same answer. The Ground View hub read turns that into a runways-only `GroundLayoutDto` built from navdata (display only), and answers null only for an airport navdata does not know.
+The sim never fetches a layout mid-session. An airport the scenario JSON never names (a typed `ADD` or `DEST`, a CRC-filed `DA`/`VP`, an approach clearance to a field no flight plan names) has no layout: the room's pin answers "no layout" at once, so the field has runways only, and a rewind reads the same answer. The ground view hub read turns that into a runways-only `GroundLayoutDto` built from navdata (display only), and answers null only for an airport navdata does not know.
 
 ## Scenario load: prepare, commit and the load flag
 
@@ -131,7 +131,7 @@ The RNG streams draw in one fixed order (the loader on the fresh engine's `World
 
 The hub goes through `LoadScenarioGuardedAsync` and `StartLiveSessionGuardedAsync`, which run the prepare, then take `Room.GuardAsync` for the commit alone, then run the hub's `afterCommit` (the `ScenarioLoaded` broadcast; for a live session also `SessionSettingsChanged`) after the gate is released and before the flag is.
 
-A live session's prepare also checks the feed, the creator's ARTCC config (required: without it the `artcc` step fails), the position and the airport, and its gated section adds the live-traffic enable, ceiling, filter, `Resume` and the optional seek.
+A live session's prepare also checks the feed, the requested ARTCC's config (required: without it the `artcc` step fails), the position and the airport, and its gated section adds the live-traffic enable, ceiling, filter, `Resume` and the optional seek.
 
 **The load flag.** `TrainingRoom.TryBeginLoad(initials, out holder)` is an `Interlocked` compare-exchange on `LoadingBy`; `EndLoad` releases it. `RoomEngine.RunUnderLoadFlagAsync` claims it before the prepare and releases it in a `finally` after `afterCommit`, broadcasting `RoomLoadingChanged` with the initials on the claim and null on the release.
 
@@ -159,12 +159,12 @@ The comparison reads only an entry the live cache already holds and never fetche
 
 The pin is sealed once seeded, at scenario load (`PinnedAirportGroundData.Capture`) or from an archive (`FromBundle`, which seeds its bundled layouts first). A read of an airport it does not hold answers "no layout" at once, logs once per airport, and never joins the pin, so the pinned set (and what a checkpoint, export or recording bundles) is the load's alone.
 
-  A room with no pin answers no layout to the hub's Ground View read and to the scenario export; neither falls back to the live ground-data service, and `TrainingHub` takes no `IAirportGroundData`. A config miss never joins the pin either. A vNAS refresh swaps the live cache's entry for a new object and the pin keeps the old one, so a vNAS correction reaches the room at its next scenario load.
+  A room with no pin answers no layout to the hub's ground view read and to the scenario export; neither falls back to the live ground-data service, and `TrainingHub` takes no `IAirportGroundData`. A config miss never joins the pin either. A vNAS refresh swaps the live cache's entry for a new object and the pin keeps the old one, so a vNAS correction reaches the room at its next scenario load.
 
 Readers of the pin:
 
 - `ReloadOnRoomSettingsAsync` (warm restart, session restore: starts on the room's session settings) / `ReloadTapeForRewindAsync` (rewind, seek, rewind-from-snapshot) / `ReloadForRewind` (the export and migration reconstruction, `RoomEngine.CreateTempReplayEngine`, handed the live room's pin): the last two take the tape and start on its t≤0 settings. All three rebuild the loader and engine on the pin and never wait on vNAS. A room with no pin (restored from a checkpoint that saved no ARTCC config and no layouts) first loads the scenario's configs and layouts into the live caches, then pins those and logs it.
-- The ground-layout hub endpoint (`RoomEngine.GetAirportGroundLayout`), `ExportRoomAsScenario`, the recording export's ARTCC config and layout bundle, the headless soak room's bundle (`HeadlessRoom.GroundData`) and the checkpoint's configs and layouts. The training DTO's per-room config reads (`DtoConverter.ToTrainingDto` over `SimScenarioState.ArtccConfig`: the ERAM Field E handoff and recent-handoff labels, the Ground View / Aircraft List fix, the student owner symbol, the auto scratchpad 1) read the pin too, null with none; `TrainingBroadcastService` holds no `ArtccConfigService`. Every other runtime `ArtccConfigService` reader (CRC handlers, position lookups, the facility tree) stays on the live caches.
+- The ground-layout hub endpoint (`RoomEngine.GetAirportGroundLayout`), `ExportRoomAsScenario`, the recording export's ARTCC config and layout bundle, the headless soak room's bundle (`HeadlessRoom.GroundData`) and the checkpoint's configs and layouts. The training DTO's per-room config reads (`DtoConverter.ToTrainingDto` over `SimScenarioState.ArtccConfig`: the ERAM Field E handoff and recent-handoff labels, the ground view / aircraft list fix, the student owner symbol, the auto scratchpad 1) read the pin too, null with none; `TrainingBroadcastService` holds no `ArtccConfigService`. Every other runtime `ArtccConfigService` reader (CRC handlers, position lookups, the facility tree) stays on the live caches.
 
 The two archive kinds bundle the pin's airports through one writer path, `RecordingLayoutBundler.WritePinnedLayouts` over `ILayoutBundleWriter` (`RecordingArchiveWriter`, `RoomCheckpointArchiveWriter`): every pinned layout, referenced by an aircraft or not, its source GeoJSON, and the FAA codes pinned with no map. A room with no pin bundles no layouts, and the recording export logs it.
 
@@ -186,7 +186,7 @@ A `SessionRecording` load (`LoadRecordingGuardedAsync`) carries no layouts and p
 
 The shared layout cache is neither read nor written, the airport's vNAS map is not fetched, and one that does not parse fails the load at the layouts step.
 
-The mark is what the shipped push-target seed, the Ground View badge and the archive manifests' `OverrideLayoutAirportIds` read; `GroundLayoutSerializer` keeps it through a recording or checkpoint.
+The mark is what the shipped push-target seed, the ground view badge and the archive manifests' `OverrideLayoutAirportIds` read; `GroundLayoutSerializer` keeps it through a recording or checkpoint.
 
 An archive in another layout format carries its listed overrides on `BundledAirportLayouts.Overrides`, and the load parses them again from the bundled GeoJSON. A recording whose override no longer parses fails its load; a checkpoint restore logs a warning and restores that airport on the live map. A re-parse under a changed format may renumber nodes.
 
@@ -235,7 +235,7 @@ coordination, strip, TDLS, spawn, flight plan, the clock — is one `ArmTable` r
 server reconstruction run, and the router records the text with its verdict, accepted or not. A command typed while
 the room plays a tape back takes control first (`RecordingManager.TakeControl`: the tape is cut at the current second
 and the room returns to its own run kind), so the router records it and the host answers it as a fresh action.
-Only a YAAT member's route takes control (`PlaybackTakeover.TakeControl`: a command, a Scope entry, the Take Control button); a CRC client's or vStrips' write is refused `ROOM REPLAYING` (`PlaybackTakeover.RefuseWhileReplaying`, `ActionRefusals.ReplayingRoom`) and leaves the tape alone, and a take-over out of playback tells every member `{initials} took control at {m:ss} — the tape after it was discarded` as a System terminal line. GoLive and a live session's tape end add no line.
+Only a YAAT member's route takes control (`PlaybackTakeover.TakeControl`: a command, a Scope entry, the Take control button); a CRC client's or vStrips' write is refused `ROOM REPLAYING` (`PlaybackTakeover.RefuseWhileReplaying`, `ActionRefusals.ReplayingRoom`) and leaves the tape alone, and a take-over out of playback tells every member `{initials} took control at {m:ss} — the tape after it was discarded` as a System terminal line. GoLive and a live session's tape end add no line.
 
 The room's remaining part is the terminal echo: `Command` (or `Strip` for a strip verb, so the client's strip-channel
 toggle hides all routine strip traffic in one click) plus `Response` / `Error`; a global or position-scoped command
@@ -390,7 +390,7 @@ Every tape setting change applied in playback or reconstruction refreshes the ro
 **The load flag and the resource pin are room state.** `LoadingBy` (claimed by `TryBeginLoad`, released by `EndLoad`) and `ResourcePin` live on the room rather than the scenario, since a load holds the flag before any new scenario exists and every reload reads the pin; see **Scenario load: prepare, commit and the load flag** above.
 
 **Members are connections, not people.** `Members` is keyed by SignalR connection id and each `RoomMember` carries
-`Kind` (`ClientKind.Main` / `VStrips` / `VTdls`) and `JoinedAtUtc`. The one exception is a Tower Cab 3D viewer (`ClientKind.TowerCab`, `RoomMember.IsTowerCab`): it is keyed by its CRC client id, listed through `TowerCabRooms` / `TrainingRoomManager.ListTowerCab` for Room Members only, and ignored by attendance, assignment, persistence and `HasUserMemberWithCid`; a kick of its CID (`KickMember`) ends it with the CID's other connections. vStrips and vTDLS browser tabs join over the same
+`Kind` (`ClientKind.Main` / `VStrips` / `VTdls`) and `JoinedAtUtc`. The one exception is a Tower Cab 3D viewer (`ClientKind.TowerCab`, `RoomMember.IsTowerCab`): it is keyed by its CRC client id, listed through `TowerCabRooms` / `TrainingRoomManager.ListTowerCab` for Room members only, and ignored by attendance, assignment, persistence and `HasUserMemberWithCid`; a kick of its CID (`KickMember`) ends it with the CID's other connections. vStrips and vTDLS browser tabs join over the same
 hub, so one controller can hold several members at once — `HasYaatClientMember` is the predicate that asks whether
 any of them can actually work traffic. Between that and `CrcClientManager.GetClientsForRoom`,
 `ScenarioLifecycleService.PauseIfUnattended` pauses a room the moment its last YAAT client and CRC client are gone
@@ -412,7 +412,7 @@ the invited set (`TrainingRoom.Invite` / `IsInvited`) — CIDs a session runner 
 and the kicked set (`TrainingRoom.RecordKick` / `IsKicked`) — CIDs kicked from this room, a block-list. The kicked set is checked **first** and returns `false`
 for **everyone**, including training staff and instructors (who otherwise bypass the gate) — so a kicked user can't self-rejoin
 from the room list; `JoinRoom` throws a kicked-specific `HubException` ("You were kicked from this room. Wait for an instructor to pull you back in.").
-A kick is of the whole CID: `KickMember(cid)` (also what `KickCrcClient` calls for a CRC client that has a CID, and what a Room Members **Kick** on any row sends) records the ban (dropping any stale invite or restored-member entry), removes every training-hub connection of the CID from the room (each hears `KickedFromRoom`), unbinds every CRC client of the CID and ends every Tower Cab 3D connection of the CID in the room (`HandleSessionEnded` "Removed from the room"). It refuses the caller's own CID and the room's `CreatorCid`.
+A kick is of the whole CID: `KickMember(cid)` (also what `KickCrcClient` calls for a CRC client that has a CID, and what a Room members **Kick** on any row sends) records the ban (dropping any stale invite or restored-member entry), removes every training-hub connection of the CID from the room (each hears `KickedFromRoom`), unbinds every CRC client of the CID and ends every Tower Cab 3D connection of the CID in the room (`HandleSessionEnded` "Removed from the room"). It refuses the caller's own CID and the room's `CreatorCid`.
 
 `KickCrcClient` for a CRC client with no CID only unbinds that client (mentor or instructor only, like the other kick and pull methods).
 The ban lasts the room's lifetime and survives a planned restart (the kicked and invited CIDs are saved in the room's snapshot). `KickMember` sends each CRC client it unbinds one `ReceiveServerMessage` from "SERVER" with `TrainingRoom.KickedFromRoomMessage` (the text `JoinRoom` also throws). A kicked user re-enters only when an instructor pulls them: `PullRpo` and `PullCrcClient` clear the ban (`room.ClearKick(cid)`) for the puller's room, `PullRpo` for a CID the lobby lists, `PullCrcClient` for a lobby CRC client once it is bound.
@@ -446,24 +446,20 @@ A feed consumer lists the rooms its user may watch through an authenticated yaat
 
 The desktop client builds the URL (`MainViewModel.BuildTrafficFeedUrl`) for Tools → Copy traffic feed URL (`CopyTrafficFeedUrlCommand`, enabled when connected, the server URL is known and the user is in a room; the window supplies the clipboard through `MainViewModel.ClipboardWriter`).
 
-## `TrainingHub` — the RPC surface (`Hubs/TrainingHub.cs`)
+## `TrainingHub` — the RPC surface (`Hubs/TrainingHub*.cs`)
 
 Identity comes only from the session-token claims (`CallerCid`, `CallerRating`, `CallerArtcc`, `CallerIsTrainingStaffOrInstructor`).
-`CreateRoom` validates the client's `artccId` against `CallerPermittedArtccs` (`ArtccAccessPolicy`: token home ARTCC plus
-operator grants from `Data/artcc-grants.json`) and stores it normalised as `CreatorArtccId` — the ARTCC `GetScenarios` lists
-and `StartLiveSession` resolves positions in — so a room's ARTCC is always one its creator may work. `GetScenarioJsonById`
-re-checks the canonical scenario's `artccId` against the same set before the rating gate. See
-[vatsim-auth.md](vatsim-auth.md) § ARTCC gate.
+Which scenarios a caller may list, load and start is decided per caller, never by the room (`TrainingHub.ScenarioAccess.cs` over `ArtccAccessPolicy`): see [vatsim-auth.md](vatsim-auth.md#artcc-gate-which-catalogs-they-may-work).
 
-A thin hub that resolves the caller to a `RoomEngine` via `ResolveEngine(connectionId)` (`:1340`) — which routes admins
-through their single-room filter and regular clients through `GetRoomForClient` — then opens a `BeginRoomScope` and
-delegates (e.g. `SendCommand`, `:508`). Methods return a failure DTO (e.g. `CommandResultDto(false, "Not in a room")`)
-or early-return rather than throw when the engine resolves to null. The CID auto-join push `RoomAvailableForCid`
-(`:257`/`:281`) notifies a registered SignalR connection when a same-CID sibling makes a room available. The full
-method-string → hub-method catalog and the server→client event catalog are in
-[training-hub-contract.md](training-hub-contract.md) — that doc owns the wire shape; treat the code as source of truth
-over the hand-written lists in yaat-server's `.claude/rules/rooms-commands.md`, which go stale (e.g. `CreateRoom` now takes `kind`,
-`SendCommand` takes `initials`, and `SpawnAircraft`/`DeleteAircraft` are `SendCommand`-routed verbs, not hub methods).
+**The room's ARTCC.** `CreateRoom` sets `CreatorArtccId` to the creator's home ARTCC, else the first granted one. `TrainingRoomManager.ListingArtccOf` gives the ARTCC the room works in: the loaded scenario's, else the creator's. A live session is a scenario built with the ARTCC it was started for, so it follows the same rule. Whatever serves the room reads that helper, never `CreatorArtccId` alone: the NEXRAD picture (its refresh, the CRC feed and `NexradChanged`, sent again when a load or an unload changes the scenario; the hub then also asks `INexradRefreshRequests` for a new one, which the refresh service's one loop fetches and sends to the rooms in that ARTCC when the fetch ends), the surface temp data reset's fallback, the Scope's entries and a room export.
+
+Tower Cab 3D applies the same rule itself, with a warning in the log when it falls back. The room list reads both ARTCCs.
+
+A thin hub that resolves the caller to a `RoomEngine` via `ResolveEngine(connectionId)` (in `TrainingHub.cs`) — which routes admins through their single-room filter and regular clients through `GetRoomForClient` — then opens a `BeginRoomScope` and delegates (e.g. `SendCommand`, in `TrainingHub.Commands.cs`). Methods return a failure DTO (e.g. `CommandResultDto(false, "Not in a room")`) or early-return rather than throw when the engine resolves to null.
+
+The CID auto-join push `RoomAvailableForCid` (`NotifyCidConnectionsRoomAvailableAsync`) notifies a registered SignalR connection when a same-CID sibling makes a room available.
+
+The full method-string → hub-method catalog and the server→client event catalog are in [training-hub-contract.md](training-hub-contract.md) — that doc owns the wire shape; treat the code as source of truth over the hand-written lists in yaat-server's `.claude/rules/rooms-commands.md`, which go stale (e.g. `CreateRoom` now takes `kind`, `SendCommand` takes `initials`, and `SpawnAircraft`/`DeleteAircraft` are `SendCommand`-routed verbs, not hub methods).
 
 **Scope ERAM entries.** `SendScopeEramEntry` (outside a room it answers `NOT IN A ROOM`) runs under the room gate through `ScopeEramEntryService` (`Hubs/ScopeEramEntryService.cs`): the connection's position (`ResolveIdentity`, its persistent `AS` selection else the student) must be an ERAM sector (`SESSION NOT ACTIVE`, `NOT ADAPTED` otherwise). The entry runs on a headless viewer `CrcClientState`, made per entry over `DetachedWebSocket`, never registered in `CrcClientManager`, and made the viewer by `ActAsScopeViewer`: it acts as that position in the room's ARTCC and `DispatchEramElements` is the same verb switch a CRC message reaches, so validation, feedback and recorded writes are shared. Its records carry `EramEntrySource.Scope` and its terminal echo is `[SCOPE] …`. The wire shape is in [training-hub-contract.md](training-hub-contract.md).
 

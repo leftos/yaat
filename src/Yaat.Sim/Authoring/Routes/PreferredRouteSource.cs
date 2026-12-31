@@ -30,7 +30,14 @@ public sealed partial class PreferredRouteSource(HttpClient? http, string? cache
 {
     private const string UrlPrefix = "https://nfdc.faa.gov/webContent/28DaySub/extra/";
 
-    private const string UnreadableMessage = "Preferred routes file unreadable";
+    /// <summary>The reason a cycle's file has no row that reads.</summary>
+    public const string UnreadableMessage = "YAAT could not read the FAA file";
+
+    /// <summary>The reason a download is no zip file.</summary>
+    public const string NotAZipText = "the FAA download is not a zip file";
+
+    /// <summary>What leads the reason a download could not be saved.</summary>
+    public const string SaveFailedLead = "could not save the download: ";
 
     private const string TecType = "TEC";
 
@@ -232,11 +239,11 @@ public sealed partial class PreferredRouteSource(HttpClient? http, string? cache
         {
             if (ReadCached(CachePath(staleId)) is { } table)
             {
-                return (table, $"Preferred routes from cycle {staleId}; the current file could not be downloaded.");
+                return (table, $"could not download the current file; showing cycle {staleId}");
             }
         }
 
-        return (null, $"Preferred routes unavailable: {reason}");
+        return (null, reason);
     }
 
     /// <summary>The cached cycles one or two cycles before <paramref name="cycleId"/>, most recent first.</summary>
@@ -337,12 +344,12 @@ public sealed partial class PreferredRouteSource(HttpClient? http, string? cache
         }
         catch (InvalidDataException)
         {
-            return "the FAA download is not a zip file";
+            return NotAZipText;
         }
 
         if (csv is null)
         {
-            return "the FAA download holds no PFR_BASE.csv";
+            return "the FAA download has no preferred-routes file (PFR_BASE.csv)";
         }
 
         try
@@ -354,7 +361,7 @@ public sealed partial class PreferredRouteSource(HttpClient? http, string? cache
         {
             Log.SavingThePreferredRoutesDownloadTo(ex, path);
 
-            return $"couldn't save the download: {ex.Message}";
+            return SaveFailedLead + ex.Message;
         }
     }
 

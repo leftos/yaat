@@ -15,7 +15,7 @@
     <!-- Bottom: action buttons -->
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
       <Button Content="Apply to Sim" x:Name="ApplyButton" />
-      <Button Content="Save As..." x:Name="SaveAsButton" />
+      <Button Content="Save as…" x:Name="SaveAsButton" />
       <Button Content="Close" x:Name="CloseButton" />
     </StackPanel>
 

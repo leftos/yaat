@@ -34,7 +34,7 @@ public class FilletComparisonTests
             shortId,
             File.ReadAllText(path),
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.None
         );
     }

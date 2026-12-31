@@ -4,14 +4,13 @@ using Yaat.Sim.Data;
 
 namespace Yaat.Client.Tests;
 
-public class CtoClientParserTests
+public sealed class CtoClientParserTests : IDisposable
 {
     private readonly CommandScheme _scheme = CommandScheme.Default();
 
-    public CtoClientParserTests()
-    {
-        NavigationDatabase.SetInstance(NavigationDatabase.ForTesting());
-    }
+    private readonly IDisposable _navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
+
+    public void Dispose() => _navData.Dispose();
 
     [Fact]
     public void BareCto_ParsesAsNoArg()

@@ -71,7 +71,7 @@ public class ViewMenuPopOutTests
                 "New gr_ound window…",
                 MainWindow.NewScopeWindowMenuHeader,
                 "-",
-                "_Strips",
+                "v_Strips",
                 "v_TDLS",
             ],
             Headers(ViewMenuItem(window, "_Windows"))

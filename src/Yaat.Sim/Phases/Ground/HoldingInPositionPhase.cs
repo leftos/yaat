@@ -65,7 +65,7 @@ public sealed class HoldingInPositionPhase : Phase
     /// The break-off hold (<see cref="EndsBrokenOffFollow"/>) a crossing that ends at rest
     /// (<see cref="CrossingRunwayPhase.EndAtRest"/>) hands over to, recording where it came to rest. With its tail still inside the
     /// crossed runway's holding position marking it is that runway's occupant and reports not clear of it, as after a <c>CLRWY</c> cut
-    /// back (AIM 2-3-5.a.1.(a), 4-3-21.b).
+    /// back (AIM 2-3-5.a.1, 4-3-21.b).
     /// </summary>
     /// <param name="heldShortOfRunway">The other runway whose bar the nose stopped at; null when no other runway's bar stopped it.</param>
     /// <param name="tailInsideRunway">The crossed runway whose holding position marking the tail is still inside; null when clear of it.</param>
@@ -189,7 +189,7 @@ public sealed class HoldingInPositionPhase : Phase
             CanonicalCommandType.HoldPosition => CommandAcceptance.Allowed,
             CanonicalCommandType.HoldShort => CommandAcceptance.Allowed,
             CanonicalCommandType.Delete => CommandAcceptance.ClearsPhase,
-            _ => CommandAcceptance.Rejected("aircraft is holding position on the taxiway; issue RES, HS, a new TAXI/PUSH/ATXI/LAND/LUAW, or DEL"),
+            _ => CommandAcceptance.Rejected("aircraft is holding position on the taxiway; issue RES, HS, a new TAXI/PUSHP/ATXI/LAND/LUAW, or DEL"),
         };
     }
 

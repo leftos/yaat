@@ -7,7 +7,7 @@
   x:DataType="vm:SpeechDebugViewModel"
   x:Name="SpeechDebugRoot"
   Icon="avares://Yaat.Client/Resources/icon.png"
-  Title="Speech Recognition Debug"
+  Title="Speech Debug"
   Width="1120"
   Height="720"
   MinWidth="820"
@@ -102,7 +102,7 @@
       <StackPanel Spacing="10">
         <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto">
           <StackPanel Grid.Column="0" Spacing="2">
-            <TextBlock Text="Speech recognition debugger" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="Speech Debug" FontSize="16" FontWeight="SemiBold" />
             <TextBlock x:Name="CaptureStatusText" Text="{Binding CaptureStatus}" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" />
             <TextBlock
               Text="{Binding RunningEngineText}"
@@ -122,18 +122,19 @@
             x:Name="SettingsButton"
             Content="Settings…"
             Margin="0,0,8,0"
-            ToolTip.Tip="Open the Speech section in Settings to toggle capture and adjust the MB cap."
+            ToolTip.Tip="Open Settings › Speech to turn audio saving on or off and set how many MB it may use."
           />
           <Button Grid.Column="2" Content="Clear history" Command="{Binding ClearHistoryCommand}" />
         </Grid>
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Content="Select all" Command="{Binding SelectAllForExportCommand}" ToolTip.Tip="Tick every row that has a saved audio sample." />
+          <Button Content="Select all" Command="{Binding SelectAllForExportCommand}" ToolTip.Tip="Tick every recording with saved audio." />
           <Button Content="Unselect all" Command="{Binding UnselectAllForExportCommand}" />
           <Button
             x:Name="ExportSelectedButton"
             Content="{Binding ExportSelectedButtonLabel}"
             IsEnabled="{Binding HasSelectedForExport}"
-            ToolTip.Tip="Save the checked recordings as one .yaat-speech-sample.zip you can attach to a GitHub issue."
+            ToolTip.Tip="{Binding ExportSelectedTooltip}"
+            ToolTip.ShowOnDisabled="True"
           />
         </StackPanel>
       </StackPanel>
@@ -149,7 +150,7 @@
       <!-- Master: session list -->
       <Border Grid.Column="0" Classes="card" Padding="0">
         <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Text="Recent sessions" Classes="label" Margin="12,10,12,6" />
+          <TextBlock DockPanel.Dock="Top" Text="Recent transmissions" Classes="label" Margin="12,10,12,6" />
           <ListBox
             x:Name="SessionsListBox"
             ItemsSource="{Binding Rows}"
@@ -169,7 +170,7 @@
                       IsEnabled="{Binding HasSavedAudio}"
                       VerticalAlignment="Center"
                       Margin="0,0,4,0"
-                      ToolTip.Tip="Include this recording in the export bundle."
+                      ToolTip.Tip="Include this recording in the export."
                     />
                     <TextBlock
                       Grid.Column="1"
@@ -195,7 +196,7 @@
                       Text="🎵"
                       FontSize="{DynamicResource UiFontSizeSmall}"
                       IsVisible="{Binding HasSavedAudio}"
-                      ToolTip.Tip="Audio + pipeline trace saved to disk"
+                      ToolTip.Tip="The audio and each recognition step are saved on this computer."
                       VerticalAlignment="Center"
                     />
 
@@ -223,7 +224,7 @@
       <ScrollViewer Grid.Column="2" HorizontalScrollBarVisibility="Disabled">
         <Panel>
           <TextBlock
-            Text="Select a session on the left to see its full pipeline trace."
+            Text="Select a transmission on the left to see each recognition step."
             Foreground="{DynamicResource SubtleTextBrush}"
             Margin="20"
             FontSize="13"
@@ -310,7 +311,7 @@
                           />
                         </StackPanel>
                         <TextBlock
-                          Text="No audio saved for this session. Enable 'Help improve speech recognition' in Settings to start capturing samples."
+                          Text="No audio saved for this transmission. To save it from now on, tick 'Save my push-to-talk recordings on this computer' in Settings › Speech."
                           Foreground="{DynamicResource SubtleTextBrush}"
                           FontSize="{DynamicResource UiFontSizeSmall}"
                           TextWrapping="Wrap"
@@ -322,7 +323,7 @@
 
                     <!-- Stages 2–5 (require a trace) -->
                     <StackPanel Spacing="0" IsVisible="{Binding Session.Trace, Converter={x:Static ObjectConverters.IsNotNull}}">
-                      <!-- ② Whisper STT -->
+                      <!-- ② Transcription -->
                       <Border Classes="stage">
                         <StackPanel Spacing="6">
                           <Grid ColumnDefinitions="Auto,*,Auto">
@@ -330,9 +331,6 @@
                             <TextBlock Grid.Column="1" Text="Transcription" Classes="stage-title" />
                             <TextBlock Grid.Column="2" Text="{Binding Session.TranscribeElapsedMs, StringFormat='{}{0} ms'}" Classes="stage-status" />
                           </Grid>
-                          <Expander Header="Biasing prompt (static ATC vocabulary)">
-                            <TextBox Classes="mono-readonly" Text="{Binding Session.Trace.WhisperBiasingPrompt, Mode=OneWay}" MaxHeight="200" />
-                          </Expander>
                           <StackPanel Spacing="2">
                             <TextBlock Text="Raw transcript" Classes="label" />
                             <TextBox Classes="mono-readonly" Text="{Binding Session.Trace.RawTranscript, Mode=OneWay}" />
@@ -485,86 +483,17 @@
                         </StackPanel>
                       </Border>
                       <TextBlock Classes="stage-arrow" />
-
-                      <!-- ⑤ LLM fallback (always shown; muted when skipped) -->
-                      <Border Classes="stage stage-skipped" IsVisible="{Binding Session.Trace.Llm, Converter={x:Static ObjectConverters.IsNull}}">
-                        <Grid ColumnDefinitions="Auto,*,Auto">
-                          <TextBlock Grid.Column="0" Text="⑤" Classes="stage-number" />
-                          <TextBlock Grid.Column="1" Text="LLM fallback" Classes="stage-title" Foreground="{DynamicResource SubtleTextBrush}" />
-                          <TextBlock Grid.Column="2" Text="skipped (rule mapper succeeded)" Classes="stage-status" />
-                        </Grid>
-                      </Border>
-                      <Border Classes="stage" IsVisible="{Binding Session.Trace.Llm, Converter={x:Static ObjectConverters.IsNotNull}}">
-                        <StackPanel Spacing="6">
-                          <Grid ColumnDefinitions="Auto,*,Auto">
-                            <TextBlock Grid.Column="0" Text="⑤" Classes="stage-number" />
-                            <TextBlock Grid.Column="1" Text="LLM fallback" Classes="stage-title" />
-                            <TextBlock
-                              Grid.Column="2"
-                              Text="{Binding Session.Trace.Llm.NormalizedOutput, FallbackValue='no canonical'}"
-                              Classes="stage-status"
-                            />
-                          </Grid>
-                          <Expander Header="System prompt">
-                            <TextBox Classes="mono-readonly" Text="{Binding Session.Trace.Llm.SystemPrompt, Mode=OneWay}" MaxHeight="240" />
-                          </Expander>
-                          <Expander Header="User prompt">
-                            <TextBox Classes="mono-readonly" Text="{Binding Session.Trace.Llm.UserPrompt, Mode=OneWay}" MaxHeight="240" />
-                          </Expander>
-                          <StackPanel Spacing="2">
-                            <TextBlock Text="Raw model output" Classes="label" />
-                            <TextBox Classes="mono-readonly" Text="{Binding Session.Trace.Llm.RawOutput, Mode=OneWay}" />
-                          </StackPanel>
-                          <Grid
-                            ColumnDefinitions="Auto,*"
-                            IsVisible="{Binding Session.Trace.Llm.NormalizedOutput, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                          >
-                            <TextBlock
-                              Grid.Column="0"
-                              Text="Normalized:"
-                              Foreground="{DynamicResource SubtleTextBrush}"
-                              FontSize="{DynamicResource UiFontSizeSmall}"
-                            />
-                            <TextBlock
-                              Grid.Column="1"
-                              Text="{Binding Session.Trace.Llm.NormalizedOutput}"
-                              Classes="mono"
-                              FontWeight="SemiBold"
-                              Margin="6,0,0,0"
-                            />
-                          </Grid>
-                          <Grid
-                            ColumnDefinitions="Auto,*"
-                            IsVisible="{Binding Session.Trace.Llm.FailureReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                          >
-                            <TextBlock
-                              Grid.Column="0"
-                              Text="Result:"
-                              Foreground="{DynamicResource SubtleTextBrush}"
-                              FontSize="{DynamicResource UiFontSizeSmall}"
-                            />
-                            <TextBlock
-                              Grid.Column="1"
-                              Text="{Binding Session.Trace.Llm.FailureReason}"
-                              Foreground="{DynamicResource YaatWarningBrush}"
-                              Classes="mono"
-                              Margin="6,0,0,0"
-                            />
-                          </Grid>
-                        </StackPanel>
-                      </Border>
-                      <TextBlock Classes="stage-arrow" />
                     </StackPanel>
 
-                    <!-- ⑥ Final canonical -->
+                    <!-- ⑤ Final canonical -->
                     <Border
                       Classes="stage stage-final"
                       IsVisible="{Binding Session.CanonicalCommand, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                     >
                       <StackPanel Spacing="6">
                         <Grid ColumnDefinitions="Auto,*,Auto">
-                          <TextBlock Grid.Column="0" Text="⑥" Classes="stage-number" />
-                          <TextBlock Grid.Column="1" Text="Final canonical command" Classes="stage-title" />
+                          <TextBlock Grid.Column="0" Text="⑤" Classes="stage-number" />
+                          <TextBlock Grid.Column="1" Text="Final command" Classes="stage-title" />
                           <TextBlock Grid.Column="2" Text="{Binding Session.TotalElapsedMs, StringFormat='{}{0} ms total'}" Classes="stage-status" />
                         </Grid>
                         <TextBlock
@@ -581,19 +510,14 @@
                       IsVisible="{Binding Session.CanonicalCommand, Converter={x:Static StringConverters.IsNullOrEmpty}}"
                     >
                       <Grid ColumnDefinitions="Auto,*,Auto">
-                        <TextBlock Grid.Column="0" Text="⑥" Classes="stage-number" />
-                        <TextBlock
-                          Grid.Column="1"
-                          Text="Final canonical command"
-                          Classes="stage-title"
-                          Foreground="{DynamicResource SubtleTextBrush}"
-                        />
+                        <TextBlock Grid.Column="0" Text="⑤" Classes="stage-number" />
+                        <TextBlock Grid.Column="1" Text="Final command" Classes="stage-title" Foreground="{DynamicResource SubtleTextBrush}" />
                         <TextBlock Grid.Column="2" Text="no command produced" Classes="stage-status" />
                       </Grid>
                     </Border>
 
                     <TextBlock
-                      Text="No pipeline trace was captured (the pipeline failed before transcription)."
+                      Text="Nothing to show: recognition failed before the transcript."
                       Foreground="{DynamicResource SubtleTextBrush}"
                       FontSize="{DynamicResource UiFontSizeSmall}"
                       TextWrapping="Wrap"
@@ -645,13 +569,13 @@
                   <!-- Actions footer -->
                   <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
                     <Button
-                      Content="Export this sample…"
+                      Content="Export this recording…"
                       IsEnabled="{Binding HasSavedAudio}"
                       Click="OnExportSingleClick"
                       ToolTip.Tip="Save a .yaat-speech-sample.zip containing just this recording. Use the header buttons to bundle several at once."
                     />
                     <Button
-                      Content="Delete saved sample"
+                      Content="Delete this recording"
                       IsEnabled="{Binding HasSavedAudio}"
                       Command="{Binding #SpeechDebugRoot.DataContext.DeleteSelectedCommand}"
                     />

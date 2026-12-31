@@ -18,12 +18,12 @@ public sealed partial class SoundCueChoice(string id, string label) : Observable
 
 /// <summary>
 /// The Terminal section's Sounds group: the SAY and WRN cue switches, each cue's sound (a shipped sound or the user's own
-/// WAV file, picked when "Own file..." is chosen or with the "Choose file..." button; a cancelled or failed pick goes back to
+/// WAV file, picked when "Own file…" is chosen or with the "Choose file…" button; a cancelled or failed pick goes back to
 /// the previous choice), the shared cue volume and the Play buttons, which preview the unapplied choice at the slider's volume.
 /// </summary>
 public partial class SettingsViewModel
 {
-    internal const string OwnSoundFileLabel = "Own file...";
+    internal const string OwnSoundFileLabel = "Own file…";
     internal const string SoundCueFilePickerTitle = "Select a WAV sound";
 
     private static readonly FilePickerFilter WavFilter = new("WAV audio (*.wav)", ["*.wav"]);
@@ -54,7 +54,7 @@ public partial class SettingsViewModel
     /// <summary>The WRN cue's drop-down: its shipped sounds, then the own-file item.</summary>
     public IReadOnlyList<SoundCueChoice> SoundCueWarningChoices { get; } = BuildSoundCueChoices(SoundCue.Warning);
 
-    /// <summary>The picker "Own file..." opens; the Settings window sets it. With none, a pick reads as cancelled.</summary>
+    /// <summary>The picker "Own file…" opens; the Settings window sets it. With none, a pick reads as cancelled.</summary>
     internal IFilePickerService? FilePicker { get; set; }
 
     internal string? SoundCueSayFile => _soundCueSayFile;

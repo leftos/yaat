@@ -126,7 +126,7 @@ public static class SettingsBundleItems
         {
             if ((layouts[i] is not { } layout) || (layout.Name is null) || (layout.WindowGeometries is null))
             {
-                throw Unreadable(entry, $"layout {i + 1} is empty or has no name or window geometries", null);
+                throw Unreadable(entry, $"layout {i + 1} is empty, or has no name or window positions", null);
             }
 
             CheckExtraViews(entry, layout);

@@ -637,7 +637,7 @@ public static class PilotProactive
 
     /// <summary>
     /// A SID departure levelled below the altitude that ends its heading or course leg keeps the heading and asks the radar
-    /// student once for higher (AIM 5-2-9.e.1, 5-2-9.h.10, 4-4-10.a; <see cref="DepartureProcedurePhase.LevelledBelowAltitudeLegEnd"/>):
+    /// student once for higher (AIM 5-2-9.e.1, 5-2-9.h.8, 4-4-10.a; <see cref="DepartureProcedurePhase.LevelledBelowAltitudeLegEnd"/>):
     /// on levelling under the SID's PDC/TDLS initial altitude, <see cref="RequestHigherAfterControllerAltitudeSeconds"/> after
     /// levelling under a controller's own altitude. Fire and forget: no request is recorded, so nothing re-asks it. Solo only, like
     /// <see cref="TickFurtherClearanceRequest"/>; a pilot tuned away from the student's frequency asks once it is retuned.
@@ -1349,7 +1349,7 @@ public static class PilotProactive
     /// <summary>
     /// Watches airborne VFR aircraft in solo training and inserts a self-clearing boundary
     /// hold when the projected track would enter Class B/C before the required gate is met.
-    /// AIM §3-2-1.4 places responsibility on the pilot to meet Class B/C/D entry
+    /// AIM §3-2-1.d places responsibility on the pilot to meet Class B/C/D entry
     /// requirements before entry; this models that responsibility for the student. An aircraft flying a running phase that
     /// can be suspended gets an orbit in front of that phase instead (<see cref="TickInPhaseBoundaryHold"/>);
     /// <paramref name="phaseContextFor"/> builds the context its gates read, only once the cheap gates pass.

@@ -372,7 +372,7 @@ public class CtoSidAltitudeResolutionTests
 
     /// <summary>
     /// LUAW then a takeoff clearance carrying an altitude: the altitude is the last clearance, so it cancels the climb via the
-    /// line-up put in force (AIM 5-2-9.h.10), and the departure climbs to and levels at it.
+    /// line-up put in force (AIM 5-2-9.h.8), and the departure climbs to and levels at it.
     /// </summary>
     [Fact]
     public void LuawThenCtoWithAltitude_EndsTheTdlsClimbVia()

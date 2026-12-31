@@ -31,12 +31,10 @@ public sealed class EvalRunnerSessionStubTests : IDisposable
         var store = new SpeechSampleStore(prefs, _root, a => a());
         const string rawTranscript = "united two thirty four fly heading two seven zero";
         var trace = new SpeechSessionTrace(
-            WhisperBiasingPrompt: "callsigns: UAL234",
             RawTranscript: rawTranscript,
             CallsignStrippedTranscript: "fly heading 270",
             CallsignExtracted: "UAL234",
             Rule: new RuleMapperTrace("fly heading 270", null, ["fly heading {hdg}"], "FH 270", null),
-            Llm: null,
             ActiveCallsigns: ["UAL234", "SWA1943"],
             ProgrammedFixes: ["SUNOL"],
             AvailableRunwaysByAirport: new Dictionary<string, IReadOnlyList<string>> { ["KOAK"] = ["28R", "28L"] },
@@ -55,7 +53,6 @@ public sealed class EvalRunnerSessionStubTests : IDisposable
             AudioDurationSeconds: 0.5,
             Transcript: rawTranscript,
             CanonicalCommand: "FH 270",
-            UsedLlmFallback: false,
             TranscribeElapsedMs: 200,
             MapElapsedMs: 5,
             TotalElapsedMs: 210,

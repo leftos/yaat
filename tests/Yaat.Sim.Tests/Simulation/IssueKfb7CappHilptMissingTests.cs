@@ -40,8 +40,7 @@ namespace Yaat.Sim.Tests.Simulation;
 /// All tests use HYBRID REPLAY (snapshot restore) instead of replay-from-t=0. The
 /// recording's track commands (AS 3Y ACCEPT) are skipped during ReplayCommand, which
 /// cascades into divergent state by the time CAPP I28R fires at t=1183 (aircraft ends
-/// up at the wrong position with the wrong NavRoute). See
-/// docs/plans/open-issues/replay-divergence-from-t0.md.
+/// up at the wrong position with the wrong NavRoute).
 /// </summary>
 public class IssueKfb7CappHilptMissingTests(ITestOutputHelper output)
 {

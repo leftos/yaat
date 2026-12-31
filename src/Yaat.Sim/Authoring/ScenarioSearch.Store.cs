@@ -15,7 +15,7 @@ public static partial class ScenarioSearch
     public const string OpenInEditorText = WorkingCopyWrite.OpenInEditorText;
 
     /// <summary>The reason a mirror's changes are not written when a working copy of it already exists.</summary>
-    public const string MirrorHasCopyText = "a working copy of this server scenario already exists";
+    public const string MirrorHasCopyText = "a working copy of this server version already exists";
 
     /// <summary>The reason a copy is not reverted when it no longer exists; nothing is recreated.</summary>
     public const string CopyGoneText = "the working copy no longer exists";
@@ -24,7 +24,7 @@ public static partial class ScenarioSearch
     public const string ChangedSinceWriteText = "changed since the write; not reverted";
 
     /// <summary>The reason a mirror's changes are not written when its text changed between the read and the new copy.</summary>
-    public const string MirrorChangedText = "the server scenario changed during the write";
+    public const string MirrorChangedText = "the server version changed while YAAT was saving";
 
     /// <summary>
     /// Writes the changes to the store, one copy at a time: each working copy's text is read, changed and saved through
@@ -288,7 +288,7 @@ public static partial class ScenarioSearch
 
         if (write.PreviousText is null)
         {
-            return new ScenarioCopyRevert(write.Copy, id, ScenarioRevertOutcome.Failed, "the write kept no previous text");
+            return new ScenarioCopyRevert(write.Copy, id, ScenarioRevertOutcome.Failed, "YAAT kept no earlier text to go back to");
         }
 
         store.SaveWorkingCopy(artccId, id, write.PreviousText);

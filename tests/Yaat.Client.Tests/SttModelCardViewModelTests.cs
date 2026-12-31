@@ -43,7 +43,7 @@ public sealed class SttModelCardViewModelTests : IDisposable
 
         Task install = installer.InstallAsync(TestContext.Current.CancellationToken);
         await _requested.Task.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
-        Assert.Equal(SttSizeText.Progress(card.Install!.Progress, model.TotalBytes), card.StateText);
+        Assert.Equal(SttSizeText.Progress(card.Install.Progress, model.TotalBytes), card.StateText);
 
         _release.SetResult();
         await install.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
@@ -106,15 +106,6 @@ public sealed class SttModelCardViewModelTests : IDisposable
         (SttModelCardViewModel card, _, _) = NewCard(SttEngine.RasrV2Fp32);
 
         Assert.Null(card.NoteText);
-    }
-
-    [Fact]
-    public void TheWhisperCard_HasNoBestOn_AndNotesItsSingleHypothesisAndRemoval()
-    {
-        var card = SttModelCardViewModel.ForWhisper();
-
-        Assert.Equal("", card.BestOnText);
-        Assert.Equal("One hypothesis only, so accurate mode is unavailable. Removed in a later release.", card.NoteText);
     }
 
     private static (bool Download, bool Cancel, bool Delete) CanExecute(SttModelCardViewModel card) =>

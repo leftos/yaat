@@ -49,7 +49,7 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
         Select(editor, Target);
         FlightStripEditorViewModel strips = Open(editor);
 
-        Assert.Equal($"Flight Strip Editor: {Target}", strips.Title);
+        Assert.EndsWith(Target, strips.Title, StringComparison.Ordinal);
         Assert.Equal(Target, strips.Strip.AircraftIdField);
         Assert.Equal("In OAK / Ground 1, rack 1", strips.LocationText);
         Assert.Equal("Ground 1", strips.SelectedSpawn?.BayName);
@@ -57,7 +57,7 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
         string other = editor.Aircraft!.Rows.First(r => r.Callsign != Target).Callsign;
         Select(editor, other);
 
-        Assert.Equal($"Flight Strip Editor: {other}", strips.Title);
+        Assert.EndsWith(other, strips.Title, StringComparison.Ordinal);
         Assert.Equal(other, strips.Strip.AircraftIdField);
     }
 
@@ -298,7 +298,7 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
 
         strips.AddMoveCommand.Execute(null);
 
-        Assert.Equal("Move needs a facility, a bay, a rack of 1 or more and an optional slot of 1 or more", strips.MoveError);
+        Assert.Equal(StripCommandText.BayErrorText, strips.MoveError);
         Assert.False(editor.Session!.IsDirty);
         Assert.Equal("In OAK / Ground 1, rack 1", strips.LocationText);
 
@@ -477,7 +477,7 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
 
         strips.CommitHalfLines([Target, "OAK/X", "", "", "", ""]);
 
-        Assert.Equal("the first line's first word 'OAK/X' would read as a bay or a half-strip id", strips.HalfError);
+        Assert.Contains("\"OAK/X\"", strips.HalfError, StringComparison.Ordinal);
         Assert.Equal("RWY 30", strips.HalfStrip.HalfCell1);
         Assert.DoesNotContain(Presets(editor), p => p.Command.StartsWith("HSA", StringComparison.Ordinal));
     }
@@ -528,13 +528,6 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
         Assert.Contains("1 = bottom", FlightStripEditorViewModel.HalfSlotTip, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void MoveSlotTip_SaysSlotOneIsTheBottom_AndBlankAppendsAtTheTop()
-    {
-        Assert.Contains("1 = bottom", FlightStripEditorViewModel.MoveSlotTip, StringComparison.Ordinal);
-        Assert.Contains("0 or blank appends at the top", FlightStripEditorViewModel.MoveSlotTip, StringComparison.Ordinal);
-    }
-
     [Theory]
     [InlineData("-1")]
     [InlineData("x")]
@@ -547,7 +540,7 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
 
         strips.MoveHalfCommand.Execute(null);
 
-        Assert.Equal("Enter a slot of 1 or more, or 0 or blank for the bottom.", strips.HalfError);
+        Assert.Equal(FlightStripEditorViewModel.HalfSlotErrorText, strips.HalfError);
         Assert.DoesNotContain(Presets(editor), p => p.Command.StartsWith("HSM", StringComparison.Ordinal));
     }
 
@@ -564,7 +557,6 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
         strips.CreateHalfCommand.Execute(null);
 
         Assert.Equal(FlightStripEditorViewModel.DeletedAtViewTimeText, strips.HalfError);
-        Assert.Equal("A half-strip is deleted at this time. Move the view time to create a new one.", strips.HalfError);
         Assert.Equal(before, Presets(editor).Select(p => p.Command));
         Assert.False(strips.HasHalfStrip);
     }

@@ -36,7 +36,7 @@ public sealed class AudioCaptureService(UserPreferences preferences) : IAudioCap
 {
     private static readonly ILogger Log = AppLog.CreateLogger<AudioCaptureService>();
 
-    // Whisper's native sample rate. All Whisper.net models expect 16 kHz mono PCM float input;
+    // The recognizer's sample rate. Its models expect 16 kHz mono PCM float input;
     // we record directly at this rate to avoid resampling.
     public const int SampleRate = 16000;
 

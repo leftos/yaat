@@ -215,7 +215,7 @@ public sealed class CorpusSlotRun
         return (target.Settled(bias), bias);
     }
 
-    /// <summary>A fresh accumulator for one prompt arm's clips.</summary>
+    /// <summary>A fresh accumulator for one arm's clips.</summary>
     public CorpusSlotArm StartArm() => new(this);
 
     /// <summary>The clip's gold slots.</summary>
@@ -373,7 +373,7 @@ public sealed record CorpusTwoPassTarget(string Outcome, string? Aircraft, Trans
 }
 
 /// <summary>
-/// One prompt arm's slot work: every clip decoded under the unpadded, padded and oracle rooms, with each room's clips,
+/// One arm's slot work: every clip decoded under the unpadded, padded and oracle rooms, with each room's clips,
 /// form coverage, gated count and, under <c>--resolve</c>, the word error counts of its rewritten transcripts; under
 /// <c>--two-pass</c> it also counts each clip's two-pass outcome.
 /// </summary>

@@ -44,7 +44,7 @@ internal readonly record struct ClearedRunwayEntry(LatLon At, string? Taxiway, b
         };
 
     /// <summary>The crossing of <paramref name="runway"/> the taxi route starts with, until it is over; null when it starts with none.</summary>
-    internal static TaxiingPhase.CrossingStart? CrossingFromTheStart(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout layout) =>
+    internal static CrossingStart? CrossingFromTheStart(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout layout) =>
         (aircraft is { Phases.CurrentPhase: TaxiingPhase, Ground.AssignedTaxiRoute: { } route })
         && (RunwayTailClearance.CrossingFromStart(aircraft, route, layout) is { Bar.TargetName: { } target } crossing)
         && IsOf(target, runway)

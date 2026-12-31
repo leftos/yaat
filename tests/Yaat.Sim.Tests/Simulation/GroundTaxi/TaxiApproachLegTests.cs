@@ -800,7 +800,7 @@ public class TaxiApproachLegTests(ITestOutputHelper output)
 
         Assert.True(result.Segments[0].FromNodeId < 0, $"no leg was prepended to bar {stub.Bar.Id} from its runway side");
         Assert.Equal(stub.Bar.Id, result.Segments[0].ToNodeId);
-        Assert.Null(result.GetHoldShortAt(stub.Bar.Id));
+        Assert.Null(result.HoldOfNode(stub.Bar.Id));
         Assert.False(
             HoldShortAnnotator.StartBarHolds(layout, stub.Bar, stub.Outboard, StartPose.Of(position, stub.AwayDeg, BarAircraftType)),
             $"bar {stub.Bar.Id} holds an aircraft leaving the runway past it"

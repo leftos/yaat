@@ -44,6 +44,23 @@ public class ClearedRunwayEntryHomesTests
         Assert.Equal(1, TimesAsked(room));
     }
 
+    /// <summary>A student alone in the room gives the crossing himself: a taxi without it clears nothing to wait for.</summary>
+    [Fact]
+    public void ATaxiGivenAtTheBarWithoutACross_ClearsNoEntry()
+    {
+        if (Load("SFO", null) is not { } room)
+        {
+            return;
+        }
+
+        HoldingAtItsBar(room);
+        room.Send(Other, "TAXI E 19R");
+        Assert.Empty(Entries(room));
+
+        room.Engine.TickOneSecond();
+        Assert.Empty(Entries(room));
+    }
+
     [Fact]
     public void ATaxiGivenAtTheBar_IsWaitedFor_UntilItIsAcross()
     {
@@ -54,14 +71,13 @@ public class ClearedRunwayEntryHomesTests
 
         HoldingAtItsBar(room);
         ReadyIn(room, 1);
-        room.Send(Other, "TAXIAUTO 19R");
+        room.Send(Other, "CROSS 28R, TAXIAUTO 19R");
 
         AssertOrderedOnceItIsAcross(room);
     }
 
     [Theory]
-    [InlineData("TAXIAUTO 19R", true)]
-    [InlineData("TAXI E 19R", true)]
+    [InlineData("TAXI E 19R CROSS 28R", true)]
     [InlineData("RTAXI E CROSS 28R", true)]
     [InlineData("RES CROSS 28R", true)]
     [InlineData("FOLLOWG SWA400", false)]
@@ -575,11 +591,11 @@ public class ClearedRunwayEntryHomesTests
         throw new InvalidOperationException($"no order: {State(room)}");
     }
 
-    /// <summary>Told to taxi on at its bar of 28R, which clears it across, and to hold position before it has moved.</summary>
+    /// <summary>Cleared across 28R and told to taxi on at its bar, and to hold position before it has moved.</summary>
     private static void TaxiesFromItsBarAndIsHeld(SfoDepartureRoom room)
     {
         HoldingAtItsBar(room);
-        room.Send(Other, "TAXIAUTO 19R");
+        room.Send(Other, "CROSS 28R, TAXIAUTO 19R");
         room.Send(Other, "HOLD");
     }
 

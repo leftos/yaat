@@ -23,7 +23,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// command dispatch (i.e. is not swallowed by the capture/drag path) and that the panel exposes the
 /// target/status feedback the window itself renders.
 /// </summary>
-public class FavoritesPanelInteractionTests
+public partial class FavoritesPanelInteractionTests
 {
     private static async Task<MainViewModel> NewVmAsync()
     {
@@ -1225,7 +1225,7 @@ public class FavoritesPanelInteractionTests
         try
         {
             OpenEditFlyout(window, view, shared.Id, a.Id);
-            ClickEditFlyoutButton(view, "Delete settings");
+            ClickEditFlyoutButton(view, "Empty this button");
 
             string blankId = Assert.Single(vm.FavoriteStore.GetSet(a.Id)!.FavoriteIds);
             Assert.NotEqual(shared.Id, blankId);
@@ -1257,7 +1257,7 @@ public class FavoritesPanelInteractionTests
         try
         {
             OpenEditFlyout(window, view, only.Id, a.Id);
-            ClickEditFlyoutButton(view, "Delete settings");
+            ClickEditFlyoutButton(view, "Empty this button");
 
             string blankId = Assert.Single(vm.FavoriteStore.GetSet(a.Id)!.FavoriteIds);
             Assert.NotEqual(only.Id, blankId);
@@ -1283,7 +1283,7 @@ public class FavoritesPanelInteractionTests
         {
             OpenEditFlyout(window, view, favorite.Id, a.Id);
             Button save = EditFlyoutButton(view, "Save");
-            Button deleteSettings = EditFlyoutButton(view, "Delete settings");
+            Button deleteSettings = EditFlyoutButton(view, "Empty this button");
             Assert.Equal(24, save.FontSize);
             var footer = (StackPanel)save.GetLogicalParent()!.GetLogicalParent()!;
             var saveRow = (Control)save.GetLogicalParent()!;
@@ -1337,7 +1337,7 @@ public class FavoritesPanelInteractionTests
             ];
             Assert.Contains("Copy", buttons);
             Assert.DoesNotContain("Cut", buttons);
-            Assert.DoesNotContain("Delete settings", buttons);
+            Assert.DoesNotContain("Empty this button", buttons);
         }
         finally
         {
@@ -1736,7 +1736,7 @@ public class FavoritesPanelInteractionTests
         try
         {
             OpenEditFlyout(window, bar, first.Id, set.Id);
-            ClickEditFlyoutButton(bar, "Move Right");
+            ClickEditFlyoutButton(bar, "Move right");
             window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
 

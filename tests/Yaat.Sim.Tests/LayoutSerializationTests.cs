@@ -24,7 +24,7 @@ public class LayoutSerializationTests
             "OAK",
             File.ReadAllText(path),
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
         byte[] json = JsonSerializer.SerializeToUtf8Bytes(original);
         AirportGroundLayout restored = JsonSerializer.Deserialize<AirportGroundLayout>(json)!;

@@ -18,7 +18,8 @@ public sealed partial class ScenarioMergeViewModel
 {
     /// <summary>The footer's error when Apply was refused because mine changed on disk since the window read it.</summary>
     public const string MineChangedOnDiskError =
-        "Mine changed on disk since this window opened; nothing was written. Close and reopen the comparison to merge against the new text.";
+        "Your working copy changed on disk since this window opened; nothing was written. "
+        + "Close this window and open it again to merge the new version.";
 
     private static readonly JsonSerializerOptions MergedWriteOptions = new() { WriteIndented = true };
 
@@ -264,7 +265,7 @@ public sealed partial class ScenarioMergeViewModel
         catch (Exception ex)
         {
             Log.MergeWindowTheChecksAtApply(ex);
-            ApplyError = "Couldn't check the merged scenario: " + ex.Message;
+            ApplyError = "Could not check the merged scenario: " + ex.Message;
             return null;
         }
     }
@@ -289,7 +290,7 @@ public sealed partial class ScenarioMergeViewModel
         {
             Log.MergeWindowWritingTheMergedScenario(ex, Request.ScenarioId);
 
-            ApplyError = "Couldn't write the merged scenario: " + ex.Message;
+            ApplyError = "Could not write the merged scenario: " + ex.Message;
             return false;
         }
     }
@@ -509,8 +510,8 @@ public sealed partial class ScenarioMergeViewModel
         {
             string field = FieldNamed(merged, ex.Path);
             return (AircraftNamed(merged, ex.Path) is { } callsign)
-                ? $"Can't apply: {field} of {callsign} does not hold a value a scenario can read."
-                : $"Can't apply: {field} does not hold a value a scenario can read.";
+                ? $"Can't apply: {field} of {callsign} has a value YAAT can't read. Edit it, then apply again."
+                : $"Can't apply: {field} has a value YAAT can't read. Edit it, then apply again.";
         }
     }
 

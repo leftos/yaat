@@ -1345,7 +1345,7 @@ public class SmartStatusTests
             "OAK",
             File.ReadAllText(Path.Combine("TestData", "oak.geojson")),
             "OAK",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.Standard
         )
     );

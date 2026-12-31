@@ -9,7 +9,7 @@ namespace Yaat.Sim.Authoring.Strips;
 /// (<see cref="StripViewAtTime.Applied"/>), judged as the half-strip handlers judge each step: the one judge
 /// <see cref="StripChecks"/> and <see cref="HalfStripViewAtTime"/> share. HSC creates one in a bay the student position can
 /// target (<see cref="StripPreconditions.ResolveBay"/>) with a rack the bay has; HSA, HSM, HSO, HSS and HSD find it by the
-/// callsign line, so with none they fail "No half-strip matching" and after a second HSC "Multiple half-strips match"; an
+/// callsign line, so with none they fail "No half-strip matching" and after a second HSC they fail for naming several; an
 /// HSM checks its destination first (<see cref="StripPreconditions.ResolveMoveDestination"/>). A refused step changes
 /// nothing; a second HSC makes a second half-strip, and the first stays the one shown. Full-strip steps do not touch it.
 /// </summary>
@@ -17,8 +17,11 @@ namespace Yaat.Sim.Authoring.Strips;
 /// <param name="callsign">The aircraft's callsign, the half-strip's lookup key in the handlers' messages.</param>
 public sealed class HalfStripState(StripCheckInputs inputs, string callsign)
 {
-    // Where each half-strip the HSCs made sits as the handler records it: the bay id and the 0-based rack.
-    private readonly List<(string BayId, int Rack)> _made = [];
+    /// <summary>The words that mark the finding of a callsign with more than one half-strip.</summary>
+    public const string SeveralMatchText = " has several half-strips; name the bay: ";
+
+    // Where each half-strip the HSCs made sits: the bay's name and the 0-based rack.
+    private readonly List<(string BayName, int Rack)> _made = [];
 
     /// <summary>Gets a value indicating whether a half-strip exists.</summary>
     public bool Exists => _made.Count > 0;
@@ -112,7 +115,7 @@ public sealed class HalfStripState(StripCheckInputs inputs, string callsign)
             return refusal;
         }
 
-        _made.Add((bay.Bay.Id, rack));
+        _made.Add((bay.Bay.Name, rack));
         if (_made.Count > 1)
         {
             return StripChecks.SecondHalfStripText;
@@ -178,8 +181,8 @@ public sealed class HalfStripState(StripCheckInputs inputs, string callsign)
 
         if (_made.Count > 1)
         {
-            string locations = string.Join(", ", _made.Select(m => string.Create(CultureInfo.InvariantCulture, $"{m.BayId}/{m.Rack}")));
-            return $"Multiple half-strips match '{callsign}' \u2014 specify bay: {locations}";
+            string locations = string.Join(", ", _made.Select(m => string.Create(CultureInfo.InvariantCulture, $"{m.BayName}/{m.Rack + 1}")));
+            return $"{callsign}{SeveralMatchText}{locations}";
         }
 
         return null;

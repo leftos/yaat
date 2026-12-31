@@ -3,7 +3,7 @@ using Yaat.Sim.Speech;
 
 namespace Yaat.Client.Services.Speech;
 
-/// <summary>A <see cref="SherpaSttEngine"/> behind the pipeline's seam: no hotwords, no prompt, its own decode latency.</summary>
+/// <summary>A <see cref="SherpaSttEngine"/> behind the pipeline's seam: no hotwords, its own decode latency.</summary>
 public sealed class SherpaClientSttEngine(SherpaSttEngine engine) : ISttEngine
 {
     private readonly SherpaSttEngine _engine = engine;
@@ -31,8 +31,8 @@ public sealed class SherpaClientSttEngine(SherpaSttEngine engine) : ISttEngine
             ct
         );
 
-    /// <summary>The engine's alternatives, with the decode's own latency; <paramref name="prompt"/> is ignored.</summary>
-    public Task<SttHypotheses> TranscribeAsync(float[] samples16k, string? prompt, CancellationToken ct) =>
+    /// <summary>The engine's alternatives, with the decode's own latency.</summary>
+    public Task<SttHypotheses> TranscribeAsync(float[] samples16k, CancellationToken ct) =>
         Task.Run(
             () =>
             {

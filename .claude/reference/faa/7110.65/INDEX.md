@@ -1,6 +1,10 @@
 # FAA Order JO 7110.65 - Air Traffic Control
 
+Edition: JO 7110.65CC (Basic), effective December 24, 2026. Source: https://www.faa.gov/air_traffic/publications/atpubs/atc_html/
+
 Offline markdown reference for 7110.65.
+
+- [Explanation of Changes](explanation_of_changes.md)
 
 ---
 
@@ -20,7 +24,7 @@ Offline markdown reference for 7110.65.
 - 1-1-10. PROCEDURAL LETTERS OF AGREEMENT (LOAs)
 - 1-1-11. WAIVERS TO THIS ORDER
 - 1-1-12. SAFETY MANAGEMENT SYSTEM (SMS)
-- 1-1-13. REFERENCES TO FAA NON‐AIR TRAFFIC ORGANIZATIONS
+- 1-1-13. REFERENCES TO FAA NON-AIR TRAFFIC ORGANIZATIONS
 - 1-1-14. DISTRIBUTION
 
 ### [Section 2. Terms of Reference](chap01_sec02.md)
@@ -77,7 +81,7 @@ Offline markdown reference for 7110.65.
 - 2-2-4. MILITARY DVFR DEPARTURES
 - 2-2-5. IFR TO VFR FLIGHT PLAN CHANGE
 - 2-2-6. IFR FLIGHT PROGRESS DATA
-- 2-2-7. MANUAL INPUT OF COMPUTER‐ASSIGNED BEACON CODES
+- 2-2-7. MANUAL INPUT OF COMPUTER-ASSIGNED BEACON CODES
 - 2-2-8. ALTRV INFORMATION
 - 2-2-9. COMPUTER MESSAGE VERIFICATION
 - 2-2-10. TRANSMIT PROPOSED FLIGHT PLAN
@@ -92,7 +96,6 @@ Offline markdown reference for 7110.65.
 - 2-3-1. GENERAL
 - 2-3-2. EN ROUTE DATA ENTRIES
 - 2-3-3. OCEANIC DATA ENTRIES
-- *FIG 2-3-3*
 - 2-3-4. TERMINAL DATA ENTRIES
 - 2-3-5. AIRCRAFT IDENTITY
 - 2-3-6. AIRCRAFT TYPE
@@ -105,7 +108,7 @@ Offline markdown reference for 7110.65.
 
 - 2-4-1. RADIO COMMUNICATIONS
 - 2-4-2. MONITORING
-- 2-4-3. PILOT ACKNOWLEDGMENT/READ BACK
+- 2-4-3. PILOT ACKNOWLEDGMENT/READBACK
 - 2-4-4. AUTHORIZED INTERRUPTIONS
 - 2-4-5. AUTHORIZED TRANSMISSIONS
 - 2-4-6. FALSE OR DECEPTIVE COMMUNICATIONS
@@ -147,13 +150,13 @@ Offline markdown reference for 7110.65.
 - 2-7-2. ALTIMETER SETTING ISSUANCE BELOW LOWEST USABLE FL
 - 2-7-3. ALTIMETER SETTINGS GREATER THAN 31.00 INCHES MERCURY
 
-### [Section 8. Runway Visibility Reporting](chap02_sec08.md)
+### [Section 8. Runway Visibility Reporting- Terminal](chap02_sec08.md)
 
 - 2-8-1. FURNISH RVR VALUES
 - 2-8-2. ARRIVAL/DEPARTURE RUNWAY VISIBILITY
 - 2-8-3. TERMINOLOGY
 
-### [Section 9. ATIS Procedures](chap02_sec09.md)
+### [Section 9. Automatic Terminal Information Service Procedures](chap02_sec09.md)
 
 - 2-9-1. APPLICATION
 - 2-9-2. OPERATING PROCEDURES
@@ -166,7 +169,7 @@ Offline markdown reference for 7110.65.
 - 2-10-3. TOWER TEAM POSITION RESPONSIBILITIES
 
 
-## Chapter 3: Airport Traffic Control
+## Chapter 3: Airport Traffic Control - Terminal
 
 ### [Section 1. General](chap03_sec01.md)
 
@@ -190,7 +193,7 @@ Offline markdown reference for 7110.65.
 
 - 3-2-1. LIGHT SIGNALS
 - 3-2-2. WARNING SIGNAL
-- 3-2-3. RECEIVER‐ONLY ACKNOWLEDGMENT
+- 3-2-3. RECEIVER-ONLY ACKNOWLEDGMENT
 
 ### [Section 3. Airport Conditions](chap03_sec03.md)
 
@@ -230,14 +233,14 @@ Offline markdown reference for 7110.65.
 - 3-5-2. STOL RUNWAYS
 - 3-5-3. TAILWIND COMPONENTS
 
-### [Section 6. Surface Detection Procedures](chap03_sec06.md)
+### [Section 6. Airport Surface Detection Procedures](chap03_sec06.md)
 
 - 3-6-1. EQUIPMENT USAGE
 - 3-6-2. IDENTIFICATION
 - 3-6-3. INFORMATION USAGE
 - 3-6-4. SAFETY LOGIC ALERT RESPONSES
 
-### [Section 7. Taxi and Ground Movement](chap03_sec07.md)
+### [Section 7. Taxi and Ground Movement Procedures](chap03_sec07.md)
 
 - 3-7-1. GROUND TRAFFIC MOVEMENT
 - 3-7-2. TAXI AND GROUND MOVEMENT OPERATIONS
@@ -249,11 +252,11 @@ Offline markdown reference for 7110.65.
 ### [Section 8. Spacing and Sequencing](chap03_sec08.md)
 
 - 3-8-1. SEQUENCE/SPACING APPLICATION
-- 3-8-2. TOUCH‐AND‐GO OR STOP‐AND‐GO OR LOW APPROACH
+- 3-8-2. TOUCH-AND-GO OR STOP-AND-GO OR LOW APPROACH
 - 3-8-3. SIMULTANEOUS SAME DIRECTION OPERATION
 - 3-8-4. SIMULTANEOUS OPPOSITE DIRECTION OPERATION
 
-### [Section 9. Departure Procedures](chap03_sec09.md)
+### [Section 9. Departure Procedures and Separation](chap03_sec09.md)
 
 - 3-9-1. DEPARTURE INFORMATION
 - 3-9-2. DEPARTURE DELAY INFORMATION
@@ -267,7 +270,7 @@ Offline markdown reference for 7110.65.
 - 3-9-10. TAKEOFF CLEARANCE
 - 3-9-11. CANCELLATION OF TAKEOFF CLEARANCE
 
-### [Section 10. Arrival Procedures](chap03_sec10.md)
+### [Section 10. Arrival Procedures and Separation](chap03_sec10.md)
 
 - 3-10-1. LANDING INFORMATION
 - 3-10-2. FORWARDING APPROACH INFORMATION BY NONAPPROACH CONTROL FACILITIES
@@ -275,7 +278,7 @@ Offline markdown reference for 7110.65.
 - 3-10-4. INTERSECTING RUNWAY/INTERSECTING FLIGHT PATH OPERATIONS
 - 3-10-5. LANDING CLEARANCE
 - 3-10-6. ANTICIPATING SEPARATION
-- 3-10-7. LANDING CLEARANCE WITHOUT VISUAL OBSERVATION
+- 3-10-7. LANDING CLEARANCE WITHOUT OBSERVATION
 - 3-10-8. WITHHOLDING LANDING CLEARANCE
 - 3-10-9. RUNWAY EXITING
 - 3-10-10. ALTITUDE RESTRICTED LOW APPROACH
@@ -286,11 +289,11 @@ Offline markdown reference for 7110.65.
 ### [Section 11. Helicopter Operations](chap03_sec11.md)
 
 - 3-11-1. TAXI AND GROUND MOVEMENT OPERATION
-- 3-11-2. HELICOPTER/POWERED‐LIFT TAKEOFF CLEARANCE
-- 3-11-3. HELICOPTER/POWERED‐LIFT DEPARTURE SEPARATION
-- 3-11-4. HELICOPTER/POWERED‐LIFT ARRIVAL SEPARATION
+- 3-11-2. HELICOPTER/POWERED-LIFT TAKEOFF CLEARANCE
+- 3-11-3. HELICOPTER/POWERED-LIFT DEPARTURE SEPARATION
+- 3-11-4. HELICOPTER/POWERED-LIFT ARRIVAL SEPARATION
 - 3-11-5. SIMULTANEOUS LANDINGS OR TAKEOFFS
-- 3-11-6. HELICOPTER/POWERED‐LIFT LANDING CLEARANCE
+- 3-11-6. HELICOPTER/POWERED-LIFT LANDING CLEARANCE
 
 ### [Section 12. Sea Lane Operations](chap03_sec12.md)
 
@@ -306,7 +309,7 @@ Offline markdown reference for 7110.65.
 - 4-1-1. ALTITUDE AND DISTANCE LIMITATIONS
 - 4-1-2. EXCEPTIONS
 - 4-1-3. CROSSING ALTITUDE
-- 4-1-4. VFR‐ON‐TOP
+- 4-1-4. VFR-ON-TOP
 - 4-1-5. FIX USE
 
 ### [Section 2. Clearances](chap04_sec02.md)
@@ -344,7 +347,7 @@ Offline markdown reference for 7110.65.
 - 4-4-5. CLASS G AIRSPACE
 - 4-4-6. DIRECT CLEARANCES
 
-### [Section 5. Altitude Assignment](chap04_sec05.md)
+### [Section 5. Altitude Assignment and Verification](chap04_sec05.md)
 
 - 4-5-1. VERTICAL SEPARATION MINIMA
 - 4-5-2. FLIGHT DIRECTION
@@ -381,9 +384,10 @@ Offline markdown reference for 7110.65.
 - 4-7-10. APPROACH INFORMATION
 - 4-7-11. ARRIVAL INFORMATION BY APPROACH CONTROL FACILITIES
 - 4-7-12. AIRPORT CONDITIONS
-- 4-7-13. SWITCHING ILS RUNWAYS
+- 4-7-13. RUNWAY CONDITIONS
+- 4-7-14. SWITCHING ILS RUNWAYS
 
-### [Section 8. Approach Clearance](chap04_sec08.md)
+### [Section 8. Approach Clearance Procedures](chap04_sec08.md)
 
 - 4-8-1. APPROACH CLEARANCE
 - 4-8-2. APPROACH CLEARANCE TO UNCONTROLLED AIRPORTS
@@ -396,7 +400,7 @@ Offline markdown reference for 7110.65.
 - 4-8-9. MISSED APPROACH
 - 4-8-10. APPROACH INFORMATION
 - 4-8-11. PRACTICE INSTRUMENT APPROACHES
-- 4-8-12. LOW APPROACH AND TOUCH‐AND‐GO
+- 4-8-12. LOW APPROACH AND TOUCH-AND-GO
 
 
 ## Chapter 5: Radar
@@ -413,7 +417,7 @@ Offline markdown reference for 7110.65.
 - 5-1-8. POSITION REPORTING
 - 5-1-9. RADAR SERVICE TERMINATION
 
-### [Section 2. Beacon and ADS-B Systems](chap05_sec02.md)
+### [Section 2. Beacon/ADS-B Systems](chap05_sec02.md)
 
 - 5-2-1. ASSIGNMENT CRITERIA
 - 5-2-2. RADAR BEACON CODE CHANGES
@@ -452,7 +456,7 @@ Offline markdown reference for 7110.65.
 - 5-3-8. DATA BLOCKS
 - 5-3-9. DATA BLOCKS
 
-### [Section 4. Transfer of Identification](chap05_sec04.md)
+### [Section 4. Transfer of Radar Identification](chap05_sec04.md)
 
 - 5-4-1. APPLICATION
 - 5-4-2. TERMS
@@ -515,11 +519,11 @@ Offline markdown reference for 7110.65.
 - 5-9-10. SIMULTANEOUS INDEPENDENT APPROACHES TO WIDELY-SPACED PARALLEL RUNWAYS WITHOUT FINAL MONITORS
 - 5-9-11. TRANSITIONAL PROCEDURE
 
-### [Section 10. Radar Approaches](chap05_sec10.md)
+### [Section 10. Radar Approaches- Terminal](chap05_sec10.md)
 
 - 5-10-1. APPLICATION
 - 5-10-2. APPROACH INFORMATION
-- 5-10-3. NO‐GYRO APPROACH
+- 5-10-3. NO-GYRO APPROACH
 - 5-10-4. LOST COMMUNICATIONS
 - 5-10-5. RADAR CONTACT LOST
 - 5-10-6. LANDING CHECK
@@ -528,12 +532,12 @@ Offline markdown reference for 7110.65.
 - 5-10-9. COMMUNICATIONS CHECK
 - 5-10-10. TRANSMISSION ACKNOWLEDGMENT
 - 5-10-11. MISSED APPROACH
-- 5-10-12. LOW APPROACH AND TOUCH‐AND‐GO
+- 5-10-12. LOW APPROACH AND TOUCH-AND-GO
 - 5-10-13. TOWER CLEARANCE
 - 5-10-14. FINAL APPROACH ABNORMALITIES
 - 5-10-15. MILITARY SINGLE FREQUENCY APPROACHES
 
-### [Section 11. Surveillance Approaches](chap05_sec11.md)
+### [Section 11. Surveillance Approaches- Terminal](chap05_sec11.md)
 
 - 5-11-1. ALTITUDE INFORMATION
 - 5-11-2. VISUAL REFERENCE REPORT
@@ -542,24 +546,24 @@ Offline markdown reference for 7110.65.
 - 5-11-5. FINAL APPROACH GUIDANCE
 - 5-11-6. APPROACH GUIDANCE TERMINATION
 
-### [Section 12. PAR Approaches](chap05_sec12.md)
+### [Section 12. PAR Approaches- Terminal](chap05_sec12.md)
 
 - 5-12-1. GLIDEPATH NOTIFICATION
-- 5-12-2. DECISION HEIGHT (DH) NOTIFICATION
+- 5-12-2. DECISION ALTITUDE (DA) NOTIFICATION
 - 5-12-3. DESCENT INSTRUCTION
 - 5-12-4. GLIDEPATH AND COURSE INFORMATION
 - 5-12-5. DISTANCE FROM TOUCHDOWN
-- 5-12-6. DECISION HEIGHT
+- 5-12-6. DECISION ALTITUDE
 - 5-12-7. POSITION ADVISORIES
 - 5-12-8. APPROACH GUIDANCE TERMINATION
 - 5-12-9. COMMUNICATION TRANSFER
 - 5-12-10. ELEVATION FAILURE
 - 5-12-11. SURVEILLANCE UNUSABLE
 
-### [Section 13. Automation En Route](chap05_sec13.md)
+### [Section 13. Automation- En Route](chap05_sec13.md)
 
 - 5-13-1. CONFLICT ALERT (CA) AND MODE C INTRUDER (MCI) ALERT
-- 5-13-2. EN ROUTE MINIMUM SAFE ALTITUDE WARNING (E‐MSAW)
+- 5-13-2. EN ROUTE MINIMUM SAFE ALTITUDE WARNING (E-MSAW)
 - 5-13-3. COMPUTER ENTRY OF FLIGHT PLAN INFORMATION
 - 5-13-4. ENTRY OF REPORTED ALTITUDE
 - 5-13-5. SELECTED ALTITUDE LIMITS
@@ -569,7 +573,7 @@ Offline markdown reference for 7110.65.
 - 5-13-9. ERAM COMPUTER ENTRY OF HOLD INFORMATION
 - 5-13-10. ERAM VISUAL INDICATOR OF SPECIAL ACTIVITY AIRSPACE (SAA) STATUS
 
-### [Section 14. STARS Terminal](chap05_sec14.md)
+### [Section 14. Standard Terminal Automation Replacement System (STARS)-Terminal](chap05_sec14.md)
 
 - 5-14-1. APPLICATION
 - 5-14-2. RESPONSIBILITY
@@ -592,12 +596,12 @@ Offline markdown reference for 7110.65.
 - 6-1-4. ADJACENT AIRPORT OPERATION
 - 6-1-5. ARRIVAL MINIMA
 
-### [Section 2. Initial Separation of Departures](chap06_sec02.md)
+### [Section 2. Initial Separation of Successive Departing Aircraft](chap06_sec02.md)
 
 - 6-2-1. MINIMA ON DIVERGING COURSES
 - 6-2-2. MINIMA ON SAME COURSE
 
-### [Section 3. Departure and Arrival Separation](chap06_sec03.md)
+### [Section 3. Initial Separation of Departing and Arriving Aircraft](chap06_sec03.md)
 
 - 6-3-1. SEPARATION MINIMA
 
@@ -649,7 +653,7 @@ Offline markdown reference for 7110.65.
 
 ### [Section 3. VFR-On-Top](chap07_sec03.md)
 
-- 7-3-1. VFR‐ON‐TOP
+- 7-3-1. VFR-ON-TOP
 - 7-3-2. ALTITUDE FOR DIRECTION OF FLIGHT
 
 ### [Section 4. Approaches](chap07_sec04.md)
@@ -662,7 +666,7 @@ Offline markdown reference for 7110.65.
 - 7-4-6. RNAV VISUAL FLIGHT PROCEDURES (RVFP)
 - 7-4-7. CONTACT APPROACH
 
-### [Section 5. Special VFR](chap07_sec05.md)
+### [Section 5. Special VFR (SVFR)](chap07_sec05.md)
 
 - 7-5-1. AUTHORIZATION
 - 7-5-2. PRIORITY
@@ -673,55 +677,57 @@ Offline markdown reference for 7110.65.
 - 7-5-7. GROUND VISIBILITY BELOW 1 MILE
 - 7-5-8. FLIGHT VISIBILITY BELOW 1 MILE
 
-### [Section 6. Basic Radar Service to VFR](chap07_sec06.md)
+### [Section 6. Basic Radar Service to VFR Aircraft](chap07_sec06.md)
 
 - 7-6-1. APPLICATION
-- 7-6-2. SERVICE AVAILABILITY
-- 7-6-3. INITIAL CONTACT
-- 7-6-4. IDENTIFICATION
-- 7-6-5. HOLDING
-- 7-6-6. APPROACH SEQUENCE
-- 7-6-7. SEQUENCING
-- 7-6-8. CONTROL TRANSFER
-- 7-6-9. ABANDONED APPROACH
-- 7-6-10. VFR DEPARTURE INFORMATION
-- 7-6-11. TERMINATION OF SERVICE
-- 7-6-12. SERVICE PROVIDED WHEN TOWER IS INOPERATIVE
+- 7-6-2. SEPARATION
+- 7-6-3. HELICOPTER/POWERED-LIFT TRAFFIC
+- 7-6-4. SERVICE AVAILABILITY
+- 7-6-5. INITIAL CONTACT
+- 7-6-6. IDENTIFICATION
+- 7-6-7. HOLDING
+- 7-6-8. APPROACH SEQUENCE
+- 7-6-9. SEQUENCING
+- 7-6-10. CONTROL TRANSFER
+- 7-6-11. ABANDONED APPROACH
+- 7-6-12. VFR DEPARTURE INFORMATION
+- 7-6-13. TERMINATION OF SERVICE
+- 7-6-14. SERVICE PROVIDED WHEN TOWER IS INOPERATIVE
 
-### [Section 7. TRSA](chap07_sec07.md)
+### [Section 7. Terminal Radar Service Area (TRSA)-Terminal](chap07_sec07.md)
 
 - 7-7-1. APPLICATION
 - 7-7-2. ISSUANCE OF EFC
 - 7-7-3. SEPARATION
-- 7-7-4. HELICOPTER/POWERED‐LIFT TRAFFIC
+- 7-7-4. HELICOPTER/POWERED-LIFT TRAFFIC
 - 7-7-5. ALTITUDE ASSIGNMENTS
 - 7-7-6. APPROACH INTERVAL
 - 7-7-7. TRSA DEPARTURE INFORMATION
 
-### [Section 8. Class C Service](chap07_sec08.md)
+### [Section 8. Class C Service- Terminal](chap07_sec08.md)
 
 - 7-8-1. APPLICATION
 - 7-8-2. CLASS C SERVICES
 - 7-8-3. SEPARATION
-- 7-8-4. ESTABLISHING TWO‐WAY COMMUNICATIONS
+- 7-8-4. ESTABLISHING TWO-WAY COMMUNICATIONS
 - 7-8-5. ALTITUDE ASSIGNMENTS
 - 7-8-6. EXCEPTIONS
 - 7-8-7. ADJACENT AIRPORT OPERATIONS
 - 7-8-8. TERMINATION OF SERVICE
 
-### [Section 9. Class B Service](chap07_sec09.md)
+### [Section 9. Class B Service Area- Terminal](chap07_sec09.md)
 
 - 7-9-1. APPLICATION
 - 7-9-2. VFR AIRCRAFT IN CLASS B AIRSPACE
 - 7-9-3. METHODS
 - 7-9-4. SEPARATION
 - 7-9-5. TRAFFIC ADVISORIES
-- 7-9-6. HELICOPTER/POWERED‐LIFT TRAFFIC
+- 7-9-6. HELICOPTER/POWERED-LIFT TRAFFIC
 - 7-9-7. ALTITUDE ASSIGNMENTS
 - 7-9-8. APPROACH INTERVAL
 
 
-## Chapter 8: Offshore and Oceanic Procedures
+## Chapter 8: Offshore/Oceanic Procedures
 
 ### [Section 1. General](chap08_sec01.md)
 
@@ -755,7 +761,7 @@ Offline markdown reference for 7110.65.
 - 8-4-3. REDUCTION OF ROUTE PROTECTED AIRSPACE
 - 8-4-4. TRACK SEPARATION
 
-### [Section 5. Transition Procedures](chap08_sec05.md)
+### [Section 5. Offshore/Oceanic Transition Procedures](chap08_sec05.md)
 
 - 8-5-1. ALTITUDE/FLIGHT LEVEL TRANSITION
 - 8-5-2. COURSE DIVERGENCE
@@ -763,7 +769,7 @@ Offline markdown reference for 7110.65.
 - 8-5-4. SAME DIRECTION
 - 8-5-5. RADAR IDENTIFICATION APPLICATION
 
-### [Section 6. Airspace Reservations](chap08_sec06.md)
+### [Section 6. Separation from Airspace Reservations](chap08_sec06.md)
 
 - 8-6-1. TEMPORARY STATIONARY AIRSPACE RESERVATIONS
 - 8-6-2. REFUSAL OF AVOIDANCE CLEARANCE
@@ -831,11 +837,11 @@ Offline markdown reference for 7110.65.
 - 9-2-20. EVASIVE ACTION MANEUVER
 - 9-2-21. NONSTANDARD FORMATION/CELL OPERATIONS
 
-### [Section 3. Special Use Airspace](chap09_sec03.md)
+### [Section 3. Special Use, ATC-Assigned Airspace, and Stationary ALTRVs](chap09_sec03.md)
 
 - 9-3-1. APPLICATION
 - 9-3-2. SEPARATION MINIMA
-- 9-3-3. VFR‐ON‐TOP
+- 9-3-3. VFR-ON-TOP
 - 9-3-4. TRANSITING ACTIVE SUA/ATCAA
 
 ### [Section 4. Fuel Dumping](chap09_sec04.md)
@@ -846,7 +852,7 @@ Offline markdown reference for 7110.65.
 - 9-4-4. SEPARATION MINIMA
 - 9-4-5. INFORMATION DISSEMINATION
 
-### [Section 5. Jettisoning Stores](chap09_sec05.md)
+### [Section 5. Jettisoning of External Stores](chap09_sec05.md)
 
 - 9-5-1. JETTISONING OF EXTERNAL STORES
 
@@ -862,7 +868,7 @@ Offline markdown reference for 7110.65.
 - 9-7-3. CLASS D AIRSPACE
 - 9-7-4. OTHER CONTROL AIRSPACE
 
-### [Section 8. UAP Reports](chap09_sec08.md)
+### [Section 8. Unidentified Anomalous Phenomena (UAP) Reports](chap09_sec08.md)
 
 - 9-8-1. GENERAL
 
@@ -877,7 +883,7 @@ Offline markdown reference for 7110.65.
 - 10-1-4. RESPONSIBILITY
 - 10-1-5. COORDINATION
 - 10-1-6. AIRPORT GROUND EMERGENCY
-- 10-1-7. INFLIGHT EMERGENCIES INVOLVING MILITARY FIGHTER‐TYPE AIRCRAFT
+- 10-1-7. INFLIGHT EMERGENCIES INVOLVING MILITARY FIGHTER-TYPE AIRCRAFT
 
 ### [Section 2. Emergency Assistance](chap10_sec02.md)
 
@@ -964,7 +970,7 @@ Offline markdown reference for 7110.65.
 
 ## Chapter 13: Decision Support Tools
 
-### [Section 1. ERAM En Route](chap13_sec01.md)
+### [Section 1. ERAM - En Route](chap13_sec01.md)
 
 - 13-1-1. DESCRIPTION
 - 13-1-2. CONFLICT DETECTION AND RESOLUTION
@@ -984,7 +990,7 @@ Offline markdown reference for 7110.65.
 - 13-1-16. SURVEILLANCE AND FLIGHT DATA OUTAGES
 - 13-1-17. AIRSPACE CONFIGURATION ELEMENTS
 
-### [Section 2. ATOP Oceanic](chap13_sec02.md)
+### [Section 2. ATOP - Oceanic](chap13_sec02.md)
 
 - 13-2-1. DESCRIPTION
 - 13-2-2. CONFLICT DETECTION AND RESOLUTION
@@ -997,20 +1003,20 @@ Offline markdown reference for 7110.65.
 
 ## Chapter 14: Data Link Communications
 
-### [Section 1. Terminal Automated Clearances](chap14_sec01.md)
+### [Section 1. Terminal Procedures for Issuing Automated Clearances](chap14_sec01.md)
 
-- 14-1-1. PRE‐DEPARTURE CLEARANCE (PDC)
+- 14-1-1. PRE-DEPARTURE CLEARANCE (PDC)
 - 14-1-2. CONTROLLER PILOT DATA LINK COMMUNICATIONS (CPDLC) – DEPARTURE CLEARANCE (DCL)
 - 14-1-3. DEPARTURE CLEARANCE (DCL) APPLICATION (PDC/CPDLC) SELECTABLE FIELDS
 
-### [Section 2. En Route CPDLC Domestic](chap14_sec02.md)
+### [Section 2. En Route Controller Pilot Data Link Communications (CPDLC) - Domestic](chap14_sec02.md)
 
 - 14-2-1. GENERAL
 - 14-2-2. ABNORMAL SITUATIONS
 - 14-2-3. SYSTEM SITUATIONS
 - 14-2-4. SPECIFIC UPLINKS
 
-### [Section 3. ATOP Oceanic CPDLC](chap14_sec03.md)
+### [Section 3. Advanced Technologies and Oceanic Procedures (ATOP) - Oceanic Controller Pilot Data Link Communications (CPDLC)](chap14_sec03.md)
 
 - 14-3-1. MEANS OF COMMUNICATION
 - 14-3-2. TRANSFER OF COMMUNICATIONS TO THE NEXT FACILITY
@@ -1027,4 +1033,4 @@ Offline markdown reference for 7110.65.
 
 ### [Pilot/Controller Glossary (PCG)](pcg.md)
 
-Full FAA Pilot/Controller Glossary - 1,396 terms (A-W) in one grep-friendly file. Search it for any ATC/pilot term definition (e.g. "MINIMUM VECTORING ALTITUDE").
+Full FAA Pilot/Controller Glossary - 1,561 terms (A-W) in one grep-friendly file. Search it for any ATC/pilot term definition (e.g. "MINIMUM VECTORING ALTITUDE").

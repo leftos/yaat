@@ -179,7 +179,7 @@ public static class TaxiPathfinder
     /// </summary>
     private static void MarkStartBarEndsRoute(TaxiRoute route)
     {
-        if ((route.Segments.Count == 0) || (route.GetHoldShortAt(route.Segments[0].FromNodeId) is not { } startBar))
+        if ((route.Segments.Count == 0) || (route.HoldOfNode(route.Segments[0].FromNodeId) is not { } startBar))
         {
             return;
         }

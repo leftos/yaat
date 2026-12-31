@@ -96,24 +96,6 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// Export Room as Scenario is offered to the users who may load one (mentor/instructor in a room), once the room has
-    /// an aircraft to export.
-    /// </summary>
-    public bool CanExportRoomAsScenario => CanLoadScenario && (Aircraft.Count > 0);
-
-    private void WireScenarioExportAvailability()
-    {
-        PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(CanLoadScenario))
-            {
-                OnPropertyChanged(nameof(CanExportRoomAsScenario));
-            }
-        };
-        Aircraft.CollectionChanged += (_, _) => OnPropertyChanged(nameof(CanExportRoomAsScenario));
-    }
-
-    /// <summary>
     /// Asks the server for the room's aircraft as scenario JSON, lets the user choose where to save it, and writes it.
     /// Returns the aircraft the author still has to give presets or delete — empty when there are none, or when the export
     /// was refused, cancelled or failed (each of which is reported in the terminal).
@@ -128,7 +110,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.ExportRoomAsScenarioFailed(ex);
-            AddWarningEntry($"Export failed: {ex.Message}");
+            AddWarningEntry(FailureText.CouldNot("export the room", ex));
             return [];
         }
 
@@ -183,7 +165,7 @@ public partial class MainViewModel
             (string scenarioJson, List<string> warnings, string scenarioId) = await Task.Run(() => SelectHardestDifficulty(json));
             foreach (string w in warnings)
             {
-                AddWarningEntry($"[WARN] {w}");
+                AddWarningEntry(w);
             }
 
             _pendingScenarioSource = null;
@@ -201,7 +183,7 @@ public partial class MainViewModel
         {
             _log.AutoLoadScenarioError(ex);
             LoadOverlay.ApplyRefusal();
-            ReportScenarioActionFailure("Load", ex.Message);
+            ReportScenarioActionFailure(FailureText.CouldNot("load the scenario", ex));
         }
     }
 
@@ -383,7 +365,7 @@ public partial class MainViewModel
         {
             _log.ScenarioLoadError(ex);
             LoadOverlay.ApplyRefusal();
-            ReportScenarioActionFailure("Load", ex.Message);
+            ReportScenarioActionFailure(FailureText.CouldNot("load the scenario", ex));
         }
     }
 
@@ -507,7 +489,7 @@ public partial class MainViewModel
             (string scenarioJson, List<string> warnings, string scenarioId) = await Task.Run(() => FilterAndResolve(payload.Json, level));
             foreach (string w in warnings)
             {
-                AddWarningEntry($"[WARN] {w}");
+                AddWarningEntry(w);
             }
 
             if (saveGoAround)
@@ -521,7 +503,7 @@ public partial class MainViewModel
         {
             _log.ScenarioLoadError(ex);
             LoadOverlay.ApplyRefusal();
-            ReportScenarioActionFailure("Load", ex.Message);
+            ReportScenarioActionFailure(FailureText.CouldNot("load the scenario", ex));
         }
     }
 
@@ -559,14 +541,14 @@ public partial class MainViewModel
                 _log.ScenarioLoadDenied(reason);
 
                 StatusText = reason;
-                AddSystemEntry($"Access denied: {reason}");
+                AddSystemEntry(reason);
                 return;
             }
 
             if (result.Json is null)
             {
                 _log.ScenarioFetchByIdReturnedNo();
-                StatusText = "Scenario load failed";
+                StatusText = FailureText.CouldNot("load the scenario", "the server returned nothing for it");
                 return;
             }
 
@@ -575,7 +557,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.LoadScenarioByIdError(ex);
-            ReportScenarioActionFailure("Load", ex.Message);
+            ReportScenarioActionFailure(FailureText.CouldNot("load the scenario", ex));
         }
     }
 
@@ -668,7 +650,7 @@ public partial class MainViewModel
         _log.ScenarioLoadFailed(reason ?? "(no reason given)");
         if (reason is null)
         {
-            StatusText = "Scenario load failed";
+            StatusText = FailureText.CouldNot("load the scenario", reason: null);
             return;
         }
 
@@ -750,7 +732,7 @@ public partial class MainViewModel
 
         if ((previous is not null) && (StatusText == RoomLoadingStatusText(previous)))
         {
-            StatusText = $"Load by {previous} ended";
+            StatusText = $"{previous}'s scenario load has ended";
         }
     }
 
@@ -790,7 +772,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.UnloadScenarioFailed(ex);
-            ReportScenarioActionFailure("Unload", ex.Message);
+            ReportScenarioActionFailure(FailureText.CouldNot("unload the scenario", ex));
         }
     }
 
@@ -842,7 +824,7 @@ public partial class MainViewModel
             CommandResultDto result = await _connection.RestartScenarioAsync();
             if (!result.Success)
             {
-                ReportScenarioActionFailure("Restart", result.Message ?? "Restart failed");
+                ReportScenarioActionFailure(FailureText.CouldNot("restart the scenario", result.Message));
                 return;
             }
 
@@ -851,7 +833,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.RestartScenarioFailed(ex);
-            ReportScenarioActionFailure("Restart", ex.Message);
+            ReportScenarioActionFailure(FailureText.CouldNot("restart the scenario", ex));
         }
     }
 
@@ -863,10 +845,10 @@ public partial class MainViewModel
     /// alone reads as "nothing happened" — it is a line of small gray text at the bottom of the window
     /// that a controller watching the scope never sees.
     /// </summary>
-    private void ReportScenarioActionFailure(string action, string message)
+    private void ReportScenarioActionFailure(string message)
     {
-        StatusText = $"{action} error: {message}";
-        AddWarningEntry($"{action} scenario failed: {message}");
+        StatusText = message;
+        AddWarningEntry(message);
     }
 
     [RelayCommand]
@@ -882,7 +864,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.ConfirmUnloadScenarioFailed(ex);
-            ReportScenarioActionFailure("Unload", ex.Message);
+            ReportScenarioActionFailure(FailureText.CouldNot("unload the scenario", ex));
         }
     }
 
@@ -896,7 +878,7 @@ public partial class MainViewModel
     internal void ApplyScenarioResult(LoadScenarioResultDto result)
     {
         StartLoadedRun();
-        RelabelRoomTitle(result.ArtccId);
+        ApplyScenarioArtcc(result.ArtccId);
         ResetPilotVoiceWarningSession();
         ResetScopeProfile();
         SetStudentPositionType(result.StudentPositionType);
@@ -945,7 +927,7 @@ public partial class MainViewModel
             _log.ScenarioLoadedByAnotherClient(dto.ScenarioName, dto.ScenarioId);
             StartLoadedRun();
 
-            RelabelRoomTitle(dto.ArtccId);
+            ApplyScenarioArtcc(dto.ArtccId);
             ResetPilotVoiceWarningSession();
             ResetScopeProfile();
 
@@ -1029,7 +1011,7 @@ public partial class MainViewModel
         InitialDelayedSpawnCount = delayed;
         PendingDelayedSpawnCount = delayed;
 
-        string artccId = _preferences.ArtccId;
+        string artccId = ActiveArtccId;
         // Stashed so a Ground window opened later in this scenario bootstraps from the same data.
         _lastRadarPrimaryAirportId = bootstrap.PrimaryAirportId;
         _lastScenarioId = bootstrap.ScenarioId;
@@ -1112,7 +1094,7 @@ public partial class MainViewModel
 
         var activity = new DiscordActivity(
             ActiveScenarioName ?? ActiveScenarioId,
-            RichPresenceStateLine(_preferences.ArtccId, ActiveScenarioPrimaryAirportId),
+            RichPresenceStateLine(ActiveArtccId, ActiveScenarioPrimaryAirportId),
             _richPresenceStartUnixSeconds
         );
         presence.Publish(activity);
@@ -1206,8 +1188,8 @@ public partial class MainViewModel
         SessionStartUtc = null;
         IsLiveSession = false;
         ClearActiveRunways();
-        // Nothing is running, so nothing is shown. Every way out of a scenario reaches here: unload,
-        // leaving the room, disconnecting, being kicked, and a rejoin that failed.
+        SetScenarioArtcc(null);
+        // Nothing is running, so nothing is shown.
         RichPresence?.Clear();
         _richPresenceStartUnixSeconds = 0;
         SetStudentPositionType(null);

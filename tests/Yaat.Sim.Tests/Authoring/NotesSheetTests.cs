@@ -40,7 +40,6 @@ public sealed class NotesSheetTests
         "UPS937: TYPE B763 but the scenario has B752",
         "N851: SPAWN DELAY 2:00 but the scenario has 1:30",
         "N356B: could not read SPAWN DELAY soon",
-        "N115UD: note is 70 characters; the live note is cut to 64",
     ];
 
     private static readonly (string Callsign, string Note)[] ExpectedEdits =
@@ -74,7 +73,11 @@ public sealed class NotesSheetTests
 
     private static void AssertSheet(NotesSheetResult result, Scenario scenario)
     {
-        Assert.Equal(ExpectedIssues, result.Issues);
+        Assert.Equal(ExpectedIssues, result.Issues.Take(ExpectedIssues.Length));
+        string cut = Assert.Single(result.Issues.Skip(ExpectedIssues.Length));
+        Assert.StartsWith("N115UD: ", cut, StringComparison.Ordinal);
+        Assert.Contains("70", cut, StringComparison.Ordinal);
+        Assert.Contains("64", cut, StringComparison.Ordinal);
         Assert.Equal(ExpectedEdits, result.Edits.Select(edit => (edit.Callsign, edit.Note)));
         Assert.All(result.Edits, edit => Assert.Equal(edit.Callsign, scenario.Aircraft[edit.AircraftIndex].AircraftId));
     }
@@ -192,7 +195,10 @@ public sealed class NotesSheetTests
 
         NotesSheetResult result = NotesSheet.Parse($"CALLSIGN,NOTES\nN5873,\"{note}\"\n", Fat7());
 
-        Assert.Equal(["N5873: note is 65 characters; the live note is cut to 64"], result.Issues);
+        string issue = Assert.Single(result.Issues);
+        Assert.StartsWith("N5873: ", issue, StringComparison.Ordinal);
+        Assert.Contains("65", issue, StringComparison.Ordinal);
+        Assert.Contains("64", issue, StringComparison.Ordinal);
         Assert.Equal(note, Assert.Single(result.Edits).Note);
     }
 

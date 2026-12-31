@@ -614,7 +614,7 @@ public class LineupBarOrderTests(ITestOutputHelper output)
     /// <summary>
     /// A B744 whose nose reaches runway 33's pavement from OAK's west C bar — its main gear still off it and inside the bar's
     /// hold radius — does not hold there: an aircraft is clear of the runway only when every part is past its edge (AIM
-    /// 4-3-20.a.2), so the past-the-line note's "clear of the runway" would be a lie.
+    /// 4-3-21.b), so the past-the-line note's "clear of the runway" would be a lie.
     /// </summary>
     [Fact]
     public void HoldsAtPassedBar_NoseOverTheRunwayPavement_DoesNotHold()

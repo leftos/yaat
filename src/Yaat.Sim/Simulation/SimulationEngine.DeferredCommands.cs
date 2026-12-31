@@ -345,7 +345,20 @@ public sealed partial class SimulationEngine
             EmitTerminal("Warning", aircraft.Callsign, $"[Deferred] could not apply: {deferredResult.Message}");
         }
 
+        SayCarriedCrossing(aircraft, "Deferred", deferredResult);
         return deferredResult;
+    }
+
+    /// <summary>
+    /// Names on the terminal the runway crossing the command of <paramref name="result"/> carried over as cleared
+    /// (<see cref="CommandResult.CarriedCrossingLine"/>), when it carried one: nothing else shows the message that says it.
+    /// </summary>
+    private void SayCarriedCrossing(AircraftState aircraft, string source, CommandResult result)
+    {
+        if (result.CarriedCrossingLine(source) is { } line)
+        {
+            EmitTerminal("System", aircraft.Callsign, line);
+        }
     }
 
     /// <summary>The dispatch context a deferral's payload fires under, acting as <see cref="DeferredDispatch.ActingAs"/>.</summary>
@@ -383,6 +396,7 @@ public sealed partial class SimulationEngine
             ScriptedArm = ScriptedArmFor(d.ActingAs),
             FacilityHint = HintOf(d, Scenario?.StudentPosition?.FacilityId),
             StudentPosition = Scenario?.StudentPosition,
+            AtcPositions = Scenario?.AtcPositions ?? [],
             LayoutForAirport = ResolveAirportLayout,
             SpeechContextFor = ac => DispatchSpeechContextFor(ac, d.IsScenarioScripted),
             PilotContacts = Scenario?.PilotContacts ?? PilotContactRoster.Empty,
@@ -844,7 +858,10 @@ public sealed partial class SimulationEngine
             ResultReachesController: false,
             () => World.GetSnapshot(),
             GroundCommandHandler.DepartureRunwayClearance.Taxi
-        );
+        )
+        {
+            ClearsHeldCrossing = false,
+        };
         return GroundCommandHandler.ResolveTaxiRoute(aircraft, taxi, groundLayout, dispatch);
     }
 

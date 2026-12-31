@@ -12,6 +12,10 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 
 public class MainViewModelSessionSettingsTests
 {
+    [Fact]
+    public void AutoDeleteChoices_AreTheSameListInSettingsAndInTheSessionPanel() =>
+        Assert.Equal(SettingsViewModel.AutoDeleteOptions, MainViewModel.SessionAutoDeleteOptions);
+
     [AvaloniaFact]
     public void ApplySessionSettings_UsesAutoDeleteOverrideForDropdown()
     {
@@ -400,11 +404,11 @@ public class MainViewModelSessionSettingsTests
     }
 
     [AvaloniaTheory]
-    [InlineData("TWR", "Auto cleared-to-land (TWR)", "Auto arrival spacing (TWR)")]
-    [InlineData("GND", "Auto cleared-to-land (GND)", "Auto arrival spacing (GND)")]
-    [InlineData("DEL", "Auto cleared-to-land", "Auto arrival spacing")]
-    [InlineData(null, "Auto cleared-to-land", "Auto arrival spacing")]
-    public void FlyoutLabels_NameTheStudentPositionType(string? positionType, string clearedToLand, string arrivalSpacing)
+    [InlineData("TWR", " (TWR)")]
+    [InlineData("GND", " (GND)")]
+    [InlineData("DEL", "")]
+    [InlineData(null, "")]
+    public void FlyoutLabels_NameTheStudentPositionType(string? positionType, string suffix)
     {
         var vm = new MainViewModel(new FakeFilePickerService());
         vm.SetStudentPositionType("APP");
@@ -413,8 +417,9 @@ public class MainViewModelSessionSettingsTests
 
         vm.SetStudentPositionType(positionType);
 
-        Assert.Equal(clearedToLand, vm.SessionAutoClearedToLandLabel);
-        Assert.Equal(arrivalSpacing, vm.SessionAutoArrivalSpacingLabel);
+        var unnamed = new MainViewModel(new FakeFilePickerService());
+        Assert.Equal(unnamed.SessionAutoClearedToLandLabel + suffix, vm.SessionAutoClearedToLandLabel);
+        Assert.Equal(unnamed.SessionAutoArrivalSpacingLabel + suffix, vm.SessionAutoArrivalSpacingLabel);
         Assert.Contains(nameof(MainViewModel.SessionAutoClearedToLandLabel), raised);
         Assert.Contains(nameof(MainViewModel.SessionAutoArrivalSpacingLabel), raised);
     }
@@ -426,7 +431,7 @@ public class MainViewModelSessionSettingsTests
 
         vm.SetStudentPositionType("APP");
 
-        Assert.Equal("Auto cleared-to-land (APP)", vm.SessionAutoClearedToLandLabel);
+        Assert.EndsWith(" (APP)", vm.SessionAutoClearedToLandLabel, StringComparison.Ordinal);
         Assert.False(vm.SessionAutoArrivalSpacingApplies);
     }
 

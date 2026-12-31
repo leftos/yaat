@@ -303,7 +303,6 @@ order- and load-dependent flakes:
   A test that does not need the client's timer to fire holds the clock, passes `timeoutMs` at the host's maximum to `wait_for` (whose handler times itself on a real stopwatch), and gives each wait a hang guard of minutes (`WaitUntilToolTests`, `WaitForAndFilePickTests`; YAAT-1045, YAAT-1053).
 
   To measure the starvation, run the test exe under `load-burn` and lower it to BelowNormal when its `yaat-automation-test-*` folder appears: the suspend rig freezes every thread in step and left this race green.
-- **LM-Kit's runtime initialisation raises the UI test host's process priority to High.** The UI test process therefore does not run at the priority it started with, which matters when a test or a rig reasons about BelowNormal starvation.
 - **A context menu's rows share the window as their top level.** Check `PointerTargets.Inside` before hovering a row, or the synthetic pointer lands outside the window (YAAT-904).
 - **A desktop-gated test passes on the builder by being skipped.** A test gated on `InteractiveDesktop.MissingReason` skips in session 0, so a routed run reporting it green proved nothing. Prove it with `--local --reason "desktop-gated UI test"` (YAAT-904, YAAT-985).
 - **Never `await` a `HeadlessUnitTestSession.Dispatch(...)` and then `Dispose()` the session in the same async flow.** The session
@@ -347,9 +346,6 @@ order- and load-dependent flakes:
 
   The constructor starts the navigation-data load, which writes `StatusText` when it finishes and otherwise races the assertion (it turned CI red at 5f8719410). In this assembly the load is the offline one (`OfflineStartupLoads`, see the Client.UI section above): it re-sets the committed test navdata on a background task and touches no network, so the await is short, but it is still a task that completes off the constructor. Await it with a hang guard: `await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), …)`.
 - **A UI test that clears or asserts the terminal awaits the startup CRC alias load.** The constructor also starts the CRC alias load, which adds a "CRC aliases: N loaded from …" line to `TerminalEntries` when the user's CRC install has aliases.
-- **A UI test that turns STT on blanks the model sources first.** Setting `MainViewModel.IsSpeechEnabled = true`, or building a `MainViewModel` over preferences with speech enabled, starts the background Whisper and LLM prewarm, whose default model sources are remote, so the test reaches the network from a background thread.
-
-  Blank `WhisperModelSize` and `LlmModelPath` for the test (`UserPreferences.SetSpeechSettings(enabled, whisperModelSize, llmModelPath, …)` with `""` for both) and restore them afterwards, as `SpeechPrefsGuard` in `ViewModels/SpeechTelemetryPromptTests.cs` does (`Prepare` blanks, `Dispose` restores the captured values).
 
   `vm.CrcAliasLoad` is the most recent load and completes only once that line is in the terminal, so a test that clears or asserts `TerminalEntries` awaits it right after constructing the view model (`MainViewModelClearTerminalOnScenarioLoadTests.WithSetting`). Without the await the line landed after the clear in loaded full runs.
 

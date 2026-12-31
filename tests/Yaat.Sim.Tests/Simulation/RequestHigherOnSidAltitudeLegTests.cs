@@ -18,7 +18,7 @@ namespace Yaat.Sim.Tests.Simulation;
 /// <summary>
 /// YAAT-3849: a SID departure levelled below the altitude that ends its heading or course leg (VA, CA, FA) keeps the
 /// heading, and its pilot asks a radar student once for higher: "level three thousand, heading zero niner five until four
-/// thousand, request higher" (AIM 5-2-9.e.1, 5-2-9.h.10, 4-4-10.a), "course" in place of "heading" on a CA or FA leg (AIM
+/// thousand, request higher" (AIM 5-2-9.e.1, 5-2-9.h.8, 4-4-10.a), "course" in place of "heading" on a CA or FA leg (AIM
 /// 4-2-10). A PDC/TDLS hold (a maintain, or a climb via whose top came from the PDC) calls on levelling at the hold itself; a
 /// controller's own lower altitude (a maintain or an in-flight climb via) calls 60 s after levelling, each altitude command
 /// restarting the wait, and a climb to the leg's altitude before then cancels it. A level-off away from the altitude in force

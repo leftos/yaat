@@ -17,7 +17,7 @@ using Yaat.Client.Views.Scope.Toolbar.Eram;
 namespace Yaat.Client.UI.Tests.Views;
 
 /// <summary>
-/// The Scope bar scales (Settings › Radar › Toolbar Scale) on the host: the bar of the shown kind, its row, its menus and its
+/// The Scope bar scales (Settings › Radar › Toolbar scale) on the host: the bar of the shown kind, its row, its menus and its
 /// hidden-bar SHOW tile all grow by that kind's scale, a change applies to the open host, and a click at a scaled tile's
 /// centre reaches that tile. Each test runs on its own empty preferences file, so every scale starts at 100 %.
 /// </summary>

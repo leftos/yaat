@@ -48,6 +48,9 @@ public sealed class HoldingAfterPushbackPhase : Phase
             InitialCallupCall.TryMake(ctx, AfterPushLocation(ground));
         }
 
+        // An arrival pushed before it asked for taxi still owes the call; the push left no exit to name.
+        TaxiInRequest.TryAnnounce(ctx, ElapsedSeconds, null, null);
+
         return false;
     }
 

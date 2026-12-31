@@ -215,6 +215,7 @@ public class RunwayCrossingGateBackTaxiTests(ITestOutputHelper output)
             (VirtualNode.Create(rest.Lat, rest.Lon), staged.Runway.TrueHeading),
             new TaxiingPhase()
         );
+        stopped.TrueTrack = stopped.TrueHeading;
         Assert.Null(stopped.Ground.AssignedTaxiRoute);
         Assert.Null(stopped.Phases!.AssignedRunway);
         Assert.IsType<TaxiingPhase>(stopped.Phases.CurrentPhase);

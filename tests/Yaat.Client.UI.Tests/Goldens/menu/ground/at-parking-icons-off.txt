@@ -15,7 +15,7 @@ COMMANDS [disabled]
 Command…
 Note…
 Flag…
-All Commands
+All commands
   Taxi
     Push back alias:PUSH
     Push back to… alias:PUSH
@@ -39,7 +39,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -73,7 +73,7 @@ All Commands
       Follow “Show all” setting [checked]
     Hide datablock
     Measure from SWA101
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

@@ -460,7 +460,8 @@ public class RouteFixAliasSendTests
 
         await SendAsync(vm, "'&rte1");
 
-        Assert.StartsWith("Chat error:", vm.StatusText, StringComparison.Ordinal);
+        Assert.EndsWith(NotSent.Cause, vm.StatusText, StringComparison.Ordinal);
+        Assert.NotEqual(NotSent.Command, vm.StatusText);
         Assert.Empty(sent);
     }
 

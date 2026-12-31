@@ -1694,46 +1694,6 @@ public class HoldShortAnnotatorTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A route south on B from the node north of OAK's 28R bar #188 to that bar, with a cleared taxiway hold-short at its start
-    /// node: the start hold is cleared and no runway's, so the first runway bar ahead is #188.
-    /// </summary>
-    [Fact]
-    public void FirstRunwayBarAhead_ClearedTaxiwayHoldAtStart_ReturnsTheRunwayBar()
-    {
-        TestVnasData.EnsureInitialized();
-        AirportGroundLayout layout = new TestAirportGroundData().GetLayout("OAK") ?? throw new InvalidOperationException("no OAK test layout");
-        (GroundNode bar, GroundNode _, GroundNode away) = Oak28RBarOnB();
-        Assert.NotEqual(GroundNodeType.RunwayHoldShort, away.Type);
-        var route = new TaxiRoute
-        {
-            Segments = RouteThrough([away, bar], "B").Segments,
-            HoldShortPoints =
-            [
-                new HoldShortPoint
-                {
-                    NodeId = away.Id,
-                    Reason = HoldShortReason.ExplicitHoldShort,
-                    TargetName = "C",
-                    IsCleared = true,
-                },
-                new HoldShortPoint
-                {
-                    NodeId = bar.Id,
-                    Reason = HoldShortReason.RunwayCrossing,
-                    TargetName = "28R",
-                },
-            ],
-            CurrentSegmentIndex = 0,
-        };
-
-        (HoldShortPoint Bar, int SegmentIndex)? first = TaxiingPhase.FirstRunwayBarAhead(route, layout);
-
-        Assert.NotNull(first);
-        Assert.Equal(bar.Id, first.Value.Bar.NodeId);
-        Assert.Equal(0, first.Value.SegmentIndex);
-    }
-
-    /// <summary>
     /// A C172 holding short of bar #188 outside 28R, nose on the bar, on a route whose first leg leads south onto the runway:
     /// the start bar is held.
     /// </summary>

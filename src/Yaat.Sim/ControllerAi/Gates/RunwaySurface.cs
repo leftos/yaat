@@ -82,9 +82,10 @@ internal static class RunwaySurface
         int endNodeId = route.Segments[^1].ToNodeId;
         return
         [
-            .. route
-                .Segments.Skip(route.CurrentSegmentIndex)
-                .Select(segment => route.GetHoldShortAt(segment.ToNodeId))
+            .. Enumerable
+                .Range(0, route.Segments.Count)
+                .Skip(route.CurrentSegmentIndex)
+                .Select(route.HoldAtSegmentEnd)
                 .OfType<HoldShortPoint>()
                 .Where(bar => bar.NodeId != held?.NodeId)
                 .Where(bar => (bar.Reason != HoldShortReason.ExplicitHoldShort) || (bar.NodeId != endNodeId) || !IsOwnBar(bar, inputs)),

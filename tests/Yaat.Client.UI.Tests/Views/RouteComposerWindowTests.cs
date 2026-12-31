@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using MsBox.Avalonia.Dto;
 using SkiaSharp;
 using Xunit;
 using Yaat.Client.Services;
@@ -202,10 +203,10 @@ public sealed class RouteComposerWindowTests : IDisposable
             Assert.True(window.ViewModel.AddAt(new LatLon(terminal.Lat, terminal.Lon), "ADDMM"));
             Dispatcher.UIThread.RunJobs();
 
-            Assert.StartsWith(
-                "Point 1: The sim reads ADDMM as another fix of that name, 30.0 NM away",
-                window.FindControl<TextBlock>("MessageText")!.Text
-            );
+            string? message = window.FindControl<TextBlock>("MessageText")!.Text;
+            Assert.Contains("30.0 nm", message, StringComparison.Ordinal);
+            Assert.Contains("ADDMM", message, StringComparison.Ordinal);
+            Assert.StartsWith("Point 1: ", message);
         }
         finally
         {
@@ -267,6 +268,22 @@ public sealed class RouteComposerWindowTests : IDisposable
         {
             window.Close();
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Bay tour")]
+    [InlineData("")]
+    public void UnsavedRouteBox_ButtonsSaveDiscardAndStopInOrder_AndTheQuestionSaysWhatDiscardDoes(string routeName)
+    {
+        MessageBoxCustomParams box = RouteComposerWindow.UnsavedRouteParams(routeName);
+
+        string[] names = [.. box.ButtonDefinitions.Select(b => b.Name)];
+        Assert.Equal(
+            [UnsavedChangesChoice.Save, UnsavedChangesChoice.Discard, UnsavedChangesChoice.Cancel],
+            names.Select(RouteComposerWindow.UnsavedChoiceOf)
+        );
+        Assert.Equal(ScenarioBrowserPrompts.DiscardButton, names[1]);
+        Assert.Contains(names[1], box.ContentMessage, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

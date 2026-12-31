@@ -1,5 +1,6 @@
 using Xunit;
 using Yaat.Client.ViewModels.Authoring;
+using Yaat.Sim.Authoring;
 
 namespace Yaat.Client.Tests.Authoring;
 
@@ -135,6 +136,23 @@ public sealed class ScenarioUnexportedGuardTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_out, "Lima-L1.json")));
         Assert.False(browser.LocalRows.Single(r => r.Id == "L1").HasUnexportedChanges);
         Assert.True(browser.LocalRows.Single(r => r.Id == "L2").HasUnexportedChanges);
+    }
+
+    [Fact]
+    public async Task CanClose_ExportAll_OneExportNotRecorded_SaysSoWithoutTheFailedExportLead()
+    {
+        _fx.AddCopy("L1", "Lima");
+        File.WriteAllText(Path.ChangeExtension(_fx.Store.GetWorkingCopyPath(Zoa, "L1"), ".meta.json"), "{ broken");
+        (ScenarioBrowserViewModel browser, _) = await _fx.OpenEditor();
+        _fx.Prompts.UnexportedAnswers.Enqueue(UnexportedChangesChoice.ExportAll);
+        _fx.Prompts.ExportFolder = _out;
+
+        Task<bool> answer = browser.CanCloseAsync();
+        await _fx.Ui.Run(answer);
+
+        Assert.False(await answer);
+        Assert.True(File.Exists(Path.Combine(_out, "Lima-L1.json")));
+        Assert.StartsWith(LocalScenarioStore.ExportUnmarkedText, browser.StatusText, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -401,7 +419,7 @@ public sealed class ScenarioUnexportedGuardTests : IDisposable
         await _fx.Ui.Run(answer);
 
         Assert.False(await answer);
-        Assert.Contains("Unexported changes: the box failed", browser.Notices);
+        Assert.Contains(browser.Notices, n => n.EndsWith(": the box failed", StringComparison.Ordinal));
         Assert.True(editor.IsDirty);
         Assert.Equal("Lima", _fx.CopyJsonString("L1", "name"));
     }
@@ -452,7 +470,7 @@ public sealed class ScenarioUnexportedGuardTests : IDisposable
 
         Assert.False(await answer);
         Assert.Single(_fx.Prompts.UnexportedAsked);
-        Assert.Contains("Unexported changes: the box failed", browser.Notices);
+        Assert.Contains(browser.Notices, n => n.EndsWith(": the box failed", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -466,7 +484,7 @@ public sealed class ScenarioUnexportedGuardTests : IDisposable
 
         Assert.True(answer.IsCompletedSuccessfully);
         Assert.False(await answer);
-        Assert.Contains("Unexported changes: the disk failed", browser.Notices);
+        Assert.Contains(browser.Notices, n => n.EndsWith(": the disk failed", StringComparison.Ordinal));
         Assert.Empty(_fx.Prompts.UnexportedAsked);
     }
 

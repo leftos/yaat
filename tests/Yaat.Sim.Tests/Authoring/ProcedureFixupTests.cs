@@ -39,6 +39,9 @@ public sealed class ProcedureFixupTests
         Assert.Equal(callsign, row.Callsign);
     }
 
+    private static void AssertNames(string? reason, params string[] parts) =>
+        Assert.All(parts, part => Assert.Contains(part, reason!, StringComparison.Ordinal));
+
     [Fact]
     public void Analyze_RealScenario_GivesNoSubstitutionRow()
     {
@@ -112,7 +115,7 @@ public sealed class ProcedureFixupTests
         Assert.Equal(ProcedureFixupAction.Refuse, row.Action);
         Assert.Null(row.New);
         Assert.False(row.IsRewrite);
-        Assert.Equal("SID CNDEL6 not published at KSFO", row.Reason);
+        AssertNames(row.Reason, "SID CNDEL6", "KSFO");
     }
 
     [Fact]
@@ -297,7 +300,7 @@ public sealed class ProcedureFixupTests
         ProcedureFixupRow row = Assert.Single(Analyze(scenario).Rows, r => r.Field == ProcedureFixupField.Trigger);
 
         Assert.Equal(ProcedureFixupAction.List, row.Action);
-        Assert.Equal("needs re-spawn: LOSHN is not on SIZLR4", row.Reason);
+        AssertNames(row.Reason, "LOSHN", "SIZLR4");
     }
 
     [Theory]
@@ -314,7 +317,7 @@ public sealed class ProcedureFixupTests
         Assert.Equal(ProcedureFixupAction.List, row.Action);
         Assert.Null(row.New);
         Assert.Equal(["NIMI5"], row.Candidates);
-        Assert.Equal($"SID {token}: NIMI5 at KOAK comes only from an ARTCC fragment; choose by hand", row.Reason);
+        AssertNames(row.Reason, $"SID {token}", "NIMI5", "KOAK");
     }
 
     [Fact]
@@ -333,7 +336,7 @@ public sealed class ProcedureFixupTests
         Assert.Equal(ProcedureFixupClass.RenameWithChange, rename.Class);
         ProcedureFixupRow list = Assert.Single(rows, r => r.Old == "ENN");
         Assert.Equal(ProcedureFixupAction.List, list.Action);
-        Assert.Equal("ENN is not on GLEEN8, which has no en route transitions; re-author the route", list.Reason);
+        AssertNames(list.Reason, "ENN", "GLEEN8");
         Assert.Empty(list.Candidates);
     }
 
@@ -349,7 +352,7 @@ public sealed class ProcedureFixupTests
         Assert.Equal(ProcedureFixupAction.List, row.Action);
         Assert.Null(row.New);
         Assert.Equal(["CNDEL6", "KATFH4"], row.Candidates);
-        Assert.Equal("SID OAKLND1 is not in the current data at KOAK under any version; choose a procedure by hand", row.Reason);
+        AssertNames(row.Reason, "SID OAKLND1", "KOAK");
     }
 
     [Fact]
@@ -362,7 +365,7 @@ public sealed class ProcedureFixupTests
         ProcedureFixupRow row = Assert.Single(Analyze(scenario).Rows, r => (r.AircraftId == aircraft.Id) && (r.Old == "CNDEL5"));
 
         Assert.Equal(ProcedureFixupAction.List, row.Action);
-        Assert.Equal("SID CNDEL5 is not in the current data at KSFO under any version; choose a procedure by hand", row.Reason);
+        AssertNames(row.Reason, "SID CNDEL5", "KSFO");
         Assert.Equal(["SAHEY5", "SSTIK5", "WESLA5"], row.Candidates);
     }
 
@@ -377,7 +380,7 @@ public sealed class ProcedureFixupTests
         ProcedureFixupRow row = Assert.Single(Analyze(scenario).Rows, r => (r.AircraftId == aircraft.Id) && (r.Old == "SYRAH1"));
 
         Assert.Equal(ProcedureFixupAction.Refuse, row.Action);
-        Assert.Equal("SID SYRAH1 not published at KPAO", row.Reason);
+        AssertNames(row.Reason, "SID SYRAH1", "KPAO");
     }
 
     [Fact]
@@ -523,7 +526,7 @@ public sealed class ProcedureFixupTests
         Assert.Equal(ProcedureFixupKind.Star, row.Kind);
         Assert.Equal(ProcedureFixupAction.List, row.Action);
         Assert.Equal("KUDD", row.Airport);
-        Assert.Equal("STAR OAKLND1 is not in the current data at KUDD under any version; choose a procedure by hand", row.Reason);
+        AssertNames(row.Reason, "STAR OAKLND1", "KUDD");
         Assert.Empty(row.Candidates);
     }
 

@@ -308,7 +308,7 @@ public class PaintAwareHoldShortDistanceTests
         TaxiRoute route = aircraft.Ground.AssignedTaxiRoute ?? throw new InvalidOperationException($"{aircraft.Callsign} has no taxi route");
         int index = route.Segments.FindIndex(seg => seg.ToNodeId == barNodeId);
         Assert.True(index >= 0, $"the route {route.ToSummary()} does not reach bar #{barNodeId}");
-        HoldShortPoint bar = route.GetHoldShortAt(barNodeId) ?? throw new InvalidOperationException($"no hold short at #{barNodeId}");
+        HoldShortPoint bar = route.HoldOfNode(barNodeId) ?? throw new InvalidOperationException($"no hold short at #{barNodeId}");
         Assert.False(bar.IsCleared);
         Assert.NotNull(bar.Latitude);
         route.CurrentSegmentIndex = index;

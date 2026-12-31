@@ -5,7 +5,7 @@ using Yaat.Client.Services.Speech;
 
 namespace Yaat.SpeechSandbox;
 
-/// <summary>Pooled word error counts of one row within one prompt arm.</summary>
+/// <summary>Pooled word error counts of one row within one arm.</summary>
 /// <param name="Role">
 /// <c>all</c>, <c>pilot</c>, <c>controller</c>, <c>mixed</c> or <c>unknown</c>, or a provenance or feed row's label.
 /// </param>
@@ -17,8 +17,8 @@ public sealed record CorpusWerRoleTotals(string Role, int Segments, int Referenc
         new(role, tally.Segments, tally.Total.ReferenceWords, tally.Total.Substitutions, tally.Total.Deletions, tally.Total.Insertions, tally.Rate);
 }
 
-/// <summary>One prompt arm of a run: per-role totals (<c>all</c> first), the audio it transcribed and the wall time it took.</summary>
-/// <param name="Prompt"><c>default</c> (the production biasing prompt) or <c>none</c>.</param>
+/// <summary>One arm of a run: per-role totals (<c>all</c> first), the audio it transcribed and the wall time it took.</summary>
+/// <param name="Prompt">The arm's name, <c>none</c>; older documents also hold a <c>default</c> arm, biased with a prompt.</param>
 /// <param name="NoTranscript">
 /// Segments the engine returned no transcript for, scored as empty; 0 when a results document predates the field.
 /// </param>
@@ -124,9 +124,9 @@ public sealed record CorpusWerBaseline(
     CorpusDecoderWeights? Decoder
 );
 
-/// <summary>One line of <c>results.jsonl</c>: one segment scored under one prompt arm.</summary>
+/// <summary>One line of <c>results.jsonl</c>: one segment scored under one arm.</summary>
 /// <param name="Reference">The normalised reference.</param>
-/// <param name="Hypothesis">Whisper's raw transcript; null when it returned nothing.</param>
+/// <param name="Hypothesis">The engine's raw transcript; null when it returned nothing.</param>
 /// <param name="HypothesisNormalized">The normalised transcript; empty when there was none.</param>
 /// <param name="LatencyMs">The segment's latency: the engine's own figure when it reported one, else the caller's stopwatch.</param>
 /// <param name="Cached">True when a cloud engine answered from its cache.</param>
@@ -247,7 +247,10 @@ public static class CorpusWerBaselineComparer
         AddIfDifferent(differences, "Seed", baseline.Seed.ToString(CultureInfo.InvariantCulture), run.Seed.ToString(CultureInfo.InvariantCulture));
         AddIfDifferent(differences, "Subset", SubsetText(baseline.Subset), SubsetText(run.Subset));
         AddIfDifferent(differences, "SubsetFingerprint", baseline.SubsetFingerprint, run.SubsetFingerprint);
-        AddIfDifferent(differences, "SttModel", baseline.SttModel, run.SttModel);
+        if (BaselineRules.EngineDifference(baseline.SttModel, run.SttModel) is { } engineDifference)
+        {
+            differences.Add(engineDifference);
+        }
         return (differences.Count == 0) ? null : string.Join("; ", differences);
     }
 

@@ -94,6 +94,14 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
     [ObservableProperty]
     private bool _showBase;
 
+    // The bulk items by the merge's kind: a merge with no base has differences to choose, one with a base has clashes.
+    internal const string KeepMineDifferencesText = "Keep mine for every difference";
+    internal const string KeepMineClashesText = "Keep mine for every clash";
+    internal const string KeepTheirsDifferencesText = "Keep theirs for every difference";
+    internal const string KeepTheirsClashesText = "Keep theirs for every clash";
+    internal const string EditDifferencesText = "Edit every difference in place";
+    internal const string EditClashesText = "Edit every clash in place";
+
     private ScenarioMergeViewModel(ScenarioMergeRequest request, ScenarioMergePlan plan)
     {
         Request = request;
@@ -150,6 +158,15 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
 
     /// <summary>Gets a value indicating whether the merge has no base, so every difference is chosen.</summary>
     public bool IsTwoWay => Plan.IsTwoWay;
+
+    /// <summary>Gets the menu item that keeps mine on everything to be chosen, named for the merge's kind.</summary>
+    public string KeepMineText => IsTwoWay ? KeepMineDifferencesText : KeepMineClashesText;
+
+    /// <summary>Gets the menu item that keeps theirs on everything to be chosen, named for the merge's kind.</summary>
+    public string KeepTheirsText => IsTwoWay ? KeepTheirsDifferencesText : KeepTheirsClashesText;
+
+    /// <summary>Gets the menu item that edits everything to be chosen, named for the merge's kind.</summary>
+    public string EditEveryText => IsTwoWay ? EditDifferencesText : EditClashesText;
 
     /// <summary>Gets the window's title.</summary>
     public string Title => Request.Captions.Title;
@@ -330,7 +347,7 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
 
         return (open > 0)
             ? $"{Plan.AutoMergedCount} auto-merged · {Count(open, "clash", "clashes")} to resolve"
-            : $"All differences resolved: {Plan.AutoMergedCount} merged by themselves, {Plan.ClashCount} chosen.";
+            : $"All differences resolved: {Plan.AutoMergedCount} auto-merged, {Plan.ClashCount} chosen.";
     }
 
     private string Footer(int open)

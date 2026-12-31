@@ -70,47 +70,43 @@ public static class ScenarioMetrics
         );
     }
 
+    /// <summary>The hourly-rate row of the aircraft that are not departures.</summary>
+    public const string OthersRowLabel = "Arrivals and overflights";
+
     /// <summary>
     /// The nine count cards, always in the same order: start type, difficulty, aircraft type, transponder, flight rules,
     /// departure airport, arrival airport, primary airport and expected approach.
     /// </summary>
     private static IReadOnlyList<MetricCountCard> CountCards(List<ScenarioAircraft> aircraft, Scenario scenario) =>
         [
-            Card("Start Type", aircraft, a => StartKindLabel(a.StartingConditions?.Type)),
-            Card("Difficulty", aircraft, a => a.Difficulty),
-            Card("Aircraft Type", aircraft, a => a.AircraftType),
-            Card("Transponder", aircraft, a => a.TransponderMode),
-            Card("Flight Rules", aircraft, a => a.FlightPlan?.Rules),
-            Card("Departure Airport", aircraft, a => a.FlightPlan?.Departure),
-            Card("Arrival Airport", aircraft, a => a.FlightPlan?.Destination),
-            Card("Primary Airport", aircraft, a => AirportKey(a, scenario)),
-            Card("Expected Approach", aircraft, a => a.ExpectedApproach),
+            Card(("Start Type", "Start kind"), aircraft, a => StartKindLabel(a.StartingConditions?.Type)),
+            Card(("Difficulty", "Difficulty"), aircraft, a => a.Difficulty),
+            Card(("Aircraft Type", "Aircraft type"), aircraft, a => a.AircraftType),
+            Card(("Transponder", "Transponder"), aircraft, a => a.TransponderMode),
+            Card(("Flight Rules", "Flight rules"), aircraft, a => a.FlightPlan?.Rules),
+            Card(("Departure Airport", "Departure"), aircraft, a => a.FlightPlan?.Departure),
+            Card(("Arrival Airport", "Destination"), aircraft, a => a.FlightPlan?.Destination),
+            Card(("Primary Airport", "Airport"), aircraft, a => AirportKey(a, scenario)),
+            Card(("Expected Approach", "Approach"), aircraft, a => a.ExpectedApproach),
         ];
 
-    /// <summary>One count card: every distinct label of <paramref name="key"/>, by count descending then label.</summary>
-    private static MetricCountCard Card(string title, List<ScenarioAircraft> aircraft, Func<ScenarioAircraft, string?> key) =>
+    /// <summary>One count card: every distinct label of <paramref name="value"/>, by count descending then label.</summary>
+    private static MetricCountCard Card((string Key, string Title) name, List<ScenarioAircraft> aircraft, Func<ScenarioAircraft, string?> value) =>
         new(
-            title,
+            name.Key,
+            name.Title,
             [
                 .. aircraft
-                    .GroupBy(a => LabelOf(key(a)))
+                    .GroupBy(a => LabelOf(value(a)))
                     .OrderByDescending(group => group.Count())
                     .ThenBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
                     .Select(group => new MetricCountEntry(group.Key, group.Count())),
             ]
         );
 
-    /// <summary>The stored start kind as the Start Type card shows it, logging a kind the model does not know.</summary>
+    /// <summary>The stored start kind as the Start kind card shows it, logging a kind the model does not know.</summary>
     private static string StartKindLabel(string? kind) =>
-        kind switch
-        {
-            StartingConditionKinds.Parking => "Parking",
-            StartingConditionKinds.OnRunway => "On Runway",
-            StartingConditionKinds.OnFinal => "On Final",
-            StartingConditionKinds.Coordinates => "Coordinates",
-            StartingConditionKinds.FixOrFrd => "Fix or FRD",
-            _ => UnknownKind(kind),
-        };
+        ((kind is not null) && StartingConditionKinds.Kinds.Contains(kind)) ? StartingConditionKinds.LabelOf(kind) : UnknownKind(kind);
 
     private static string UnknownKind(string? kind)
     {
@@ -170,7 +166,7 @@ public static class ScenarioMetrics
         List<ScenarioAircraft> others = [.. aircraft.Where(a => !IsDeparture(a))];
         if (others.Count > 0)
         {
-            rows.Add(Row("Arr / Overflights", HourlyRateRowKind.Group, others, SpawnDelayOf, []));
+            rows.Add(Row(OthersRowLabel, HourlyRateRowKind.Group, others, SpawnDelayOf, []));
             rows.AddRange(AirportRows(others, a => ArrivalAirportLabel(a, scenario), SpawnDelayOf));
         }
 
@@ -318,9 +314,10 @@ public sealed record ScenarioMetricsResult(
 public sealed record ScenarioMetricsSummary(int Total, int InAir, int OnGround);
 
 /// <summary>One count card: the aircraft grouped by one field, by count descending then label.</summary>
-/// <param name="Title">The card's name, such as <c>Aircraft Type</c>.</param>
+/// <param name="Key">The card's key among the saved hidden cards; it stays when the title is reworded.</param>
+/// <param name="Title">The card's name, such as <c>Aircraft type</c>.</param>
 /// <param name="Entries">The distinct labels and their counts.</param>
-public sealed record MetricCountCard(string Title, IReadOnlyList<MetricCountEntry> Entries);
+public sealed record MetricCountCard(string Key, string Title, IReadOnlyList<MetricCountEntry> Entries);
 
 /// <summary>One label of a count card and how many aircraft carry it.</summary>
 /// <param name="Label">The field's value, or <c>(none)</c> for a blank one.</param>
@@ -334,7 +331,7 @@ public sealed record MetricCountEntry(string Label, int Count);
 public sealed record IntervalRateBucket(int StartSeconds, int EndSeconds, int Count);
 
 /// <summary>One row of the hourly rates: a group's aircraft per hour of its span.</summary>
-/// <param name="Label">The row's name: <c>Overall</c>, <c>Departures</c>, <c>Arr / Overflights</c> or an airport.</param>
+/// <param name="Label">The row's name: <c>Overall</c>, <c>Departures</c>, <c>Arrivals and overflights</c> or an airport.</param>
 /// <param name="Kind">What the row covers, which the window indents by.</param>
 /// <param name="AircraftCount">The group's aircraft.</param>
 /// <param name="Rate">The group's aircraft per hour, or null when every aircraft shares one effective time.</param>

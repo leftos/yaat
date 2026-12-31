@@ -12,7 +12,7 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// </summary>
 public sealed partial class ScenarioReplaceFormViewModel : ObservableObject
 {
-    /// <summary>The fields ticked when the window opens: Route and Nav path.</summary>
+    /// <summary>The fields ticked when the window opens: Route and Navigation path.</summary>
     public static readonly IReadOnlyList<ScenarioSearchField> DefaultFields =
     [
         ScenarioSearchField.FlightPlanRoute,

@@ -11,6 +11,7 @@ using Avalonia.VisualTree;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Client.Views.Authoring;
 using Yaat.Sim;
@@ -68,6 +69,28 @@ public sealed class SpawnPlannerWindowTests
 
             Assert.True(session.CanUndo);
             Assert.Equal("Apply spawn plan", session.UndoDescription);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void Extend_SaysWhatItNeedsWhileGrayed_AndNothingOnceItCanRun()
+    {
+        SpawnPlannerViewModel vm = Planner(Session(6));
+        UseBand(vm, "0", "60", "11:00", "0", "0");
+        SpawnPlannerWindow window = Show(vm, new UserPreferences());
+        try
+        {
+            Button extend = window.FindControl<Button>("ExtendButton")!;
+            GrayedTips.AssertShown(extend);
+
+            Press(window, "PreviewButton");
+
+            Assert.True(extend.IsEffectivelyEnabled);
+            Assert.Null(ToolTip.GetTip(extend));
         }
         finally
         {

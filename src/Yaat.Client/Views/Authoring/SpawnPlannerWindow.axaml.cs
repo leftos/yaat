@@ -28,7 +28,7 @@ public partial class SpawnPlannerWindow : Window
     public const string PickerErrorPrefix = "Could not open the file picker: ";
 
     /// <summary>The start of the warning a plan folder that cannot be remembered shows; its message follows.</summary>
-    public const string FolderErrorPrefix = "Couldn't remember the folder: ";
+    public const string FolderErrorPrefix = "Could not remember the folder: ";
 
     private static readonly IReadOnlyList<FilePickerFilter> PlanFilters = [new FilePickerFilter("Spawn plan", ["*.json"])];
 

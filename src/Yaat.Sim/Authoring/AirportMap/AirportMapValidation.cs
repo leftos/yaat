@@ -89,10 +89,7 @@ public static partial class AirportMapValidation
             // Live validation runs after every edit: the parser's whole surface over user-edited input is reported, never thrown.
             Log.ValidatingTheMapDidNotParse(ex, airportId);
 
-            return new AirportMapValidationResult(
-                null,
-                [new AirportMapIssue("parse-failure", $"the airport map could not be parsed: {ex.Message}", null)]
-            );
+            return new AirportMapValidationResult(null, [new AirportMapIssue("parse-failure", $"YAAT can't read this map: {ex.Message}", null)]);
         }
 
         List<ValidationWarning> warnings = new LayoutValidator(layout).Validate();
@@ -103,7 +100,7 @@ public static partial class AirportMapValidation
             issues.Add(
                 new AirportMapIssue(
                     (issue.Kind == GroundMapIssueKind.UnknownFeatureType) ? "unknown-feature-type" : "malformed-feature",
-                    issue.Message,
+                    TextOf(issue),
                     issue.FeatureIndex
                 )
             );
@@ -124,6 +121,14 @@ public static partial class AirportMapValidation
         Log.ValidatedFeaturesIssues(airportId, document.Features.Count, issues.Count);
 
         return new AirportMapValidationResult(layout, issues) { DisconnectedStands = FindDisconnectedStands(layout), Fillets = fillets };
+    }
+
+    // The parser's text alone ("unknown feature type") does not say which feature, so it is named and counted from 1.
+    private static string TextOf(GroundMapIssue issue)
+    {
+        string feature = string.Join(' ', new[] { issue.FeatureType, issue.FeatureName }.Where(part => !string.IsNullOrWhiteSpace(part)));
+        string named = (feature.Length == 0) ? "Feature" : feature;
+        return $"{named} (feature {issue.FeatureIndex + 1}): {issue.Message}";
     }
 
     // Every layout node a warning message names ("#123") and the position of the first of them: most fillet warnings name nodes
@@ -169,12 +174,12 @@ public static partial class AirportMapValidation
             MapFeature feature = document.Features[index];
             if (!feature.HasProperties)
             {
-                return new AirportMapIssue("parse-failure", $"Feature {index} has no properties.", index);
+                return new AirportMapIssue("parse-failure", $"Feature {index + 1} has no properties.", index);
             }
 
             if ((feature.GeometryType is null) && !HasMember(feature, "geometry"))
             {
-                return new AirportMapIssue("parse-failure", $"Feature {index} has no geometry.", index);
+                return new AirportMapIssue("parse-failure", $"Feature {index + 1} has no geometry.", index);
             }
         }
 

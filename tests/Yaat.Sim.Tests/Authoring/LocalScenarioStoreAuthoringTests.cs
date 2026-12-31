@@ -941,14 +941,14 @@ public class LocalScenarioStoreAuthoringTests
                 ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.WithId(IdB, "a/b"), ImportIdChoice.KeepId, Ids(22), null);
 
                 Assert.Equal(ImportOutcome.Rejected, result.Outcome);
-                Assert.Contains("cannot name a file", result.Reason, StringComparison.Ordinal);
+                Assert.Contains("\"a/b\"", result.Reason, StringComparison.Ordinal);
                 Assert.False(Directory.Exists(Path.Combine(root, Zoa)));
             }
         );
 
     [Theory]
     [InlineData("{ broken", "not a scenario")]
-    [InlineData(null, "holds scenario")]
+    [InlineData(null, IdB)]
     public void Import_KeepId_OverACorruptMirror_IsRejected_WritesNothing(string? mirrorText, string reason) =>
         InRoot(
             (root, store) =>
@@ -993,10 +993,7 @@ public class LocalScenarioStoreAuthoringTests
                 ImportResult result = store.ImportScenario(Zoa, TrainingFixtures.Read(IdA), ImportIdChoice.KeepId, Ids(26), null);
 
                 Assert.Equal(ImportOutcome.Rejected, result.Outcome);
-                Assert.Equal(
-                    $"the server copy server/{IdA}.json can't be used (holds scenario {IdB}, not {IdA}); import the file with a new id",
-                    result.Reason
-                );
+                Assert.Contains(IdB, result.Reason, StringComparison.Ordinal);
                 Assert.False(Directory.Exists(LocalDir(root)));
                 Assert.Equal(TrainingFixtures.Read(IdB), File.ReadAllText(TrainingFixtures.MirrorPath(root, IdA)));
             }

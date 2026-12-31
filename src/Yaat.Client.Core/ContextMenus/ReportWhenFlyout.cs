@@ -239,7 +239,7 @@ internal static class ReportWhenFlyout
     internal static string PointNote(IMenuAircraft aircraft, NearbyReportingPoint point)
     {
         int bearing = HeadingFlyout.WholeHeading(MagneticDeclination.TrueToMagnetic(point.BearingTrueDeg, aircraft.Position));
-        return string.Create(CultureInfo.InvariantCulture, $"{point.DistanceNm:0.0} NM · {bearing:000}°");
+        return string.Create(CultureInfo.InvariantCulture, $"{point.DistanceNm:0.0} nm · {bearing:000}°");
     }
 
     /// <summary>A send row's menu item, sending <see cref="ReportWhenRow.Command"/> at once.</summary>

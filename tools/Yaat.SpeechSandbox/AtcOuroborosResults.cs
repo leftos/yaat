@@ -88,7 +88,6 @@ public sealed record AtcOuroborosResults(
     int Cases,
     int Trials,
     string SttModel,
-    string LlmModel,
     DateTime? GeneratedUtc,
     IReadOnlyList<FamilyResult> Families,
     IReadOnlyList<TemplateResult> Templates,
@@ -290,6 +289,12 @@ public static class AtcOuroborosAnalysis
     /// <summary>Whether two recorded speed pools differ; a null pool is the default one, so two nulls are equal.</summary>
     public static bool SpeedsDiffer(IReadOnlyList<float>? left, IReadOnlyList<float>? right) =>
         !(left ?? SynthTemplates.DefaultSpeeds).SequenceEqual(right ?? SynthTemplates.DefaultSpeeds);
+
+    /// <summary>Why <paramref name="run"/> cannot be judged against <paramref name="baseline"/>, as a report note; null when it can.</summary>
+    public static string? NotComparedNote(AtcOuroborosResults baseline, AtcOuroborosResults run) =>
+        (BaselineRules.EngineDifference(baseline.SttModel, run.SttModel) is { } engineDifference) ? $"Not compared: {engineDifference}."
+        : SpeedsDiffer(run.Speeds, baseline.Speeds) ? SpeedsNote(run.Speeds, baseline.Speeds)
+        : null;
 
     /// <summary>The report note a run whose speeds differ from the baseline's carries in place of a comparison.</summary>
     public static string SpeedsNote(IReadOnlyList<float>? run, IReadOnlyList<float>? baseline) =>

@@ -36,14 +36,14 @@ public class WindsAloftSourceTests
     [Fact]
     public void WarningText_WithFdLayers_FliesTheFdForecastOnly() =>
         Assert.Equal(
-            "Live weather: GFS winds unavailable — grid not in the saved file; using FD winds aloft only.",
+            $"Live weather: GFS winds unavailable — {SavedWeatherGrid.NotInSavedFile}; using FD winds aloft only.",
             GfsGridFetcher.WarningText(SavedWeatherGrid.NotInSavedFile, hasFdLayers: true)
         );
 
     [Fact]
     public void WarningText_WithoutFdLayers_SaysMetarSurfaceWindsOnly() =>
         Assert.Equal(
-            "Live weather: GFS winds unavailable — grid not in the saved file; METAR surface winds only.",
+            $"Live weather: GFS winds unavailable — {SavedWeatherGrid.NotInSavedFile}; METAR surface winds only.",
             GfsGridFetcher.WarningText(SavedWeatherGrid.NotInSavedFile, hasFdLayers: false)
         );
 
@@ -66,7 +66,7 @@ public class WindsAloftSourceTests
 
         WindsAloftReport report = WindsAloftSource.ForLiveLoad(LiveWeather(withFd: true), outcome);
 
-        Assert.Equal("Winds aloft: FAA FD forecast · GFS unavailable (NOMADS request failed)", report.Line);
+        Assert.Equal($"Winds aloft: FAA FD forecast · GFS unavailable ({GfsGridFetcher.RequestFailed})", report.Line);
         Assert.Equal($"Loaded: {LiveName} · winds aloft: FAA FD (GFS unavailable)", report.Status);
         Assert.Null(report.Warning);
     }
@@ -134,8 +134,8 @@ public class WindsAloftSourceTests
         );
 
         Assert.NotNull(report);
-        Assert.Equal("Winds aloft: FAA FD forecast · GFS grid not in the saved file", report.Line);
-        Assert.Equal($"Weather loaded: {LiveName} · winds aloft: FAA FD (GFS grid not in the saved file)", report.Status);
+        Assert.Equal($"Winds aloft: FAA FD forecast · {SavedWeatherGrid.NotInSavedFile}", report.Line);
+        Assert.Equal($"Weather loaded: {LiveName} · winds aloft: FAA FD ({SavedWeatherGrid.NotInSavedFile})", report.Status);
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public class WindsAloftSourceTests
         );
 
         Assert.NotNull(report);
-        Assert.Equal("Winds aloft: FAA FD forecast · GFS unavailable (grid over the upload limit)", report.Line);
+        Assert.Equal($"Winds aloft: FAA FD forecast · GFS unavailable ({GfsGridFetcher.OverUploadLimit})", report.Line);
         Assert.Equal($"Weather loaded: {LiveName} · winds aloft: FAA FD (GFS unavailable)", report.Status);
     }
 
@@ -162,8 +162,8 @@ public class WindsAloftSourceTests
         );
 
         Assert.NotNull(report);
-        Assert.Equal("Winds aloft: none · METAR surface winds only · GFS grid not in the saved file", report.Line);
-        Assert.Equal($"Weather loaded: {LiveName} · no winds aloft, METAR surface winds only (GFS grid not in the saved file)", report.Status);
+        Assert.Equal($"Winds aloft: none · METAR surface winds only · {SavedWeatherGrid.NotInSavedFile}", report.Line);
+        Assert.Equal($"Weather loaded: {LiveName} · no winds aloft, METAR surface winds only ({SavedWeatherGrid.NotInSavedFile})", report.Status);
         Assert.Null(report.Warning);
     }
 
@@ -177,7 +177,7 @@ public class WindsAloftSourceTests
         );
 
         Assert.NotNull(report);
-        Assert.Equal("Winds aloft: none · METAR surface winds only · GFS unavailable (grid over the upload limit)", report.Line);
+        Assert.Equal($"Winds aloft: none · METAR surface winds only · GFS unavailable ({GfsGridFetcher.OverUploadLimit})", report.Line);
         Assert.Equal($"Weather loaded: {LiveName} · no winds aloft, METAR surface winds only (GFS unavailable)", report.Status);
         Assert.Null(report.Warning);
     }

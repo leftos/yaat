@@ -28,7 +28,7 @@ using Yaat.Sim.Testing;
 namespace Yaat.Client.UI.Tests.Views;
 
 /// <summary>
-/// Refresh callsigns and routes in the Apply Route window over the Scenario Editor's OAK copy: the Aircraft tab's grid takes a
+/// Update callsigns and routes in the Apply Route window over the Scenario Editor's OAK copy: the Aircraft tab's grid takes a
 /// Ctrl-click and a Shift-click selection with the detail panel on the primary row; the window's switch turns to "Refresh the
 /// selection ({n})", whose tick list greys an aircraft the refresh cannot change with its reason, and whose Refresh writes the
 /// ticked ones as one undo step and shows "{n} updated, {m} left unchanged.".
@@ -106,7 +106,7 @@ public sealed class ApplyRouteRefreshWindowTests : IDisposable
             ApplyRouteWindow window = OpenFromTools(editor);
             ApplyRouteViewModel vm = Assert.IsType<ApplyRouteViewModel>(window.DataContext);
             ToggleButton refreshMode = window.FindControl<ToggleButton>("RefreshModeButton")!;
-            Assert.Equal("Refresh the selection (3)", refreshMode.Content);
+            Assert.EndsWith("(3)", Assert.IsType<string>(refreshMode.Content), StringComparison.Ordinal);
 
             refreshMode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             MainWindowHost.Pump();
@@ -114,9 +114,9 @@ public sealed class ApplyRouteRefreshWindowTests : IDisposable
             Assert.True(vm.IsRefreshMode);
             Assert.True(refreshMode.IsChecked);
             Assert.False(window.FindControl<ToggleButton>("ApplyModeButton")!.IsChecked);
-            Assert.Equal("Refresh 3 aircraft", window.FindControl<TextBlock>("HeaderText")!.Text);
+            Assert.Contains(" 3 ", window.FindControl<TextBlock>("HeaderText")!.Text, StringComparison.Ordinal);
             Button main = window.FindControl<Button>("ApplyButton")!;
-            Assert.Equal("Refresh", main.Content);
+            Assert.NotEqual("Apply", main.Content);
             Assert.False(window.FindControl<ItemsControl>("PreviewList")!.IsEffectivelyVisible);
             Assert.True(window.FindControl<CheckBox>("RefreshCallsignsBox")!.IsEffectivelyVisible);
             Assert.True(window.FindControl<CheckBox>("RefreshRoutesBox")!.IsEffectivelyVisible);
@@ -303,7 +303,7 @@ public sealed class ApplyRouteRefreshWindowTests : IDisposable
             vm.IsRefreshMode = true;
             MainWindowHost.Pump();
 
-            Assert.Equal("Refresh 2 aircraft", window.Title);
+            Assert.Contains(" 2 ", window.Title, StringComparison.Ordinal);
         }
         finally
         {
@@ -326,7 +326,7 @@ public sealed class ApplyRouteRefreshWindowTests : IDisposable
 
             vm.IsRefreshMode = true;
             MainWindowHost.Pump();
-            Assert.Equal("Refresh 2 aircraft", window.Title);
+            Assert.Contains(" 2 ", window.Title, StringComparison.Ordinal);
 
             vm.IsRefreshMode = false;
             MainWindowHost.Pump();

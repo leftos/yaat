@@ -9,7 +9,7 @@ COMMANDS [disabled]
 Command…
 Note…
 Flag…
-All Commands
+All commands
   Runway
     Exit left alias:EL
       Pilot's choice — EL
@@ -27,7 +27,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -53,7 +53,7 @@ All Commands
     Acknowledge release alias:RDACK
     ---
     Edit flight plan
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

@@ -427,6 +427,68 @@ public class CommandInputViewTests
     }
 
     [AvaloniaFact]
+    public async Task CallsignTypedInFront_Enter_SendsToTheAircraftTheWholeWordNames()
+    {
+        (Window window, CommandInputView view, MainViewModel vm) = await SetupInputViewAsync(connected: true);
+        try
+        {
+            TextBox box = TypeAirlineInFrontOfTheFlightNumber(window, view, vm);
+
+            window.DispatchKey(Key.Enter);
+            HeadlessWindowExtensions.PumpDispatcher();
+
+            Assert.Equal("ASA1225", vm.SelectedAircraft?.Callsign);
+            Assert.Equal("ASA1225 cross 19r", box.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CallsignTypedInFront_Tab_ReplacesTheWordAndSendsNothing()
+    {
+        (Window window, CommandInputView view, MainViewModel vm) = await SetupInputViewAsync(connected: true);
+        try
+        {
+            TextBox box = TypeAirlineInFrontOfTheFlightNumber(window, view, vm);
+            vm.StatusText = "Disconnected";
+
+            window.DispatchKey(Key.Tab);
+            HeadlessWindowExtensions.PumpDispatcher();
+
+            Assert.Equal("ASA1225 cross 19r", box.Text);
+            Assert.Equal("Disconnected", vm.StatusText);
+            Assert.Null(vm.SelectedAircraft);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static TextBox TypeAirlineInFrontOfTheFlightNumber(Window window, CommandInputView view, MainViewModel vm)
+    {
+        foreach (string callsign in new[] { "ASA999", "ASA1225", "UAL1225" })
+        {
+            vm.Aircraft.Add(new AircraftModel { Callsign = callsign });
+        }
+
+        TextBox box = FindCommandInput(view);
+        box.Focus();
+        HeadlessWindowExtensions.PumpDispatcher();
+        Avalonia.Headless.HeadlessWindowExtensions.KeyTextInput(window, "1225 cross 19r");
+        box.CaretIndex = 0;
+        HeadlessWindowExtensions.PumpDispatcher();
+        Avalonia.Headless.HeadlessWindowExtensions.KeyTextInput(window, "asa");
+        HeadlessWindowExtensions.PumpDispatcher();
+        Assert.Equal("asa1225 cross 19r", box.Text);
+        Assert.True(vm.CommandInput.IsSuggestionsVisible, "precondition: a callsign list is open");
+        return box;
+    }
+
+    [AvaloniaFact]
     public async Task Tab_StartsSearchAtTheCaret_FindsTheNextFieldAfterIt()
     {
         (Window window, CommandInputView view, MainViewModel vm) = await SetupInputViewAsync(connected: false);

@@ -134,7 +134,7 @@ public sealed record KeybindDescriptor(
 )
 {
     /// <summary>The label its row shows in Settings.</summary>
-    public string Label => $"{Name} key:";
+    public string Label => Name;
 
     /// <summary>True for every key the Keys section lists; push-to-talk shows in the Speech section instead.</summary>
     public bool InKeysSection => Kind != KeybindKind.PushToTalk;
@@ -143,7 +143,7 @@ public sealed record KeybindDescriptor(
 /// <summary>A configurable key's row in Settings: the combo being edited, what its capture button shows, and its clash.</summary>
 public sealed partial class KeybindRow : ObservableObject
 {
-    public const string CapturePrompt = "Press a key combo...";
+    public const string CapturePrompt = "Press the new key…";
 
     private string _combo;
 
@@ -610,9 +610,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private int _groundYaatLayoutBrightness = 100;
 
     [ObservableProperty]
-    private int _selectedSignatureHelpPlacementIndex;
-
-    [ObservableProperty]
     private int _selectedRendererModeIndex;
 
     [ObservableProperty]
@@ -668,10 +665,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>Whether the "ERAM size" box is editable: only while ERAM text is realistic.</summary>
     public bool IsEramScopeTextSizeEnabled => SelectedEramScopeTextStyleIndex == (int)ScopeTextStyle.Realistic;
 
-    /// <summary>Instructor TPA Cone half-angle in degrees (2° = CRC-exact needle; larger = wider wedge).</summary>
-    [ObservableProperty]
-    private double _tpaConeHalfAngleDegrees;
-
     /// <summary>Scroll-wheel/zoom sensitivity as a percentage (100 = current speed; lower slows trackpad scroll).</summary>
     [ObservableProperty]
     private double _scrollSensitivityPercent;
@@ -694,15 +687,15 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private int _stripsZoomPercent;
 
-    /// <summary>The STARS DCB's scale, percent (Settings › Radar › Toolbar Scale).</summary>
+    /// <summary>The STARS DCB's scale, percent (Settings › Radar › Toolbar scale).</summary>
     [ObservableProperty]
     private int _starsDcbScalePercent;
 
-    /// <summary>The ERAM Master Toolbar's scale, percent (Settings › Radar › Toolbar Scale).</summary>
+    /// <summary>The ERAM Master Toolbar's scale, percent (Settings › Radar › Toolbar scale).</summary>
     [ObservableProperty]
     private int _eramToolbarScalePercent;
 
-    /// <summary>The classic YAAT Scope bar's scale, percent (Settings › Radar › Toolbar Scale).</summary>
+    /// <summary>The classic YAAT Scope bar's scale, percent (Settings › Radar › Toolbar scale).</summary>
     [ObservableProperty]
     private int _scopeBarScalePercent;
 
@@ -729,7 +722,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>Resolved alias folder for the current override, shown under the Settings field.</summary>
     public string CrcAliasDirectoryHint =>
         CrcAliasStore.ResolveDirectory(string.IsNullOrWhiteSpace(CrcAliasDirectory) ? null : CrcAliasDirectory)
-        ?? "No CRC installation detected — aliases are unavailable";
+        ?? "CRC was not found, so aliases are off. Use Browse to pick the folder with your alias files.";
 
     /// <summary>The YAAT source checkout the Airport Editor's Write sidecar writes into; blank for none.</summary>
     [ObservableProperty]
@@ -740,8 +733,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private string _sidecarCheckoutFolderHint = SidecarCheckoutNoneHint;
 
     /// <summary>The hint when no checkout folder is chosen.</summary>
-    public const string SidecarCheckoutNoneHint =
-        "No folder chosen. The Airport Editor's Write sidecar writes airport sidecars into a YAAT source checkout (a clone of the yaat repository).";
+    public const string SidecarCheckoutNoneHint = "No folder chosen.";
 
     /// <summary>The hint when the chosen folder is a YAAT source checkout.</summary>
     public const string SidecarCheckoutValidHint = "A YAAT source checkout: Write sidecar writes under src/Yaat.Sim/Data/ARTCCs.";
@@ -765,36 +757,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     // Speech recognition settings
     [ObservableProperty]
     private bool _speechEnabled;
-
-    // Overwritten from UserPreferences at load; the initializer only covers the window between
-    // construction and load, so point it at the same recommendation the preferences default to.
-    [ObservableProperty]
-    private string _whisperModelSize = LmKitModelCatalog.RecommendedWhisperId;
-
-    [ObservableProperty]
-    private string _llmModelPath = "";
-
-    /// <summary>
-    /// Selected LM-Kit Whisper model. Bound to the ItemsSource <see cref="WhisperLmKitModels"/>.
-    /// On change, the entry's <see cref="LmKitModelEntry.ModelId"/> is written to
-    /// <see cref="WhisperModelSize"/> (which is what <see cref="WhisperSttEngine"/> actually
-    /// reads at PTT time). Initialized from the current preference via <see cref="LmKitModelCatalog.FindById"/>;
-    /// stays null when the user has configured a custom path / URI not in the catalog.
-    /// </summary>
-    [ObservableProperty]
-    private LmKitModelEntry? _selectedWhisperLmKitModel;
-
-    /// <summary>
-    /// Selected LM-Kit LLM model. Bound to the ItemsSource <see cref="LlmLmKitModels"/>. On
-    /// change, the entry's <see cref="LmKitModelEntry.ModelId"/> is written to
-    /// <see cref="LlmModelPath"/>. Stays null when the user has configured a custom GGUF path
-    /// (file or URI) not in the catalog — that's a valid state, not an error.
-    /// </summary>
-    [ObservableProperty]
-    private LmKitModelEntry? _selectedLlmLmKitModel;
-
-    [ObservableProperty]
-    private int _llmGpuLayers = -1;
 
     [ObservableProperty]
     private bool _autoFocusInputAfterSpeech = true;
@@ -856,48 +818,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private KeybindRow? _captureRow;
 
     /// <summary>
-    /// LM-Kit STT model catalog, built at runtime from <see cref="LMKit.Model.ModelCard.GetPredefinedModelCards"/>.
-    /// Each entry is an <see cref="LmKitModelEntry"/> with observable download state so the
-    /// per-row Download button + status text stays in sync without extra change-notification plumbing.
-    /// </summary>
-    /// <remarks>
-    /// Starts empty and is filled by <see cref="LoadModelCatalogsAsync"/> — never at construction.
-    /// Building the catalog resolves the recommended entry's size from its remote URI, which LM-Kit
-    /// does sync-over-async; doing that on the UI thread deadlocks the app permanently.
-    /// </remarks>
-    public ObservableCollection<LmKitModelEntry> WhisperLmKitModels { get; } = [];
-
-    /// <summary>LM-Kit LLM model catalog. Same shape as <see cref="WhisperLmKitModels"/> but filtered for instruction-following models.</summary>
-    public ObservableCollection<LmKitModelEntry> LlmLmKitModels { get; } = [];
-
-    /// <summary>
-    /// Snapshot of GPUs LM-Kit can see at the time the Settings window opened. Used by the
-    /// Acceleration panel to tell the user whether the heavy <see cref="LmKitModelTier.Best"/>
-    /// models will actually accelerate. Resolved by <see cref="LoadModelCatalogsAsync"/> rather than
-    /// at construction: <see cref="LmKitGpuDetector.Detect"/> initializes the CUDA / Vulkan loader on
-    /// first call, which is unbounded work that must stay off the UI thread.
-    /// </summary>
-    [ObservableProperty]
-    private LmKitGpuSnapshot _lmKitGpuSnapshot = LmKitGpuSnapshot.Pending;
-
-    /// <summary>
-    /// Runtime-installer for the LM-Kit CUDA 13 backend. The backend is no longer bundled into
-    /// the Windows installer (it weighed ~700 MB) so users who want NVIDIA GPU acceleration opt
-    /// in from the Acceleration panel here. Observable state drives the button label, progress
-    /// bar, and status text. Null on non-Windows platforms — the Acceleration panel binds a
-    /// separate <c>IsVisible</c> flag so the section hides entirely elsewhere.
-    /// </summary>
-    public CudaBackendInstaller? CudaBackend { get; } = CudaBackendInstaller.IsPlatformSupported ? new CudaBackendInstaller() : null;
-
-    /// <summary>True when the CUDA download path is available on this host (Windows x64 only).
-    /// Bound by the Acceleration panel to hide the whole section on Linux/macOS where LM-Kit
-    /// uses Vulkan/Metal automatically.</summary>
-    public bool IsCudaBackendSupported => CudaBackend is not null;
-
-    /// <summary>
-    /// Runtime installer for the Piper voice pack used by solo-training pilot TTS. Unlike the
-    /// CUDA backend, this is cross-platform and always visible because sherpa-onnx consumes the
-    /// same archive layout on every desktop OS.
+    /// Runtime installer for the Piper voice pack used by solo-training pilot TTS. Cross-platform and
+    /// always visible, because sherpa-onnx consumes the same archive layout on every desktop OS.
     /// </summary>
     public PiperVoiceInstaller PiperVoice { get; } = new();
 
@@ -919,8 +841,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public const string DefaultAudioDeviceLabel = "(System default)";
 
-    public static IReadOnlyList<string> AutoDeleteOptions { get; } = ["Use Scenario Setting", "Never", "On Landing", "On Parking"];
-    public static IReadOnlyList<string> SignatureHelpPlacementOptions { get; } = ["Above", "Below"];
+    // In the order of AutoDeleteModes.Ordered; the session settings panel offers this same list.
+    public static IReadOnlyList<string> AutoDeleteOptions { get; } = ["Use the scenario's setting", "Never", "On landing", "On parking"];
 
     // Order must match the AppThemeMode enum (Dark, Light, System) — SelectedAppThemeIndex maps directly to the enum value.
     public static IReadOnlyList<string> AppThemeOptions { get; } = ["Dark", "Light", "Match system"];
@@ -938,8 +860,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     // Order must match the VfrCommandsForIfr enum (None, EnterFinalOnly, All) —
     // SelectedVfrCommandsForIfrIndex maps directly to the enum value.
-    public static IReadOnlyList<string> VfrCommandsForIfrOptions { get; } =
-    ["Never — require CIFR first", "Enter final (EF) only", "All VFR commands"];
+    public static IReadOnlyList<string> VfrCommandsForIfrOptions { get; } = ["None: issue CIFR first", "Enter final (EF) only", "All VFR commands"];
 
     // Indexed by the SoloAdvisoryPrefill value, so SelectedSoloAdvisoryPrefillIndex maps directly to the enum.
     public static IReadOnlyList<string> SoloAdvisoryPrefillOptions => SoloAdvisoryPrefillLabels.Options;
@@ -1110,9 +1031,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         };
         RecomputeKeybindClashes();
         _speechEnabled = _preferences.SpeechEnabled;
-        _whisperModelSize = _preferences.WhisperModelSize;
-        _llmModelPath = _preferences.LlmModelPath;
-        _llmGpuLayers = _preferences.LlmGpuLayers;
         _autoFocusInputAfterSpeech = _preferences.AutoFocusInputAfterSpeech;
         _speechSampleCaptureEnabled = _preferences.SpeechSampleCaptureEnabled;
         _speechSampleCacheMaxMb = _preferences.SpeechSampleCacheMaxMb;
@@ -1195,7 +1113,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _airportEditorSnapHelipad = _preferences.AirportEditorSnapHelipad;
         _groundVideoMapOverlayBrightness = _preferences.GroundVideoMapOverlayBrightness;
         _groundYaatLayoutBrightness = _preferences.GroundYaatLayoutBrightness;
-        _selectedSignatureHelpPlacementIndex = _preferences.SignatureHelpPlacement == "Below" ? 1 : 0;
         _selectedRendererModeIndex = (int)_preferences.RendererMode;
         _selectedAppThemeIndex = (int)_preferences.AppTheme;
         _selectedTdlsThemeIndex = (int)_preferences.TdlsTheme;
@@ -1207,7 +1124,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _selectedEramScopeTextStyleIndex = (int)_preferences.EramScopeTextStyle;
         _eramScopeTextSize = _preferences.EramScopeTextSize;
         _radarFlyoutFontSize = _preferences.RadarFlyoutFontSize;
-        _tpaConeHalfAngleDegrees = _preferences.TpaConeHalfAngleDegrees;
         _scrollSensitivityPercent = _preferences.ScrollSensitivity * 100.0;
         _groundDatablockFontSize = _preferences.GroundDatablockFontSize;
         _groundLabelFontSize = _preferences.GroundLabelFontSize;
@@ -1226,53 +1142,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _sidecarCheckoutFolderHint = SidecarCheckoutHintFor(_sidecarCheckoutFolder);
         LoadMacros();
         LoadQuickCommandLists();
-    }
-
-    /// <summary>
-    /// Populates the LM-Kit model pickers and the GPU acceleration panel. Started by the Settings
-    /// window right after construction and awaited directly by tests.
-    ///
-    /// Every LM-Kit call here runs inside <see cref="Task.Run(Action)"/>, and that placement is the
-    /// whole point rather than an optimization: building the Whisper catalog resolves the recommended
-    /// entry's file size from its HuggingFace URI, and LM-Kit performs that resolve sync-over-async.
-    /// Called on the UI thread it captures the <c>AvaloniaSynchronizationContext</c>, then blocks that
-    /// same thread waiting for a continuation only that thread can run — a permanent freeze of the
-    /// whole app the moment Settings opens. On a thread pool thread there is no captured context, so
-    /// the continuation runs freely.
-    ///
-    /// Never throws: a catalog that fails to build leaves the pickers empty rather than taking the
-    /// window down, which matters because the window fires this without awaiting it.
-    /// </summary>
-    public async Task LoadModelCatalogsAsync()
-    {
-        try
-        {
-            ObservableCollection<LmKitModelEntry> whisper = await Task.Run(LmKitModelCatalog.BuildWhisperCatalog).ConfigureAwait(true);
-            ObservableCollection<LmKitModelEntry> llm = await Task.Run(LmKitModelCatalog.BuildLlmCatalog).ConfigureAwait(true);
-            LmKitGpuSnapshot gpus = await Task.Run(LmKitGpuDetector.Detect).ConfigureAwait(true);
-
-            foreach (LmKitModelEntry? entry in whisper)
-            {
-                WhisperLmKitModels.Add(entry);
-            }
-            foreach (LmKitModelEntry? entry in llm)
-            {
-                LlmLmKitModels.Add(entry);
-            }
-            LmKitGpuSnapshot = gpus;
-
-            // Resolve catalog selections from the saved preferences. FindById returns null when the
-            // user has typed a custom file path or URI not in the catalog — the selection handlers
-            // ignore null, so the dropdown stays unselected rather than silently overriding their
-            // choice. Selecting by id means the handlers write back the id we just matched on, which
-            // at most normalizes its casing to the catalog's.
-            SelectedWhisperLmKitModel = LmKitModelCatalog.FindById(WhisperLmKitModels, WhisperModelSize);
-            SelectedLlmLmKitModel = LmKitModelCatalog.FindById(LlmLmKitModels, LlmModelPath);
-        }
-        catch (Exception ex)
-        {
-            Log.FailedToLoadTheLMKit(ex);
-        }
     }
 
     partial void OnUserInitialsChanged(string value)
@@ -1369,7 +1238,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _preferences.SetSyncStudentDatablockColors(SyncStudentDatablockColors);
         _preferences.SetMarkStudentLimitedDatablocks(MarkStudentLimitedDatablocks);
         _preferences.SetSyncStudentLeaderDirection(SyncStudentLeaderDirection);
-        _preferences.SetTpaConeHalfAngleDegrees(TpaConeHalfAngleDegrees);
         _preferences.SetScrollSensitivity(ScrollSensitivityPercent / 100.0);
         _preferences.SetSimulationShortcuts(
             AutoClearedToLandGnd,
@@ -1421,20 +1289,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         // A manifest that could not be read leaves no rasr card to select; the saved engine then stays as it is.
         SttEngine sttEngine = SelectedSttModelCard?.Engine ?? _preferences.SttEngine;
         LastApplyChangedSttEngineOrMode = (sttEngine != _preferences.SttEngine) || (SelectedSttMode != _preferences.SttMode);
-        LastApplyChangedSpeechModels =
-            (LlmModelPath != _preferences.LlmModelPath)
-            || (LlmGpuLayers != _preferences.LlmGpuLayers)
-            || ((sttEngine == SttEngine.Whisper) && (WhisperModelSize != _preferences.WhisperModelSize));
-        _preferences.SetSpeechSettings(
-            SpeechEnabled,
-            WhisperModelSize,
-            LlmModelPath,
-            LlmGpuLayers,
-            AutoFocusInputAfterSpeech,
-            sttEngine,
-            SelectedSttMode,
-            SelectedSttDevice
-        );
+        _preferences.SetSpeechSettings(SpeechEnabled, AutoFocusInputAfterSpeech, sttEngine, SelectedSttMode, SelectedSttDevice);
         // The benchmark line's own figures follow the saved setting.
         RefreshBenchmark();
         // Before the sample settings: enabling telemetry there forces capture on, and writing capture
@@ -1521,7 +1376,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             _preferences.GroundShowYaatLayout,
             GroundYaatLayoutBrightness
         );
-        _preferences.SetSignatureHelpPlacement(SelectedSignatureHelpPlacementIndex == 1 ? "Below" : "Above");
         _preferences.SetRendererMode((RendererMode)SelectedRendererModeIndex);
         _preferences.SetAppTheme((AppThemeMode)SelectedAppThemeIndex);
         if (TdlsThemeChangedInDialog)
@@ -1707,7 +1561,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         if (compoundResult is null)
         {
-            TestCommandResult = "Unrecognized command";
+            TestCommandResult = "No command matches that. Check the verb in the list above.";
             TestCommandIsError = true;
             return;
         }
@@ -1801,9 +1655,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [
         new(
             "AircraftSelect",
-            "Aircraft select",
-            "Pressing this key in the command input selects the aircraft matching the typed callsign without sending a command.",
-            [],
+            "Select aircraft",
+            "In the command input, selects the aircraft whose callsign you typed, without sending a command.",
+            ["aircraft select"],
             KeybindKind.CommandInputKey,
             p => p.AircraftSelectKey,
             (p, k) => p.SetAircraftSelectKey(k)
@@ -1811,7 +1665,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         new(
             "FocusInput",
             "Focus command input",
-            "Pressing this key from anywhere in the app puts focus on the command input.",
+            "Works from anywhere in the app.",
             [],
             KeybindKind.CommandInputKey,
             p => p.FocusInputKey,
@@ -1819,18 +1673,18 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ),
         new(
             "TakeControl",
-            "Take control",
-            "Pressing this key combo assigns the selected aircraft to yourself (RPO take control).",
-            [],
+            "Assign self as RPO",
+            "Assigns the selected aircraft to you.",
+            ["take control"],
             KeybindKind.WindowHotkey,
             p => p.TakeControlKey,
             (p, k) => p.SetTakeControlKey(k)
         ),
         new(
             "QuickBookmark",
-            "Quick bookmark",
-            "Pressing this key combo drops an unnamed bookmark on the timeline at the current position.",
-            [],
+            "Add bookmark",
+            "Adds an unnamed bookmark at the current time.",
+            ["quick bookmark"],
             KeybindKind.WindowHotkey,
             p => p.QuickBookmarkKey,
             (p, k) => p.SetQuickBookmarkKey(k)
@@ -1891,8 +1745,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ),
         new(
             "FavoritesBar",
-            "Favorites bar",
-            "Shows or hides the favorites bar, from any YAAT window.",
+            "Show or hide favorites bar",
+            "Works from any YAAT window.",
             ["favorites", "favourites"],
             KeybindKind.WindowHotkey,
             p => p.FavoritesBarKey,
@@ -1901,7 +1755,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         new(
             "OpenSettings",
             "Open Settings",
-            "Opens this Settings window, from any YAAT working window.",
+            "Works from any YAAT window.",
             ["preferences", "options"],
             KeybindKind.WindowHotkey,
             p => p.OpenSettingsKey,
@@ -1909,10 +1763,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ),
         new(
             DialectRowId,
-            "Radar dialect (STARS Δ / ERAM clear weather)",
-            "With the Radar focused, pressing this key types the STARS delta on a STARS Radar and the clear-weather marker on an ERAM one. "
-                + "Left unset, it is the backtick, or Ctrl+backtick while another key here is the backtick.",
-            ["delta", "clear weather", "backtick", "dialect"],
+            "STARS Δ / ERAM clear weather",
+            "While the Radar has the focus, types the delta on a STARS Radar and the clear-weather marker on an ERAM one. "
+                + "Left unset, it is ~, or Ctrl + ~ while another key here is ~.",
+            ["delta", "clear weather", "backtick", "radar dialect"],
             KeybindKind.RadarKey,
             p => p.DialectKey,
             (p, k) => p.SetDialectKey(k)
@@ -2121,7 +1975,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Why OK and Apply are disabled, for their tooltip: the clashing rows grouped by the Settings section that shows
-    /// them, then any fixed chord they take, e.g. "Key clash: Take control and Pop out controllers (Keys)". Null with no clash.
+    /// them, then any fixed chord they take, e.g. "Key clash: Open Settings and Pop out controllers (Keys)". Null with no clash.
     /// </summary>
     [ObservableProperty]
     private string? _keybindClashSummary;
@@ -2138,7 +1992,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         List<string> fixedNames = [.. ClashFixedChords.Where(f => KeybindRows.Any(r => SameChord(f.Chord, r.Combo))).Select(f => f.Name)];
         if (fixedNames.Count > 0)
         {
-            groups.Add($"{JoinNames(fixedNames)} (fixed)");
+            groups.Add($"{JoinNames(fixedNames)} (built in, cannot be changed)");
         }
 
         return (groups.Count == 0) ? null : $"Key clash: {JoinNames(groups)}";
@@ -2243,71 +2097,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public static bool ParseKeybind(string combo, out Key key, out KeyModifiers modifiers) =>
         KeybindHelper.ParseKeybind(combo, out key, out modifiers);
 
-    // ---------- LM-Kit catalog selection ----------
-
-    partial void OnSelectedWhisperLmKitModelChanged(LmKitModelEntry? value)
-    {
-        // Push the entry's ModelId into WhisperModelSize so WhisperSttEngine.EnsureLoaded picks
-        // it up via the existing UserPreferences read path on next load.
-        if (value is not null)
-        {
-            WhisperModelSize = value.ModelId;
-        }
-    }
-
-    partial void OnSelectedLlmLmKitModelChanged(LmKitModelEntry? value)
-    {
-        // Same pattern — write the LM-Kit ModelId into LlmModelPath. LocalLlmService's
-        // EnsureLoaded dispatches the value: rooted path → file constructor; URI → URI
-        // constructor; bare model ID → LoadFromModelID.
-        if (value is not null)
-        {
-            LlmModelPath = value.ModelId;
-        }
-    }
-
-    /// <summary>
-    /// Pre-downloads the currently selected Whisper model into LM-Kit's cache so the first real
-    /// PTT press doesn't stall while the file streams off the network. Idempotent — if the model
-    /// is already cached, <see cref="LmKitModelEntry.DownloadAsync"/> returns immediately.
-    /// </summary>
-    [RelayCommand]
-    private async Task DownloadSelectedWhisperModel()
-    {
-        if (SelectedWhisperLmKitModel is null)
-        {
-            return;
-        }
-        await SelectedWhisperLmKitModel.DownloadAsync(CancellationToken.None);
-    }
-
-    /// <summary>
-    /// Deletes the currently selected Whisper model from LM-Kit's cache to free disk space.
-    /// If the model is currently loaded by the live <see cref="WhisperSttEngine"/> in another
-    /// process (or the main app), the delete may fail with a sharing violation — the entry's
-    /// <see cref="LmKitModelEntry.StatusMessage"/> surfaces that to the user.
-    /// </summary>
-    [RelayCommand]
-    private void DeleteSelectedWhisperModel() => SelectedWhisperLmKitModel?.Delete();
-
-    /// <summary>
-    /// Pre-downloads the currently selected LLM into LM-Kit's cache. Same shape as the Whisper
-    /// download but routes through the LLM picker selection.
-    /// </summary>
-    [RelayCommand]
-    private async Task DownloadSelectedLlmModel()
-    {
-        if (SelectedLlmLmKitModel is null)
-        {
-            return;
-        }
-        await SelectedLlmLmKitModel.DownloadAsync(CancellationToken.None);
-    }
-
-    /// <summary>Deletes the currently selected LLM from LM-Kit's cache.</summary>
-    [RelayCommand]
-    private void DeleteSelectedLlmModel() => SelectedLlmLmKitModel?.Delete();
-
     /// <summary>
     /// Stages clearing the cards the Scenario Metrics window hides, so Apply shows every card again; Cancel discards it
     /// (Scenario Editor section).
@@ -2379,7 +2168,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         [SettingsSectionId.QuickCommands] =
             "Turns the quick command icons back on and puts every situation's quick commands back to their defaults." + ResetPendingNote,
         [SettingsSectionId.Speech] =
-            "Puts the speech settings back to their defaults. Downloaded models, the CUDA backend, the Piper voice pack and saved samples are kept."
+            "Puts the speech settings back to their defaults. Downloaded models, the CUDA backend, the Piper voice pack and saved recordings "
+            + "are kept."
             + ResetPendingNote,
     };
 
@@ -2491,7 +2281,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         SyncStudentDatablockColors = defaults.SyncStudentDatablockColors;
         MarkStudentLimitedDatablocks = defaults.MarkStudentLimitedDatablocks;
         SyncStudentLeaderDirection = defaults.SyncStudentLeaderDirection;
-        TpaConeHalfAngleDegrees = defaults.TpaConeHalfAngleDegrees;
         ScrollSensitivityPercent = defaults.ScrollSensitivity * 100.0;
         AssignmentTintEnabled = defaults.AssignmentTintEnabled;
         AssignmentTintColor = defaults.AssignmentTintColor;
@@ -2551,11 +2340,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ResetSoundCues(defaults);
     }
 
-    private void ResetCommandInput(UserPreferences defaults)
-    {
-        AutoExpandSuggestionOnEnter = defaults.AutoExpandSuggestionOnEnter;
-        SelectedSignatureHelpPlacementIndex = defaults.SignatureHelpPlacement == "Below" ? 1 : 0;
-    }
+    private void ResetCommandInput(UserPreferences defaults) => AutoExpandSuggestionOnEnter = defaults.AutoExpandSuggestionOnEnter;
 
     private void ResetCommandVerbs(UserPreferences defaults)
     {
@@ -2584,17 +2369,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         RecomputeKeybindClashes();
     }
 
-    // Settings only: downloaded models, the CUDA backend, the Piper voice pack and saved samples stay as they are.
+    // Settings only: downloaded models, the GPU runtime, the Piper voice pack and saved samples stay as they are.
     private void ResetSpeech(UserPreferences defaults)
     {
         CancelKeyCapture();
         SpeechEnabled = defaults.SpeechEnabled;
         AutoFocusInputAfterSpeech = defaults.AutoFocusInputAfterSpeech;
-        WhisperModelSize = defaults.WhisperModelSize;
-        SelectedWhisperLmKitModel = LmKitModelCatalog.FindById(WhisperLmKitModels, WhisperModelSize);
-        LlmModelPath = defaults.LlmModelPath;
-        SelectedLlmLmKitModel = LmKitModelCatalog.FindById(LlmLmKitModels, LlmModelPath);
-        LlmGpuLayers = defaults.LlmGpuLayers;
         SelectedSttModelCard = SttModelCards.FirstOrDefault(c => c.Engine == defaults.SttEngine);
         SelectedSttMode = defaults.SttMode;
         SelectedSttDevice = defaults.SttDevice;
@@ -2707,8 +2487,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     partial void OnRadarDatablockFontSizeChanged(int value) => VisualSettingsChanged?.Invoke();
 
-    partial void OnTpaConeHalfAngleDegreesChanged(double value) => VisualSettingsChanged?.Invoke();
-
     partial void OnRadarFlyoutFontSizeChanged(int value) => VisualSettingsChanged?.Invoke();
 
     partial void OnGroundDatablockFontSizeChanged(int value) => VisualSettingsChanged?.Invoke();
@@ -2793,42 +2571,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     partial void OnSyncStudentLeaderDirectionChanged(bool value) => VisualSettingsChanged?.Invoke();
 
-    // ---------- CUDA backend install ----------
-
-    // Cancellation for an in-flight install. Recreated each click so a cancelled task doesn't
-    // leak its token into the next run. Null when nothing is downloading.
-    private CancellationTokenSource? _cudaInstallCts;
-
-    [RelayCommand]
-    private async Task InstallCudaBackendAsync()
-    {
-        if (CudaBackend is null || CudaBackend.IsBusy)
-        {
-            return;
-        }
-        _cudaInstallCts?.Dispose();
-        _cudaInstallCts = new CancellationTokenSource();
-        try
-        {
-            await CudaBackend.InstallAsync(_cudaInstallCts.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // StatusMessage was already set by InstallAsync; no re-surface needed.
-        }
-        catch (Exception)
-        {
-            // InstallAsync logs + sets StatusMessage. Swallow here so the command doesn't crash
-            // the VM when the user clicks Download while offline.
-        }
-    }
-
-    [RelayCommand]
-    private void CancelCudaBackendInstall() => _cudaInstallCts?.Cancel();
-
-    [RelayCommand]
-    private void UninstallCudaBackend() => CudaBackend?.Uninstall();
-
     // ---------- Piper voice install ----------
 
     private CancellationTokenSource? _piperVoiceInstallCts;
@@ -2865,13 +2607,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private void UninstallPiperVoicePack() => PiperVoice.Uninstall();
 
     /// <summary>
-    /// Releases the STT downloads and disposes the install cancellation sources without cancelling them: an install the
+    /// Releases the STT downloads and disposes the voice pack's cancellation source without cancelling it: an install the
     /// window started keeps running after it closes. Harmless when called again.
     /// </summary>
     public void Dispose()
     {
         ReleaseSttDownloads();
-        _cudaInstallCts?.Dispose();
         _piperVoiceInstallCts?.Dispose();
     }
 
@@ -2924,7 +2665,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>The app-lifetime downloads this view model shows.</summary>
     public SttDownloads SttDownloads => _sttDownloads;
 
-    /// <summary>The model picker's cards: one per manifest model in manifest order, then the legacy Whisper card.</summary>
+    /// <summary>The model picker's cards: one per manifest model, in manifest order.</summary>
     public IReadOnlyList<SttModelCardViewModel> SttModelCards { get; }
 
     /// <summary>The selected model card; null only when the saved engine's model is missing from an unreadable manifest.</summary>
@@ -2954,15 +2695,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public bool LastApplyChangedSttEngineOrMode { get; private set; }
 
     /// <summary>
-    /// Whether the last Apply changed a model the speech pipeline has to load: the LLM's path or GPU layers, or the Whisper size
-    /// while Whisper is the engine. The window warms them with no engine swap.
-    /// </summary>
-    public bool LastApplyChangedSpeechModels { get; private set; }
-
-    /// <summary>Whether the Whisper size picker shows: only while the Whisper card is selected.</summary>
-    public bool IsWhisperSizePickerVisible => SelectedSttModelCard?.IsWhisper == true;
-
-    /// <summary>
     /// Whether the Accurate radio is enabled: exactly when nothing rules it out, so the radio and the reason beside it
     /// can never disagree.
     /// </summary>
@@ -2970,14 +2702,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Why Accurate is disabled, shown beside it; null while it is available. The rule itself lives in
-    /// <see cref="SttModelCardViewModel.AccurateUnavailableReason"/> so Speech Debug names the same mode. With no card (an
-    /// unreadable manifest) no engine is Whisper, so the n-best check alone decides it.
+    /// <see cref="SttModelCardViewModel.AccurateUnavailableReason"/> so Speech Debug names the same mode.
     /// </summary>
-    public string? AccurateUnavailableReason =>
-        SttModelCardViewModel.AccurateUnavailableReason(
-            SelectedSttModelCard?.Engine ?? SttEngine.RasrV2Fp32,
-            _sttNbest ?? (Available: true, Reason: null)
-        );
+    public string? AccurateUnavailableReason => SttModelCardViewModel.AccurateUnavailableReason(_sttNbest ?? (Available: true, Reason: null));
 
     /// <summary>Whether the GPU check is still running; the GPU radio is disabled meanwhile.</summary>
     public bool IsGpuChecking => _gpuSupport is null;
@@ -3133,7 +2860,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
                 )
             );
         }
-        cards.Add(SttModelCardViewModel.ForWhisper());
         return cards;
     }
 
@@ -3229,13 +2955,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
-    partial void OnSelectedSttModelCardChanged(SttModelCardViewModel? value)
-    {
-        OnPropertyChanged(nameof(IsWhisperSizePickerVisible));
-        OnPropertyChanged(nameof(IsAccurateAvailable));
-        OnPropertyChanged(nameof(AccurateUnavailableReason));
-        UpdateSttCardLoading();
-    }
+    partial void OnSelectedSttModelCardChanged(SttModelCardViewModel? value) => UpdateSttCardLoading();
 
     partial void OnSelectedSttDeviceChanged(SttDevice value)
     {
@@ -3304,9 +3024,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
 internal static partial class SettingsViewModelLog
 {
-    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to load the LM-Kit model catalogs for the Settings window")]
-    internal static partial void FailedToLoadTheLMKit(this ILogger logger, Exception ex);
-
     [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to open speech-samples folder {Path}")]
     internal static partial void FailedToOpenSpeechSamplesFolder(this ILogger logger, Exception ex, string path);
 

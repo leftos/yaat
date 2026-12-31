@@ -18,7 +18,7 @@
           <TextBlock Grid.Column="1" Text="Runway" />
           <TextBlock Grid.Column="2" Text="Engine" />
           <TextBlock Grid.Column="3" Text="Weight" />
-          <TextBlock Grid.Column="4" Text="Distance nm" />
+          <TextBlock Grid.Column="4" Text="Distance (nm)" />
           <TextBlock Grid.Column="5" Text="Start" />
           <TextBlock Grid.Column="6" Text="Every" />
           <TextBlock Grid.Column="7" Text="Rnd" />
@@ -318,7 +318,12 @@
             SelectedItem="{Binding AutoDeleteSelection}"
           />
           <WrapPanel Grid.Row="4" VerticalAlignment="Center">
-            <TextBlock x:Name="LowestPositionLabel" Classes="lbl" Text="Student lowest position" TextWrapping="Wrap" />
+            <TextBlock
+              x:Name="LowestPositionLabel"
+              Classes="lbl"
+              Text="{x:Static vm:ScenarioGeneralViewModel.LowestPositionLabel}"
+              TextWrapping="Wrap"
+            />
             <ContentControl Classes="yaat-only" Margin="0,2,0,0" />
           </WrapPanel>
           <StackPanel Grid.Row="4" Grid.Column="1">
@@ -642,7 +647,7 @@
                       />
                     </Grid>
                     <WrapPanel x:Name="KindLine" Classes="kindline">
-                      <TextBlock Classes="lbl" Text="Spacing nm" />
+                      <TextBlock Classes="lbl" Text="Spacing (nm)" />
                       <TextBox
                         Width="56"
                         Text="{Binding IntervalDistanceText}"
@@ -777,7 +782,7 @@
                       />
                     </Grid>
                     <WrapPanel Classes="kindline">
-                      <TextBlock Classes="lbl" Text="VFR arrival bearings" />
+                      <TextBlock Classes="lbl" Text="Bearings (°M)" />
                       <TextBox
                         Width="48"
                         Text="{Binding BearingFromText}"
@@ -791,7 +796,7 @@
                         Tag="{Binding CommitBearingToCommand}"
                         Classes.error="{Binding BearingToError, Converter={x:Static ObjectConverters.IsNotNull}}"
                       />
-                      <TextBlock Classes="lbl" Text="Altitude" />
+                      <TextBlock Classes="lbl" Text="Altitude (ft)" />
                       <TextBox
                         Width="56"
                         Text="{Binding AltitudeMinText}"
@@ -807,14 +812,14 @@
                       />
                       <TextBlock Classes="lbl" Text="Direct to" />
                       <TextBox Width="64" Text="{Binding DirectTo}" Tag="{Binding CommitDirectToCommand}" />
-                      <TextBlock Classes="lbl" Text="Initial VS fpm" />
+                      <TextBlock Classes="lbl" Text="Initial VS (fpm)" />
                       <TextBox
                         Width="56"
                         Text="{Binding InitialVsFpmText}"
                         Tag="{Binding CommitInitialVsFpmCommand}"
                         Classes.error="{Binding InitialVsFpmError, Converter={x:Static ObjectConverters.IsNotNull}}"
                       />
-                      <TextBlock Classes="lbl" Text="Descend to" />
+                      <TextBlock Classes="lbl" Text="Descend to (ft)" />
                       <TextBox
                         Width="56"
                         PlaceholderText="—"
@@ -974,7 +979,7 @@
                       />
                     </Grid>
                     <WrapPanel Classes="kindline">
-                      <TextBlock Classes="lbl" Text="Entry bearings" />
+                      <TextBlock Classes="lbl" Text="Entry bearings (°M)" />
                       <TextBox
                         Width="48"
                         Text="{Binding FromBearingFromText}"
@@ -988,7 +993,7 @@
                         Tag="{Binding CommitFromBearingToCommand}"
                         Classes.error="{Binding FromBearingToError, Converter={x:Static ObjectConverters.IsNotNull}}"
                       />
-                      <TextBlock Classes="lbl" Text="Exit bearings" />
+                      <TextBlock Classes="lbl" Text="Exit bearings (°M)" />
                       <TextBox
                         Width="48"
                         Text="{Binding ToBearingFromText}"
@@ -1002,7 +1007,7 @@
                         Tag="{Binding CommitToBearingToCommand}"
                         Classes.error="{Binding ToBearingToError, Converter={x:Static ObjectConverters.IsNotNull}}"
                       />
-                      <TextBlock Classes="lbl" Text="Altitude" />
+                      <TextBlock Classes="lbl" Text="Altitude (ft)" />
                       <TextBox
                         Width="56"
                         Text="{Binding AltitudeMinText}"
@@ -1017,7 +1022,7 @@
                         Classes.error="{Binding AltitudeMaxError, Converter={x:Static ObjectConverters.IsNotNull}}"
                       />
                       <CheckBox Content="Snap to hemispheric altitude" FontSize="12" IsChecked="{Binding SnapHemisphericAltitude}" />
-                      <TextBlock Classes="lbl" Text="Exit distance nm" />
+                      <TextBlock Classes="lbl" Text="Exit distance (nm)" />
                       <TextBox
                         Width="56"
                         PlaceholderText="—"

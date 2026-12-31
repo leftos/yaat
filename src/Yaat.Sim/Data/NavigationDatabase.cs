@@ -843,8 +843,6 @@ public sealed class NavigationDatabase
     /// <summary>
     /// Phonetic pronunciation hints for fixes whose spelling doesn't match their spoken form.
     /// Keyed by canonical uppercase fix name; each entry lists one or more phonetic spellings.
-    /// Used by <see cref="BuildWhisperPronunciationHint"/> to seed Whisper's <c>initial_prompt</c>
-    /// when a programmed fix has a hint.
     /// </summary>
     private readonly Dictionary<string, List<string>> _fixPronunciations = new(StringComparer.OrdinalIgnoreCase);
 
@@ -1025,9 +1023,8 @@ public sealed class NavigationDatabase
     public string? GetCustomFixName(string alias) => _customFixNames.TryGetValue(alias, out string? name) ? name : null;
 
     /// <summary>
-    /// Returns phonetic pronunciations for a fix, or an empty list if none are registered. Used
-    /// by the speech pipeline to bias Whisper's decoder toward both canonical and phonetic spellings
-    /// of non-obviously-pronounced fix names.
+    /// Returns phonetic pronunciations for a fix, or an empty list if none are registered, for fix names
+    /// whose spelling does not show how they are said.
     /// </summary>
     public IReadOnlyList<string> GetFixPronunciations(string fix) => _fixPronunciations.TryGetValue(fix, out List<string>? list) ? list : [];
 
@@ -1097,40 +1094,6 @@ public sealed class NavigationDatabase
         }
 
         return GetCustomFixName(trimmed);
-    }
-
-    /// <summary>
-    /// Composes a Whisper <c>initial_prompt</c> fragment containing the phonetic pronunciations of
-    /// any programmed fixes that have hints registered. The returned string is a space-separated
-    /// list of pronunciations ready to be concatenated to the rest of the prompt — callers are
-    /// responsible for the surrounding whitespace. Returns the empty string when no programmed
-    /// fixes have hints.
-    ///
-    /// Fixes themselves are NOT emitted — the caller already includes canonical fix names in the
-    /// prompt. This method only appends the phonetic variants so Whisper sees both forms.
-    /// </summary>
-    public string BuildWhisperPronunciationHint(IEnumerable<string> programmedFixes)
-    {
-        if (_fixPronunciations.Count == 0)
-        {
-            return string.Empty;
-        }
-
-        var parts = new List<string>();
-        foreach (string fix in programmedFixes)
-        {
-            if (string.IsNullOrWhiteSpace(fix))
-            {
-                continue;
-            }
-
-            if (_fixPronunciations.TryGetValue(fix, out List<string>? pronunciations))
-            {
-                parts.AddRange(pronunciations);
-            }
-        }
-
-        return parts.Count == 0 ? string.Empty : string.Join(' ', parts);
     }
 
     public double? GetAirportElevation(string code)
@@ -3469,7 +3432,7 @@ public sealed class NavigationDatabase
 
     /// <summary>
     /// The landing distance available the nav data declares for landing on <paramref name="runwayEnd"/> at
-    /// <paramref name="airportId"/>, in feet (AIM 4-3-6.d.3(d)); null when the nav data declares none there (it carries a
+    /// <paramref name="airportId"/>, in feet (AIM 4-3-6.d.2(a)(4)); null when the nav data declares none there (it carries a
     /// zero) or does not know the airport or the end. Never part of a <see cref="RunwayInfo"/>, so never serialized.
     /// </summary>
     /// <param name="airportId">The airport's FAA or ICAO id (<c>OAK</c>, <c>KOAK</c>).</param>

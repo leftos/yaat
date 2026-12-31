@@ -35,7 +35,7 @@ public class CrossingRestrictionLabelTests
 
     [Fact]
     public void GlideSlopeIntercept_RendersAsFloor() =>
-        // GS-intercept altitude is an at-or-above minimum until intercept (AIM 5-4-5.b.2 Note 2).
+        // GS-intercept altitude is an at-or-above minimum until intercept (P/CG GLIDESLOPE INTERCEPT ALTITUDE).
         Assert.Equal(["≥2000"], CrossingRestrictionLabel.BuildLines(Alt(CifpAltitudeRestrictionType.GlideSlopeIntercept, 2000), null));
 
     [Fact]

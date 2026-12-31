@@ -23,7 +23,7 @@ public class ParkingPickerSceneTests
             "sfo",
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "sfo.geojson")),
             "SFO",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         )
     );
 
@@ -79,7 +79,7 @@ public class ParkingPickerSceneTests
             "oak",
             root.ToJsonString(),
             "OAK",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         var scene = ParkingPickerScene.Build(layout, null);
@@ -154,7 +154,12 @@ internal static class OakParkingLayout
     private static readonly Lazy<string> Text = new(() => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "oak.geojson")));
 
     private static readonly Lazy<AirportGroundLayout> Parsed = new(() =>
-        GeoJsonParser.Parse("oak", Text.Value, "OAK", new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None))
+        GeoJsonParser.Parse(
+            "oak",
+            Text.Value,
+            "OAK",
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
+        )
     );
 
     /// <summary>Gets the map's text.</summary>

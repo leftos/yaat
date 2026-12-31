@@ -191,7 +191,7 @@ public partial class FavoritesBarView : UserControl
 
         var columnsLabel = new TextBlock
         {
-            Text = "Cols",
+            Text = "Columns",
             FontSize = 11,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(12, 0, 4, 0),
@@ -485,7 +485,7 @@ public partial class FavoritesBarView : UserControl
     {
         var btn = new Button
         {
-            Content = "Batch",
+            Content = "Several blanks",
             Padding = new Thickness(8, 2),
             FontSize = 12,
         };
@@ -840,7 +840,7 @@ public partial class FavoritesBarView : UserControl
                 Margin = new Thickness(0, 0, 0, 8),
             }
         );
-        panel.Children.Add(CreateLabeledControl("In", containerPicker.Control));
+        panel.Children.Add(CreateLabeledControl("Sets", containerPicker.Control));
         panel.Children.Add(buttonRow);
 
         var flyout = new Flyout { Content = panel, Placement = PlacementMode.Top };
@@ -1130,10 +1130,10 @@ public partial class FavoritesBarView : UserControl
         Button deleteBtn = CreateDeleteButton();
         var saveBtn = new Button { Content = "Save", HorizontalAlignment = HorizontalAlignment.Right };
         BindSaveToContainers(saveBtn, containerPicker);
-        Button moveLeftBtn = CreateSmallActionButton("Move Left");
-        Button moveRightBtn = CreateSmallActionButton("Move Right");
-        Button insertBeforeBtn = CreateInsertBlankButton("Blank Before");
-        Button insertAfterBtn = CreateInsertBlankButton("Blank After");
+        Button moveLeftBtn = CreateSmallActionButton("Move left");
+        Button moveRightBtn = CreateSmallActionButton("Move right");
+        Button insertBeforeBtn = CreateInsertBlankButton("Blank before");
+        Button insertAfterBtn = CreateInsertBlankButton("Blank after");
         StackPanel footer = CreateEditFooter(deleteBtn, saveBtn, moveLeftBtn, moveRightBtn, insertBeforeBtn, insertAfterBtn);
 
         StackPanel panel = CreateEditorPanel(
@@ -1215,7 +1215,7 @@ public partial class FavoritesBarView : UserControl
         FavoriteCommandCategory showingTab = GetShowingTab(fav);
         var labelBox = new TextBox
         {
-            PlaceholderText = "Label (leave blank for spacer)",
+            PlaceholderText = "Label (leave empty for a blank slot)",
             Width = 200,
             Margin = new Thickness(0, 0, 0, 4),
         };
@@ -1239,10 +1239,10 @@ public partial class FavoritesBarView : UserControl
         Button deleteBtn = CreateDeleteButton();
         var saveBtn = new Button { Content = "Save", HorizontalAlignment = HorizontalAlignment.Right };
         BindSaveToContainers(saveBtn, containerPicker);
-        Button moveLeftBtn = CreateSmallActionButton("Move Left");
-        Button moveRightBtn = CreateSmallActionButton("Move Right");
-        Button insertBeforeBtn = CreateInsertBlankButton("Blank Before");
-        Button insertAfterBtn = CreateInsertBlankButton("Blank After");
+        Button moveLeftBtn = CreateSmallActionButton("Move left");
+        Button moveRightBtn = CreateSmallActionButton("Move right");
+        Button insertBeforeBtn = CreateInsertBlankButton("Blank before");
+        Button insertAfterBtn = CreateInsertBlankButton("Blank after");
         StackPanel footer = CreateEditFooter(deleteBtn, saveBtn, moveLeftBtn, moveRightBtn, insertBeforeBtn, insertAfterBtn);
 
         StackPanel panel = CreateEditorPanel(
@@ -1320,21 +1320,21 @@ public partial class FavoritesBarView : UserControl
         countBox.Increment = 1;
         NumericUpDown heightBox = CreateDimensionBox(FavoriteCommandDefaults.ButtonHeight, 24, 72);
         var containerPicker = new FavoriteContainerPicker(vm, checkedSetIds: DefaultAddSetIds(vm));
-        var saveBtn = new Button { Content = "Add Blanks", Margin = new Thickness(0, 4, 0, 0) };
+        var saveBtn = new Button { Content = "Add blanks", Margin = new Thickness(0, 4, 0, 0) };
         BindSaveToContainers(saveBtn, containerPicker);
 
         var panel = new StackPanel { Width = 220 };
         panel.Children.Add(
             new TextBlock
             {
-                Text = "Batch Add Blank Slots",
+                Text = "Add several blank slots",
                 FontWeight = FontWeight.Bold,
                 Margin = new Thickness(0, 0, 0, 8),
             }
         );
         panel.Children.Add(CreateLabeledControl("Slots", countBox));
         panel.Children.Add(CreateDimensionRow(heightBox));
-        panel.Children.Add(CreateLabeledControl("In", containerPicker.Control));
+        panel.Children.Add(CreateLabeledControl("Sets", containerPicker.Control));
         panel.Children.Add(saveBtn);
 
         var flyout = new Flyout { Content = panel, Placement = PlacementMode.Top };
@@ -1405,7 +1405,7 @@ public partial class FavoritesBarView : UserControl
         panel.Children.Add(CreateLabeledControl("Button color", backgroundPicker));
         panel.Children.Add(CreateLabeledControl("Text color", textPicker));
         panel.Children.Add(CreateDimensionRow(heightBox));
-        panel.Children.Add(CreateLabeledControl("In", containerPicker.Control));
+        panel.Children.Add(CreateLabeledControl("Sets", containerPicker.Control));
         panel.Children.Add(footer);
         return panel;
     }
@@ -1551,9 +1551,8 @@ public partial class FavoritesBarView : UserControl
 
         Button copyBtn = CreateSmallActionButton("Copy");
         Button pasteBtn = CreateSmallActionButton("Paste");
-        pasteBtn.IsEnabled = vm.HasFavoriteToPaste;
         ToolTip.SetTip(copyBtn, "Copy this button, to paste it over another button or blank");
-        ToolTip.SetTip(pasteBtn, "Replace this button with a copy of the copied button, or with the cut button");
+        SetPasteState(pasteBtn, vm.HasFavoriteToPaste);
         copyBtn.Click += (_, _) =>
         {
             vm.CopyFavorite(entry.Favorite);
@@ -1572,19 +1571,19 @@ public partial class FavoritesBarView : UserControl
     }
 
     /// <summary>
-    /// Adds "Delete settings", on its own full-width row directly above a real button's Delete / Save row: it empties
+    /// Adds "Empty this button", on its own full-width row directly above a real button's Delete / Save row: it empties
     /// this button's slot in this set (a blank of the same size takes its place) and leaves the button in its other sets.
     /// </summary>
     private static void AddDeleteSettingsButton(StackPanel footer, MainViewModel vm, FavoriteDisplayEntry entry, Flyout flyout)
     {
         var btn = new Button
         {
-            Content = "Delete settings",
+            Content = "Empty this button",
             Margin = new Thickness(0, 4, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Center,
         };
-        ToolTip.SetTip(btn, "Empty this button in this set, keeping its place and size");
+        ToolTip.SetTip(btn, "Leaves a blank slot of the same size in this set only.");
         btn.Click += (_, _) =>
         {
             vm.DeleteFavoriteSettings(entry);

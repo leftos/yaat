@@ -4,6 +4,7 @@ using Yaat.Sim.ControllerAi;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Pilot;
+using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Commands;
@@ -146,6 +147,13 @@ public sealed record DispatchContext
     public required TrackOwner? StudentPosition { get; init; }
 
     /// <summary>
+    /// The scenario's resolved positions (<see cref="Simulation.SimScenarioState.AtcPositions"/>), empty outside a scenario; those
+    /// with <c>AutoConnect</c> are online. <see cref="FacilityWordResolver"/> reads them to tell apart two positions of one kind:
+    /// they are part of the recording, which AI staffing and CRC presence are not.
+    /// </summary>
+    public required IReadOnlyList<ResolvedAtcPosition> AtcPositions { get; init; }
+
+    /// <summary>
     /// The position a scenario preset acts as, resolved from its leading <c>AS {tcp}</c>
     /// (<see cref="Simulation.PresetActingAs"/>), or the one a deferred preset payload carries to its fire time
     /// (<see cref="DeferredDispatch.ActingAs"/>), or the issuer of a controller's typed line (the action router's aviation
@@ -213,6 +221,14 @@ public sealed record DispatchContext
     /// clearing.
     /// </summary>
     public IReadOnlyList<string>? CrossingsClearedInTransmission { get; internal init; }
+
+    /// <summary>
+    /// The runways every <c>CROSS</c> applied earlier in the transmission cleared, whatever its form: bare, with a hold short or
+    /// naming a taxiway too. Null when none did. Filled from the results of the CROSS commands as they apply and carried to later
+    /// blocks on <see cref="CommandBlock.RunwaysCrossedInTransmission"/>. A TAXI, TAXIAUTO or RTAXI clears them on its new route; a
+    /// takeoff or line-up clearance reads <see cref="CrossingsClearedInTransmission"/> instead.
+    /// </summary>
+    public IReadOnlyList<string>? RunwaysCrossedInTransmission { get; internal init; }
 
     /// <summary>
     /// True when a takeoff or line-up clearance follows the command being applied in its transmission, later in its block or in

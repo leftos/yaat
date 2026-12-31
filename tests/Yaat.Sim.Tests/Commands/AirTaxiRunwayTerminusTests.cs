@@ -333,7 +333,7 @@ public class AirTaxiRunwayTerminusTests(ITestOutputHelper output)
 
     /// <summary>
     /// The air taxi must not leave the superseded taxi route behind: <c>AircraftState.FromSnapshot</c> re-binds a
-    /// restored <see cref="HoldingShortPhase"/> to <c>Ground.AssignedTaxiRoute.GetHoldShortAt(NodeId)</c>, so a
+    /// restored <see cref="HoldingShortPhase"/> to <c>Ground.AssignedTaxiRoute.HoldOfNode(NodeId)</c>, so a
     /// stale point at the same node — a crossing the aircraft was already cleared through, say — would replace
     /// the terminus hold on the next rewind and let RES release it.
     /// </summary>

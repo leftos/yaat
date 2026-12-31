@@ -78,7 +78,7 @@
             Classes.active="{Binding ShowYaatLayout}"
             Content="GND"
             Click="OnToggleYaatLayout"
-            ToolTip.Tip="Toggle YAAT ground layout"
+            ToolTip.Tip="Shows or hides YAAT's ground map."
           />
           <Border Width="1" Background="#555" Margin="4,2" />
           <Button
@@ -86,15 +86,22 @@
             Classes.active="{Binding Measure.IsMeasuring}"
             Content="RBL"
             Command="{Binding StartMeasureCommand}"
-            ToolTip.Tip="Measure distance and bearing — click two points or aircraft (Alt+drag, or Ctrl+M)"
+            ToolTip.Tip="Measures distance and bearing: click two points or aircraft (Alt+drag, or Ctrl+M)."
           />
           <Border Width="1" Background="#555" Margin="4,2" />
-          <Button Classes="gnd-filter" Classes.active="{Binding ShowRunwayLabels}" Content="RWY" Click="OnToggleRunwayLabels" />
+          <Button
+            Classes="gnd-filter"
+            Classes.active="{Binding ShowRunwayLabels}"
+            Content="RWY"
+            Click="OnToggleRunwayLabels"
+            ToolTip.Tip="Shows or hides runway names."
+          />
           <Button
             Classes="gnd-filter"
             Classes.active="{Binding ShowTaxiwayLabels}"
             Content="TWY"
             Click="OnToggleTaxiwayLabels"
+            ToolTip.Tip="Shows or hides taxiway names."
             IsVisible="{Binding !IsRunwaysOnly}"
           />
           <Button
@@ -104,6 +111,7 @@
             Content="HS"
             IsVisible="{Binding !IsRunwaysOnly}"
             Click="OnToggleHoldShort"
+            ToolTip.Tip="Steps the hold-short bars through name and mark, mark only, off."
           />
           <Button
             Classes="gnd-filter"
@@ -112,6 +120,7 @@
             Content="PARK"
             IsVisible="{Binding !IsRunwaysOnly}"
             Click="OnToggleParking"
+            ToolTip.Tip="Steps the parking through name and mark, mark only, off."
           />
           <Button
             Classes="gnd-filter"
@@ -120,13 +129,14 @@
             Content="SPOT"
             IsVisible="{Binding !IsRunwaysOnly}"
             Click="OnToggleSpot"
+            ToolTip.Tip="Steps the spots through name and mark, mark only, off."
           />
           <Button
             Classes="gnd-filter"
             Classes.active="{Binding ShowAdwMarkings}"
             Content="ADW"
             Click="OnToggleAdwMarkings"
-            ToolTip.Tip="Toggle Arrival/Departure Window marks (only drawn where the facility publishes them)"
+            ToolTip.Tip="Shows or hides Arrival/Departure Window marks (drawn only where the facility publishes them)."
           />
           <Border Width="1" Background="#555" Margin="4,2" />
           <Button
@@ -147,8 +157,9 @@
           <Button
             Classes="gnd-filter"
             Classes.active="{Binding IsPanZoomLocked}"
-            Content="{Binding IsPanZoomLocked, Converter={x:Static ground:GroundView.BoolToLockLabel}}"
+            Content="LOCK"
             Click="OnToggleLock"
+            ToolTip.Tip="Locks the view against panning, zooming and rotating; lit while locked."
           />
         </StackPanel>
       </ScrollViewer>
@@ -222,7 +233,7 @@
 
       <!-- No layout message -->
       <TextBlock
-        Text="No airport layout loaded"
+        Text="No ground map loaded"
         Foreground="{DynamicResource SubtleTextBrush}"
         HorizontalAlignment="Center"
         VerticalAlignment="Center"
@@ -246,7 +257,7 @@
         <!-- Draw route status overlay -->
         <Border IsVisible="{Binding IsDrawingRoute}" Background="#CC000000" Padding="8,4" HorizontalAlignment="Center" CornerRadius="4">
           <TextBlock
-            Text="Click nodes to add waypoints. Right-click node to finish. Backspace to undo. Esc to cancel."
+            Text="Click points on the taxiways to add them. Right-click the last one to finish. Backspace undoes, Esc cancels."
             Foreground="White"
             FontSize="12"
           />

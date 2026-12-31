@@ -9,7 +9,7 @@ namespace Yaat.Sim.Tests.Pilot;
 
 /// <summary>
 /// A solo student's accepted airborne FOLLOW reaches the frequency: the pilot reads it back as "follow the
-/// traffic", the same element the ground FOLLOWG reads back (7110.65 §7-6-7.a "FOLLOW (description)"; also
+/// traffic", the same element the ground FOLLOWG reads back (7110.65 §7-6-9.a "FOLLOW (description)"; also
 /// §3-8-1, tower sequencing). The lead's callsign never appears in the readback — a pilot identifies traffic by
 /// position, never by callsign.
 /// </summary>

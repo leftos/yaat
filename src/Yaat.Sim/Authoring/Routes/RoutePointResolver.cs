@@ -35,7 +35,7 @@ public sealed record RoutePointResult(LatLon? Position, string? Text, string? Fa
 public static class RoutePointResolver
 {
     /// <summary>The failure every method returns when no navigation database is loaded.</summary>
-    public const string NavdataNotLoaded = "navdata not loaded";
+    public const string NavdataNotLoaded = "Navdata is not loaded.";
 
     /// <summary>
     /// How far a terminal (T-class) NAVAID, or one whose class cannot be read, may be from a coordinate it anchors, in NM.
@@ -59,9 +59,12 @@ public static class RoutePointResolver
     /// <summary>How far a click may sit from a fix and still be written as that fix, in NM.</summary>
     public const double FixSnapNm = 0.1;
 
+    /// <summary>The failure of a latitude and longitude point that lacks either.</summary>
+    public const string PointWithoutPositionText = "This point has no latitude or longitude.";
+
     private const double WholeMinuteTolerance = 1e-9;
 
-    private const string DuplicateAdvice = "write the point as an FRD from a unique NAVAID or add a neighbouring fix.";
+    private const string DuplicateAdvice = "write the point as an FRD from a NAVAID whose name is unique, or add a fix next to it.";
 
     private static readonly ILogger Log = SimLog.CreateLogger("RoutePointResolver");
 
@@ -93,8 +96,8 @@ public static class RoutePointResolver
             RoutePointKind.Fix => ResolveFix(point.Fix, ctx, navDb),
             RoutePointKind.Frd => ResolveFrd(point, ctx, navDb),
             RoutePointKind.LatLon when (point.Lat is { } lat) && (point.Lon is { } lon) => ResolveLatLon(new LatLon(lat, lon), navDb),
-            RoutePointKind.LatLon => RoutePointResult.Fail($"The {point.Kind} point is missing its fields."),
-            _ => RoutePointResult.Fail(string.Create(CultureInfo.InvariantCulture, $"Unknown route point kind {(int)point.Kind}.")),
+            RoutePointKind.LatLon => RoutePointResult.Fail(PointWithoutPositionText),
+            _ => RoutePointResult.Fail(string.Create(CultureInfo.InvariantCulture, $"YAAT doesn't know this kind of point ({(int)point.Kind}).")),
         };
     }
 
@@ -256,7 +259,7 @@ public static class RoutePointResolver
         {
             warning = string.Create(
                 CultureInfo.InvariantCulture,
-                $"The sim reads {name} as another fix of that name, {apartNm:0.0} NM away; {DuplicateAdvice}"
+                $"YAAT reads {name} as another fix of that name, {apartNm:0.0} nm away; {DuplicateAdvice}"
             );
         }
 
@@ -309,7 +312,7 @@ public static class RoutePointResolver
             return null;
         }
 
-        return string.Create(CultureInfo.InvariantCulture, $"{text} lands {movedNm:0.0} NM from where the point was placed.");
+        return string.Create(CultureInfo.InvariantCulture, $"{text} lands {movedNm:0.0} nm from where the point was placed.");
     }
 
     private static bool IsAnchorable(string name) => !FrdResolver.IsFrdIdentifier(name);
@@ -329,7 +332,7 @@ public static class RoutePointResolver
     {
         if (string.IsNullOrWhiteSpace(ident))
         {
-            return RoutePointResult.Fail("The fix point has no ident.");
+            return RoutePointResult.Fail("This fix point has no name.");
         }
 
         string name = ident.Trim().ToUpperInvariant();
@@ -341,7 +344,7 @@ public static class RoutePointResolver
     {
         if (string.IsNullOrWhiteSpace(point.Fix) || (point.Radial is not (>= 1 and <= 360)) || (point.DistanceNm is not (>= 0 and <= 999)))
         {
-            return RoutePointResult.Fail("The FRD point needs a fix, a radial from 1 to 360 and a distance from 0 to 999 NM.");
+            return RoutePointResult.Fail("The FRD point needs a fix, a radial from 1 to 360 and a distance from 0 to 999 nm.");
         }
 
         string anchor = point.Fix.Trim().ToUpperInvariant();

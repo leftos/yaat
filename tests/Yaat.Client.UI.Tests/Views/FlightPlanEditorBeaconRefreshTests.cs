@@ -79,7 +79,8 @@ public class FlightPlanEditorBeaconRefreshTests
         Assert.NotNull(recycle);
         recycle!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-        Assert.Equal("N775JW - Flight Plan (recycle failed: N775JW has no flight plan)", window.Title);
+        Assert.StartsWith("N775JW - Flight Plan (", window.Title);
+        Assert.EndsWith(": N775JW has no flight plan)", window.Title);
     }
 
     // YAAT-2340: the refusal clears once the plan is filed, so a stale "recycle failed" never outlives its cause.
@@ -96,7 +97,8 @@ public class FlightPlanEditorBeaconRefreshTests
         Button? recycle = window.FindControl<Button>("RecycleBcnButton");
         Assert.NotNull(recycle);
         recycle!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("N775JW - Flight Plan (recycle failed: N775JW has no flight plan)", window.Title);
+        Assert.StartsWith("N775JW - Flight Plan (", window.Title);
+        Assert.EndsWith(": N775JW has no flight plan)", window.Title);
 
         // Filing a plan flips HasFlightPlan true while the editor stays open.
         ac.Destination = "KMOD";
@@ -119,7 +121,8 @@ public class FlightPlanEditorBeaconRefreshTests
         Button? recycle = window.FindControl<Button>("RecycleBcnButton");
         Assert.NotNull(recycle);
         recycle!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("N775JW - Flight Plan (recycle failed: N775JW has no flight plan)", window.Title);
+        Assert.StartsWith("N775JW - Flight Plan (", window.Title);
+        Assert.EndsWith(": N775JW has no flight plan)", window.Title);
 
         recycle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 

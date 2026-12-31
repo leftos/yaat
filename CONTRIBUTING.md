@@ -30,7 +30,7 @@ That moves the hard part of the work onto the maintainer and leaves nobody to an
 
 ### How to help
 
-- **Report a bug you hit.** Search open and closed issues first, then use **Scenario → File Bug Report...** in the client, which opens the issue and saves a bug report bundle for you to attach ([Filing a Bug Report](USER_GUIDE.md#filing-a-bug-report)), or the Bug Report issue template. Describe what happened, what you expected and how to reproduce it.
+- **Report a bug you hit.** Search open and closed issues first, then use **Scenario → File bug report...** in the client, which opens the issue and saves a bug report bundle for you to attach ([Filing a Bug Report](USER_GUIDE.md#filing-a-bug-report)), or the Bug Report issue template. Describe what happened, what you expected and how to reproduce it.
 
   Leave out root-cause analysis, proposed fixes and generated investigation dumps: the maintainer reproduces the bug from the bundle. A good report is a real contribution, though it doesn't reserve the fix for you.
 - **Request a feature, or discuss one.** Use the Feature Request template, or bring it to the Discord, where controllers and instructors can say whether it matches how the position is worked. Explain the problem and why it matters, not an implementation.

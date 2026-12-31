@@ -102,7 +102,7 @@ public sealed partial class TtsSandboxView : UserControl, IDisposable
 
     /// <summary>
     /// Walks up from <see cref="AppContext.BaseDirectory"/> looking for
-    /// <c>.tmp/voices/vits-piper-en_US-libritts_r-medium</c>. Mirrors the LmKitLicense .env walk.
+    /// <c>.tmp/voices/vits-piper-en_US-libritts_r-medium</c>.
     /// </summary>
     private static string? ResolveDefaultVoiceDir()
     {

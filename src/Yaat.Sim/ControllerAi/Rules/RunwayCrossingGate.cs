@@ -17,7 +17,7 @@ namespace Yaat.Sim.ControllerAi.Rules;
 public readonly record struct CrossingSite(AirportGroundLayout? Layout, LatLon? Near, LatLon? Far);
 
 /// <summary>
-/// Whether a combined tower may let an aircraft cross a runway right now (7110.65 §3-1-3, §3-7-2.a.7). It reads the traffic into
+/// Whether a combined tower may let an aircraft cross a runway right now (7110.65 §3-1-3, §3-7-2.g). It reads the traffic into
 /// the picture's runway users (<see cref="RunwayUserRows"/>), asks the controller core (<see cref="CrossingGate"/>), which holds the
 /// rules, and words the answer. A crosser under its own hold directive is never sent across. Only a §3-10-10 altitude-restricted low
 /// approach authorizes a crossing under an aircraft, and the AI never asks for one.

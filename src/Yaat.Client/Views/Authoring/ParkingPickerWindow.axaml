@@ -22,10 +22,10 @@
       <TextBlock x:Name="NoteText" Foreground="{DynamicResource YaatWarningBrush}" TextWrapping="Wrap" IsVisible="False" />
     </StackPanel>
     <StackPanel x:Name="GateModes" DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,8" IsVisible="False">
-      <RadioButton x:Name="RandomMode" GroupName="GateMode" Content="Random" IsChecked="True" VerticalAlignment="Center" />
+      <RadioButton x:Name="RandomMode" GroupName="GateMode" Content="Anywhere" IsChecked="True" VerticalAlignment="Center" />
       <RadioButton x:Name="AreaMode" GroupName="GateMode" Content="In area" VerticalAlignment="Center" />
       <ComboBox x:Name="AreaBox" MinWidth="160" IsEnabled="False" VerticalAlignment="Center" />
-      <RadioButton x:Name="MapMode" GroupName="GateMode" Content="From map" VerticalAlignment="Center" />
+      <RadioButton x:Name="MapMode" GroupName="GateMode" Content="On map" VerticalAlignment="Center" />
     </StackPanel>
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
       <TextBlock x:Name="SelectionText" VerticalAlignment="Center" Foreground="{DynamicResource YaatTextBrush}" />

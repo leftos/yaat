@@ -71,7 +71,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
     public const string StudentHintText = "Set the student position on the General tab.";
 
     /// <summary>The spawn row's text when the student position can target no bay.</summary>
-    public const string NoBaysText = "No strip bays the student position can target.";
+    public const string NoBaysText = "The student position can reach no strip bay.";
 
     /// <summary>The annotation boxes' tooltip while the strip is not in a bay at the view time, when they are read-only.</summary>
     public const string NotInBayText = "The strip is not in a bay at this time";
@@ -93,7 +93,10 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         "Blue boxes are the controller annotation boxes (8A, 8B, 10-18): type and press Enter or Tab, Escape cancels. A '?' shows as a check "
         + "mark, and commas or semicolons are removed because they split commands. The beacon, CID and times are filled in by YAAT.";
 
-    public const string MoveSlotTip = "Slot in the rack, 1 = bottom. 0 or blank appends at the top, above the strips already there.";
+    public const string MoveSlotTip = "Slot in the rack, 1 = bottom. Blank or 0 puts it on top.";
+
+    /// <summary>The full strip's error for a slot that is no slot number; a blank one goes on top.</summary>
+    public const string MoveSlotErrorText = "Enter a slot of 1 or more, or leave it blank for the top.";
 
     private const int Nudge = 15;
 
@@ -363,7 +366,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         {
             if (!int.TryParse(slotText, System.Globalization.CultureInfo.InvariantCulture, out int typed) || (typed < 0))
             {
-                MoveError = "Enter a slot of 1 or more, or 0 or blank to append.";
+                MoveError = MoveSlotErrorText;
                 return;
             }
 
@@ -575,7 +578,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         (_owned, _external) = ([.. owned], [.. external]);
         LoadTabs(aircraftChanged);
         HasAircraft = true;
-        Title = $"Flight Strip Editor: {_callsign}";
+        Title = $"Flight Strip Editor — {_callsign}";
         HeaderText = Header(scenario, aircraft);
         LoadBays(aircraft, assignment);
         LoadChecks(scenario, aircraft);
@@ -629,8 +632,8 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         : null;
 
     private string NoBaysNote() =>
-        (_inputs.Config is null) ? $"{StripChecks.NoConfigText}. {StudentHintText}"
-        : string.IsNullOrEmpty(_inputs.StudentCallsign) ? $"{StripChecks.NoStudentText}. {StudentHintText}"
+        (_inputs.Config is null) ? $"{StripChecks.NoConfigText} {StudentHintText}"
+        : string.IsNullOrEmpty(_inputs.StudentCallsign) ? $"{StripChecks.NoStudentText} {StudentHintText}"
         : NoBaysText;
 
     // A placement in a bay the student position cannot target, named as the configuration names the bay.

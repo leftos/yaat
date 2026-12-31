@@ -539,6 +539,10 @@ internal sealed class AirportSidecarFile
     [JsonPropertyName("nonGateParking")]
     public List<string> NonGateParking { get; set; } = [];
 
+    /// <summary>Parking names the layout build makes helipads, so a map that draws them as parking stays ATCTrainer-safe.</summary>
+    [JsonPropertyName("helipads")]
+    public List<string> Helipads { get; set; } = [];
+
     /// <summary>
     /// Stands whose pushback is at the pilot's discretion: stand names, and prefixes ending in <c>*</c>.
     /// </summary>
@@ -627,6 +631,12 @@ public sealed record AirportSidecar(string AirportId)
     /// Upper-cased stand names, and prefixes ending in <c>*</c>, whose pushback is at the pilot's discretion.
     /// </summary>
     public IReadOnlyList<string> PushbackAtDiscretionStands { get; init; } = [];
+
+    /// <summary>
+    /// Upper-cased parking names the layout build makes helipads (<see cref="GeoJsonParser"/>): each parking feature of a listed
+    /// name is built as a helipad feature would be.
+    /// </summary>
+    public IReadOnlyList<string> Helipads { get; init; } = [];
 
     /// <summary>The parking areas a remark may name instead of a stand, in file order.</summary>
     public IReadOnlyList<ParkingAreaAlias> ParkingAreas { get; init; } = [];

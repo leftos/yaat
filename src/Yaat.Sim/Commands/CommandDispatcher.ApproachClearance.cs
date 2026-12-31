@@ -24,7 +24,7 @@ public static partial class CommandDispatcher
     /// current phase refuses it (the rollout, the flare, the exit), which the normal dispatch then reports.
     /// <para>
     /// The same plain CAPP to an aircraft already fully cleared for that approach (YAAT-2299; AIM 5-4-3.b.1(d),
-    /// 5-4-6.f, 5-4-9.a) continues it where it is — on final, intercepting, flying the approach's fixes, in the
+    /// 5-4-6.f, 5-4-9) continues it where it is — on final, intercepting, flying the approach's fixes, in the
     /// hold-in-lieu or the procedure turn — rather than restarting it at the filed transition. <c>JFAC, CAPP</c> on
     /// final or intercepting is that CAPP alone; while flying the approach's fixes it is the join, then upgraded in place.
     /// </para>
@@ -235,7 +235,7 @@ public static partial class CommandDispatcher
 
     /// <summary>
     /// The phases of an approach the aircraft is flying: final, the course intercept, the approach's fixes, the
-    /// hold-in-lieu and the procedure turn (AIM 5-4-9.a). A missed approach, its hold and an ATC hold are not.
+    /// hold-in-lieu and the procedure turn (AIM 5-4-9). A missed approach, its hold and an ATC hold are not.
     /// </summary>
     private static bool IsApproachStillFlown(Phase? phase) =>
         phase

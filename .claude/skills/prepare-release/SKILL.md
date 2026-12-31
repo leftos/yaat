@@ -754,6 +754,10 @@ On `main`, move the hotfix items' bullets out of `## Unreleased` into a `## {ver
 
 Then delete `hotfix/v{version}` in both repos, locally and on the remote: `git branch -D hotfix/v{version}` and `git push origin --delete hotfix/v{version}`, and the same with `git -C "$SERVER"`. The tags keep the commits, and the fixes are on `main` already.
 
+### 8.4 Bring the portfolio site's YAAT page up to date
+
+Skip on a hotfix that changes nothing the page shows (its version label refreshes itself). Read [portfolio-page.md](portfolio-page.md) and do what it says: the owner's portfolio page is checked against the release that is now public, updated when something on it is out of date, and deployed once the owner has said yes.
+
 ## What the tag push ships
 
 The tag push triggers no hosted build: `tools/release-local/release.ps1` (step 7.1) builds the release, and the hosted `release.yml` stays a manual fallback. The build extracts the matching section from `CHANGELOG.md` at the tagged commit (using the tag name; on a hotfix that is the branch's own section), splits out the `### Highlights` subsection for the GitHub Release's "Highlights" block, and uses the rest of the section as the "Changelog" block.

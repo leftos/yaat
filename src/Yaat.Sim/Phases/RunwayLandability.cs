@@ -4,7 +4,7 @@ namespace Yaat.Sim.Phases;
 
 /// <summary>
 /// Whether a type can land on a runway end, judged as a menu judges it before offering the end: the end's landing distance
-/// available (LDA, AIM 4-3-6.d.3(d); a displaced threshold shortens it, AIM 2-3-3.h.2) against the type's landing distance
+/// available (LDA, AIM 4-3-6.d.2(a)(4); a displaced threshold shortens it, AIM 2-3-3.h.2) against the type's landing distance
 /// (<see cref="AircraftProfile.LandingDistance"/>) times <see cref="LandingDistanceFactor"/>. No wind, wet or dry surface
 /// or elevation correction is applied.
 /// </summary>

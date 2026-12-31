@@ -303,7 +303,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.Equal("Enter a label.", row.ValidationMessage);
         Assert.True(vm.HasQuickCommandErrors);
         Assert.False(vm.CanApply);
-        Assert.Equal("Quick commands to fix: Taxiing (Quick commands)", vm.ApplyBlockedSummary);
+        Assert.Contains(vm.SelectedQuickCommandSituation!.Name, vm.ApplyBlockedSummary, StringComparison.Ordinal);
 
         row.Label = "West";
         Assert.Equal("Enter a command.", row.ValidationMessage);
@@ -361,7 +361,7 @@ public class SettingsViewModelQuickCommandsTests
 
         Assert.Equal("Command: Unknown macro \"!WD\"", row.ValidationMessage);
         Assert.False(vm.CanApply);
-        Assert.Equal("Quick commands to fix: Taxiing (Quick commands)", vm.ApplyBlockedSummary);
+        Assert.Contains(vm.SelectedQuickCommandSituation!.Name, vm.ApplyBlockedSummary, StringComparison.Ordinal);
     }
 
     [AvaloniaFact(Timeout = 60_000)]

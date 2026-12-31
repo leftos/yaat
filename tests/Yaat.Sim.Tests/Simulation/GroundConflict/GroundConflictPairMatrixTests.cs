@@ -1650,7 +1650,7 @@ public partial class GroundConflictPairMatrixTests
             );
         foreach (int barId in new[] { entry.Id, farBarSegment.ToNodeId })
         {
-            route.GetHoldShortAt(barId)?.IsCleared = true;
+            route.HoldOfNode(barId)?.IsCleared = true;
         }
 
         crosser.TrueHeading = new TrueHeading(GeoMath.BearingTo(entry.Position, farBarSegment.Edge.ToNode.Position));

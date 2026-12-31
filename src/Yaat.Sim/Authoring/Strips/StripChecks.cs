@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation.Strips;
 
@@ -18,36 +19,36 @@ public static class StripChecks
     /// <summary>The note on an arrival's steps: its strip prints only when the aircraft is close.</summary>
     public static readonly string ArrivalPrintText = string.Create(
         CultureInfo.InvariantCulture,
-        $"prints when airborne and less than {StripMutations.ArrivalAutoPrintMinutes:0} minutes from arrival (facility must enable arrival strips)"
+        $"The strip prints when the aircraft is airborne and less than {StripMutations.ArrivalAutoPrintMinutes:0} minutes from arrival."
     );
 
     /// <summary>The note on a spawn placement stored for an arrival.</summary>
-    public const string ArrivalPlacementText = "spawn bay is not used for arrival strips; they print to the arrival printer";
+    public const string ArrivalPlacementText = "The spawn bay is not used: arrival strips print to the arrival printer.";
 
     /// <summary>The note on an arrival whose student facility does not enable arrival strips.</summary>
-    public const string ArrivalStripsOffText = "no arrival strip will print automatically";
+    public const string ArrivalStripsOffText = "No arrival strip will print by itself: the student's facility has arrival strips turned off.";
 
     /// <summary>The note on a spawn placement for an aircraft that gets no strip at spawn.</summary>
-    public const string NoSpawnStripText = "spawn bay is not used: this aircraft gets no strip at spawn";
+    public const string NoSpawnStripText = "The spawn bay is not used: this aircraft gets no strip at spawn.";
 
     /// <summary>
     /// The finding on a step of airborne pattern traffic that names its <c>ARRIVAL_</c> strip: the engine prints that
     /// strip too, which the checks do not model.
     /// </summary>
-    public const string PatternArrivalStripText = "Not checked: pattern traffic also gets an arrival strip";
+    public const string PatternArrivalStripText = "Not checked: pattern traffic also gets an arrival strip, and this step names it.";
 
     /// <summary>The finding when no ARTCC configuration is loaded.</summary>
-    public const string NoConfigText = "Not checked: no ARTCC config";
+    public const string NoConfigText = "Not checked: YAAT has no ARTCC config for this scenario.";
 
     /// <summary>The finding when the scenario names no student position the configuration resolves.</summary>
-    public const string NoStudentText = "Not checked: no student position";
+    public const string NoStudentText = "Not checked: the scenario has no student position.";
 
     /// <summary>
     /// The finding on an HSC while the aircraft's half-strip exists: the handler makes a second one, after which every
     /// half-strip verb fails to tell them apart.
     /// </summary>
     public const string SecondHalfStripText =
-        "A half-strip already exists: this makes a second one, and every later half-strip step fails with \"Multiple half-strips match\"";
+        "This aircraft already has a half-strip. A second one makes every later half-strip step fail, because YAAT can't tell the two apart.";
 
     /// <summary>The note on an aircraft whose owned steps are both full-strip and half-strip steps.</summary>
     public const string MixedStripKindsText = "This aircraft has full-strip and half-strip steps. An aircraft has one or the other, not both.";
@@ -60,19 +61,23 @@ public static class StripChecks
     /// </summary>
     /// <param name="condition">The step's condition text (<see cref="StripStep.ConditionText"/>).</param>
     /// <returns>The text.</returns>
-    public static string ConditionalStepText(string condition) => $"Not checked: this step waits for a condition ({condition})";
+    public static string ConditionalStepText(string condition) => $"Not checked: this step waits for a condition ({condition}).";
 
     /// <summary>The finding on an external step that targets this aircraft but that the editor cannot rebuild as a command.</summary>
     /// <param name="source">The step's preset text (<see cref="StripStep.SourceText"/>).</param>
     /// <returns>The text.</returns>
-    public static string CannotPreviewText(string source) => $"Not checked: the editor cannot preview {source}";
+    public static string CannotPreviewText(string source) => $"Not checked: YAAT can't preview {source}.";
 
     /// <summary>The note on a spawn placement whose bay the student position cannot target.</summary>
-    /// <param name="bay">The stored bay id.</param>
+    /// <param name="bayName">The stored bay's name, or null when the configuration has no bay of the stored id.</param>
     /// <param name="position">The student position's callsign.</param>
     /// <returns>The text.</returns>
-    public static string SpawnBayUnavailableText(string bay, string position) =>
-        $"spawn bay {bay} is not available to {position}; YAAT default applies";
+    public static string SpawnBayUnavailableText(string? bayName, string position)
+    {
+        return (bayName is null)
+            ? $"The stored spawn bay is not in {position}'s facility; the YAAT default applies."
+            : $"{position} has no spawn bay {bayName}; the YAAT default applies.";
+    }
 
     /// <summary>
     /// The warning that replaces a step's location- or state-dependent error when an unreplayed conditional step that
@@ -83,7 +88,8 @@ public static class StripChecks
     /// <param name="earliestSeconds">The conditional step's earliest firing time, in seconds after spawn.</param>
     /// <returns>The text.</returns>
     public static string MayDifferText(string message, string conditionalSource, int earliestSeconds) =>
-        $"{message} (may differ: {conditionalSource} at or after T+{ScenarioTime.Format(earliestSeconds)}" + " may have changed the strip first)";
+        $"{message.TrimEnd('.')}, unless {conditionalSource}, which runs at T+{ScenarioTime.Format(earliestSeconds)} or later, "
+        + "has changed the strip first.";
 
     private enum StripLocation
     {
@@ -97,7 +103,7 @@ public static class StripChecks
     /// <param name="bayName">The takeoff-roll bay's name.</param>
     /// <returns>The text.</returns>
     public static string TakeoffRollText(string bayName) =>
-        $"the strip appears in the {bayName} bay when the aircraft starts its takeoff roll. A step before then fails unless a spawn bay is set.";
+        $"The strip appears in the {bayName} bay when the aircraft starts its takeoff roll. A step before then fails unless a spawn bay is set.";
 
     /// <summary>Checks one aircraft's strip steps and spawn placement. Never throws on a scenario it can read.</summary>
     /// <param name="scenario">The scenario.</param>
@@ -228,8 +234,20 @@ public static class StripChecks
         }
 
         return (target.Kind == StripSpawnTargetKind.None) ? NoSpawnStripText
-            : (StripSpawnDefault.ResolveConfigured(inputs, assignment) is null) ? SpawnBayUnavailableText(assignment.BayId, inputs.StudentCallsign)
+            : (StripSpawnDefault.ResolveConfigured(inputs, assignment) is null)
+                ? SpawnBayUnavailableText(BayNameOf(inputs.Config?.Facility, assignment.BayId), inputs.StudentCallsign)
             : null;
+    }
+
+    private static string? BayNameOf(FacilityConfig? facility, string bayId)
+    {
+        if (facility is null)
+        {
+            return null;
+        }
+
+        StripBayConfig? bay = facility.FlightStripsConfiguration?.StripBays.FirstOrDefault(b => b.Id == bayId);
+        return bay?.Name ?? facility.ChildFacilities.Select(c => BayNameOf(c, bayId)).FirstOrDefault(n => n is not null);
     }
 
     /// <summary>True for the four full-strip step kinds.</summary>
@@ -303,7 +321,7 @@ public static class StripChecks
     private static bool IsHalfStripStateError(string message) =>
         string.Equals(message, SecondHalfStripText, StringComparison.Ordinal)
         || message.StartsWith("No half-strip matching ", StringComparison.Ordinal)
-        || message.StartsWith("Multiple half-strips match ", StringComparison.Ordinal);
+        || message.Contains(HalfStripState.SeveralMatchText, StringComparison.Ordinal);
 
     // A step's refusal, and whether it depends on where the strip is or which half-strips exist.
     private readonly record struct Refusal(string Message, bool DependsOnStrip);

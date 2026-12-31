@@ -92,7 +92,7 @@ internal static class RouteRows
     /// one (<see cref="RunwayTailClearance.CrossingFromStart"/>).
     /// </summary>
     private static bool IsStartBarAhead(AircraftState aircraft, TaxiRoute route, AirportGroundLayout layout) =>
-        (route.GetHoldShortAt(route.Segments[0].FromNodeId) is { } bar)
+        (route.HoldAtStart() is { } bar)
         && (bar.IsCleared ? (RunwayTailClearance.CrossingFromStart(aircraft, route, layout) is not null) : (route.CurrentSegmentIndex <= 0));
 
     /// <summary>A route to keep, none of it driven, with nothing said of where its aircraft is.</summary>
@@ -246,7 +246,7 @@ internal static class RouteRows
         for (int leg = 0; leg < route.Segments.Count; leg++)
         {
             GroundNode node = route.Segments[leg].Edge.ToNode;
-            if (route.GetHoldShortAt(node.Id) is { } bar)
+            if (route.HoldAtSegmentEnd(leg) is { } bar)
             {
                 bars.Add(new RouteBar(leg, BarOf(bar, node)));
             }

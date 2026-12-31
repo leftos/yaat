@@ -4,7 +4,7 @@ namespace Yaat.Client.ViewModels.Authoring;
 
 /// <summary>
 /// The Aircraft tab's multi-selection: the rows the grid holds selected (Ctrl-click and Shift-click), with
-/// <see cref="Selected"/> the primary row the detail panel shows. Refresh callsigns and routes works over it.
+/// <see cref="Selected"/> the primary row the detail panel shows. Update callsigns and routes works over it.
 /// </summary>
 public sealed partial class ScenarioAircraftViewModel
 {

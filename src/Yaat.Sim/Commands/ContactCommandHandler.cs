@@ -10,14 +10,17 @@ namespace Yaat.Sim.Commands;
 /// approved). All three are pilot-speech commands whose only state is the comms bookkeeping (the position the pilot is tuned to,
 /// <see cref="AircraftState.TunedPosition"/>, and the handoff completion stamp, both student-origin only, except that a
 /// scripted or AI contact to the student's position puts the pilot on the student's frequency).
-/// Distinct from HOO/ACCEPT/DROP which are radar-side coordination actions invisible to the pilot (FAA 7110.65 §7-6-11).
+/// Distinct from HOO/ACCEPT/DROP which are radar-side coordination actions invisible to the pilot (FAA 7110.65 §7-6-13).
 ///
-/// <para>CT supports three argument forms for disambiguation:</para>
+/// <para>CT names its target in one of five forms:</para>
 /// <list type="bullet">
 ///   <item><description><b>Position callsign</b> ("OAK_TWR") — exact match. Use this when multiple
 ///   positions share a STARS scope (e.g. OAK_TWR and OAK_GND both on TCP 3O).</description></item>
 ///   <item><description><b>Frequency in MHz</b> ("121.9", "128.525") — tolerance ±5 kHz.</description></item>
-///   <item><description><b>TCP code</b> ("3O", "2B") — convenient when unambiguous; first match wins.</description></item>
+///   <item><description><b>TCP code</b> ("3O", "2B") — refused when several positions share it.</description></item>
+///   <item><description><b>Facility word</b> (TWR, GND, DEP, APP, CTR) — the position of that kind that works the
+///   aircraft's airport (<see cref="FacilityWordResolver"/>).</description></item>
+///   <item><description><b>Radio name</b> ("OAKLAND TOWER") — the position that carries it.</description></item>
 /// </list>
 ///
 /// <para>With no argument, auto-resolves to <c>Track.HandoffPeer</c> (HOO initiated, awaiting/just
@@ -105,7 +108,10 @@ public static class ContactCommandHandler
         [NotNullWhen(false)] out CommandResult? refusal
     )
     {
-        to = (target is { Length: > 0 }) ? ResolveNamedTransfer(target, ctx, out CommandResult? why) : ResolveHandoffTransfer(aircraft, ctx, out why);
+        to =
+            (target is { Length: > 0 })
+                ? ResolveNamedTransfer(target, aircraft, ctx, out CommandResult? why)
+                : ResolveHandoffTransfer(aircraft, ctx, out why);
         if (to is null)
         {
             refusal = why ?? throw new InvalidOperationException("transfer resolution gave neither a target nor a refusal");
@@ -119,26 +125,62 @@ public static class ContactCommandHandler
     private static TransferTarget? ResolveHandoffTransfer(AircraftState aircraft, DispatchContext ctx, out CommandResult? refusal)
     {
         refusal = null;
-        TrackOwner? owner = aircraft.Track.HandoffPeer ?? (aircraft.Track.HandoffAccepted ? aircraft.Track.Owner : null);
-        if (owner is null)
+        if (HandoffTargetOf(aircraft) is { } owner)
         {
-            refusal = new CommandResult(false, "no handoff target — issue HOO first or specify position");
-            return null;
+            return TransferTo(owner, ctx);
         }
 
+        refusal = new CommandResult(false, "no handoff target — issue HOO first or specify position");
+        return null;
+    }
+
+    /// <summary>The position a handoff of the aircraft goes to: the peer, else the owner that has just accepted it.</summary>
+    /// <param name="aircraft">The aircraft.</param>
+    /// <returns>The owner, or null when no handoff is under way or accepted.</returns>
+    internal static TrackOwner? HandoffTargetOf(AircraftState aircraft) =>
+        aircraft.Track.HandoffPeer ?? (aircraft.Track.HandoffAccepted ? aircraft.Track.Owner : null);
+
+    private static TransferTarget TransferTo(TrackOwner owner, DispatchContext ctx)
+    {
         PositionConfig? pos = ctx.ArtccConfig?.FindPositionByCallsign(owner.Callsign, owner.FacilityId);
         string facilityName = pos is not null ? ResolveFacilityName(pos) : FacilityShortname.From(owner.Callsign);
         return new TransferTarget(facilityName, owner.Callsign, pos is not null ? pos.Frequency / 1_000_000.0 : null, owner);
     }
 
+    private static TransferTarget TransferTo(PositionConfig position, DispatchContext ctx) =>
+        new(
+            ResolveFacilityName(position),
+            position.Callsign,
+            position.Frequency / 1_000_000.0,
+            ctx.ArtccConfig?.ResolvePosition(position.Id) ?? TrackOwner.Elsewhere
+        );
+
     /// <summary>
     /// The transfer to the position <paramref name="target"/> names; null, with the refusal in <paramref name="refusal"/>, when it
     /// names none or several.
     /// </summary>
-    internal static TransferTarget? ResolveNamedTransfer(string target, DispatchContext ctx, out CommandResult? refusal)
+    internal static TransferTarget? ResolveNamedTransfer(string target, AircraftState aircraft, DispatchContext ctx, out CommandResult? refusal)
     {
         refusal = null;
-        switch (ResolveExplicitTarget(target, ctx.ArtccConfig, ctx.FacilityHint))
+        switch (FacilityWordResolver.Resolve(target, aircraft, ctx))
+        {
+            case FacilityWordTarget.WithPeer peer:
+                return TransferTo(peer.Owner, ctx);
+            case FacilityWordTarget.AtPosition position:
+                return TransferTo(position.Config, ctx);
+            case FacilityWordTarget.Refused refused:
+                refusal = new CommandResult(false, refused.Message);
+                return null;
+            default:
+                return ResolveExplicitTransfer(target, aircraft, ctx, out refusal);
+        }
+    }
+
+    private static TransferTarget? ResolveExplicitTransfer(string target, AircraftState aircraft, DispatchContext ctx, out CommandResult? refusal)
+    {
+        refusal = null;
+        string? airportId = ctx.ArtccConfig is { } config ? ContactAirport.Of(aircraft, config).AirportId : null;
+        switch (ResolveExplicitTarget(target, ctx.ArtccConfig, ctx.FacilityHint, new FrequencyListener(ctx.StudentPosition, airportId)))
         {
             case ResolvedTarget.Ambiguous a:
                 refusal = new CommandResult(
@@ -147,12 +189,7 @@ public static class ContactCommandHandler
                 );
                 return null;
             case ResolvedTarget.Found found:
-                return new TransferTarget(
-                    ResolveFacilityName(found.Position),
-                    found.Position.Callsign,
-                    found.Position.Frequency / 1_000_000.0,
-                    ctx.ArtccConfig?.ResolvePosition(found.Position.Id) ?? TrackOwner.Elsewhere
-                );
+                return TransferTo(found.Position, ctx);
             default:
                 refusal = new CommandResult(false, $"unknown position {target}");
                 return null;
@@ -298,7 +335,13 @@ public static class ContactCommandHandler
         public sealed record NotFound : ResolvedTarget;
     }
 
-    public static ResolvedTarget ResolveExplicitTarget(string target, ArtccConfigRoot? config, string? facilityHint)
+    /// <summary>
+    /// The position a frequency, a position callsign or a TCP code names. A callsign several positions share goes to
+    /// <paramref name="facilityHint"/>'s first; a frequency goes to the student's own position first, then to
+    /// <paramref name="facilityHint"/>'s, then to the one nearest the aircraft's airport, both named by
+    /// <paramref name="listener"/> (<see cref="ArtccConfigResolver.FindPositionsByFrequency"/>).
+    /// </summary>
+    public static ResolvedTarget ResolveExplicitTarget(string target, ArtccConfigRoot? config, string? facilityHint, FrequencyListener? listener)
     {
         if (config is null)
         {
@@ -308,7 +351,7 @@ public static class ContactCommandHandler
 
         if (LooksLikeFrequency(trimmed) && double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out double mhz))
         {
-            PositionConfig? byFreq = config.FindPositionByFrequency(mhz);
+            PositionConfig? byFreq = config.FindPositionByFrequency(mhz, facilityHint, listener);
             return byFreq is null ? new ResolvedTarget.NotFound() : new ResolvedTarget.Found(byFreq);
         }
 

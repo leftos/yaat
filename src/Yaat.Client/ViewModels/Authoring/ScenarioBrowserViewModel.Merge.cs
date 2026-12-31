@@ -9,17 +9,21 @@ namespace Yaat.Client.ViewModels.Authoring;
 // Merge server changes: a working copy whose server scenario changed opens the merge window over the copy (mine), the
 // server version (theirs) and the version the copy started from (the base, when kept). The editor's MergeGuard settles
 // the open copy's unsaved edits first. Apply writes the merge onto the server version, so the badge clears; Cancel
-// writes nothing. The window's Fresh copy beside makes a local-only copy of the server version.
+// writes nothing. The window's "Add the server version as a new copy" makes a local-only copy of the server version.
 public sealed partial class ScenarioBrowserViewModel
 {
     /// <summary>The merge window's note when the working copy has no base version kept.</summary>
-    public const string MergeTwoWayNote = "This copy has no saved base version, so every difference is yours to choose.";
+    public const string MergeTwoWayNote = "YAAT has no record of the version this copy started from, so you choose every difference.";
 
     /// <summary>The notice Compare with… posts when the ARTCC has no working copy to be mine.</summary>
-    public const string CompareNeedsCopyNotice = "Compare needs a working copy on the Mine side: start one first.";
+    public const string CompareNeedsCopyNotice =
+        "Compare changes a working copy, and this ARTCC has none. Double-click a scenario on the vNAS tab to start one.";
 
     /// <summary>The merge window's note when Compare's two scenarios share no base.</summary>
-    public const string CompareTwoWayNote = "These two scenarios share no saved base version, so every difference is yours to choose.";
+    public const string CompareTwoWayNote = "These two scenarios have no common starting version, so you choose every difference.";
+
+    /// <summary>What Merge server changes needs, shown while it is grayed.</summary>
+    public const string MergeServerChangesNeeds = "Needs a readable working copy selected whose server version changed.";
 
     private bool CanResolveServerChanges() =>
         (SelectedRow is { Kind: ScenarioRowKind.WorkingCopy, IsCorrupt: false } row) && row.Badges.Contains(ScenarioBadge.ServerChanged);
@@ -48,7 +52,7 @@ public sealed partial class ScenarioBrowserViewModel
         string mirrorId = row.OriginId ?? row.Id;
         (bool read, ScenarioMergeTexts? texts) = await TryStoreAsync(
                 row.Name,
-                "reading the versions of",
+                "read the versions of",
                 () =>
                     new ScenarioMergeTexts(
                         store.ReadBaseText(artcc, row.Id),
@@ -155,7 +159,7 @@ public sealed partial class ScenarioBrowserViewModel
         LocalScenarioStore store = _services.Store;
         (bool read, ScenarioMergeTexts? texts) = await TryStoreAsync(
                 pick.Mine.Name,
-                "reading the versions to compare of",
+                "read the versions to compare for",
                 () => ScenarioComparePickerViewModel.ReadTexts(store, artcc, pick, path)
             )
             .ConfigureAwait(false);
@@ -167,7 +171,7 @@ public sealed partial class ScenarioBrowserViewModel
         string theirsName = (path is null) ? pick.Theirs.Name : Path.GetFileName(path);
         if ((path is not null) && NamesOtherArtcc(texts.Theirs, artcc))
         {
-            await OnUiAsync(() => AddNotice(OtherArtccNotice(theirsName, "compared in", artcc))).ConfigureAwait(false);
+            await OnUiAsync(() => AddNotice(OtherArtccNotice(theirsName, ComparedInText, artcc))).ConfigureAwait(false);
         }
 
         ScenarioMergeRequest request = CompareRequest(artcc, pick, theirsName, texts);
@@ -285,7 +289,7 @@ public sealed partial class ScenarioBrowserViewModel
         }
     }
 
-    // Fresh copy beside: a local-only copy of the server version under a fresh id, with the scenario sidecar YAAT ships for
+    // The new-copy item: a local-only copy of the server version under a fresh id, with the scenario sidecar YAAT ships for
     // the server scenario, selected on the Local tab. A failure (the mirror gone) throws to the merge window, which shows
     // it; nothing is written.
     private async Task FreshCopyBesideAsync(string artcc, string mirrorId)

@@ -127,7 +127,11 @@ public static class TransmissionWords
             setting.Aircraft,
             layout,
             route,
-            new GroundCommandHandler.RunwayCrossingRules(scenario.AutoCrossRunwayMode, scenario.ActiveRunways, KeepsHeldCrossing: false)
+            new GroundCommandHandler.RunwayCrossingRules(
+                scenario.AutoCrossRunwayMode,
+                scenario.ActiveRunways,
+                ClearsHeldCrossing: dispatch.ClearsHeldCrossing || dispatch.CrossGivenWithTaxi
+            )
         );
         return new ControllerTaxiRoute(route, settled.UnsaidBars, EndChooser(setting));
     }
@@ -185,7 +189,7 @@ public static class TransmissionWords
             isControllerAi: true,
             from.Identity.FacilityId
         );
-        if (ContactCommandHandler.ResolveNamedTransfer(target, dispatch, out CommandResult? refusal) is not { } to)
+        if (ContactCommandHandler.ResolveNamedTransfer(target, setting.Aircraft, dispatch, out CommandResult? refusal) is not { } to)
         {
             throw new InvalidOperationException(refusal?.Message ?? $"{target} names no position");
         }

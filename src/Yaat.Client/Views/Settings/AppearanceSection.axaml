@@ -19,7 +19,7 @@
               SelectedIndex="{Binding SelectedAppThemeIndex}"
               Width="200"
             />
-            <TextBlock Grid.Row="1" Grid.Column="0" Text="TDLS theme" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="vTDLS theme" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
             <ComboBox
               Grid.Row="1"
               Grid.Column="1"
@@ -32,14 +32,14 @@
       </Border>
       <Border Classes="card">
         <StackPanel Spacing="12">
-          <TextBlock Text="Font Sizes" FontWeight="SemiBold" />
-          <Grid ColumnDefinitions="200,120" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
-            <TextBlock Grid.Row="0" Grid.Column="0" Text="Aircraft List" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="Font sizes" FontWeight="SemiBold" />
+          <Grid ColumnDefinitions="Auto,120" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4" ColumnSpacing="12">
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Aircraft list" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
             <NumericUpDown Grid.Row="0" Grid.Column="1" Value="{Binding DataGridFontSize}" Minimum="8" Maximum="24" Increment="1" />
             <TextBlock
               Grid.Row="1"
               Grid.Column="0"
-              Text="Radar Datablock"
+              Text="Radar datablock"
               Foreground="{DynamicResource SubtleTextBrush}"
               VerticalAlignment="Center"
             />
@@ -47,7 +47,7 @@
             <TextBlock
               Grid.Row="2"
               Grid.Column="0"
-              Text="Radar Tag Flyouts"
+              Text="EuroScope tag flyouts"
               Foreground="{DynamicResource SubtleTextBrush}"
               VerticalAlignment="Center"
             />
@@ -55,7 +55,7 @@
             <TextBlock
               Grid.Row="3"
               Grid.Column="0"
-              Text="Ground Datablock"
+              Text="Ground datablock"
               Foreground="{DynamicResource SubtleTextBrush}"
               VerticalAlignment="Center"
             />
@@ -63,7 +63,7 @@
             <TextBlock
               Grid.Row="4"
               Grid.Column="0"
-              Text="Ground Labels (taxi/runway/node)"
+              Text="Ground labels (taxiway, runway, node)"
               Foreground="{DynamicResource SubtleTextBrush}"
               VerticalAlignment="Center"
             />
@@ -71,7 +71,7 @@
             <TextBlock
               Grid.Row="5"
               Grid.Column="0"
-              Text="Terminal (output + input)"
+              Text="Terminal (output and input)"
               Foreground="{DynamicResource SubtleTextBrush}"
               VerticalAlignment="Center"
             />
@@ -84,13 +84,19 @@
               VerticalAlignment="Center"
             />
             <NumericUpDown Grid.Row="6" Grid.Column="1" Value="{Binding InterfaceFontSize}" Minimum="8" Maximum="24" Increment="1" />
-            <TextBlock Grid.Row="7" Grid.Column="0" Text="Strips Zoom %" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+            <TextBlock
+              Grid.Row="7"
+              Grid.Column="0"
+              Text="Strips zoom (%)"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              VerticalAlignment="Center"
+            />
             <NumericUpDown Grid.Row="7" Grid.Column="1" Value="{Binding StripsZoomPercent}" Minimum="50" Maximum="200" Increment="10" />
-            <TextBlock Grid.Row="8" Grid.Column="0" Text="vTDLS Zoom %" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+            <TextBlock Grid.Row="8" Grid.Column="0" Text="vTDLS zoom (%)" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
             <NumericUpDown Grid.Row="8" Grid.Column="1" Value="{Binding TdlsZoomPercent}" Minimum="50" Maximum="200" Increment="10" />
           </Grid>
           <TextBlock
-            Text="Defaults: 12 for datablocks/lists/terminal/interface, 13 for ground labels, Strips 80% / vTDLS 100%. Aircraft list also responds to Ctrl+Plus / Ctrl+Minus / Ctrl+0 while focused; Strips also has on-panel zoom buttons."
+            Text="The aircraft list also responds to Ctrl+Plus, Ctrl+Minus and Ctrl+0 while focused, and the strips have zoom buttons on their own panel."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
             FontSize="{DynamicResource UiFontSizeSmall}"
@@ -99,8 +105,8 @@
       </Border>
       <Border Classes="card">
         <StackPanel Spacing="12">
-          <TextBlock Text="Scope text" FontWeight="SemiBold" />
-          <Grid ColumnDefinitions="200,160" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4">
+          <TextBlock Text="Radar datablock text" FontWeight="SemiBold" />
+          <Grid ColumnDefinitions="Auto,160" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4" ColumnSpacing="12">
             <TextBlock Grid.Row="0" Grid.Column="0" Text="STARS text" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
             <ComboBox
               Grid.Row="0"
@@ -109,7 +115,13 @@
               SelectedIndex="{Binding SelectedStarsScopeTextStyleIndex}"
               HorizontalAlignment="Stretch"
             />
-            <TextBlock Grid.Row="1" Grid.Column="0" Text="STARS size" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+            <TextBlock
+              Grid.Row="1"
+              Grid.Column="0"
+              Text="STARS size (Realistic only)"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              VerticalAlignment="Center"
+            />
             <NumericUpDown
               Grid.Row="1"
               Grid.Column="1"
@@ -127,7 +139,13 @@
               SelectedIndex="{Binding SelectedEramScopeTextStyleIndex}"
               HorizontalAlignment="Stretch"
             />
-            <TextBlock Grid.Row="3" Grid.Column="0" Text="ERAM size" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+            <TextBlock
+              Grid.Row="3"
+              Grid.Column="0"
+              Text="ERAM size (Realistic only)"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              VerticalAlignment="Center"
+            />
             <NumericUpDown
               Grid.Row="3"
               Grid.Column="1"
@@ -139,7 +157,7 @@
             />
           </Grid>
           <TextBlock
-            Text="Compact uses the system monospace font at each Scope's CHAR size; Realistic uses Terminus Bold at CRC's text sizes."
+            Text="Compact: the system monospace font at each Radar's own CHAR size, which starts at the Radar datablock size above. Realistic: Terminus Bold at CRC's sizes, set here."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
             FontSize="{DynamicResource UiFontSizeSmall}"
@@ -149,7 +167,7 @@
       <Border Classes="card" IsVisible="{Binding IsMacOs}">
         <StackPanel Spacing="12">
           <TextBlock Text="Graphics" FontWeight="SemiBold" />
-          <TextBlock Text="Renderer:" Foreground="{DynamicResource SubtleTextBrush}" />
+          <TextBlock Text="Renderer" Foreground="{DynamicResource SubtleTextBrush}" />
           <ComboBox
             ItemsSource="{Binding RendererModeOptions}"
             SelectedIndex="{Binding SelectedRendererModeIndex}"

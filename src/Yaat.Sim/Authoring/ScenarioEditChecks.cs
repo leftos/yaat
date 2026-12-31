@@ -51,8 +51,7 @@ public sealed record ScenarioEditIssue(
 /// the position checks.
 /// </param>
 /// <param name="Layouts">
-/// The airport ground layouts TAXI presets are routed on; null reports the TAXI of each aircraft that starts on the ground as
-/// not checked.
+/// The airport ground layouts TAXI presets are routed on; null reports the TAXI of each aircraft that starts on the ground as not checked.
 /// </param>
 /// <param name="ArtccConfig">
 /// The scenario ARTCC's configuration the strip checks read (bays, the student position); null reports the strip steps of
@@ -197,9 +196,6 @@ public static partial class ScenarioEditFields
 /// </summary>
 public static partial class ScenarioEditChecks
 {
-    /// <summary>The scenario-level finding when navdata is not loaded: nothing else is checked.</summary>
-    public const string NavdataNotLoadedText = "Navdata not loaded: the scenario was not checked.";
-
     /// <summary>
     /// The finding of a scenario with aircraft that sets no active runways at its start: no ARWY initialization trigger, and
     /// no active runways in the sidecar.
@@ -217,7 +213,10 @@ public static partial class ScenarioEditChecks
         ResultReachesController: false,
         () => [],
         GroundCommandHandler.DepartureRunwayClearance.Taxi
-    );
+    )
+    {
+        ClearsHeldCrossing = false,
+    };
 
     /// <summary>Runs every check on <paramref name="scenario"/>, in document order. Never throws on a scenario it can read.</summary>
     /// <param name="scenario">The scenario as the editor holds it; left unchanged.</param>
@@ -267,9 +266,8 @@ public static partial class ScenarioEditChecks
     }
 
     /// <summary>
-    /// The scenario validator's findings on one aircraft, as <see cref="Run"/> reports them: preset parse failures, procedure
-    /// issues, transition fix substitutions and filed-type mismatches. Reads <see cref="NavigationDatabase.Instance"/>, so
-    /// navdata must be loaded.
+    /// The scenario validator's findings on one aircraft, as <see cref="Run"/> reports them: preset parse failures, procedure issues, transition
+    /// fix substitutions and filed-type mismatches. Reads <see cref="NavigationDatabase.Instance"/>, so navdata must be loaded.
     /// </summary>
     /// <param name="scenario">The aircraft's scenario, read for its id and name; left unchanged.</param>
     /// <param name="aircraft">The aircraft validated alone; left unchanged.</param>
@@ -300,7 +298,7 @@ public static partial class ScenarioEditChecks
             int at = aircraft.PresetCommands.FindIndex(next, p => string.Equals(p.Command, failure.Command, StringComparison.Ordinal));
             next = (at >= 0) ? at + 1 : next;
             string? presetId = (at >= 0) ? aircraft.PresetCommands[at].Id : null;
-            string message = $"The command does not parse: {failure.Reason ?? "no reason given"}";
+            string message = $"{UnreadableCommandLead}{(failure.Reason ?? "no reason given").TrimEnd('.')}.";
             issues.Add(Issue(ScenarioEditIssueSeverity.Error, aircraft, ScenarioEditFields.PresetCommand, presetId, message));
         }
 
@@ -313,7 +311,7 @@ public static partial class ScenarioEditChecks
                     aircraft,
                     ScenarioEditFields.AircraftType,
                     null,
-                    $"The aircraft type {m.ActualType} differs from the filed type {m.FiledType}"
+                    $"The aircraft type {m.ActualType} differs from the filed type {m.FiledType}."
                 )
             )
         );
@@ -326,20 +324,20 @@ public static partial class ScenarioEditChecks
                 aircraft,
                 ScenarioEditFields.NavigationPath,
                 null,
-                $"The procedure {issue.ProcedureId} is not in the navdata"
+                $"The procedure {issue.ProcedureId} is not in the navdata."
             )
             : Issue(
                 ScenarioEditIssueSeverity.Warning,
                 aircraft,
                 ScenarioEditFields.NavigationPath,
                 null,
-                $"The procedure {issue.ProcedureId} is now {issue.ResolvedId}"
+                $"The procedure {issue.ProcedureId} is now {issue.ResolvedId}."
             );
 
     private static ScenarioEditIssue TransitionIssueOf(ScenarioAircraft aircraft, TransitionFixSubstitution sub)
     {
-        string replaced = (sub.NewFix is { } newFix) ? $"{newFix} replaces it" : "no transition fix replaces it";
-        string message = $"{sub.OldFix} is not on {sub.ProcedureId}; {replaced}";
+        string replaced = (sub.NewFix is { } newFix) ? $"the nearest transition fix, {newFix}, replaces it" : "no transition fix replaces it";
+        string message = $"{sub.OldFix} is not on {sub.ProcedureId}; {replaced}.";
         return Issue(ScenarioEditIssueSeverity.Warning, aircraft, ScenarioEditFields.NavigationPath, null, message);
     }
 
@@ -356,7 +354,7 @@ public static partial class ScenarioEditChecks
             int count = scenario.Aircraft.Count(a =>
                 string.Equals(a.AircraftId?.Trim(), aircraft.AircraftId.Trim(), StringComparison.OrdinalIgnoreCase)
             );
-            string message = $"{count} aircraft have the callsign {aircraft.AircraftId.Trim()}";
+            string message = $"{count} aircraft have the callsign {aircraft.AircraftId.Trim()}.";
             issues.Add(Issue(ScenarioEditIssueSeverity.Error, aircraft, ScenarioEditFields.Callsign, null, message));
         }
     }
@@ -370,7 +368,7 @@ public static partial class ScenarioEditChecks
 
         if (string.IsNullOrWhiteSpace(autoTrack.PositionId))
         {
-            issues.Add(Issue(ScenarioEditIssueSeverity.Error, aircraft, ScenarioEditFields.AutoTrackPosition, null, "Auto-track needs a position"));
+            issues.Add(Issue(ScenarioEditIssueSeverity.Error, aircraft, ScenarioEditFields.AutoTrackPosition, null, "Auto-track needs a position."));
         }
         else if (IsMissingPosition(autoTrack.PositionId, positionIds))
         {
@@ -387,19 +385,35 @@ public static partial class ScenarioEditChecks
         string kind = conditions.Type ?? "";
         if (!StartingConditionKinds.Kinds.Contains(kind, StringComparer.Ordinal))
         {
-            string unknown = $"Unknown starting-condition kind '{kind}'";
+            string unknown = $"Unknown start kind \"{kind}\".";
             issues.Add(Issue(ScenarioEditIssueSeverity.Error, aircraft, ScenarioEditFields.StartKind, null, unknown));
             return;
         }
 
         foreach (string member in StartingConditionKinds.RequiredOf(kind).Where(m => IsMissing(conditions, m)))
         {
-            issues.Add(Issue(ScenarioEditIssueSeverity.Error, aircraft, member, null, $"A {kind} start needs {MemberLabel(member)}"));
+            issues.Add(
+                Issue(
+                    ScenarioEditIssueSeverity.Error,
+                    aircraft,
+                    member,
+                    null,
+                    $"Start kind {StartingConditionKinds.LabelOf(kind)} needs {MemberLabel(member)}."
+                )
+            );
         }
 
         if (StartAirportId(aircraft, kind, primaryAirportId) is { Length: 0 })
         {
-            issues.Add(Issue(ScenarioEditIssueSeverity.Error, aircraft, ScenarioEditFields.AirportId, null, $"A {kind} start needs an airport"));
+            issues.Add(
+                Issue(
+                    ScenarioEditIssueSeverity.Error,
+                    aircraft,
+                    ScenarioEditFields.AirportId,
+                    null,
+                    $"Start kind {StartingConditionKinds.LabelOf(kind)} needs an airport."
+                )
+            );
         }
     }
 
@@ -416,7 +430,7 @@ public static partial class ScenarioEditChecks
     private static string MemberLabel(string member) =>
         member switch
         {
-            ScenarioEditFields.Parking => "a parking spot",
+            ScenarioEditFields.Parking => "a stand",
             ScenarioEditFields.Runway => "a runway",
             ScenarioEditFields.Fix => "a fix",
             ScenarioEditFields.Coordinates => "coordinates",
@@ -449,7 +463,7 @@ public static partial class ScenarioEditChecks
                     aircraft.AircraftId,
                     ScenarioEditFields.FlightStrip,
                     null,
-                    $"Not checked: the check failed ({ex.Message})"
+                    CheckFailedText
                 )
             );
         }
@@ -480,8 +494,6 @@ public static partial class ScenarioEditChecks
     private static bool IsMissingPosition(string positionId, IReadOnlySet<string>? positionIds) =>
         (positionIds is not null) && (!positionIds.Contains(positionId.Trim()));
 
-    private static string NotInConfig(string positionId) => $"{positionId.Trim()} is not in the ARTCC's config or its neighbours'";
-
     // Each aircraft's first TAXI preset, routed from where ScenarioLoader places that aircraft alone. A placement or a routing
     // that throws is logged and reported as not checked, so one bad TAXI never hides the other findings.
     private static void AddTaxiPresets(Scenario scenario, IAirportGroundData? layouts, List<ScenarioEditIssue> issues)
@@ -508,9 +520,7 @@ public static partial class ScenarioEditChecks
         catch (Exception ex)
         {
             Log.LiveChecksOfCheckingSTAXI(ex, scenario.Id, first.Aircraft.AircraftId);
-            return StartsOnTheGround(first.Aircraft)
-                ? NotChecked(first.Aircraft, first.Preset, $"Not checked: the check failed ({ex.Message})")
-                : null;
+            return StartsOnTheGround(first.Aircraft) ? NotChecked(first.Aircraft, first.Preset, CheckFailedText) : null;
         }
     }
 
@@ -555,7 +565,7 @@ public static partial class ScenarioEditChecks
 
         if (loaded.DeferralReason is { } reason)
         {
-            return StartsOnTheGround(aircraft) ? NotChecked(aircraft, preset, $"Not checked: the aircraft is not placed ({reason})") : null;
+            return StartsOnTheGround(aircraft) ? NotChecked(aircraft, preset, $"Not checked: YAAT can't place this aircraft ({reason}).") : null;
         }
 
         AircraftState state = loaded.State;
@@ -566,12 +576,12 @@ public static partial class ScenarioEditChecks
 
         if (state.Ground.Layout is not { } layout)
         {
-            return NotChecked(aircraft, preset, "Not checked: no airport map");
+            return NotChecked(aircraft, preset, "Not checked: no ground map for the airport.");
         }
 
         if (IsUnresolvedDestination(taxi))
         {
-            return NotChecked(aircraft, preset, "Not checked: a @GATE or stand-prefix destination is not routed yet");
+            return NotChecked(aircraft, preset, "Not checked: YAAT does not check a @GATE or stand-prefix destination here.");
         }
 
         GroundCommandHandler.TaxiRouteResolution resolution = GroundCommandHandler.ResolveTaxiRouteWithFailure(
@@ -587,7 +597,7 @@ public static partial class ScenarioEditChecks
                 aircraft,
                 ScenarioEditFields.PresetCommand,
                 preset.Id,
-                $"The TAXI does not route from the aircraft's start: {resolution.Failure?.HumanMessage ?? "no route"}"
+                $"No taxi route from the aircraft's start: {(resolution.Failure?.HumanMessage ?? "no route").TrimEnd('.')}."
             );
     }
 
@@ -614,8 +624,7 @@ public static partial class ScenarioEditChecks
                 }
 
                 string stand = written[(claim.Airport, claim.Stand)];
-                string message =
-                    $"{claim.Aircraft.AircraftId.Trim()} and {other.Aircraft.AircraftId.Trim()} both name stand {stand} at {claim.Airport}";
+                string message = SharedStandText(claim.Aircraft.AircraftId.Trim(), other.Aircraft.AircraftId.Trim(), stand, claim.Airport);
                 issues.Add(Issue(ScenarioEditIssueSeverity.Warning, claim.Aircraft, claim.Field, claim.PresetId, message));
             }
         }
@@ -677,8 +686,7 @@ public static partial class ScenarioEditChecks
     private static string? AirportKey(string? airportId) =>
         string.IsNullOrWhiteSpace(airportId) ? null : NavigationDatabase.NormalizeAirport(airportId);
 
-    // One stand an aircraft names, compacted and upper-cased, as written (trimmed), at its normalized airport, keyed to the field
-    // that names it.
+    // One stand an aircraft names, compacted and upper-cased, as written (trimmed), at its normalized airport, keyed to the field that names it.
     private sealed record StandClaim(
         ScenarioAircraft Aircraft,
         string Airport,
@@ -712,7 +720,7 @@ public static partial class ScenarioEditChecks
             string type = aircraft.AircraftType?.Trim() ?? "";
             if ((type.Length > 0) && (!AircraftCategorization.IsKnownType(FlightPlanNormalization.SplitTypeAndSuffix(type).Type)))
             {
-                string message = $"YAAT doesn't recognise type {type}; it will fly with generic jet performance.";
+                string message = $"{UnknownTypeLead}{type}; it will fly with generic jet performance.";
                 issues.Add(Issue(ScenarioEditIssueSeverity.Warning, aircraft, ScenarioEditFields.AircraftType, null, message));
             }
         }
@@ -809,7 +817,7 @@ public static partial class ScenarioEditChecks
         }
 
         string message =
-            $"Student lowest position {AtcPositionLevels.Code(lowest)} is above the student position {callsign} ({AtcPositionLevels.Code(own)}); "
+            $"Lowest position worked ({AtcPositionLevels.Code(lowest)}) is above the student position {callsign} ({AtcPositionLevels.Code(own)}); "
             + "the room ignores it.";
         issues.Add(ScenarioFinding(ScenarioEditIssueSeverity.Warning, ScenarioEditFields.StudentLowestPosition, message));
     }
@@ -818,7 +826,7 @@ public static partial class ScenarioEditChecks
     {
         if ((!string.IsNullOrWhiteSpace(scenario.MinimumRating)) && (ScenarioRatingClassifier.OrdinalOf(scenario.MinimumRating) is null))
         {
-            string message = $"YAAT doesn't recognise minimum rating \"{scenario.MinimumRating.Trim()}\".";
+            string message = $"YAAT doesn't recognize the minimum rating \"{scenario.MinimumRating.Trim()}\".";
             issues.Add(ScenarioFinding(ScenarioEditIssueSeverity.Warning, ScenarioEditFields.MinimumRating, message));
         }
     }
@@ -828,7 +836,7 @@ public static partial class ScenarioEditChecks
         if (string.Equals(ScenarioFacility.Of(scenario.Name), ScenarioFacility.Unknown, StringComparison.Ordinal))
         {
             const string message =
-                "Name doesn't start with an \"S1-OAK\"-style prefix, so Load Scenario's facility filter lists it under \"Unknown\".";
+                "The name doesn't start with a prefix like \"S1-OAK\", so the facility filter in Load Scenario lists it under \"Unknown\".";
             issues.Add(ScenarioFinding(ScenarioEditIssueSeverity.Info, ScenarioEditFields.Name, message));
         }
     }
@@ -864,13 +872,13 @@ public static partial class ScenarioEditChecks
                 : ScenarioFinding(
                     ScenarioEditIssueSeverity.Warning,
                     field,
-                    $"Direct-to \"{directTo}\" does not resolve; generated arrivals skip it."
+                    $"YAAT doesn't know the Direct to fix \"{directTo}\"; generated arrivals skip it."
                 );
         }
         catch (Exception ex)
         {
             Log.LiveChecksOfResolvingDirectTo(ex, scenario.Id, directTo);
-            return ScenarioFinding(ScenarioEditIssueSeverity.NotChecked, field, $"Not checked: the check failed ({ex.Message})");
+            return ScenarioFinding(ScenarioEditIssueSeverity.NotChecked, field, CheckFailedText);
         }
     }
 
@@ -885,7 +893,7 @@ public static partial class ScenarioEditChecks
             AddGeneratorBands((generator.InitialDistance, generator.MaxDistance), (generator.AltitudeMin, generator.AltitudeMax), field, issues);
             if ((generator.ExitDistance is { } exit) && (exit <= generator.MaxDistance))
             {
-                const string message = "Exit distance is inside the spawn ring; a transit spawned beyond it is deleted at once.";
+                const string message = "Exit distance is not beyond max distance: an overflight that spawns past it is deleted at once.";
                 issues.Add(ScenarioFinding(ScenarioEditIssueSeverity.Warning, field, message));
             }
         }
@@ -919,7 +927,7 @@ public static partial class ScenarioEditChecks
         if ((scenario.Aircraft.Count == 0) && (!hasGenerators))
         {
             issues.Add(
-                ScenarioFinding(ScenarioEditIssueSeverity.Warning, ScenarioEditFields.Aircraft, "Scenario has no aircraft and no generators.")
+                ScenarioFinding(ScenarioEditIssueSeverity.Warning, ScenarioEditFields.Aircraft, "The scenario has no aircraft and no generators.")
             );
         }
     }
@@ -946,15 +954,7 @@ public static partial class ScenarioEditChecks
             catch (Exception ex)
             {
                 Log.LiveChecksOfCheckingSParking(ex, scenario.Id, aircraft.AircraftId);
-                issues.Add(
-                    Issue(
-                        ScenarioEditIssueSeverity.NotChecked,
-                        aircraft,
-                        ScenarioEditFields.Parking,
-                        null,
-                        $"Not checked: the check failed ({ex.Message})"
-                    )
-                );
+                issues.Add(Issue(ScenarioEditIssueSeverity.NotChecked, aircraft, ScenarioEditFields.Parking, null, CheckFailedText));
             }
         }
     }
@@ -984,15 +984,12 @@ public static partial class ScenarioEditChecks
         {
             GroundMapOutcome.NoMap => (
                 ScenarioEditIssueSeverity.Warning,
-                $"vNAS has no ground map for {airport}. YAAT can't park or taxi aircraft there; only runway spawns work."
+                $"vNAS has no ground map for {airport}. YAAT can't park or taxi aircraft there; runway and airborne starts still work."
             ),
-            GroundMapOutcome.FetchFailed => (
-                ScenarioEditIssueSeverity.NotChecked,
-                $"Not checked: the ground map for {airport} could not be fetched."
-            ),
+            GroundMapOutcome.FetchFailed => (ScenarioEditIssueSeverity.NotChecked, $"Not checked: could not download the ground map for {airport}."),
             GroundMapOutcome.ParseFailed => (
                 ScenarioEditIssueSeverity.NotChecked,
-                $"Not checked: the ground map for {airport} could not be read ({result.Error})."
+                $"Not checked: could not read the ground map for {airport} ({result.Error})."
             ),
             _ => null,
         };
@@ -1018,7 +1015,7 @@ public static partial class ScenarioEditChecks
             return null;
         }
 
-        string message = $"Parking spot \"{spot}\" isn't on the vNAS ground map for {airport}; YAAT may not be able to place this aircraft.";
+        string message = $"Stand \"{spot}\" isn't on the vNAS ground map for {airport}; YAAT may not be able to place this aircraft.";
         return Issue(ScenarioEditIssueSeverity.Warning, aircraft, ScenarioEditFields.Parking, null, message);
     }
 

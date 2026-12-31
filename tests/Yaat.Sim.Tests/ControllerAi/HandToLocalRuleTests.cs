@@ -235,7 +235,7 @@ public class HandToLocalRuleTests
         TransferRun run = TaxiingAcross28R(_zoa);
         int node = TheCrossing(run).NodeId;
         Assert.True(run.Engine.SendCommand(AiTestFixture.Callsign, "HS 28R").Success);
-        HoldShortPoint hold = run.Aircraft.Ground.AssignedTaxiRoute!.GetHoldShortAt(node)!;
+        HoldShortPoint hold = run.Aircraft.Ground.AssignedTaxiRoute!.HoldOfNode(node)!;
         Assert.Equal((HoldShortReason.ExplicitHoldShort, false), (hold.Reason, hold.IsCleared));
         Assert.Equal(BarKind.Taxiway, KindAt(run, node));
 

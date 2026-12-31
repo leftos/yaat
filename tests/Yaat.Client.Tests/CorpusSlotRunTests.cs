@@ -99,7 +99,7 @@ public sealed class CorpusSlotRunTests : IDisposable
     public void BiasFor_NoRoom_ArmBiasUnchanged()
     {
         CorpusSlotRun run = CreateRun(Options(), "{}");
-        var bias = new SttBias(string.Empty, ["Southwest"]);
+        var bias = new SttBias(["Southwest"]);
 
         Assert.Same(bias, run.BiasFor(Segment(GoldClip), bias));
     }
@@ -109,7 +109,7 @@ public sealed class CorpusSlotRunTests : IDisposable
     {
         CorpusSlotRun run = CreateRun(RoomOptions(SlotRoom.Oracle), "{}");
 
-        SttBias bias = run.BiasFor(Segment(EmptyClip), new SttBias(string.Empty, ["Southwest"]));
+        SttBias bias = run.BiasFor(Segment(EmptyClip), new SttBias(["Southwest"]));
 
         Assert.Empty(bias.Hotwords);
     }
@@ -119,7 +119,7 @@ public sealed class CorpusSlotRunTests : IDisposable
     {
         CorpusSlotRun run = CreateRun(RoomOptions(SlotRoom.Oracle), "{}");
 
-        SttBias bias = run.BiasFor(Segment(GoldClip), new SttBias(string.Empty, []));
+        SttBias bias = run.BiasFor(Segment(GoldClip), new SttBias([]));
 
         Assert.Contains("southwest twenty four ninety five", RoomHotwords.Select(run.Context(GoldClip, SlotRoom.Oracle), 300));
         Assert.Contains("Southwest Twenty Four Ninety Five", bias.Hotwords);
@@ -130,9 +130,7 @@ public sealed class CorpusSlotRunTests : IDisposable
     {
         CorpusSlotRun run = CreateRun(RoomOptions(SlotRoom.Oracle), """{ "QXE": "hori/zon" }""");
 
-        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
-            run.BiasFor(Segment(SlashClip), new SttBias(string.Empty, []))
-        );
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => run.BiasFor(Segment(SlashClip), new SttBias([])));
 
         Assert.Contains(SlashClip, error.Message, StringComparison.Ordinal);
     }
@@ -203,7 +201,7 @@ public sealed class CorpusSlotRunTests : IDisposable
     {
         CorpusSlotArm arm = CreateRun(Options(), "{}").StartArm();
 
-        CorpusSlotClipLines lines = arm.Add(Segment(GoldClip), Spoken(), new SttBias(string.Empty, ["Southwest"]));
+        CorpusSlotClipLines lines = arm.Add(Segment(GoldClip), Spoken(), new SttBias(["Southwest"]));
 
         Assert.Null(lines.HotwordPhrases);
     }
@@ -340,10 +338,9 @@ public sealed class CorpusSlotRunTests : IDisposable
         Assert.True(RoomHotwords.Select(narrow, 300).Count > 1);
         string first = RoomHotwords.Select(narrow, 1)[0];
 
-        SttBias? bias = run.TwoPassBias(GoldClip, narrow, new SttBias("prompt", ["Other"]));
+        SttBias? bias = run.TwoPassBias(GoldClip, narrow, new SttBias(["Other"]));
 
         Assert.NotNull(bias);
-        Assert.Equal("prompt", bias.Prompt);
         string phrase = Assert.Single(bias.Hotwords);
         Assert.Equal(first, phrase, ignoreCase: true);
         Assert.NotEqual(first, phrase);
@@ -422,7 +419,7 @@ public sealed class CorpusSlotRunTests : IDisposable
     private const string EmptyClip = "koak-gnd_seg0003";
     private const string SlashClip = "koak-gnd_seg0004";
 
-    private static readonly SttBias NoBias = new(string.Empty, []);
+    private static readonly SttBias NoBias = new([]);
 
     private static CorpusSlotArm AddOne(CorpusSlotArm arm)
     {

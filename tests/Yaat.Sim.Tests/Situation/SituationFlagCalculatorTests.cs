@@ -681,7 +681,7 @@ public class SituationFlagCalculatorTests
         TaxiRoute route = ac.Ground.AssignedTaxiRoute!;
         HoldShortPoint next = route
             .Segments.Skip(route.CurrentSegmentIndex)
-            .Select(s => route.GetHoldShortAt(s.ToNodeId))
+            .Select(s => route.HoldOfNode(s.ToNodeId))
             .First(h => h is { IsCleared: false })!;
         Assert.Equal(HoldShortReason.RunwayCrossing, next.Reason);
 
@@ -801,7 +801,7 @@ public class SituationFlagCalculatorTests
         TaxiRoute route = ac.Phases!.TaxiRoute ?? throw new Xunit.Sdk.XunitException("no taxi route stored on the phase list");
         List<HoldShortPoint> bars =
         [
-            .. route.Segments.Skip(route.CurrentSegmentIndex).Select(s => route.GetHoldShortAt(s.ToNodeId)).OfType<HoldShortPoint>(),
+            .. route.Segments.Skip(route.CurrentSegmentIndex).Select(s => route.HoldOfNode(s.ToNodeId)).OfType<HoldShortPoint>(),
         ];
         string dump = string.Join(", ", bars.Select(b => $"{b.Reason} {b.TargetName} cleared={b.IsCleared}"));
         HoldShortPoint next = bars.First(b => !b.IsCleared);

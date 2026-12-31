@@ -29,8 +29,8 @@ public sealed class RunwayExitPhase : Phase
     ///
     /// <para>
     /// This is purely a <em>reaction</em> budget, aviation-reviewed at 4.0 s: receive/comprehend + readback +
-    /// re-plan (AIM 4-4-10.a.4 has the pilot act on acknowledgement, and a refusal is itself a transmission
-    /// per 7110.65 §2-1-18.3). It is well under the 5-10 s used for airborne clearances because an exit
+    /// re-plan (AIM 4-4-10.d has the pilot act on acknowledgement, and a refusal is itself a transmission
+    /// per 7110.65 §2-1-18.c). It is well under the 5-10 s used for airborne clearances because an exit
     /// instruction during rollout is high-expectancy — AIM 4-3-21.a already has the pilot hunting for a
     /// turnoff. Whether the aircraft can physically <em>make</em> a candidate exit is a separate, explicit
     /// check in <see cref="RunRetargetSearch"/>; do not fold the two back together.
@@ -314,7 +314,8 @@ public sealed class RunwayExitPhase : Phase
     {
         ctx.Aircraft.IsOnGround = true;
         _runwayId = ctx.Aircraft.Phases?.AssignedRunway?.Designator;
-        _runwayHeading = ctx.Aircraft.TrueHeading;
+        // The runway's own heading: the nose may still be crabbed off it, and steering along the nose would leave the runway.
+        _runwayHeading = ctx.Aircraft.Phases?.AssignedRunway?.TrueHeading ?? ctx.Aircraft.TrueHeading;
         _lastResolvedPreference = ExitPreference.AsExitInstruction(ctx.Aircraft.Phases?.RequestedExit);
         _coastSpeed = CategoryPerformance.RolloutCoastSpeed(ctx.Category);
 
@@ -622,8 +623,7 @@ public sealed class RunwayExitPhase : Phase
         ctx.Targets.DesiredDecelRate = CategoryPerformance.TaxiDecelRate(ctx.Category);
         // Use ground turn rate (12 deg/s jet, 20 deg/s piston) rather than the
         // airborne turn rate (~2.5 deg/s). On the ground FlightPhysics uses this
-        // override via TurnRateOverride; V1 achieved the same effect by writing
-        // Aircraft.TrueHeading directly with GroundTurnRate.
+        // override via TurnRateOverride.
         ctx.Targets.TurnRateOverride = CategoryPerformance.GroundTurnRate(ctx.Category);
 
         // Continuously search for exits ahead
@@ -1721,7 +1721,7 @@ public sealed class RunwayExitPhase : Phase
         if (_turnStarted || IsInsideTurnLead(aircraft))
         {
             // Names the exit the aircraft will actually take: the controller's next crossing decision
-            // depends on knowing where this arrival turns off (7110.65 §3-7-2.a.7.b.2).
+            // depends on knowing where this arrival turns off (7110.65 §3-7-2.g.2(c)).
             return new ExitInstructionVerdict(false, $"Unable, already turning off at {_exitTaxiway}");
         }
 
@@ -2742,9 +2742,8 @@ public sealed class RunwayExitPhase : Phase
 
     /// <summary>
     /// When the aircraft vacated between two parallel runways and the parallel runway's hold-short
-    /// is reachable on the same exit taxiway with no intervening taxiway intersection (issue #175),
-    /// build a taxi route that pulls up to and holds short of the parallel — and continues across it
-    /// once an explicit CROSS clears the hold-short — then hand off to a <see cref="TaxiingPhase"/>.
+    /// is reachable on the same exit taxiway with no intervening taxiway intersection, build a taxi route that pulls up to and holds
+    /// short of the parallel, across it once a CROSS clears the bar (never auto-cross), then hand off to a <see cref="TaxiingPhase"/>.
     /// Returns true when the auto-pull-up was started; false to fall through to the normal
     /// hold-after-exit behavior. Gated on the <c>AutoPullUpToParallel</c> scenario setting.
     /// </summary>
@@ -2759,6 +2758,7 @@ public sealed class RunwayExitPhase : Phase
         string holdTaxiway = plan.HoldTaxiway;
         var holdShorts = new List<HoldShortPoint>();
         HoldShortAnnotator.AddImplicitRunwayHoldShorts(layout, segments, holdShorts, StartPose.Of(ctx.Aircraft));
+        holdShorts.ForEach(static bar => bar.AwaitsTaxiClearance = true);
 
         var route = new TaxiRoute { Segments = segments, HoldShortPoints = holdShorts };
         double lengthFt = AircraftLength.ResolveFt(ctx.Aircraft.AircraftType);

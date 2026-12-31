@@ -155,9 +155,6 @@ internal static partial class TaxiingPhaseLog
     )]
     internal static partial void TaxiFirmBrakingAtKtS(this ILogger logger, string callsign, double rate, int nodeId, double gs, double toStopFt);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "[Taxi] route starts at hold-short node {NodeId} ({Target}, cleared={Cleared})")]
-    internal static partial void TaxiRouteStartsAtHoldShort(this ILogger logger, int nodeId, string? target, bool cleared);
-
     [LoggerMessage(
         Level = LogLevel.Warning,
         Message = "[Taxi] {Callsign}: stopped dead short of {Target} at node {NodeId}, nose {ToStop:F1} ft from the holding position marking "

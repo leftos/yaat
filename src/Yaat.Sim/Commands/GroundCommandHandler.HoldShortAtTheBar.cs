@@ -107,6 +107,13 @@ public static partial class GroundCommandHandler
             ? hold
             : null;
 
+    /// <summary>
+    /// Whether a <c>CROSS</c> has already released <paramref name="hold"/>: its <see cref="ClearanceType.RunwayCrossing"/> requirement
+    /// is satisfied, which is what the hold ends on at its next tick.
+    /// </summary>
+    private static bool HoldIsCleared(HoldingShortPhase hold) =>
+        hold.Requirements.Any(static req => (req.Type == ClearanceType.RunwayCrossing) && req.IsSatisfied);
+
     /// <summary>Whether a CROSS has queued a crossing right behind the hold the aircraft is in.</summary>
     private static bool CrossesFromItsHold(AircraftState aircraft) =>
         (aircraft.Phases is { CurrentPhase: HoldingShortPhase } phases)

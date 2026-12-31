@@ -28,7 +28,7 @@ namespace Yaat.Sim.Speech;
 /// data (Consolidate, CreateFlightPlan, ChangeDestination), coordination (RD/RDH/RDR/RDACK),
 /// admin-only bulk ops (SquawkAll, TaxiAll, BreakConflict).
 /// </remarks>
-public static class PhraseologyRules
+public static partial class PhraseologyRules
 {
     public static IReadOnlyList<PhraseologyRule> All { get; } = Build();
 
@@ -46,8 +46,8 @@ public static class PhraseologyRules
         rules.AddRange(HoldRules());
         rules.AddRange(HelicopterRules());
         rules.AddRange(TransponderRules());
-        rules.AddRange(GroundRules());
-        rules.AddRange(BroadcastRules());
+        rules.AddRange([.. GroundRules(), .. PushApprovedFacingRules()]);
+        rules.AddRange([.. BroadcastRules(), .. ContactRules()]);
         return rules;
     }
 
@@ -236,7 +236,7 @@ public static class PhraseologyRules
             new(["speed", "{spd}"], "SPD {spd}", Speed),
             new(["slow", "to?", "{spd}"], "SPD {spd}", Speed),
             // A busy "wilco" reads back resume normal speed, resume published speed and reduce to final approach speed, which carry no number
-            // (7110.65 2-4-3 NOTE 1.a); delete speed restrictions keeps its words (7110.65 5-7-4.a NOTE vs 5-7-4.d).
+            // (7110.65 2-4-3 NOTE 1.1); delete speed restrictions keeps its words (7110.65 5-7-4.a NOTE vs 5-7-4.d).
             new(
                 ["resume", "normal", "speed"],
                 "RNS",
@@ -855,8 +855,8 @@ public static class PhraseologyRules
             new(["make", "right", "two", "seventy"], "R270", MakeRight270),
             new(["cancel", "the?", "two", "seventy"], "NO270", Cancel270),
             // Digit twins of the spoken 360/270 forms above: number normalization turns "three sixty" into 360 before
-            // matching, so the word rows above only feed the STT vocabulary (WhisperBiasingPrompt, NatoNearMissResolver,
-            // LocalLlmCommandMapper). The pilot's 360/270 readback is rendered by PhraseologyVerbalizer.RenderDirectClause.
+            // matching, so the word rows above only feed NatoNearMissResolver's
+            // vocabulary. The pilot's 360/270 readback is rendered by PhraseologyVerbalizer.RenderDirectClause.
             new(["make", "a?", "left", "360"], "L360", MakeLeft360, SttOnly: true),
             new(["make", "a?", "right", "360"], "R360", MakeRight360, SttOnly: true),
             new(["left", "360"], "L360", MakeLeft360, SttOnly: true),
@@ -943,7 +943,7 @@ public static class PhraseologyRules
     //     combined with a hold-short at the next runway
     //
     // Alphanumeric taxiway names ("B6", "A13") are deferred — "bravo six" normalization collides
-    // with AtcNumberParser's digit pass. Those transcripts fall through to the LLM fallback.
+    // with AtcNumberParser's digit pass. No rule takes those transcripts.
 
     /// <summary>
     /// Spoken nouns that introduce a parking / spot destination name in a taxi clearance. Shared with
@@ -1043,7 +1043,7 @@ public static class PhraseologyRules
             // the position. The name is spoken as words and characters ("cargo one", "bravo one
             // two", "four one dash one zero"), so it is a variadic capture that PhraseologyMapper
             // re-joins into the layout's name form. Both orders are accepted: "to (location) via
-            // (route)" (AIM 4-3-18.b.4.c) and "via (route) to (location)" (§3-11-1.c). A variadic
+            // (route)" (AIM 4-3-18.d.3) and "via (route) to (location)" (§3-11-1.c). A variadic
             // must be followed by a required literal, so the "to"/"via" after it are mandatory.
             // The pilot AI always reads a parking destination back as "parking"; the airline
             // vocabulary ("gate", "stand") and "helipad" are STT-only synonyms for the @ form.

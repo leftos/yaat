@@ -141,7 +141,7 @@ public class MainViewModelWindsAloftLineTests
             "Weather loaded"
         );
 
-        Assert.Equal("Winds aloft: none · METAR surface winds only · GFS grid not in the saved file", vm.WindsAloftLine);
+        Assert.Equal($"Winds aloft: none · METAR surface winds only · {SavedWeatherGrid.NotInSavedFile}", vm.WindsAloftLine);
     }
 
     [AvaloniaFact]
@@ -152,7 +152,7 @@ public class MainViewModelWindsAloftLineTests
         await vm.PrepareSavedWeatherAsync(NamedGridWithoutFdLayersJson);
 
         TerminalEntry warning = Assert.Single(vm.TerminalEntries, e => (e.Kind == TerminalEntryKind.Warning));
-        Assert.Equal("Live weather: GFS winds unavailable — grid not in the saved file; METAR surface winds only.", warning.Message);
+        Assert.Equal($"Live weather: GFS winds unavailable — {SavedWeatherGrid.NotInSavedFile}; METAR surface winds only.", warning.Message);
     }
 
     [AvaloniaFact]
@@ -164,7 +164,7 @@ public class MainViewModelWindsAloftLineTests
         await vm.PrepareSavedWeatherAsync(json);
 
         TerminalEntry warning = Assert.Single(vm.TerminalEntries, e => (e.Kind == TerminalEntryKind.Warning));
-        Assert.EndsWith("grid over the upload limit; METAR surface winds only.", warning.Message);
+        Assert.EndsWith($"{GfsGridFetcher.OverUploadLimit}; METAR surface winds only.", warning.Message);
     }
 
     // ── A saved load's name: the weather's own, else the call site's fallback ──
@@ -261,7 +261,7 @@ public class MainViewModelWindsAloftLineTests
     private static readonly ActiveWindGrid SampleGrid = new([1, 2, 3], "hash", Cycle, 4);
 
     private static readonly WindsAloftReport FdFallbackReport = new(
-        "Winds aloft: FAA FD forecast · GFS unavailable (NOMADS request failed)",
+        $"Winds aloft: FAA FD forecast · GFS unavailable ({GfsGridFetcher.RequestFailed})",
         "Loaded: Live Weather (15:52Z) · winds aloft: FAA FD (GFS unavailable)",
         null
     );

@@ -22,7 +22,7 @@ Open the [Releases page](https://github.com/leftos/yaat/releases/latest) and gra
 
 On macOS, pick the package matching your Mac — click the Apple menu → **About This Mac**: a "Chip" line (M1, M2, …) means Apple Silicon, a "Processor" line means Intel. The installer refuses the wrong one. Both require macOS 14 (Sonoma) or newer.
 
-The **installers** register YAAT with your OS and keep themselves up to date automatically — when a new version ships, YAAT downloads it in the background and applies it the next time you launch. You can also check whenever you like from **Help → Check for Updates…**, which reports the result either way — see [Updating YAAT](USER_GUIDE.md#updating-yaat).
+The **installers** register YAAT with your OS and keep themselves up to date automatically — when a new version ships, YAAT downloads it in the background and applies it the next time you launch. You can also check whenever you like from **Help → Check for updates…**, which reports the result either way — see [Updating YAAT](USER_GUIDE.md#updating-yaat).
 
 The **portable** archives unzip to a folder containing the YAAT executable and its native dependencies (SkiaSharp, Avalonia, LM-Kit). They don't install anything, don't auto-update, and are handy for USB sticks or locked-down machines. Unzip the folder anywhere and run the executable inside. On Linux the AppImage already runs without install, so it's both the recommended installer *and* the portable form.
 
@@ -56,8 +56,6 @@ Speech recognition is optional and needs a one-time download, and an NVIDIA GPU 
 **The speech model.** Push-to-talk is refused until the speech model is downloaded. Open **Settings › Speech** and, under **Speech model**, download the default **rasr-parakeet v2 · fp32** (~2.55 GB), or **rasr-parakeet v2 · int8** (~0.67 GB) if your CPU has little memory. The status bar also links to this section while a push-to-talk is refused.
 
 **GPU for the speech model.** With an NVIDIA card, **Settings › Speech › Device** offers **Download GPU runtime** (~1.1 GB). It needs NVIDIA driver 580 or newer on Windows or Linux x64; until it is installed, the GPU option reads "Needs the GPU runtime below". Restart YAAT after choosing GPU. **Remove GPU runtime** from the same screen reclaims the disk space.
-
-**CUDA 13 for the language model and Whisper.** **Settings › Speech › Acceleration** has **Download CUDA 13 runtime** (~534 MB). It speeds up only the language model and the optional Whisper engine, not the default speech model. YAAT fetches the libraries into `%LOCALAPPDATA%\yaat\backends\cuda13\` and activates them on the next launch; uninstall them from the same screen to reclaim the disk space. This is Windows-only here and opt-in because the CUDA runtime would have added ~1.5 GB to the base installer.
 
 ### Linux prerequisites
 

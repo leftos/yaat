@@ -122,6 +122,7 @@ public static partial class FlightPhysics
         UpdateSpeed(aircraft, cat, deltaSeconds, options.SpeedCylinders);
         AutoCancelSpeedAtFinal(aircraft);
         UpdatePosition(aircraft, deltaSeconds, weather, simTimeSeconds, windPhaseSeconds);
+        aircraft.WindComponentsAreTrue = weather?.WindDirectionsAreTrue ?? false;
         UpdateCommandQueue(aircraft, deltaSeconds, aircraftLookup, options.SpeedCylinders);
         UpdateGroundStationaryTimer(aircraft, deltaSeconds);
         UpdateTaxierTowHoldTimer(aircraft, deltaSeconds);

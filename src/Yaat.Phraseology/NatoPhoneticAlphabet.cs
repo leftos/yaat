@@ -8,8 +8,7 @@ namespace Yaat.Phraseology;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The <see cref="Words"/> list is always A-Z ordered; callers that need a different order can permute it locally
-/// (the speech pipeline's biasing prompt scrambles it to break the sequential-alphabet prior of its model).
+/// The <see cref="Words"/> list is always A-Z ordered; callers that need a different order can permute it locally.
 /// </para>
 /// </remarks>
 public static class NatoPhoneticAlphabet
@@ -122,7 +121,7 @@ public static class NatoPhoneticAlphabet
         map["juliet"] = 'J';
 
         // Likewise ICAO spells A "Alfa" (AIM Table 4-2-2), and Whisper writes it either way; the
-        // spoken and biasing-prompt word stays "alpha".
+        // spoken word stays "alpha".
         map["alfa"] = 'A';
         return map;
     }

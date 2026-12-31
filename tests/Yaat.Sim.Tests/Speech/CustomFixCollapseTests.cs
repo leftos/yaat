@@ -36,7 +36,7 @@ public class CustomFixCollapseTests
         new(["toll", "plaza"], "TOLLPLAZA"),
     ];
 
-    private static MapContext ContextWithPatterns => new([], []) { CustomFixPatterns = Patterns };
+    private static MapContext ContextWithPatterns => new([], []) { SpokenText = null, CustomFixPatterns = Patterns };
 
     [Theory]
     [InlineData("direct to the runway three zero numbers", "DCT OAK30NUM")]

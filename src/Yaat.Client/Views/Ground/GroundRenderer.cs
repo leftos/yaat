@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using Avalonia;
 using SkiaSharp;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
@@ -410,10 +411,13 @@ public sealed class GroundRenderer : IDisposable
         StrokeCap = SKStrokeCap.Round,
     };
 
+    /// <summary>The width a previewed route is drawn at, in canvas units.</summary>
+    internal const float PreviewRouteWidthPx = 5;
+
     private readonly SKPaint _previewRoutePaint = new()
     {
         Color = PreviewRouteColor,
-        StrokeWidth = 5,
+        StrokeWidth = PreviewRouteWidthPx,
         Style = SKPaintStyle.Stroke,
         IsAntialias = true,
         StrokeCap = SKStrokeCap.Round,
@@ -1500,25 +1504,6 @@ public sealed class GroundRenderer : IDisposable
         return false;
     }
 
-    private static void DrawArcSegment(SKCanvas canvas, MapViewport vp, GroundArc arc, (float X, float Y) from, (float X, float Y) to, SKPaint paint)
-    {
-        CubicBezier bezier = arc.ToBezier();
-        const int steps = 16;
-        using var path = new SKPath();
-        path.MoveTo(from.X, from.Y);
-
-        for (int s = 1; s < steps; s++)
-        {
-            double t = (double)s / steps;
-            (double lat, double lon) = bezier.Evaluate(t);
-            (float sx, float sy) = vp.LatLonToScreen(lat, lon);
-            path.LineTo(sx, sy);
-        }
-
-        path.LineTo(to.X, to.Y);
-        canvas.DrawPath(path, paint);
-    }
-
     private void DrawHoverRoute(SKCanvas canvas, MapViewport vp, GroundLayoutDto layout, TaxiRoute? route) =>
         DrawRoute(canvas, vp, layout, route, _hoverRoutePaint);
 
@@ -1863,39 +1848,90 @@ public sealed class GroundRenderer : IDisposable
             return;
         }
 
+        foreach (SKPoint[] line in RoutePolylines(vp, layout, route))
+        {
+            if (line.Length == 2)
+            {
+                canvas.DrawLine(line[0], line[1], paint);
+                continue;
+            }
+
+            using var path = new SKPath();
+            path.AddPoly(line, close: false);
+            canvas.DrawPath(path, paint);
+        }
+    }
+
+    /// <summary>
+    /// The lines <paramref name="route"/> is drawn as, in canvas units, one per segment: its two ends, with a bent edge's
+    /// points or a turn's curve between them. What asks where a route runs reads the same lines the drawing does.
+    /// </summary>
+    internal static List<SKPoint[]> RoutePolylines(MapViewport vp, GroundLayoutDto layout, TaxiRoute route)
+    {
         var nodeScreenPos = new Dictionary<int, (float X, float Y)>();
         foreach (GroundNodeDto node in layout.Nodes)
         {
             nodeScreenPos[node.Id] = vp.LatLonToScreen(node.Latitude, node.Longitude);
         }
 
+        List<SKPoint[]> lines = [];
         foreach (TaxiRouteSegment seg in route.Segments)
         {
             (float X, float Y) from = RouteSegmentEndpoint(vp, nodeScreenPos, seg.FromNodeId, seg.Edge.FromNode);
             (float X, float Y) to = RouteSegmentEndpoint(vp, nodeScreenPos, seg.ToNodeId, seg.Edge.ToNode);
+            IEnumerable<(float X, float Y)> between = PointsBetween(seg.Edge.Edge).Select(p => vp.LatLonToScreen(p.Lat, p.Lon));
+            lines.Add([new SKPoint(from.X, from.Y), .. between.Select(p => new SKPoint(p.X, p.Y)), new SKPoint(to.X, to.Y)]);
+        }
 
-            if (seg.Edge.Edge is GroundArc arc)
-            {
-                DrawArcSegment(canvas, vp, arc, from, to, paint);
-            }
-            else if (seg.Edge.Edge is GroundEdge straight && straight.IntermediatePoints.Count > 0)
-            {
-                using var path = new SKPath();
-                path.MoveTo(from.X, from.Y);
-                foreach ((double lat, double lon) in straight.IntermediatePoints)
-                {
-                    (float sx, float sy) = vp.LatLonToScreen(lat, lon);
-                    path.LineTo(sx, sy);
-                }
+        return lines;
+    }
 
-                path.LineTo(to.X, to.Y);
-                canvas.DrawPath(path, paint);
-            }
-            else
+    /// <summary>The points an edge is drawn through between its ends: a turn's curve in steps, a bent edge's own points.</summary>
+    private static IEnumerable<(double Lat, double Lon)> PointsBetween(IGroundEdge edge)
+    {
+        const int steps = 16;
+        if (edge is GroundArc arc)
+        {
+            CubicBezier bezier = arc.ToBezier();
+            return Enumerable.Range(1, steps - 1).Select(step => bezier.Evaluate((double)step / steps));
+        }
+
+        return (edge is GroundEdge straight) ? straight.IntermediatePoints : [];
+    }
+
+    /// <summary>Whether <paramref name="line"/> runs through <paramref name="area"/>, touching its border included.</summary>
+    internal static bool RunsThrough(SKPoint[] line, Rect area)
+    {
+        for (int index = 1; index < line.Length; index++)
+        {
+            SKPoint from = line[index - 1];
+            SKPoint along = line[index] - from;
+            // The stretch of the segment, 0 to 1 along it, inside the area's columns and inside its rows.
+            (double Enter, double Exit) x = Inside(from.X, along.X, area.Left, area.Right);
+            (double Enter, double Exit) y = Inside(from.Y, along.Y, area.Top, area.Bottom);
+            if (Math.Max(x.Enter, y.Enter) <= Math.Min(x.Exit, y.Exit))
             {
-                canvas.DrawLine(from.X, from.Y, to.X, to.Y, paint);
+                return true;
             }
         }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The part of the way from <paramref name="from"/> by <paramref name="delta"/>, as fractions of it from 0 to 1, that lies
+    /// between <paramref name="low"/> and <paramref name="high"/>; an entry after the exit when none does.
+    /// </summary>
+    private static (double Enter, double Exit) Inside(double from, double delta, double low, double high)
+    {
+        if (delta == 0)
+        {
+            return ((from >= low) && (from <= high)) ? (0, 1) : (1, 0);
+        }
+
+        double toLow = (low - from) / delta;
+        double toHigh = (high - from) / delta;
+        return (Math.Max(0, Math.Min(toLow, toHigh)), Math.Min(1, Math.Max(toLow, toHigh)));
     }
 
     /// <summary>

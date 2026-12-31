@@ -53,7 +53,24 @@ public class ScenarioMergeViewModelTests
 
         Assert.Equal(0, vm.OpenClashCount);
         Assert.True(vm.CanApply);
-        Assert.Equal("All differences resolved: 2 merged by themselves, 2 chosen.", vm.SummaryText);
+        Assert.Matches(@"\D2\D+2\D", vm.SummaryText);
+    }
+
+    [Fact]
+    public void KeepTexts_NameClashesWithABase_AndDifferencesWithout()
+    {
+        ScenarioMergeViewModel threeWay = SampleMerge();
+        JsonObject theirs = Sample();
+        theirs["name"] = "Theirs";
+        ScenarioMergeViewModel twoWay = Merge(null, Sample(), theirs);
+
+        Assert.Equal((false, true), (threeWay.IsTwoWay, twoWay.IsTwoWay));
+        Assert.Equal(ScenarioMergeViewModel.KeepMineClashesText, threeWay.KeepMineText);
+        Assert.Equal(ScenarioMergeViewModel.KeepTheirsClashesText, threeWay.KeepTheirsText);
+        Assert.Equal(ScenarioMergeViewModel.KeepMineDifferencesText, twoWay.KeepMineText);
+        Assert.Equal(ScenarioMergeViewModel.KeepTheirsDifferencesText, twoWay.KeepTheirsText);
+        Assert.Equal(ScenarioMergeViewModel.EditClashesText, threeWay.EditEveryText);
+        Assert.Equal(ScenarioMergeViewModel.EditDifferencesText, twoWay.EditEveryText);
     }
 
     [Fact]

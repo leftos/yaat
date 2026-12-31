@@ -140,7 +140,7 @@ public sealed class OakTaxiwayHoldShortSetbackTests
             $"{Callsign} held {offStopFt:F0} ft from the runway 30 stop ({stopToNodeFt:F0} ft back from bar node {bar.NodeId})"
         );
 
-        // The stop puts the nose on the bar: at rest the aircraft is at or short of it, never past (AIM 2-3-5.b.3).
+        // The stop puts the nose on the bar: at rest the aircraft is at or short of it, never past (AIM 2-3-5.c).
         double restShortOfStopFt = StationFt(route, stop) - StationFt(route, ac.Position);
         Assert.True(
             restShortOfStopFt >= -0.5,

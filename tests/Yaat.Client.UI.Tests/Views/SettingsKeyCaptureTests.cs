@@ -108,12 +108,15 @@ public class SettingsKeyCaptureTests
                 b =>
                 {
                     Assert.True(ToolTip.GetShowOnDisabled(b));
-                    Assert.Equal("Key clash: Take control and Quick bookmark (Keys)", ToolTip.GetTip(b));
+                    string reason = Assert.IsType<string>(ToolTip.GetTip(b));
+                    Assert.Contains(Row(window, "TakeControl").Name, reason, StringComparison.Ordinal);
+                    Assert.Contains(Row(window, "QuickBookmark").Name, reason, StringComparison.Ordinal);
                 }
             );
+            Assert.NotNull(Row(window, "QuickBookmark").ClashMessage);
             Assert.Contains(
                 window.GetVisualDescendants().OfType<TextBlock>(),
-                t => (t.Text == "Also used by Take control") && t.IsEffectivelyVisible
+                t => (t.Text == Row(window, "QuickBookmark").ClashMessage) && t.IsEffectivelyVisible
             );
 
             ClickKeyCaptureButton(window, "QuickBookmark");

@@ -19,7 +19,7 @@ namespace Yaat.Sim.Authoring;
 /// and the rest to the copy, refusing when either file changed on disk since it was read. UI-free and single-threaded: the
 /// caller runs every member on one thread.
 /// </summary>
-public sealed class ScenarioEditSession
+public sealed partial class ScenarioEditSession
 {
     private static readonly ILogger Log = SimLog.CreateLogger<ScenarioEditSession>();
 
@@ -435,7 +435,7 @@ public sealed class ScenarioEditSession
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new ScenarioSaveResult(ScenarioSaveOutcome.SidecarFailed, $"Couldn't back up the scenario sidecar: {ex.Message}");
+            return new ScenarioSaveResult(ScenarioSaveOutcome.SidecarFailed, SidecarBackupFailedLead + ex.Message);
         }
 
         return WriteSidecar(ticket, parts, sidecarPath);
@@ -565,7 +565,7 @@ public sealed class ScenarioEditSession
             case ScenarioSidecarWriteStatus.ChangedOnDisk:
                 return ChangedRefusal(ScenarioSaveFile.Sidecar, sidecarPath, written.Stamp, ticket.ExpectedCopyStamp, sidecarWritten: false);
             default:
-                return new ScenarioSaveResult(ScenarioSaveOutcome.SidecarFailed, $"Couldn't write the sidecar: {written.Message}");
+                return new ScenarioSaveResult(ScenarioSaveOutcome.SidecarFailed, $"Could not write the scenario sidecar: {written.Message}");
         }
     }
 

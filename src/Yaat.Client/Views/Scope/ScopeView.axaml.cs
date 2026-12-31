@@ -246,7 +246,7 @@ public partial class ScopeView : UserControl
         _activeEntryPopup?.Close();
     }
 
-    // Watches the preferences this Scope draws from: the EuroScope tag flyouts take the "Radar Tag Flyouts" font size now and at
+    // Watches the preferences this Scope draws from: the EuroScope tag flyouts take the "EuroScope tag flyouts" font size now and at
     // each font-size change, as the Radar view did, and a Scope text change rebuilds the frame.
     private void WatchPreferences(UserPreferences prefs)
     {

@@ -114,7 +114,7 @@ public sealed class StampProfileEditorViewModelTests : IDisposable
         editor.SaveCommand.Execute(null);
 
         Assert.False(saved);
-        Assert.Equal("The profile id \"a/b\" can't be used as a file name.", editor.Message);
+        Assert.Contains("\"a/b\"", editor.Message, StringComparison.Ordinal);
         Assert.False(Directory.Exists(_store.Root));
         Assert.Empty(_store.List().Profiles);
     }
@@ -162,7 +162,8 @@ public sealed class StampProfileEditorViewModelTests : IDisposable
         editor.SaveCommand.Execute(null);
 
         Assert.False(saved);
-        Assert.StartsWith("Couldn't save the profile:", editor.Message, StringComparison.Ordinal);
+        string reason = Assert.IsType<IOException>(Record.Exception(() => _store.Save(FullProfile("broken", "Broken"))), exactMatch: false).Message;
+        Assert.Equal(StampProfileEditorViewModel.WriteFailedLead(StampProfileEditorViewModel.SaveVerb) + reason, editor.Message);
     }
 
     [Fact]

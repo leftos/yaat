@@ -6,14 +6,13 @@ using Yaat.Sim.Data;
 
 namespace Yaat.Client.Tests;
 
-public class CommandInputSuggestionTests
+public sealed class CommandInputSuggestionTests : IDisposable
 {
     private static readonly CommandScheme Scheme = CommandScheme.Default();
 
-    public CommandInputSuggestionTests()
-    {
-        NavigationDatabase.SetInstance(NavigationDatabase.ForTesting());
-    }
+    private readonly IDisposable _navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
+
+    public void Dispose() => _navData.Dispose();
 
     private static AircraftModel Ac(string callsign) => new() { Callsign = callsign };
 
@@ -244,11 +243,11 @@ public class CommandInputSuggestionTests
     // --- Cursor-aware tests ---
 
     [Fact]
-    public void Caret_OnFirstArg_FiltersByPrefixUpToCursor()
+    public void Caret_OnFirstArg_FiltersCallsignsByTheWholeWord()
     {
-        // "FOLLOW AAL" with caret at 9 (between two A's). Filter by "AA" not "AAL".
+        // "FOLLOW AAL" with caret at 9 (between the second A and the L). AA55 holds "AA" but not the whole word "AAL".
         CommandInputController controller = Controller();
-        IReadOnlyCollection<AircraftModel> aircraft = [Ac("AAL1234"), Ac("BBL999")];
+        IReadOnlyCollection<AircraftModel> aircraft = [Ac("AAL1234"), Ac("AA55")];
 
         string text = "FOLLOW AAL";
         controller.UpdateSuggestions(text, 9, aircraft, Scheme);
@@ -274,6 +273,122 @@ public class CommandInputSuggestionTests
         Assert.NotNull(accepted);
         Assert.Equal("FOLLOW AAL1234 D5L", accepted.Value.Text);
         Assert.Equal("FOLLOW AAL1234".Length + 1, accepted.Value.Caret);
+    }
+
+    private static List<string> ListedCallsigns(CommandInputController controller) =>
+        [.. controller.Suggestions.Where(s => s.Kind == SuggestionKind.Callsign).Select(s => s.Text)];
+
+    [Fact]
+    public void Caret_TypedInFrontOfACallsign_ListsOnlyTheWholeWordsMatch()
+    {
+        CommandInputController controller = Controller();
+        IReadOnlyCollection<AircraftModel> aircraft = [Ac("ASA999"), Ac("ASA1225"), Ac("UAL1225")];
+
+        controller.UpdateSuggestions("asa1225 cross 19r", 3, aircraft, Scheme);
+
+        Assert.Equal(["ASA1225"], ListedCallsigns(controller));
+        Assert.Equal(0, controller.SelectedSuggestionIndex);
+        Assert.Equal("ASA1225 cross 19r", controller.AcceptSuggestion()?.Text);
+    }
+
+    [Theory]
+    [InlineData("GIVEWAY asa1225", "GIVEWAY ASA1225 ")]
+    [InlineData("FOLLOW asa1225", "FOLLOW ASA1225 ")]
+    [InlineData("CVA 28R FOLLOW asa1225", "CVA 28R FOLLOW ASA1225 ")]
+    [InlineData("RTIS asa1225", "RTIS ASA1225 ")]
+    public void Caret_TypedInFrontOfACallsignArgument_ListsOnlyTheWholeWordsMatch(string text, string expected)
+    {
+        CommandInputController controller = Controller();
+        IReadOnlyCollection<AircraftModel> aircraft = [Ac("ASA999"), Ac("ASA1225"), Ac("UAL1225")];
+
+        controller.UpdateSuggestions(text, text.IndexOf("asa", StringComparison.Ordinal) + 3, aircraft, Scheme);
+
+        Assert.Equal(["ASA1225"], ListedCallsigns(controller));
+        Assert.Equal(0, controller.SelectedSuggestionIndex);
+        Assert.Equal(expected, controller.AcceptSuggestion()?.Text);
+    }
+
+    [Fact]
+    public void Caret_InsideAPartialCallsign_ListsEveryMatchOfTheWholeWord()
+    {
+        CommandInputController controller = Controller();
+        IReadOnlyCollection<AircraftModel> aircraft = [Ac("ASA999"), Ac("ASA1225"), Ac("ASA1230")];
+
+        controller.UpdateSuggestions("asa12 cross 19r", 3, aircraft, Scheme);
+
+        Assert.Equal(["ASA1225", "ASA1230"], ListedCallsigns(controller));
+    }
+
+    [Fact]
+    public void Caret_AtTheStartOfACallsign_OpensNoList()
+    {
+        CommandInputController controller = Controller();
+
+        controller.UpdateSuggestions("asa1225 cross 19r", 0, [Ac("ASA1225")], Scheme);
+
+        Assert.False(controller.IsSuggestionsVisible);
+    }
+
+    [Fact]
+    public void Caret_InAWordThatMatchesNoCallsign_ListsNoCallsign()
+    {
+        CommandInputController controller = Controller();
+
+        controller.UpdateSuggestions("xyz1225 cross 19r", 3, [Ac("ASA999"), Ac("ASA1225"), Ac("UAL1225")], Scheme);
+
+        Assert.Empty(ListedCallsigns(controller));
+    }
+
+    [Theory]
+    [InlineData("ual1225", 3)]
+    [InlineData("ual1225 fh270", 3)]
+    [InlineData("fh270", 2)]
+    public void Caret_InAFirstWordThatMatchesNothing_ListsAndHighlightsNothing(string text, int caret)
+    {
+        CommandInputController controller = Controller();
+
+        controller.UpdateSuggestions(text, caret, [Ac("UAL999"), Ac("ASA1225")], Scheme);
+
+        Assert.Empty(controller.Suggestions.Select(s => s.Text));
+        Assert.Equal(-1, controller.SelectedSuggestionIndex);
+        Assert.False(controller.IsSuggestionsVisible);
+    }
+
+    [Fact]
+    public void Caret_InsideACompleteVerb_StillLeadsWithThatVerb()
+    {
+        CommandInputController controller = Controller();
+
+        controller.UpdateSuggestions("TB", 1, [Ac("UAL999")], Scheme);
+
+        Assert.Equal(0, controller.SelectedSuggestionIndex);
+        Assert.Equal("TB ", controller.AcceptSuggestion()?.Text);
+    }
+
+    [Theory]
+    [InlineData("asa122 cross 19r", "ASA122 cross 19r")]
+    [InlineData("FOLLOW asa122", "FOLLOW ASA122 ")]
+    public void AnExactCallsign_IsListedBeforeThoseThatOnlyContainIt(string text, string expected)
+    {
+        CommandInputController controller = Controller();
+        IReadOnlyCollection<AircraftModel> aircraft = [Ac("ASA1225"), Ac("ASA122"), Ac("ASA1226")];
+
+        controller.UpdateSuggestions(text, text.IndexOf("asa", StringComparison.Ordinal) + 3, aircraft, Scheme);
+
+        Assert.Equal(["ASA122", "ASA1225", "ASA1226"], ListedCallsigns(controller));
+        Assert.Equal(expected, controller.AcceptSuggestion()?.Text);
+    }
+
+    [Fact]
+    public void Caret_TypedInFrontOfACallsignAfterTheOverridePrefix_ListsOnlyTheWholeWordsMatch()
+    {
+        CommandInputController controller = Controller();
+        IReadOnlyCollection<AircraftModel> aircraft = [Ac("ASA999"), Ac("ASA1225"), Ac("UAL1225")];
+
+        controller.UpdateSuggestions("** asa1225 cross 19r", "** asa".Length, aircraft, Scheme);
+
+        Assert.Equal(["ASA1225"], ListedCallsigns(controller));
+        Assert.Equal("** ASA1225 cross 19r", controller.AcceptSuggestion()?.Text);
     }
 
     [Fact]

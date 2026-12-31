@@ -116,6 +116,7 @@ public static class TaxiRouteFlyout
     {
         private readonly MenuItem _empty = new() { Header = NoPresetsText, IsEnabled = false };
         private readonly HashSet<MenuItem> _live = [];
+        private readonly RoutePreviewFade _fade = new(host.IsRouteUnder);
         private Dictionary<(string Name, string Command), MenuItem> _rows = [];
         private List<PresetEntry> _shown = [];
         private ItemCollection? _flyoutItems;
@@ -130,9 +131,18 @@ public static class TaxiRouteFlyout
             Show(NearestFirst(presets));
             entry.PropertyChanged += (_, e) =>
             {
-                if ((e.Property == MenuItem.IsSubMenuOpenProperty) && entry.IsSubMenuOpen)
+                if (e.Property != MenuItem.IsSubMenuOpenProperty)
+                {
+                    return;
+                }
+
+                if (entry.IsSubMenuOpen)
                 {
                     Refill();
+                }
+                else
+                {
+                    _fade.Reset();
                 }
             };
         }
@@ -167,6 +177,7 @@ public static class TaxiRouteFlyout
             _tick?.Stop();
             _frozen = null;
             _closeFlyout = null;
+            _fade.Reset();
             Refill();
             _previewed = null;
             host.SetRoutePreview(null);
@@ -202,6 +213,8 @@ public static class TaxiRouteFlyout
             {
                 RefreshPreview();
             }
+
+            _fade.Recheck();
         }
 
         /// <summary>
@@ -291,6 +304,7 @@ public static class TaxiRouteFlyout
                 await ChooseAsync(row.Command);
             };
             item.PointerEntered += (_, _) => Preview(key);
+            _fade.Follow(item, () => Live(key)?.Preset.Preview);
             // A menu row marks its focus events handled before handlers added the plain way would see them.
             item.AddHandler(InputElement.GotFocusEvent, (_, _) => Preview(key), handledEventsToo: true);
             return item;

@@ -1,6 +1,6 @@
-# Ground View Rendering
+# Ground view rendering
 
-The **Ground View** is the top-down airport surface map (taxiways, runways, parking, aircraft) used for tower/ground control. It is a **distinct control tree** from the en-route Radar (`ScopeCanvas`) — a separate canvas, renderer, and view-model — though both extend the same `MapCanvasBase` and share its two-thread snapshot pipeline, pan/zoom, and datablock deconfliction.
+The **ground view** is the top-down airport surface map (taxiways, runways, parking, aircraft) used for tower/ground control. It is a **distinct control tree** from the en-route Radar (`ScopeCanvas`) — a separate canvas, renderer, and view-model — though both extend the same `MapCanvasBase` and share its two-thread snapshot pipeline, pan/zoom, and datablock deconfliction.
 
 > Read [`radar-rendering.md`](radar-rendering.md) first for the shared `MapCanvasBase` mechanics: the **two-thread render pipeline**, the **no-StyledProperty rule** (styled-property values must be copied into the immutable render snapshot before the render thread touches them), the 100 ms force-repaint timer, `MapViewport`, and the `ScrollSensitivity` scroll-zoom scaling. This doc covers only what is ground-specific.
 
@@ -12,14 +12,16 @@ For taxi-route *resolution and following* (the pathfinder and navigator), see [`
 
 | File | Role |
 |------|------|
-| `Views/Ground/GroundCanvas.cs` | `MapCanvasBase` subclass (SkiaSharp canvas): `StyledProperty` inputs (`PreviewRoute`, `ScopePreview`, …), pointer input, hit-testing, per-frame `RenderSnapshot` assembly, per-callsign canvas-local display state; `HasScenario` and `SimElapsedSeconds` (bound from `MainViewModel`) feed `CurrentClockLine` (`ClockLine`, read each frame into the snapshot). `HasGroundGraph` is false for a runways-only layout (no node, threshold, surface or route interaction; the fit uses the runways) |
-| `Views/Ground/GroundRenderer.cs` | Stateless SkiaSharp drawing: 3 background layers (satellite, video map, YAAT layout) + route overlays + nodes + aircraft + datablocks. Owns the `SKPaint`s. `Render(...)` is the whole frame; its `clockLine` and the weather readout (or the "No METAR" note) are the top-left lines `CornerLines` hands `DrawCornerOverlays`, light gray monospace 14, 18 px apart, clock line first, nothing without a layout. `DrawRunwaySurface` / `DrawRunwayEndLabels` / `DrawCornerOverlays` draw a runways-only layout (end designators, "No ground map" note); skips never-driven >155° hairpin fillet arcs; `DrawAdwMarks` strokes the server-resolved ADW reference ticks (ADW toolbar toggle); `DrawTug` draws the towbar + tug body off a grounded aircraft's `AircraftModel.TowbarHeading`, skipped below `MinTugPx`; `DrawScopePreviewRoutes` / `DrawScopePreviewMarks` draw a menu row's `ScopePreview` (routes under the aircraft, rings and meet ring over them, before the data blocks) |
+| `Views/Ground/GroundCanvas.cs` | SkiaSharp `MapCanvasBase`: styled inputs (`PreviewRoute`, `ScopePreview`, …), pointer input, hit-testing, per-frame `RenderSnapshot` assembly, per-callsign canvas-local display state; `HasScenario` and `SimElapsedSeconds` (bound from `MainViewModel`) feed `CurrentClockLine` (`ClockLine`, read each frame into the snapshot). `HasGroundGraph` is false for a runways-only layout (no node, threshold, surface or route interaction; the fit uses the runways); `GroundCanvas.Locate.cs`: `DrawnOf`, `PickedAt` for `locate_aircraft` |
+| `Views/Ground/GroundRenderer.cs` | Stateless drawing: 3 background layers (satellite, video map, YAAT layout) + route overlays + nodes + aircraft + datablocks. Owns the `SKPaint`s. `Render(...)` is the whole frame; its `clockLine` and the weather readout (or the "No METAR" note) are the top-left lines `CornerLines` hands `DrawCornerOverlays`, clock line first, nothing without a layout. `DrawRunwaySurface` / `DrawRunwayEndLabels` / `DrawCornerOverlays` draw a runways-only layout (end designators, "No ground map" note); skips never-driven >155° hairpin fillet arcs; `DrawAdwMarks` strokes the server-resolved ADW reference ticks (ADW toolbar toggle); `DrawTug` draws the towbar + tug body off a grounded aircraft's `AircraftModel.TowbarHeading`, skipped below `MinTugPx`; `DrawScopePreviewRoutes` / `DrawScopePreviewMarks` draw a menu row's `ScopePreview` (routes under the aircraft, rings and meet ring over them, before the data blocks) |
 | `Views/Ground/GroundCanvas.cs` (replay bubbles) | `GroundCanvas.ReplayBubbles` (set by `GroundView` from `MainViewModel.ReplayCommandBubbles`) and `PlaceReplayBubbles`: the Timeline Bar's replay command bubbles, placed above-right of each drawn ground datablock by the shared `Views/Scope/ScopeReplayBubbles.cs` (none for a hidden block unless the aircraft is selected) and drawn by `GroundRenderer.DrawReplayBubbles` over every datablock; they take no clicks |
 | `Views/Ground/GroundView.axaml` + `.axaml.cs` | The user control: binds VM → canvas styled properties, wires canvas events, builds the right-click context menus (the node menu offers Push route… only where `GroundViewModel.CanPushRouteTo` finds a move), hosts the layer/label toolbar (docked above the canvas in a hidden-scrollbar horizontal `ScrollViewer`, wheel-scrolled by `OnToolbarPointerWheelChanged` when narrower than its content) |
-| `Views/Ground/GroundViewWindow.axaml.cs` | Pop-out window host with enforced minimum dimensions; takes a geometry key + title. The primary pop-out (`"GroundView"`) shares `MainViewModel.Ground`; an extra window (`GroundViewInstance`, `GroundView#n`, **View → New Ground Window**) hosts its own `GroundViewModel` via `SetViewModel`, which mirrors the primary's layout. The window's DataContext stays `MainViewModel` |
+| `Views/Ground/GroundViewWindow.axaml.cs` | Pop-out window host with enforced minimum dimensions; takes a geometry key + title. The primary pop-out (`"GroundView"`) shares `MainViewModel.Ground`; an extra window (`GroundViewInstance`, `GroundView#n`, **View → New ground window**) hosts its own `GroundViewModel` via `SetViewModel`, which mirrors the primary's layout. The window's DataContext stays `MainViewModel` |
 | `ViewModels/GroundViewModel.cs` | Ground-view state: layout load, per-scenario view settings, taxi-route overlays, draw-route mode, display prefs, A* pathfinding and commands. `CanPushRouteTo(aircraft, nodeId)`: whether the tug planner finds a move to that node, which gates the node menu's Push route…; `GetHoldShortMenu`: the Hold short of… ladder: the route line (`HoldShortRouteLine`), the line saying where the aircraft is now (`HoldShortMeLine`), and the stops along the remaining route (the destination runway whose bar ends it, or a spot, gate or helipad, is the dimmed `HoldShortDestination`, not a stop; while holding short the walk starts after the held target's node), a runway stop named from the required `ActiveRunways` (the room's active runways, set by `MainViewModel`) |
+| `ViewModels/GroundViewModel.HoldPasses.cs` | Partial: a route's hold shorts in the order they bind (`HoldsInRouteOrder`, for the crossing variants) and the drawn legs joined into one route with exit passes judged on the whole (`MergeSubRoutes`) |
 | `ViewModels/GroundViewModel.PushTargets.cs` | Partial: the Push back to… mapping from planned PrecomputedPushTarget to MenuPushTarget (ToUncheckedMenuTargets for the seed shown at once, ToMenuTargets for the live check, magnetic facings) and the records a live plan carries (PushOrigin: a stand or a held pose, InFlightPushPlan, LivePushPlanRequest); GetPushbackTargets in GroundViewModel.cs starts the plan |
 | `ViewModels/GroundViewModel.Behind.cs` | Partial: the armed behind (`ArmedBehind`, `BehindArming`): arm and cancel, the banner text, `ShownScopePreview` (a menu row's preview, else the armed traffic ringed), and the `BEHIND {traffic}` prefix a drawn route takes (`WithBehind`, `TakeBehind`, `SendDrawnRouteAsync`) |
+| `ViewModels/GroundViewModel.RouteCover.cs` | Partial: the answers of the views showing this model to whether a previewed route runs under a menu (`AddRouteCover`, `RemoveRouteCover`, `IsRouteUnder`) |
 | `ViewModels/GroundViewModel.Measure.cs` | Partial: distance measuring tool on the ground view (feet below a mile) |
 | `Views/Ground/RunwayRectangle.cs` | Static ScreenCorners(GroundRunwayDto, MapViewport): a runway's painted rectangle in screen space, shared by GroundRenderer.DrawRunways and GroundCanvas's runway-surface hit test |
 
@@ -49,7 +51,7 @@ For taxi-route *resolution and following* (the pathfinder and navigator), see [`
 
    Only lines tagged `RblView.Ground` are resolved into the snapshot — Radar measurements (`RblView.Scope`) never render here. When a line's far endpoint is off-screen, `RblLabelPlacement` anchors the readout where the line exits the viewport and clamps it fully inside.
 
-   The readout's spot, and any **nudge** it gives an auto-placed data block, come from the shared `RblReadoutPlacement`, exactly as on the radar ([radar-rendering.md](radar-rendering.md), step 11 and "Readout nudges"); `GroundCanvas.ResolvedDataBlockOffset` folds the nudge in for both the draw and the hit-test (`DataBlockRect`).
+   The readout's spot, and any **nudge** it gives an auto-placed data block, come from the shared `RblReadoutPlacement`, exactly as on the radar ([radar-rendering.md](radar-rendering.md), step 11, and "Readout nudges" in [radar-datablock-layout.md](radar-datablock-layout.md#datablock-deconfliction)); `GroundCanvas.ResolvedDataBlockOffset` folds the nudge in for both the draw and the hit-test (`DataBlockRect`).
 
 The route overlays sit **between infrastructure and aircraft** so routes never occlude the aircraft symbols. `DrawHoverRoute` is drawn **last of the overlays** so the transient hover highlight paints on top of any persistent shown route.
 
@@ -90,7 +92,7 @@ The ground hit-test (`FindDataBlockAtPoint`, `DataBlockContains`) does not consu
 
 ## Route overlays
 
-All five overlays (and the scope preview's two routes, below) flow VM → `GroundCanvas` `StyledProperty` → `RenderSnapshot` → `GroundRenderer`, and all funnel through one primitive, `GroundRenderer.DrawRoute(canvas, vp, layout, TaxiRoute?, SKPaint)`, which walks `TaxiRoute.Segments` (straight `GroundEdge`s and `GroundArc` fillets) and projects each node via `MapViewport.LatLonToScreen`.
+All five overlays (and the scope preview's two routes, below) flow VM → `GroundCanvas` `StyledProperty` → `RenderSnapshot` → `GroundRenderer`, and all funnel through one primitive, `GroundRenderer.DrawRoute(canvas, vp, layout, TaxiRoute?, SKPaint)`, which strokes the lines `GroundRenderer.RoutePolylines` returns: one per `TaxiRoute.Segments` entry (straight and bent `GroundEdge`s, `GroundArc` fillets), projected via `MapViewport.LatLonToScreen`.
 
 | Overlay | Canvas property | Fed by | Paint |
 |---------|-----------------|--------|-------|
@@ -101,6 +103,10 @@ All five overlays (and the scope preview's two routes, below) flow VM → `Groun
 | Draw-mode route | `DrawnRoutePreview` + `DrawWaypoints` | interactive "Draw taxi route…" mode | — |
 | Draw-mode hover | `DrawHoverPreview` | node hover during draw mode | — |
 | Push-route preview | `PushRoutePreview` (`TugPlan?`) + `DrawWaypoints` | interactive "Push route…" mode: `GroundViewModel.RefreshPushRoutePreview` re-plans through `TugMovePlanner.Plan` (`PlanPushPreview`) on every added or undone point, against the same parked neighbours the server uses (`TugParkedNeighbours.Build` and `BuildDistant` over the client's aircraft; with one about, in the background, so the last preview stands until the answer lands and `FinishPushRouteAsync` sends only a drawing whose plan was accepted), resolving tokens with the sim's own `GroundCommandHandler.ResolveTugGoal` (a lone spot or stand target with `ResolveStandOrSpotGoal`, the `PUSH $spot` / `@stand` body, facing and refusals included) and marked points with `ResolveMarkedPointGoal` (declination at the pushed aircraft, as the sim), then applying each target's forced kind as `ResolveMultiGoals` does; per-target forced kinds and marked points are keyed by waypoint index and published as `PushWaypointMarks` | `DrawPushLegs`: each move's simulated samples as a polyline in push/pull colour, an arrowhead at the move's end, a dot at every reversal. Not a `TaxiRoute` — the plan carries its own path. `DrawDrawnRoute` draws markers at marked points too, a `PUSH`/`PULL` label beside a forced target's marker and a facing tick on a faced marked point |
+
+A menu that previews a route also asks whether it covers it: `GroundCanvas.IsRouteUnder` tests `RoutePolylines`, widened by half `PreviewRouteWidthPx`, against screen rectangles clipped to the canvas, and answers no while the canvas is hidden or the YAAT layout layer is off.
+
+Each loaded `GroundView` registers that answer with its view model (`GroundViewModel.AddRouteCover` / `RemoveRouteCover`), so `GroundViewModel.IsRouteUnder` is true when any view sharing the model draws the route there. The fade it drives is in [client-context-menus.md](client-context-menus.md).
 
 `ShownTaxiRouteEntry(Callsign, Route, Color)` pairs a resolved route with its palette color; `GroundRenderer` maps the color back to the matching pre-built `SKPaint`.
 
@@ -186,7 +192,7 @@ Three ways an aircraft's remaining taxi route gets drawn on the ground view, all
 offset teleported the block to the default slot on the first drag move; the seed must be wherever the block is drawn
 (radar's `ComputeDataBlockPlacement` has the same contract). The shared `DatablockDeconfliction` engine's free-form rules
 (hop over/under an obstacle instead of sliding along an anchor's line of travel, leader-length cap) are described in
-[radar-rendering.md](radar-rendering.md#datablock-deconfliction).
+[radar-datablock-layout.md](radar-datablock-layout.md#datablock-deconfliction).
 
 ### State and effective visibility
 
@@ -248,7 +254,7 @@ The overlay never decides a turn about itself and never infers one from the head
 
 The request also carries the aircraft's **start pose** (`ExplicitPathOptions.StartPose`, `StartPose.Of(position, heading, type)`: main gear, heading, body from the type), which the server's route had too. It decides whether a runway bar at the route's start node holds the aircraft ([ground/hold-short-placement.md](ground/hold-short-placement.md), start bar), so a route leaving a runway draws without a hold at the bar it leaves by.
 
-The Ground View's preset taxi rows resolve the same way (`GroundViewModel.PresetTaxiRowOptions`), as does the route preview of a row pointed at.
+The ground view's preset taxi rows resolve the same way (`GroundViewModel.PresetTaxiRowOptions`), as does the route preview of a row pointed at.
 
 It passes `AssignedRunway` (when set) as `ExplicitPathOptions.DestinationRunway` so the reconstruction **truncates at the runway hold-short** — the same hint the server used to build the route.
 
@@ -297,9 +303,9 @@ Aircraft hit-testing runs on **click** (`OnPointerPressed`) and on **hover** (`O
 
 The three measuring events sit at the **top** of `OnPointerPressed`, above the datablock and route-drawing rungs: Alt+left starts a drag measurement and, while the tool is armed (`IsMeasuring`), a left click picks an endpoint. `MeasureEndpointAt` deliberately does **not** snap to the ground graph — measuring a wingtip-to-hold-bar gap means using the exact point clicked.
 
-**Ctrl node label.** The Ground View mirrors the Radar's Ctrl+hover MVA readout (`ScopeMvaReadout`; `docs/minimum-vectoring-altitude.md`). `OnPointerMoved` samples Ctrl from `e.KeyModifiers` into `_ctrlHeldAtPointer`. `OnKeyDown`/`OnKeyUp` set the flag too, so pressing or releasing Ctrl takes effect without moving the pointer.
+**Ctrl node label.** The ground view mirrors the Radar's Ctrl+hover MVA readout (`ScopeMvaReadout`; `docs/minimum-vectoring-altitude.md`). `OnPointerMoved` samples Ctrl from `e.KeyModifiers` into `_ctrlHeldAtPointer`. `OnKeyDown`/`OnKeyUp` set the flag too, so pressing or releasing Ctrl takes effect without moving the pointer.
 
-The Ground View's `CreateRenderSnapshot` checks that flag, `IsPointerOver` and `ShowYaatLayout` (no marker when the layout is hidden), then resolves `FindCtrlHoverNode(_pointerPos)`: the nearest node of any type within `CtrlHoverNodeRadiusPx` (40).
+The ground view's `CreateRenderSnapshot` checks that flag, `IsPointerOver` and `ShowYaatLayout` (no marker when the layout is hidden), then resolves `FindCtrlHoverNode(_pointerPos)`: the nearest node of any type within `CtrlHoverNodeRadiusPx` (40).
 
 The label comes from `FormatCtrlNodeLabel`, as `#<id> · <Type>` plus the name when there is one. `#<id>` is the `NodeRefToken` form `PUSH`/`PUSHM` take. The label and the node's screen point go into the snapshot's last field. `GroundRenderer.DrawCtrlNodeHover` draws it last in the frame, on top of everything, outside the label-deconfliction pass. The label moves to the node's left side when it would run past the canvas's right edge.
 
@@ -335,13 +341,13 @@ The last fallback, snap to nearest node, is unconditional: with an aircraft sele
 
 `GroundView.axaml.cs` rebuilds the aircraft context menu from scratch on each right-click: `BuildAircraftContextMenu(vm, ac, prevSelected, callsign)` runs `AircraftMenuBuilder.Build` over a `ClientMenuHost`, so the menu is the one the radar and the aircraft list show ([client-context-menus.md](client-context-menus.md)).
 
-It holds the quick commands for the aircraft's situation, then Track, Data Block and Squawk, and All Commands holding the relative, ground-movement, flight and tower groups, Ask pilot and Coordination from the Core catalog, with Tower ▸ holding the takeoff, LUAW, cancel-takeoff, landing and exit items.
+It holds the quick commands for the aircraft's situation, then Track, Data Block and Squawk, and All commands holding the relative, ground-movement, flight and tower groups, Ask pilot and Coordination from the Core catalog, with Tower ▸ holding the takeoff, LUAW, cancel-takeoff, landing and exit items.
 
-The view adds only its view section, `BuildViewSection`: the Display ▸ submenu, which the builder places after Squawk and before Favorite Commands. With no main view model the view logs a warning and opens no menu.
+The view adds only its view section, `BuildViewSection`: the Display ▸ submenu, which the builder places after Squawk and before Favorite commands. With no main view model the view logs a warning and opens no menu.
 
 The Display items are the view's own: `GroundView.BuildCanvasItems` builds Taxi route, Show/Hide datablock, Reset datablock position (only once the data block was moved) and the Measure item from `GroundViewModel` and the canvas with `CanvasMenuItems`, and `BuildCanvasDisplay` wraps them.
 
-A surface live-traffic shadow gets the read-only menu every view shares (Track, Data Block, the same view section, Favorite Commands, All Commands holding only Coordination), its Display holding only Taxi route, Hide datablock, Reset datablock position and Measure, then Delete.
+A surface live-traffic shadow gets the read-only menu every view shares (Track, Data Block, the same view section, Favorite commands, All commands holding only Coordination), its Display holding only Taxi route, Hide datablock, Reset datablock position and Measure, then Delete.
 
 Follow, Give way and Hold short come from the catalog: the host answers the ground traffic as `MenuGroundTrafficRow`s (every other ground aircraft but delayed spawns, nearest first; Give way to… drops live-traffic surface shadows) and the Hold short of… ladder (`GroundViewModel.GetHoldShortMenu` → `HoldShortMenu`: the route line, the me line, one `HoldShortChoice` per bar and the `HoldShortDestination`; `HoldShortLadder` draws it), and Core formats `FOLLOWG`/`GW`.
 
@@ -349,11 +355,11 @@ Follow, Give way and Hold short come from the catalog: the host answers the grou
 
 Pointing at a traffic row, or keyboard-focusing it, calls `ClientMenuHost.HighlightAircraft` (a row gone under the pointer stops highlighting its departed aircraft, and the highlight follows focus handed to a live row as the open flyout refills once a second), which calls `DataBlockViewState.SetMenuHighlight` on every ground view (a hand-set highlight stays); `GroundCanvas` repaints on `HighlightsChanged` while attached to the visual tree (seam `WatchedDataBlockState`).
 
-`GroundViewModel.GetHoldShortMenu` walks the reconstructed remaining route (`LadderStopsAndEnd`): a runway bar gives one row per runway (its first bar), a taxiway off the route gives a crossing wherever a route node has one of its edges, a junction arc's included ("X - Y" meets X and Y, as the server's `MatchesTaxiway` decides; the joined name is never a row), and a taxiway met on more than one route taxiway gives one located row (`X@A`) per route taxiway.
+`GroundViewModel.GetHoldShortMenu` walks the reconstructed remaining route (`LadderStopsAndEnd`): a runway bar gives one row per runway (its first bar on a pass that binds), a taxiway off the route gives a crossing wherever a route node has one of its edges, a junction arc's included ("X - Y" meets X and Y, as the server's `MatchesTaxiway` decides; the joined name is never a row), and a taxiway met on more than one route taxiway gives one located row (`X@A`) per route taxiway.
 
 A taxiway the route itself turns onto also gives a row, bare, once, at its first turn (`RouteTaxiwayTurnedOnto`: the next segment travels a route taxiway other than the one the node lies on); the taxiway the aircraft starts on gives none. It sorts after an off-route crossing at the same node, and reads "before turning onto {twy}", or "crossing on {X}" when the route meets that taxiway earlier. On `S T U W W1 30` the ladder offers `HS T` and `HS U`.
 
-Each row's bar is the node its `HS` binds by the node walk the server falls back on when the route holds no hold-short point for the target yet (`HoldShortBindIndex`); the client does not mirror the server's first step, which re-arms an existing `HoldShortPoint`, nor its walk starting at `CurrentSegmentIndex`.
+Each row's bar is the node its `HS` binds by the node walk the server falls back on when the route holds no hold-short point for the target yet (`HoldShortBindIndex`, which skips a pass that only leaves a runway over its bar, `TaxiRoute.IsExitPass`); the client does not mirror the server's first step, which re-arms an existing `HoldShortPoint`, nor its walk starting at `CurrentSegmentIndex`.
 
 Its distance from the aircraft (`TaxiRoute.PrefixDistanceFt` corrected by `GroundViewModel.RouteStart`'s offset, rounded by `TugMovePlanner.NoteDistanceFt`), its "where" and its preview route are those of that bar; a bar at 0 ft is dropped.
 
@@ -373,7 +379,7 @@ Runway rows are named without a `Runway ` prefix (`28R`, `12/30`); the destinati
 
 A runway row is named from the room's active runways (`GroundViewModel.RoomActiveRunways`, which `MainViewModel` sets to `RoomActiveRunways`): the one active end; else, for a bar within 300 ft of the runway's outermost hold short at an end (projected on the centerline, from the runway's coordinates), that end; else both ends, sending the lower-numbered one, since either binds the same bar (`HoldShortRunwayBothEndsTests`).
 
-Hovering a hold-short row calls `ClientMenuHost.SetRoutePreview`, which fans out over `main.AllGroundViews` and which nothing clears on pointer exit (`CanHoldShort` is `phase == "Taxiing"` exactly).
+A hold-short row pointed at or focused sets a scope preview through `ScopeFeedbackTracker` and `ClientMenuHost.SetScopePreview`, which fans out over `main.AllGroundViews`; the preview clears when the row loses both pointer and focus.
 
 The pushback block, the route presets and Taxi to runway come from the catalog as well, from host answers (`GetPushbackFaceChoices`, `GetPushbackTargets` as a `PushTargetList` that may still be filling, `GetPresetTaxiChoices` and `GetTaxiToRunwayChoices` as `TaxiRouteRow`s with finished commands, via, distance and a preview path, `EnterPushRoute`, `EnterDrawRoute`) that `ClientMenuHost` takes from the primary `GroundViewModel`.
 
@@ -434,7 +440,7 @@ The two display prefs are **global** client preferences, distinct from the **per
 - Seeded into the live `GroundViewModel` in its constructor, and re-applied to every ground view on each Settings Apply (`MainWindow.ApplyCommittedSettings`). `ShowAllTaxiRoutes`'s change handler calls `RefreshShownTaxiRoutes()` so toggling redraws immediately; `ShowTaxiRouteOnHover`'s clears the hover route when turned off.
 - From `GroundViewModel` the flags reach the renderer only where they matter: `ShowAllTaxiRoutes` gates the shown-route set; `ShowTaxiRouteOnHover` gates `SetHoveredAircraft`. Neither is a `GroundCanvas` styled property — the effect is entirely in the VM's route resolution.
 
-The primary pop-out Ground View window shares the same `MainViewModel.Ground` instance, so all of the above applies to it automatically.
+The primary pop-out ground view window shares the same `MainViewModel.Ground` instance, so all of the above applies to it automatically.
 
 An **extra** Ground window has its own `GroundViewModel` (`IsPrimary=false`, `SettingsKeySuffix="#n"`): it mirrors the primary's `Layout`/`BackgroundImage`/`TowerCabMap` by reference (`MirrorLayoutFrom`) instead of loading, keeps its own view state and datablock offsets, and never writes the app-wide layer/label/lock/rotation defaults — see [client-mainviewmodel.md](client-mainviewmodel.md#extra-view-instances-new-radar-window--new-ground-window).
 

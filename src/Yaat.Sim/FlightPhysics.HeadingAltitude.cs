@@ -24,11 +24,18 @@ public static partial class FlightPhysics
 
     private static void UpdateHeading(AircraftState aircraft, AircraftCategory cat, double deltaSeconds, TurnModel turnModel)
     {
+        bool removingCrab = IsRemovingCrab(aircraft);
         TrueHeading? target = aircraft.Targets.TargetTrueHeading;
         if (target is null)
         {
             aircraft.BankAngle = 0;
             aircraft.AppliedTurnRateDegPerSec = null;
+            return;
+        }
+
+        if (removingCrab)
+        {
+            SwingNoseOutOfCrab(aircraft, deltaSeconds, target.Value);
             return;
         }
 

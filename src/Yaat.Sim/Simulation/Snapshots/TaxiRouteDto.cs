@@ -104,12 +104,11 @@ public sealed class HoldShortPointDto
     public bool ClearedByAutoCross { get; init; }
 
     /// <summary>
-    /// True at a re-crossing of the runway just landed on, on a route stored during the landing rollout, which auto-cross never
-    /// clears (<see cref="HoldShortPoint.RecrossesLandingRunway"/>). Null otherwise and on older snapshots, and not written while
-    /// null, so every other bar — and every snapshot 0 — serializes as before.
+    /// The node the route's exit pass over this bar arrives from (<see cref="HoldShortPoint.ExemptFromNodeId"/>). Null, and not
+    /// written, when the bar binds on every pass; null too on snapshots before schema 68, whose bars then bind on every pass.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public bool? RecrossesLandingRunway { get; init; }
+    public int? ExemptFromNodeId { get; init; }
 
     /// <summary>
     /// True when a <c>CROSS … EXP</c> expedited this crossing (<see cref="HoldShortPoint.IsExpedited"/>). Null otherwise and on older
@@ -151,4 +150,11 @@ public sealed class HoldShortPointDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool EndsNoDestinationRoute { get; init; }
+
+    /// <summary>
+    /// True at the bars of an arrival's own pull-up to a parallel runway (<see cref="HoldShortPoint.AwaitsTaxiClearance"/>). Not
+    /// written while false, so every other bar, and every older snapshot, serializes as before. Additive, no schema bump.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AwaitsTaxiClearance { get; init; }
 }

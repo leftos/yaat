@@ -13,7 +13,7 @@ public class SettingsSearchTests
     [Fact]
     public void AnAliasQuery_FindsTheEntryItNames()
     {
-        // "Main Window" under "Always on Top" in General: neither the label, the heading nor the section says "topmost".
+        // "Main window" under "Always on top" in General: neither the label, the heading nor the section says "topmost".
         SettingsSearchResult result = Search("topmost");
 
         Assert.True(result.IsFiltered);
@@ -127,6 +127,13 @@ public class SettingsSearchTests
     [InlineData("backups to keep per scenario")]
     public void TheScenarioBackupCount_IsFoundByItsWords(string query) =>
         Assert.Contains(Entry(SettingsSectionId.ScenarioEditor, "ScenarioBackupsKept"), Search(query).Matches);
+
+    /// <summary>Speech commands are mapped by rules alone, so Settings has no language model to choose or to load on a GPU.</summary>
+    [Theory]
+    [InlineData("llm")]
+    [InlineData("gpu layers")]
+    [InlineData("command interpretation")]
+    public void ALanguageModelQuery_FindsNothing(string query) => Assert.Empty(Search(query).Matches);
 
     private static SettingsSearchResult Search(string query) => SettingsSearch.Run(query, SettingsSearchCatalog.Entries);
 

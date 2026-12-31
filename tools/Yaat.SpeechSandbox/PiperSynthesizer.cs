@@ -122,11 +122,10 @@ public sealed class PiperSynthesizer : IDisposable
     }
 
     /// <summary>
-    /// Prepend and append zero-sample silence to a Piper synth result. Whisper drops or mutates
+    /// Prepend and append zero-sample silence to a Piper synth result. A recognizer can drop or mutate
     /// the leading phoneme when fed audio that starts mid-speech (no mic-open ramp); real PTT
     /// captures naturally have ~200-500 ms of room tone before the speaker begins, so synthetic
-    /// audio needs the same to behave equivalently. 400 ms each side has held up in published
-    /// whisper.cpp / OpenAI Whisper guidance for short clips.
+    /// audio needs the same to behave equivalently.
     /// </summary>
     public static float[] PadWithSilence(float[] samples, int sampleRate, int leadingMs, int trailingMs)
     {
@@ -170,8 +169,8 @@ public sealed class PiperSynthesizer : IDisposable
     /// <summary>
     /// Write Float32 mono samples to a WAV file using NAudio's IEEE-float format. Used for
     /// preserving the unmodified, high-fidelity synth output so a human can listen back when
-    /// a round-trip case fails. The Whisper-bound resampled-to-16kHz copy is fed directly to
-    /// <c>WhisperSttEngine</c> as a <c>float[]</c> — we do not need to write that one.
+    /// a round-trip case fails. The resampled-to-16kHz copy is fed directly to the
+    /// recognizer as a <c>float[]</c> — we do not need to write that one.
     /// </summary>
     public static void WriteWavFloat(string path, float[] samples, int sampleRate)
     {

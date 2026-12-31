@@ -328,7 +328,7 @@ public sealed class ScenarioEditSessionSidecarTests : IDisposable
         ScenarioSaveResult result = session.Save();
 
         Assert.Equal(ScenarioSaveOutcome.SidecarFailed, result.Outcome);
-        Assert.StartsWith("Couldn't back up the scenario sidecar: ", result.Reason, StringComparison.Ordinal);
+        Assert.StartsWith(ScenarioEditSession.SidecarBackupFailedLead, result.Reason, StringComparison.Ordinal);
         Assert.Equal(sidecarBefore, File.ReadAllBytes(SidecarPath));
         Assert.Equal(copyBefore, File.ReadAllBytes(store.GetWorkingCopyPath(Zoa, Id)));
         Assert.True(session.IsDirty);

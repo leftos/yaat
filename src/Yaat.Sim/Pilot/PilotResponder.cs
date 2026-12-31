@@ -1077,7 +1077,7 @@ public static partial class PilotResponder
 
     /// <summary>
     /// An airborne FOLLOW drops or resumes the route to trail the named aircraft, so the readback is the bare
-    /// element "follow the traffic" (7110.65 §7-6-7.a "FOLLOW (description)"; also §3-8-1, tower sequencing; the
+    /// element "follow the traffic" (7110.65 §7-6-9.a "FOLLOW (description)"; also §3-8-1, tower sequencing; the
     /// same wording the ground form uses). FOLLOWF (force) parses to this same command, so it reads back alike.
     /// Like every follow call the pilot identifies the leader by position, never by callsign
     /// (docs/pilot-phraseology.md), so the target survives only in the RPO form; a bare FOLLOW names no traffic
@@ -1151,7 +1151,7 @@ public static partial class PilotResponder
                 continue;
             }
 
-            int index = SegmentIndexAhead(route, bar.NodeId);
+            int index = route.BindingSegmentIndexAhead(bar);
             if ((armed is null) || (index < armedIndex))
             {
                 armed = bar;
@@ -1160,27 +1160,6 @@ public static partial class PilotResponder
         }
 
         return armed;
-    }
-
-    /// <summary>
-    /// Index of the route segment that ends at <paramref name="nodeId"/>, counting from the segment in
-    /// progress, or <see cref="int.MaxValue"/> when no segment ahead ends there — which orders a bar the
-    /// route has already passed, or one on no segment at all, behind every bar still to come.
-    /// </summary>
-    /// <param name="route">The route being taxied.</param>
-    /// <param name="nodeId">The node the bar protects.</param>
-    /// <returns>The segment index, or <see cref="int.MaxValue"/>.</returns>
-    private static int SegmentIndexAhead(TaxiRoute route, int nodeId)
-    {
-        for (int i = Math.Max(0, route.CurrentSegmentIndex); i < route.Segments.Count; i++)
-        {
-            if (route.Segments[i].ToNodeId == nodeId)
-            {
-                return i;
-            }
-        }
-
-        return int.MaxValue;
     }
 
     /// <summary>
@@ -2652,7 +2631,7 @@ public static partial class PilotResponder
 
     /// <summary>
     /// Pilot acknowledgement for the controller's FCA (frequency change approved) dismissal.
-    /// "Frequency change approved" is the controller phraseology per FAA 7110.65 §7-6-11; pilots
+    /// "Frequency change approved" is the controller phraseology per FAA 7110.65 §7-6-13; pilots
     /// don't recite it verbatim. Real readback (per AIM 4-2-3 ¶3) is a sign-off:
     /// <c>"[N123AB] november one two three alpha bravo, good day."</c>
     /// </summary>
@@ -3291,7 +3270,7 @@ public static partial class PilotResponder
 
     /// <summary>
     /// The runway is occupied on short final: the pilot goes around and SPEAKS the reason (AIM
-    /// §5-2-5.9 — never land on an occupied runway even with a clearance; §5-5-5.a.2 — include the
+    /// §5-2-5.i — never land on an occupied runway even with a clearance; §5-5-5.a.2 — include the
     /// reason when the pilot initiates the missed approach).
     /// </summary>
     public static PilotSpeechText BuildGoingAroundTrafficOnRunway(AircraftState aircraft)
@@ -4646,7 +4625,7 @@ public static partial class PilotResponder
 
     /// <summary>
     /// What an IFR check-in reports of the aircraft's altitude. AIM 5-3-1.b.2.a gives the "level" / "leaving (altitude),
-    /// climbing to|descending to (altitude)" forms; descend-via / climb-via (AIM 5-4-1.a.2.b / 5-2-9.h.9) name the STAR/SID.
+    /// climbing to|descending to (altitude)" forms; descend-via / climb-via (AIM 5-4-1.a.2.b / 5-2-9.h.7) name the STAR/SID.
     /// Null when the altitude is sub-reportable (rounds below 100 ft).
     /// </summary>
     internal static VerticalState? VerticalStateOf(AircraftState aircraft, int altitudeFt)
@@ -4661,13 +4640,13 @@ public static partial class PilotResponder
             return Via(starId, altitudeFt, aircraft.Targets.AssignedAltitude, climbing: false);
         }
 
-        // The via form speaks only while a climb via is in force (AIM 5-2-9.h.9): a bare "maintain" on a SID is a plain
+        // The via form speaks only while a climb via is in force (AIM 5-2-9.h.7): a bare "maintain" on a SID is a plain
         // climb to the altitude held, and a radar-vector SID under a TDLS-default climb via is cleared "maintain
         // (altitude)" instead (AIM 5-2-9.h.5).
         if (SpeaksClimbVia(aircraft))
         {
             // Level at a top a lower filed cruise held below the cleared one vacates nothing: "level" (AIM 5-3-1.b.2.a),
-            // never "for" an altitude already reached, which AIM 5-2-9.h.9 keeps for a top still being climbed to.
+            // never "for" an altitude already reached, which AIM 5-2-9.h.7 keeps for a top still being climbed to.
             return LevelBelowClimbViaTop(aircraft, altitudeFt)
                 ? new VerticalState.Level(altitudeFt)
                 : Via(aircraft.Procedure.ActiveSidId!, altitudeFt, ViaClimbToAltitude(aircraft), climbing: true);
@@ -4691,7 +4670,7 @@ public static partial class PilotResponder
 
     /// <summary>
     /// The via form. "for (altitude)" names an altitude ATC assigned (AIM 5-3-1.b.2.a). Under a climb via that is its "except
-    /// maintain" altitude, from CVIA nnn or the TDLS climb-via text, never a published top (AIM 5-2-9.h.9 and initial contact
+    /// maintain" altitude, from CVIA nnn or the TDLS climb-via text, never a published top (AIM 5-2-9.h.7 and initial contact
     /// Example 2), unless a lower filed cruise caps the top flown below it: then the pilot names the altitude it climbs to
     /// (<see cref="ViaClimbToAltitude"/>). Under a descend via it is the assigned altitude.
     /// </summary>
@@ -4741,7 +4720,7 @@ public static partial class PilotResponder
 
     /// <summary>
     /// True when the check-in names the SID in the climb-via form: a SID departure under a climb via in force
-    /// (AIM 5-2-9.h.9), except a radar-vector SID under a TDLS-default climb via, which ATC clears "maintain (altitude)"
+    /// (AIM 5-2-9.h.7), except a radar-vector SID under a TDLS-default climb via, which ATC clears "maintain (altitude)"
     /// instead (AIM 5-2-9.h.5; 7110.65 4-3-2.e.5) and so reports "leaving (altitude), climbing to (altitude)"
     /// (AIM 5-3-1.b.2.a). An explicitly issued climb via still names the SID.
     /// </summary>

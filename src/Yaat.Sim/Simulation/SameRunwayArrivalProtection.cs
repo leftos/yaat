@@ -46,7 +46,7 @@ namespace Yaat.Sim.Simulation;
 /// <para><b>Separation floor.</b> <see cref="WakeTurbulenceData.OnApproachWakeSeparationNm(string, AircraftCategory,
 /// string, AircraftCategory)"/> returns zero for a non-wake pair and leaves the radar minimum to its caller, so the
 /// required interval floors the separation at <see cref="TerminalRadarFloorNm"/> the way
-/// <c>SimulationEngine.ApplyArrivalSpacing</c> does. §5-5-4.a.1/b.1 is 3 NM; §5-5-4.j's 2.5 NM relief requires a
+/// <c>SimulationEngine.ApplyArrivalSpacing</c> does. §5-5-4.a.1/b.1 is 3 NM; §5-5-4.k's 2.5 NM relief requires a
 /// documented average runway occupancy of 50 s or less and this sim's occupancy is well above that, so 3 NM binds.
 /// The consequence is that the radar floor, not the category constant, governs most pairs: 3 NM at a 144-kt Vref is
 /// 75 s, equal to the 75 s <see cref="JetIntervalSeconds"/>, so a constant binds only when the follower's Vref is above
@@ -235,7 +235,7 @@ public static class SameRunwayArrivalProtection
 
     /// <summary>
     /// The "final approach speed" a tower instruction means: Vapp — <paramref name="vrefKts"/> plus the wind/gust
-    /// additive <see cref="AircraftPerformance.WindApproachAdditive"/> supplies (the
+    /// additive <see cref="ApproachWindAdditive.Total"/> supplies (the
     /// <see cref="Phases.Tower.FinalApproachPhase"/> Vapp formula), never bare Vref.
     /// </summary>
     public static double FinalApproachSpeedKts(double vrefKts, double windAdditiveKts) => vrefKts + windAdditiveKts;

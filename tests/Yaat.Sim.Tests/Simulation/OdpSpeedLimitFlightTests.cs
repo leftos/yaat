@@ -12,7 +12,7 @@ using Yaat.Sim.Simulation.Snapshots;
 namespace Yaat.Sim.Tests.Simulation;
 
 /// <summary>
-/// YAAT-3918: an obstacle departure's leg speed limits are flown (AIM 5-2-9.h.11): from liftoff as a ceiling, until the end each
+/// YAAT-3918: an obstacle departure's leg speed limits are flown (AIM 5-2-9.h.9): from liftoff as a ceiling, until the end each
 /// limit names (established on the leg, an altitude, the climb in the hold), slowing early for a later leg's limit; a controller
 /// speed above the limit is refused and one below it is flown and outlives it; a lateral instruction ends the limit, and a
 /// snapshot under the limit restores it. Aircraft are spawned lined up on the runway on real navdata, as

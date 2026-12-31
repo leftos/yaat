@@ -60,7 +60,7 @@ public static class MenuCatalog
     [
         new(
             MenuIds.FavoritesMenu,
-            "Favorite Commands",
+            "Favorite commands",
             MenuFlightRules.Both,
             Always,
             (aircraft, context, host) => host.BuildFavorites(aircraft, context)
@@ -74,7 +74,7 @@ public static class MenuCatalog
             (_, context, host) => BuildAssumeAndTrack(context, host)
         ),
         Leaf(MenuIds.LiveTrafficUnassume, "Release to live feed", "UNASSUME", (ac, _) => AircraftCommandApplicability.CanUnassume(ac)),
-        Leaf(MenuIds.TrackTrack, "Initiate Track", "TRACK", (ac, _) => AircraftCommandApplicability.IsUntracked(ac)),
+        Leaf(MenuIds.TrackTrack, "Initiate track", "TRACK", (ac, _) => AircraftCommandApplicability.IsUntracked(ac)),
         Leaf(MenuIds.TrackDrop, "Drop track", "DROP", (ac, _) => AircraftCommandApplicability.IsOwned(ac)),
         Leaf(MenuIds.TrackAcceptHandoff, "Accept handoff", "ACCEPT", (ac, _) => AircraftCommandApplicability.HasHandoffInProgress(ac)),
         FlyoutEntry(
@@ -383,15 +383,15 @@ public static class MenuCatalog
         ),
         PointEntry(
             MenuIds.PointHoldLeft,
-            "Hold (left)",
+            "Left 360s",
             AtPointAirborne,
-            (_, point, context, host) => BuildPointHold(point, "left", "HFIXL", context, host)
+            (_, point, context, host) => BuildPointHold(point, "Left", "HFIXL", context, host)
         ),
         PointEntry(
             MenuIds.PointHoldRight,
-            "Hold (right)",
+            "Right 360s",
             AtPointAirborne,
-            (_, point, context, host) => BuildPointHold(point, "right", "HFIXR", context, host)
+            (_, point, context, host) => BuildPointHold(point, "Right", "HFIXR", context, host)
         ),
         PointEntry(MenuIds.PointTaxiHere, "Taxi here", AtNodeTaxiable, BuildPointTaxiHere),
         PointEntry(
@@ -1274,9 +1274,9 @@ public static class MenuCatalog
     private static MenuItem? BuildPointFrd(MenuPoint point, string label, string verb, MenuContext context, IMenuHost host) =>
         host.DescribePoint(point.Position) is { } frd ? BuildSend($"{label} {frd}", $"{verb} {frd}", context, host) : null;
 
-    /// <summary>Hold at the point's fix-radial-distance with <paramref name="side"/> turns; null without one.</summary>
+    /// <summary>360s at the point's fix-radial-distance with turns to <paramref name="side"/>, the label's first word; null without one.</summary>
     private static MenuItem? BuildPointHold(MenuPoint point, string side, string verb, MenuContext context, IMenuHost host) =>
-        host.DescribePoint(point.Position) is { } frd ? BuildSend($"Hold at {frd} ({side})", $"{verb} {frd}", context, host) : null;
+        host.DescribePoint(point.Position) is { } frd ? BuildSend($"{side} 360s at {frd}", $"{verb} {frd}", context, host) : null;
 
     /// <summary>The host's Taxi here choices for the clicked node as one item (<see cref="PointTaxiFlyout.BuildTaxiHere"/>).</summary>
     private static MenuItem? BuildPointTaxiHere(IMenuAircraft aircraft, MenuPoint point, MenuContext context, IMenuHost host) =>

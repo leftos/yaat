@@ -7,7 +7,7 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 
 /// <summary>
 /// A non-mentor (a signed-in controller who holds no VATUSA mentor role and is rated below Instructor)
-/// cannot create rooms or load/unload scenarios — the server rejects those with a <c>HubException</c>.
+/// cannot create rooms, load a recording or load/unload scenarios — the server rejects those with a <c>HubException</c>.
 /// Before this gating existed the Load/Unload Scenario menu items stayed enabled for them and the
 /// rejection surfaced only as a line of small gray status-bar text, so students reported the commands
 /// "did nothing".
@@ -42,6 +42,25 @@ public class MainViewModelNonMentorGatingTests
     [AvaloniaFact]
     public void MentorInRoom_CanUnloadScenario() => Assert.True(InRoom(nonMentor: false).UnloadScenarioCommand.CanExecute(null));
 
+    [AvaloniaTheory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void LoadRecording_IsOfferedAsLoadingAScenarioIs(bool nonMentor, bool offered) =>
+        Assert.Equal(offered, InRoom(nonMentor).LoadRecordingCommand.CanExecute(null));
+
+    [AvaloniaFact]
+    public void LoadRecording_IsNotOffered_WhileTheRoomLoads()
+    {
+        MainViewModel vm = InRoom(nonMentor: false);
+        bool changed = false;
+        vm.LoadRecordingCommand.CanExecuteChanged += (_, _) => changed = true;
+
+        vm.RoomLoadingBy = "AB";
+
+        Assert.True(changed);
+        Assert.False(vm.LoadRecordingCommand.CanExecute(null));
+    }
+
     /// <summary>
     /// The gate has to re-evaluate when the non-mentor flag arrives — it is set at connect time, after the
     /// commands have already been created, so a missing change notification would leave a stale enabled
@@ -53,7 +72,9 @@ public class MainViewModelNonMentorGatingTests
         MainViewModel vm = InRoom(nonMentor: false);
         bool unloadChanged = false;
         bool loadChanged = false;
+        bool recordingChanged = false;
         vm.UnloadScenarioCommand.CanExecuteChanged += (_, _) => unloadChanged = true;
+        vm.LoadRecordingCommand.CanExecuteChanged += (_, _) => recordingChanged = true;
         vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.CanLoadScenario))
@@ -64,13 +85,14 @@ public class MainViewModelNonMentorGatingTests
 
         vm.IsNonMentor = true;
 
+        Assert.True(recordingChanged, "LoadRecordingCommand must re-evaluate when IsNonMentor changes.");
         Assert.True(unloadChanged, "UnloadScenarioCommand must re-evaluate when IsNonMentor changes.");
         Assert.True(loadChanged, "CanLoadScenario must notify when IsNonMentor changes.");
     }
 
     /// <summary>
     /// Guards against over-gating. The design doc deliberately leaves in-room powers open to non-mentors;
-    /// only create/load/unload/kick are mentor-only. Restart is open too — unlike Unload it re-runs the
+    /// only create/load (a scenario or a recording)/unload/kick are mentor-only. Restart is open too — unlike Unload it re-runs the
     /// same scenario, so it can neither strand the room nor switch scenarios.
     /// </summary>
     [AvaloniaFact]

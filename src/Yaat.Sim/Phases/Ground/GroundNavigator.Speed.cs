@@ -449,7 +449,7 @@ public sealed partial class GroundNavigator
     {
         if (
             (seg.ToNodeId == TargetNodeId)
-            && (route.GetHoldShortAt(TargetNodeId) is { } bar)
+            && (route.HoldAtNextPass(TargetNodeId) is { } bar)
             && !route.StopLiesOnSegment(route.CurrentSegmentIndex, bar)
         )
         {
@@ -466,7 +466,7 @@ public sealed partial class GroundNavigator
     private void AddStopAtFutureBar(TaxiRoute route, int barSegmentIndex, double nodeDistNm)
     {
         int nodeId = route.Segments[barSegmentIndex].ToNodeId;
-        double beforeNodeNm = route.GetHoldShortAt(nodeId) is { } bar ? StopDistanceBeforeNodeNm(route, barSegmentIndex, bar) : 0.0;
+        double beforeNodeNm = route.HoldAtSegmentEnd(barSegmentIndex) is { } bar ? StopDistanceBeforeNodeNm(route, barSegmentIndex, bar) : 0.0;
         _speedConstraints.Add((nodeDistNm - beforeNodeNm, 0, nodeId, true, false));
         _speedConstraints.Sort((a, b) => a.PathDistNm.CompareTo(b.PathDistNm));
     }
@@ -523,7 +523,7 @@ public sealed partial class GroundNavigator
     private void BuildSpeedConstraints(TaxiRoute route, PhaseContext ctx, Func<int, bool> isHoldShortCleared)
     {
         _speedConstraints.Clear();
-        _targetHasHoldShort = route.GetHoldShortAt(TargetNodeId) is not null;
+        _targetHasHoldShort = route.HoldOfNode(TargetNodeId) is not null;
 
         TaxiRouteSegment? seg = route.CurrentSegment;
         if (seg is null)
@@ -752,7 +752,7 @@ public sealed partial class GroundNavigator
             seg.Edge.DistanceNm * GeoMath.FeetPerNm,
             next.Edge.DistanceNm * GeoMath.FeetPerNm
         );
-        bool roundedFromAStraight = (seg.Edge.Edge is not GroundArc) && (route.GetHoldShortAt(seg.ToNodeId) is null);
+        bool roundedFromAStraight = (seg.Edge.Edge is not GroundArc) && (route.HoldOfNode(seg.ToNodeId) is null);
         double tangentNm = roundedFromAStraight ? Math.Min(RoundedCornerTangentNm(radiusFt, deflectionDeg), seg.Edge.DistanceNm) : 0.0;
         return (CategoryPerformance.ArcSpeedForRadiusKts(ctx.Category, radiusFt), nodeDistNm - tangentNm, true);
     }

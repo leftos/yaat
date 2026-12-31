@@ -168,7 +168,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.ActivePositionChangeFailed(ex);
-            StatusText = $"AS error: {ex.Message}";
+            StatusText = FailureText.CouldNot("switch position", ex);
         }
     }
 }

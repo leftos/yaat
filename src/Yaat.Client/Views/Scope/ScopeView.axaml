@@ -23,6 +23,7 @@
       RoomActiveRunways="{Binding Main.RoomActiveRunways}"
       TemplateId="{Binding TemplateId}"
       SymbolTemplateId="{Binding SymbolTemplateId}"
+      ProfileKind="{Binding ProfileKind}"
       Viewer="{Binding Viewer}"
       Brightness="{Binding Brightness}"
       DbSettings="{Binding DbSettings}"

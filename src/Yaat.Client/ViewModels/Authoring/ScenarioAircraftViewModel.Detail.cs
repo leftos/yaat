@@ -226,16 +226,7 @@ public sealed partial class ScenarioAircraftViewModel
     /// <summary>The name the kind picker shows for a starting-condition kind; an unknown kind is shown as itself.</summary>
     /// <param name="kind">The <c>startingConditions.type</c> value.</param>
     /// <returns>The display name.</returns>
-    public static string KindLabel(string kind) =>
-        kind switch
-        {
-            StartingConditionKinds.Parking => "Parking",
-            StartingConditionKinds.OnRunway => "On runway",
-            StartingConditionKinds.Coordinates => "Coordinates",
-            StartingConditionKinds.FixOrFrd => "Fix or FRD",
-            StartingConditionKinds.OnFinal => "On final",
-            _ => kind,
-        };
+    public static string KindLabel(string kind) => StartingConditionKinds.LabelOf(kind);
 
     partial void OnSelectedChanged(ScenarioAircraftRowViewModel? value)
     {

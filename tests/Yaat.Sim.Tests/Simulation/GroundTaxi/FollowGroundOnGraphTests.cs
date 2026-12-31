@@ -1448,7 +1448,7 @@ public class FollowGroundOnGraphTests(ITestOutputHelper output)
     /// </summary>
     private static bool HoldsShortOfAtItsEnd(TaxiRoute? route, string name) =>
         (route is { Segments.Count: > 0 })
-        && (route.GetHoldShortAt(route.Segments[^1].ToNodeId) is { Reason: HoldShortReason.RouteIncomplete, TargetName: { } target })
+        && (route.HoldOfNode(route.Segments[^1].ToNodeId) is { Reason: HoldShortReason.RouteIncomplete, TargetName: { } target })
         && string.Equals(target, name, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>

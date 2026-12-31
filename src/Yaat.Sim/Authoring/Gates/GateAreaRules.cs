@@ -45,13 +45,13 @@ public static class GateAreaRules
     public const string SizeLabel = "Largest Airplane Design Group (by wingspan)";
 
     /// <summary>The size picker's default, which writes no <c>maxAdg</c>.</summary>
-    public const string EstimateOption = "Estimate (no maxAdg)";
+    public const string EstimateOption = "Not set: YAAT estimates it from the stand spacing";
 
     /// <summary>An area with no airline listed.</summary>
     public const string AnyAirline = "Any airline (untagged)";
 
     /// <summary>The fixed hint under the airline field.</summary>
-    public const string RegionalHint = "Regional flights match by their own code: a United Express gate also needs SKW, RPA... as appropriate.";
+    public const string RegionalHint = "Regional flights match by their own code: a United Express gate also needs SKW, RPA and the like.";
 
     /// <summary>The information line when ADG VI is chosen.</summary>
     public const string ViInfo = "Only an area marked ADG VI takes aircraft with a wingspan of 262 ft or more.";
@@ -61,7 +61,7 @@ public static class GateAreaRules
         "Tagged areas are kept for the listed airlines: other airlines and general-aviation callsigns will not be assigned here.";
 
     /// <summary>The chip text of a stand the area names that the layout does not hold.</summary>
-    public const string NotInLayout = "not in this layout";
+    public const string NotInLayout = "not on this map";
 
     /// <summary>The refusal of an empty area name.</summary>
     public const string EmptyNameRefusal = "An area needs a name.";
@@ -121,18 +121,18 @@ public static class GateAreaRules
     /// <param name="code">The code.</param>
     /// <returns>The text.</returns>
     public static string IataRefusal(string code) =>
-        $"'{code}' looks like an IATA two-letter code. Use the ICAO three-letter code (for example UAL).";
+        $"\"{code}\" looks like an IATA two-letter code. Use the ICAO three-letter code (for example UAL).";
 
     /// <summary>The refusal of a code that is not three letters.</summary>
     /// <param name="code">The code.</param>
     /// <returns>The text.</returns>
-    public static string BadFormatRefusal(string code) => $"'{code}' is not a three-letter ICAO airline code.";
+    public static string BadFormatRefusal(string code) => $"\"{code}\" is not a three-letter ICAO airline code.";
 
     /// <summary>The warning for a code no airline file knows.</summary>
     /// <param name="code">The code.</param>
     /// <returns>The text.</returns>
     public static string UnknownCodeWarning(string code) =>
-        $"'{code}' is not a known ICAO airline code. It will still match callsigns starting with {code}.";
+        $"\"{code}\" is not a known ICAO airline code. It will still match callsigns starting with {code}.";
 
     /// <summary>
     /// The information line for a known code YAAT's airline data has not serving the airport; null when it serves it or the
@@ -284,26 +284,28 @@ public static class GateAreaRules
     /// <param name="count">How many of this area's stands it takes.</param>
     /// <param name="other">The earlier area.</param>
     /// <returns>The text.</returns>
-    public static string OverlapWarning(int count, string other) =>
-        $"{count} of these stands are already in area '{other}', which is matched first; this area's airlines and size will not apply to them.";
+    public static string OverlapWarning(int count, string other) => TakenFirstText(count, other, null);
 
     /// <summary>The warning for stands an earlier area takes first.</summary>
     /// <param name="count">How many of this area's stands it takes.</param>
     /// <param name="other">The earlier area.</param>
     /// <param name="otherFile">The earlier area's file when it is another of the airport's files, or null for the same file.</param>
     /// <returns>The text.</returns>
-    public static string OverlapWarning(int count, string other, string? otherFile) =>
-        otherFile is null
-            ? $"{count} of these stands are already in area '{other}', which comes first in the file; "
-                + "this area's airlines and size will not apply to them."
-            : $"{count} of these stands are already in area '{other}' in {otherFile}, which is matched first; "
-                + "this area's airlines and size will not apply to them.";
+    public static string OverlapWarning(int count, string other, string? otherFile) => TakenFirstText(count, other, otherFile);
+
+    private static string TakenFirstText(int count, string other, string? otherFile)
+    {
+        (string verb, string pronoun) = (count == 1) ? ("is", "it") : ("are", "them");
+        string where = (otherFile is null) ? "" : $" in {otherFile}";
+        return $"{count} of this area's stands {verb} already in area \"{other}\"{where}, which comes first; "
+            + $"this area's airlines and size will not apply to {pronoun}.";
+    }
 
     /// <summary>The refusal of an area write when the file's entries cannot be paired with what the loader reads from it.</summary>
     /// <param name="file">The file.</param>
     /// <returns>The text.</returns>
     public static string LoaderMismatchRefusal(string file) =>
-        $"{file} could not be matched entry by entry to what YAAT loads from it, so no gate area was written. "
+        $"YAAT could not match every gate area in {file} to an entry of the file, so no gate area was written. "
         + "Check its parkingAreas entries by hand.";
 
     /// <summary>One warning per stand pattern (<c>*</c> or <c>{n}</c>) of the area that covers no stand in the layout.</summary>
@@ -328,7 +330,7 @@ public static class GateAreaRules
     /// <summary>The warning for a stand pattern that covers no stand in the layout.</summary>
     /// <param name="pattern">The pattern.</param>
     /// <returns>The text.</returns>
-    public static string NoMatchWarning(string pattern) => $"'{pattern}' matches no stand in this layout.";
+    public static string NoMatchWarning(string pattern) => $"\"{pattern}\" matches no stand on this map.";
 
     /// <summary>
     /// What adding a stand to, or taking it out of, the area does: refused for an area with <c>{n}</c>; for a stand a
@@ -374,12 +376,12 @@ public static class GateAreaRules
     /// <param name="pattern">The pattern.</param>
     /// <returns>The text.</returns>
     public static string PatternRefusal(string stand, string pattern) =>
-        $"{stand} is covered by the pattern '{pattern}'; edit it in the sidecar file.";
+        $"{stand} is covered by the pattern \"{pattern}\"; edit it in the sidecar file.";
 
     /// <summary>The refusal of a stand edit in an area with <c>{n}</c>.</summary>
     /// <param name="area">The area.</param>
     /// <returns>The text.</returns>
-    public static string NumberAreaRefusal(string area) => $"Stands of '{area}' follow its {{n}} pattern; edit them in the sidecar file.";
+    public static string NumberAreaRefusal(string area) => $"Stands of \"{area}\" follow its {{n}} pattern; edit them in the sidecar file.";
 
     /// <summary>The refusal of tagging a stand whose name holds <c>*</c>, <c>{</c> or <c>}</c>.</summary>
     /// <param name="stand">The stand.</param>
@@ -390,21 +392,26 @@ public static class GateAreaRules
     /// <param name="stand">The stand.</param>
     /// <returns>The text.</returns>
     public static string NonGateRefusal(string stand) =>
-        $"{stand} is listed under nonGateParking, so it is never arrival parking and cannot be tagged.";
+        $"{stand} is marked as not a gate (nonGateParking in the sidecar), so arrivals never park there and it can't be tagged.";
+
+    /// <summary>The refusal of tagging a stand flagged as a helipad.</summary>
+    /// <param name="stand">The stand.</param>
+    /// <returns>The text.</returns>
+    public static string HelipadRefusal(string stand) => $"{stand} is flagged as a helipad, so it is never arrival parking and cannot be tagged.";
 
     /// <summary>The refusal of a new or renamed area named as an entry the loader skips.</summary>
     /// <param name="file">The file holding the entry.</param>
     /// <param name="area">The entry's area.</param>
     /// <returns>The text.</returns>
     public static string InvalidEntryRefusal(string file, string area) =>
-        $"{file} already has an invalid entry named '{area}'; fix it by hand first.";
+        $"{file} already has an invalid entry named \"{area}\"; fix it by hand first.";
 
     /// <summary>The refusal of a new or renamed area named as another area.</summary>
     /// <param name="area">The other area.</param>
     /// <param name="file">The file holding it, or null when unknown.</param>
     /// <returns>The text.</returns>
     public static string AreaExistsRefusal(string area, string? file) =>
-        file is null ? $"An area named '{area}' already exists." : $"An area named '{area}' already exists in {file}.";
+        file is null ? $"An area named \"{area}\" already exists." : $"An area named \"{area}\" already exists in {file}.";
 
     /// <summary>
     /// Why a new or renamed area's name is refused, or null: empty, or naming (by <see cref="ParkingAreaState.Compact"/>)

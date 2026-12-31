@@ -20,7 +20,7 @@
 
     <TextBlock
       DockPanel.Dock="Top"
-      Text="Which real aircraft this room shadows. Tightening a filter removes the excluded aircraft; loosening one lets them appear on the next update."
+      Text="Which real aircraft the room shows. A tighter filter removes aircraft; a looser one adds them at the next update."
       TextWrapping="Wrap"
       Foreground="{DynamicResource SubtleTextBrush}"
       Margin="0,0,0,8"

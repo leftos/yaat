@@ -64,7 +64,6 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
     private const string StagingDirPrefix = ".staging-";
     private const string OldDirPrefix = ".old-";
     private const string BusyMessage = "Another YAAT is installing or removing the GPU runtime.";
-    private const string InUseMessage = "The GPU runtime is in use. Switch Speech > Device to CPU, restart YAAT, then try again.";
     private const string RefusalKey = "SherpaCudaInstaller.Refusal";
     private const string RemovalMarkerFileName = "remove-pending";
     private const string ScheduledMessage = "Scheduled: the GPU runtime is removed the next time YAAT starts.";
@@ -346,7 +345,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
             RefuseIfSetInUse();
             await RunInstallAsync(stagingRoot, cts.Token).ConfigureAwait(false);
             IsInstalled = IsInstalledOnDisk(_installRoot, _downloads);
-            StatusMessage = IsInstalled ? "Installed. Restart YAAT to use the GPU." : "Install failed — see yaat-client.log.";
+            StatusMessage = IsInstalled ? "Installed. Restart YAAT to use the GPU." : InstallFailedMessage;
         }
         catch (InvalidOperationException ex) when (ex.Data.Contains(RefusalKey))
         {
@@ -365,7 +364,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         catch (Exception ex)
         {
             Log.SherpaCUDANativeInstallFailed(ex);
-            StatusMessage = $"Failed: {ex.Message}";
+            StatusMessage = $"Could not install the GPU runtime: {ex.Message.TrimEnd('.')}.";
             DeleteDirBestEffort(stagingRoot);
             IsInstalled = IsInstalledOnDisk(_installRoot, _downloads);
             throw;
@@ -422,7 +421,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 Log.CheckingTheSherpaCUDANativeSet(ex, _installRoot);
-                StatusMessage = $"Failed: {ex.Message}";
+                StatusMessage = $"Could not remove the GPU runtime: {ex.Message.TrimEnd('.')}.";
                 throw;
             }
             RemoveSet();
@@ -455,7 +454,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.FailedToScheduleTheRemovalOf(ex, markerPath);
-            StatusMessage = $"Failed: {ex.Message}";
+            StatusMessage = $"Could not remove the GPU runtime: {ex.Message.TrimEnd('.')}.";
             throw;
         }
         Log.ScheduledTheRemovalOfTheSherpa(_installRoot);
@@ -731,7 +730,7 @@ public sealed partial class SherpaCudaInstaller : ObservableObject
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.FailedToRemoveTheSherpaCUDA2(ex, _installRoot);
-            StatusMessage = $"Failed: {ex.Message}";
+            StatusMessage = $"Could not remove the GPU runtime: {ex.Message.TrimEnd('.')}.";
             IsInstalled = IsInstalledOnDisk(_installRoot, _downloads);
             throw;
         }

@@ -206,6 +206,7 @@ public class InterceptDetectionTests
             AircraftType = "B738",
             Position = new LatLon(lat, lon),
             TrueHeading = new TrueHeading(heading),
+            TrueTrack = new TrueHeading(heading),
             Altitude = 2000,
             Phases = phaseList,
         };

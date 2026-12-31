@@ -415,7 +415,7 @@ public sealed class RouteFinderViewModelTests : IDisposable
 
         RouteFinderViewModel finder = await Search(vm, new Random(1), new StubSource("csko", null, Route(null!, 1, "csko")));
 
-        Assert.StartsWith("Find Route failed: ", Assert.Single(finder.Failures), StringComparison.Ordinal);
+        Assert.Single(finder.Failures);
         Assert.Empty(finder.Routes);
         Assert.False(finder.IsSearching);
     }

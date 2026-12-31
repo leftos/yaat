@@ -39,10 +39,10 @@ public enum SpeechSessionOutcome
     /// <summary>The pipeline completed and produced a canonical command.</summary>
     CommandAccepted,
 
-    /// <summary>Whisper returned a transcript but neither mapper produced a canonical command.</summary>
+    /// <summary>The recognizer returned a transcript but the rules produced no canonical command.</summary>
     NoMappingFound,
 
-    /// <summary>Whisper produced nothing useful (silence / unrecognized speech).</summary>
+    /// <summary>The recognizer produced nothing useful (silence / unrecognized speech).</summary>
     EmptyTranscript,
 
     /// <summary>An exception was thrown in one of the pipeline stages.</summary>
@@ -64,7 +64,6 @@ public sealed record SpeechSession(
     double AudioDurationSeconds,
     string Transcript,
     string? CanonicalCommand,
-    bool UsedLlmFallback,
     long TranscribeElapsedMs,
     long MapElapsedMs,
     long TotalElapsedMs,
@@ -91,8 +90,7 @@ public sealed record SpeechSession(
 /// <summary>Snapshot of simulation state passed to the recognition pipeline at PTT press.</summary>
 /// <param name="ActiveCallsigns">Callsigns currently in the scenario (ICAO form).</param>
 /// <param name="ProgrammedFixes">Fix names known to the relevant aircraft.</param>
-/// <param name="WhisperInitialPrompt">Free-text prompt seed for Whisper — active callsigns + fixes merged into a single string.</param>
-public sealed record SpeechContext(IReadOnlyList<string> ActiveCallsigns, IReadOnlyList<string> ProgrammedFixes, string WhisperInitialPrompt)
+public sealed record SpeechContext(IReadOnlyList<string> ActiveCallsigns, IReadOnlyList<string> ProgrammedFixes)
 {
     /// <summary>
     /// Speech-recognition patterns for custom fixes (from <c>NavigationDatabase.CustomFixSpeechPatterns</c>).
@@ -106,15 +104,14 @@ public sealed record SpeechContext(IReadOnlyList<string> ActiveCallsigns, IReadO
     /// Airport code → list of runway designators for every airport relevant to the active scenario
     /// (destinations + departures of currently-active aircraft). Passed through to
     /// <see cref="MapContext.AvailableRunways"/> so the rule engine can validate <c>{rwy}</c> captures
-    /// and the LLM fallback can recover misheard runways from scenario knowledge.
+    /// and recover misheard runways.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> AvailableRunways { get; init; } =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// ICAO callsign → destination airport code for every active aircraft with a flight plan.
-    /// Passed through to <see cref="MapContext.AircraftDestinations"/> so the LLM fallback can
-    /// correlate an in-transcript callsign with the right airport's runways.
+    /// Recorded on the session's trace; the command mapper does not read it.
     /// </summary>
     public IReadOnlyDictionary<string, string> AircraftDestinations { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -229,12 +226,11 @@ public sealed record RoomSnapshot(
 /// Orchestrates the full push-to-talk pipeline:
 /// <list type="number">
 ///   <item><description><see cref="AudioCaptureService"/> records 16 kHz mono Float32 samples while PTT is held.</description></item>
-///   <item><description>The configured <see cref="ISttEngine"/> transcribes the captured samples, with a seeded
-///     biasing prompt (active callsigns + programmed fixes) for an engine that takes one.</description></item>
+///   <item><description>The configured <see cref="ISttEngine"/> transcribes the captured samples.</description></item>
 ///   <item><description><see cref="PhraseologyCommandMapper"/> maps the transcript to a canonical
 ///     YAAT command via the rule-based engine.</description></item>
-///   <item><description>If the rule engine returns null, the optional <see cref="LocalLlmCommandMapper"/>
-///     fallback is invoked.</description></item>
+///   <item><description>If the rule engine returns null, the extracted callsign and the raw command text are
+///     surfaced for the user to correct.</description></item>
 ///   <item><description>The final transcript and canonical command surface through the
 ///     <see cref="CommandReady"/> event on the thread-pool; consumers marshal to the UI thread.</description></item>
 /// </list>
@@ -250,10 +246,7 @@ public sealed class SpeechRecognitionService(
     UserPreferences preferences,
     IAudioCapture audio,
     ISttEngine stt,
-    LocalLlmService? llmService,
     ISpeechCommandMapper ruleMapper,
-    ISpeechCommandMapper? llmMapper,
-    LocalLlmCallsignResolver? callsignResolver,
     Func<SpeechContext> contextProvider,
     SpeechSampleStore? sampleStore,
     Func<bool> isModelReady
@@ -264,10 +257,7 @@ public sealed class SpeechRecognitionService(
     private readonly UserPreferences _preferences = preferences;
     private readonly IAudioCapture _audio = audio;
     private readonly ISttEngine _stt = stt;
-    private readonly LocalLlmService? _llmService = llmService;
     private readonly ISpeechCommandMapper _ruleMapper = ruleMapper;
-    private readonly ISpeechCommandMapper? _llmMapper = llmMapper;
-    private readonly LocalLlmCallsignResolver? _callsignResolver = callsignResolver;
     private readonly Func<SpeechContext> _contextProvider = contextProvider;
     private readonly SpeechSampleStore? _sampleStore = sampleStore;
     private readonly Func<bool> _isModelReady = isModelReady;
@@ -294,7 +284,7 @@ public sealed class SpeechRecognitionService(
     /// <summary>
     /// Fired on the thread-pool once a PTT press has been fully processed. Consumers must marshal
     /// to the UI thread. Sends the raw transcript and the canonical command (possibly null if
-    /// neither mapper produced a result).
+    /// the rules produced no result).
     /// </summary>
     public event Action<SpeechResult>? CommandReady;
 
@@ -310,8 +300,8 @@ public sealed class SpeechRecognitionService(
     }
 
     /// <summary>
-    /// Pre-loads Whisper and LLM weights so the first PTT press doesn't incur a multi-second
-    /// stall. Idempotent — safe to call multiple times because each engine guards itself. Fires
+    /// Pre-loads the speech-recognition model so the first PTT press doesn't incur a multi-second
+    /// stall. Idempotent — safe to call multiple times because the engine guards itself. Fires
     /// <see cref="StatusChanged"/> with <see cref="SpeechStatus.Warming"/> on entry and transitions
     /// back to <see cref="SpeechStatus.Idle"/> on completion (unless another transition raced us —
     /// in that case we leave the current status alone).
@@ -378,17 +368,14 @@ public sealed class SpeechRecognitionService(
             {
                 Log.PreparingTheSpeechRecognitionEngineFailed(ex);
             }
-            Task sttTask = Task.CompletedTask;
             if (_isModelReady())
             {
-                sttTask = _stt.WarmUpAsync(ct);
+                await _stt.WarmUpAsync(ct).ConfigureAwait(false);
             }
             else
             {
                 Log.SpeechRecognitionModelNotDownloadedSkipping();
             }
-            Task llmTask = _llmService?.PrewarmAsync(ct) ?? Task.CompletedTask;
-            await Task.WhenAll(sttTask, llmTask).ConfigureAwait(false);
             sw.Stop();
             if (Log.IsEnabled(LogLevel.Information))
             {
@@ -481,7 +468,7 @@ public sealed class SpeechRecognitionService(
         CancellationToken ct = _pendingCts.Token;
 
         // Fire-and-forget — the rest of the pipeline is async and we don't want to block the
-        // key-up handler on Whisper inference. Errors are logged and surfaced via the Error status.
+        // key-up handler on the recognizer. Errors are logged and surfaced via the Error status.
         _ = Task.Run(async () => await ProcessPipelineAsync(samples, ct).ConfigureAwait(false), ct);
     }
 
@@ -509,7 +496,6 @@ public sealed class SpeechRecognitionService(
         string? canonical = null;
         string? callsign = null;
         string? sayAgainText = null;
-        bool usedLlmFallback = false;
         SpeechSessionOutcome outcome = SpeechSessionOutcome.Error;
         string? errorMessage = null;
         SpeechSessionTrace? trace = null;
@@ -522,7 +508,7 @@ public sealed class SpeechRecognitionService(
             SpeechContext ctx = _contextProvider();
 
             var transcribeSw = Stopwatch.StartNew();
-            SttHypotheses hyps = await _stt.TranscribeAsync(samples, ctx.WhisperInitialPrompt, ct).ConfigureAwait(false);
+            SttHypotheses hyps = await _stt.TranscribeAsync(samples, ct).ConfigureAwait(false);
             string? raw = hyps.Text;
             transcribeSw.Stop();
             transcribeMs = transcribeSw.ElapsedMilliseconds;
@@ -533,7 +519,7 @@ public sealed class SpeechRecognitionService(
                 // debug window still shows empty-transcript sessions. Previously this early-
                 // returned and the session disappeared without a trace — indistinguishable from
                 // a successful recording with no audio.
-                Log.WhisperReturnedEmptyTranscript();
+                Log.TheRecognizerReturnedAnEmptyTranscript();
                 outcome = SpeechSessionOutcome.EmptyTranscript;
                 trace = BuildTrace(
                     ctx,
@@ -541,7 +527,6 @@ public sealed class SpeechRecognitionService(
                     callsignStripped: string.Empty,
                     callsign: null,
                     RuleMapperTrace.Empty,
-                    null,
                     PressDecodeTrace.Fast(null)
                 );
             }
@@ -560,7 +545,6 @@ public sealed class SpeechRecognitionService(
                 canonical = mapping.Canonical;
                 callsign = mapping.Callsign;
                 sayAgainText = CallsignUnclearStatus(pressed.Decode, mapping.Callsign, mapping.Canonical);
-                usedLlmFallback = mapping.UsedLlmFallback;
                 outcome = canonical is not null ? SpeechSessionOutcome.CommandAccepted : SpeechSessionOutcome.NoMappingFound;
                 trace = BuildTrace(
                     ctx,
@@ -568,7 +552,6 @@ public sealed class SpeechRecognitionService(
                     callsignStripped: mapping.CommandText,
                     callsign: mapping.Callsign,
                     pressed.RuleTrace,
-                    pressed.LlmTrace,
                     pressed.Decode
                 );
             }
@@ -589,7 +572,6 @@ public sealed class SpeechRecognitionService(
                 audioDurationSec,
                 transcript,
                 canonical,
-                usedLlmFallback,
                 transcribeMs,
                 mapMs,
                 totalSw.ElapsedMilliseconds,
@@ -608,7 +590,6 @@ public sealed class SpeechRecognitionService(
             audioDurationSec,
             transcript,
             canonical,
-            usedLlmFallback,
             transcribeMs,
             mapMs,
             totalSw.ElapsedMilliseconds,
@@ -626,17 +607,14 @@ public sealed class SpeechRecognitionService(
         string callsignStripped,
         string? callsign,
         RuleMapperTrace ruleTrace,
-        LlmMapperTrace? llmTrace,
         PressDecodeTrace decode
     )
     {
         return new SpeechSessionTrace(
-            WhisperBiasingPrompt: ctx.WhisperInitialPrompt,
             RawTranscript: rawTranscript,
             CallsignStrippedTranscript: callsignStripped,
             CallsignExtracted: callsign,
             Rule: ruleTrace,
-            Llm: llmTrace,
             ActiveCallsigns: [.. ctx.ActiveCallsigns],
             ProgrammedFixes: [.. ctx.ProgrammedFixes],
             AvailableRunwaysByAirport: ctx.AvailableRunways,
@@ -689,7 +667,7 @@ public sealed class SpeechRecognitionService(
                 hyps,
                 new AccurateDecodeInput(context, DecoderSettings.Default),
                 ctx,
-                new SpeechMappers(_ruleMapper, _llmMapper, _callsignResolver),
+                _ruleMapper,
                 ct
             )
             .ConfigureAwait(false);
@@ -702,22 +680,15 @@ public sealed class SpeechRecognitionService(
             buildSw.Elapsed.TotalMilliseconds + mapped.DecodeMs,
             null
         );
-        return new PressMapping(mapped.Result, mapped.RuleTrace, mapped.LlmTrace, decode);
+        return new PressMapping(mapped.Result, mapped.RuleTrace, decode);
     }
 
     /// <summary>Maps hypothesis 0's transcript on the fast path; <paramref name="decodeError"/> marks an accurate decode that failed.</summary>
     private async Task<PressMapping> MapFastAsync(string transcript, SpeechContext ctx, string? decodeError, CancellationToken ct)
     {
-        (TranscriptMapResult result, RuleMapperTrace ruleTrace, LlmMapperTrace? llmTrace) = await MapTranscriptWithTraceAsync(
-                transcript,
-                ctx,
-                _ruleMapper,
-                _llmMapper,
-                _callsignResolver,
-                ct
-            )
+        (TranscriptMapResult result, RuleMapperTrace ruleTrace) = await MapTranscriptWithTraceAsync(transcript, ctx, _ruleMapper, ct)
             .ConfigureAwait(false);
-        return new PressMapping(result, ruleTrace, llmTrace, PressDecodeTrace.Fast(decodeError));
+        return new PressMapping(result, ruleTrace, PressDecodeTrace.Fast(decodeError));
     }
 
     /// <summary>
@@ -744,104 +715,75 @@ public sealed class SpeechRecognitionService(
 
     /// <summary>
     /// Runs the full transcript-to-canonical-command mapping stage of the speech pipeline:
-    /// callsign extraction → rule mapper → LLM mapper fallback → LLM callsign resolver → partial-
-    /// match surfacing. Returns a fully-populated <see cref="TranscriptMapResult"/> regardless of
-    /// outcome — <see cref="TranscriptMapResult.Canonical"/> is null only when neither mapper
-    /// produced a result and the LLM callsign resolver didn't find a callsign either, on this fast
+    /// callsign extraction → rule mapper → partial-match surfacing. Returns a fully-populated
+    /// <see cref="TranscriptMapResult"/> regardless of outcome — <see cref="TranscriptMapResult.Canonical"/>
+    /// is null only when the rules produced no result and no callsign was extracted either, on this fast
     /// path; the accurate path also withholds it when it accepts no callsign.
     ///
     /// Exposed as an internal static method so integration tests can drive the mapping pipeline
-    /// end-to-end from a literal transcript (e.g. a real Whisper output captured in a debug log)
+    /// end-to-end from a literal transcript (e.g. a real recognizer output captured in a debug log)
     /// without having to construct the whole <see cref="SpeechRecognitionService"/>.
     /// </summary>
     internal static async Task<TranscriptMapResult> MapTranscriptAsync(
         string transcript,
         SpeechContext ctx,
         ISpeechCommandMapper ruleMapper,
-        ISpeechCommandMapper? llmMapper,
-        LocalLlmCallsignResolver? callsignResolver,
         CancellationToken ct
     )
     {
-        (TranscriptMapResult? result, RuleMapperTrace _, LlmMapperTrace? _) = await MapTranscriptWithTraceAsync(
-                transcript,
-                ctx,
-                ruleMapper,
-                llmMapper,
-                callsignResolver,
-                ct
-            )
-            .ConfigureAwait(false);
+        (TranscriptMapResult result, _) = await MapTranscriptWithTraceAsync(transcript, ctx, ruleMapper, ct).ConfigureAwait(false);
         return result;
     }
 
     /// <summary>
     /// Trace-collecting variant of <see cref="MapTranscriptAsync"/>. Returns the same
-    /// <see cref="TranscriptMapResult"/> plus the rule-mapper and LLM-mapper traces so the speech
-    /// debug pipeline can surface per-stage diagnostics on every push-to-talk. The LLM trace is
-    /// null when the rule mapper succeeded (and therefore the LLM never ran). The rule trace is
-    /// always present, even on miss — it carries the failure reason.
+    /// <see cref="TranscriptMapResult"/> plus the rule-mapper trace so the speech debug pipeline can
+    /// surface per-stage diagnostics on every push-to-talk. The trace is always present, even on
+    /// miss — it carries the failure reason.
     ///
-    /// When a caller passes <see cref="ISpeechCommandMapper"/> implementations that don't expose
-    /// a trace-collecting overload (e.g. test stubs), the trace falls back to the empty values so
+    /// When a caller passes an <see cref="ISpeechCommandMapper"/> implementation that doesn't expose
+    /// a trace-collecting overload (e.g. a test stub), the trace falls back to the empty values so
     /// callers don't have to special-case mock mappers.
     /// </summary>
-    internal static async Task<(TranscriptMapResult Result, RuleMapperTrace RuleTrace, LlmMapperTrace? LlmTrace)> MapTranscriptWithTraceAsync(
+    internal static async Task<(TranscriptMapResult Result, RuleMapperTrace RuleTrace)> MapTranscriptWithTraceAsync(
         string transcript,
         SpeechContext ctx,
         ISpeechCommandMapper ruleMapper,
-        ISpeechCommandMapper? llmMapper,
-        LocalLlmCallsignResolver? callsignResolver,
         CancellationToken ct
     )
     {
-        // Step 1: Extract the callsign up-front and strip it from the transcript so both mappers
-        // see a clean command-only string. Previously each mapper did its own extraction —
-        // PhraseologyMapper internally, LocalLlmCommandMapper not at all — which meant (a) partial
-        // rule-matches lost the callsign when the command didn't parse, and (b) the LLM saw the
-        // full noisy transcript plus an "Active callsigns:" line that distracted it into echoing
-        // callsigns as output.
+        // The callsign comes off up-front, not inside the rule mapper, so a command the rules miss still keeps it.
         (string commandText, string? callsign) = ExtractAndStripCallsign(transcript, ctx.ActiveCallsigns);
-        return await MapExtractedAsync(
-                transcript,
-                new ExtractedCallsign(commandText, callsign, static (candidate) => candidate),
-                ctx,
-                new SpeechMappers(ruleMapper, llmMapper, callsignResolver),
-                ct
-            )
+        return await MapExtractedAsync(transcript, new ExtractedCallsign(commandText, callsign, static (candidate) => candidate), ctx, ruleMapper, ct)
             .ConfigureAwait(false);
     }
 
     /// <summary>
-    /// What both mapping entries do once the callsign is extracted: the rule mapper on the stripped command text, the LLM
-    /// fallback when the rule mapper misses, the LLM callsign resolver when a canonical command lost its callsign, and the raw
-    /// text beside an extracted callsign when both mappers miss.
+    /// What both mapping entries do once the callsign is extracted: the rule mapper on the stripped command text, and
+    /// the raw text beside an extracted callsign when the rules miss.
     /// </summary>
-    /// <param name="transcript">The transcript the LLM callsign resolver reads.</param>
+    /// <param name="transcript">The transcript as spoken, for the numbers said digit by digit.</param>
     /// <param name="extracted">The command text, the callsign beside it, and the gate every recovered callsign passes.</param>
     /// <param name="ctx">The speech snapshot taken at PTT press.</param>
-    /// <param name="mappers">The rule mapper, the optional LLM fallback and the optional callsign resolver.</param>
+    /// <param name="ruleMapper">The rule mapper.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The mapping result with the rule-mapper and LLM-mapper traces.</returns>
-    private static async Task<(TranscriptMapResult Result, RuleMapperTrace RuleTrace, LlmMapperTrace? LlmTrace)> MapExtractedAsync(
+    /// <returns>The mapping result with the rule-mapper trace.</returns>
+    private static async Task<(TranscriptMapResult Result, RuleMapperTrace RuleTrace)> MapExtractedAsync(
         string transcript,
         ExtractedCallsign extracted,
         SpeechContext ctx,
-        SpeechMappers mappers,
+        ISpeechCommandMapper ruleMapper,
         CancellationToken ct
     )
     {
         string commandText = extracted.CommandText;
         string? callsign = extracted.Accept(extracted.Callsign);
-        ISpeechCommandMapper ruleMapper = mappers.Rule;
-        ISpeechCommandMapper? llmMapper = mappers.Llm;
-        LocalLlmCallsignResolver? callsignResolver = mappers.CallsignResolver;
 
         var mapContext = new MapContext(ctx.ActiveCallsigns, ctx.ProgrammedFixes)
         {
+            SpokenText = transcript,
             CustomFixPatterns = ctx.CustomFixPatterns,
             AvailableRunways = ctx.AvailableRunways,
-            AircraftDestinations = ctx.AircraftDestinations,
             TaxiwayNames = ctx.TaxiwayNames,
             DestinationNames = ctx.DestinationNames,
             Procedures = ctx.Procedures,
@@ -849,9 +791,7 @@ public sealed class SpeechRecognitionService(
         };
 
         string? canonical = null;
-        bool usedLlmFallback = false;
         RuleMapperTrace ruleTrace;
-        LlmMapperTrace? llmTrace = null;
 
         MapResult? ruleResult;
         if (ruleMapper is PhraseologyCommandMapper)
@@ -879,65 +819,19 @@ public sealed class SpeechRecognitionService(
                 Log.RuleEngineMappedTranscriptTo(callsign ?? "(no callsign)", canonical);
             }
         }
-        else if (llmMapper is not null)
-        {
-            Log.RuleEngineReturnedNullTryingLLM();
-            MapResult? llmResult;
-            if (llmMapper is LocalLlmCommandMapper local)
-            {
-                (llmResult, llmTrace) = await local.MapWithTraceAsync(commandText, mapContext, ct).ConfigureAwait(false);
-            }
-            else
-            {
-                llmResult = await llmMapper.MapAsync(commandText, mapContext, ct).ConfigureAwait(false);
-                llmTrace = new LlmMapperTrace(
-                    string.Empty,
-                    string.Empty,
-                    string.Empty,
-                    llmResult?.CanonicalCommand,
-                    llmResult is null ? "LLM mapper returned null" : null
-                );
-            }
 
-            if (llmResult is not null)
-            {
-                canonical = llmResult.CanonicalCommand;
-                usedLlmFallback = true;
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LLMFallbackMappedTranscriptTo(callsign ?? "(no callsign)", canonical);
-                }
-            }
-            else
-            {
-                Log.LLMFallbackAlsoReturnedNull();
-            }
-        }
-
-        // Callsign fallback: we have a canonical command but no callsign. This happens when
-        // Whisper mistranscribes the spoken callsign beyond what CallsignParser can recover
-        // ("diner" for "niner", merged words, dropped digits, etc.). Ask the LLM to disambiguate
-        // from the active-callsign list — it tolerates noisy inputs and its output is validated
-        // against the active list, so it can't hallucinate a phantom callsign that doesn't exist
-        // in the scenario.
-        if (canonical is not null && callsign is null && callsignResolver is not null && ctx.ActiveCallsigns.Count > 0)
-        {
-            Log.RuleBasedCallsignExtractionFailedTrying();
-            callsign = extracted.Accept(await callsignResolver.ResolveAsync(transcript, ctx.ActiveCallsigns, ct).ConfigureAwait(false));
-        }
-
-        // If both mappers failed but we did extract a callsign, surface the partial result:
+        // If the rules missed but we did extract a callsign, surface the partial result:
         // "N346G turn left hitting 310" lets the user manually correct "hitting" → "heading"
         // and press Enter, rather than losing the callsign context entirely.
         bool isRawTextFallback = false;
-        if (canonical is null && callsign is not null && !string.IsNullOrWhiteSpace(commandText))
+        if ((canonical is null) && (callsign is not null) && !string.IsNullOrWhiteSpace(commandText))
         {
             canonical = commandText.Trim();
             isRawTextFallback = true;
-            Log.BothMappersFailedSurfacingExtractedCallsign(callsign);
+            Log.NoRuleMatchedSurfacingExtractedCallsign(callsign);
         }
 
-        return (new TranscriptMapResult(commandText, canonical, callsign, usedLlmFallback, isRawTextFallback), ruleTrace, llmTrace);
+        return (new TranscriptMapResult(commandText, canonical, callsign, isRawTextFallback), ruleTrace);
     }
 
     /// <summary>
@@ -945,7 +839,7 @@ public sealed class SpeechRecognitionService(
     /// aircraft the transcript names is resolved from the room rather than from the active-callsign list alone. A resolved
     /// decode names the callsign itself and makes the decoder's rewritten transcript minus the callsign span the command
     /// text, digit normalized. A <see cref="DecodeState.SayAgain"/> or <see cref="DecodeState.NoCallsign"/> decode accepts a
-    /// callsign from the parser or the LLM resolver only under <see cref="AcceptUnresolvedCallsign"/> — the decoder's own best
+    /// callsign from the parser only under <see cref="AcceptUnresolvedCallsign"/> — the decoder's own best
     /// guess for a say-again, a callsign outside the room otherwise — and a decode left without one carries no canonical
     /// command unless the command addresses no aircraft (the unaddressed say again), so the caller stages the transcript and
     /// a callsign-unclear status instead. An n-best with no entry is mapped as an empty transcript without a decode.
@@ -953,14 +847,14 @@ public sealed class SpeechRecognitionService(
     /// <param name="hypotheses">The engine's alternatives, best first.</param>
     /// <param name="decode">The room's transmission context and the decoder settings.</param>
     /// <param name="ctx">The speech snapshot taken at PTT press.</param>
-    /// <param name="mappers">The rule mapper, the optional LLM fallback and the optional callsign resolver.</param>
+    /// <param name="ruleMapper">The rule mapper.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The mapping result, both traces, and the decode the callsign came from.</returns>
+    /// <returns>The mapping result, the rule-mapper trace, and the decode the callsign came from.</returns>
     internal static async Task<HypothesesMapResult> MapHypothesesWithTraceAsync(
         SttHypotheses hypotheses,
         AccurateDecodeInput decode,
         SpeechContext ctx,
-        SpeechMappers mappers,
+        ISpeechCommandMapper ruleMapper,
         CancellationToken ct
     )
     {
@@ -996,13 +890,7 @@ public sealed class SpeechRecognitionService(
             );
         }
 
-        (TranscriptMapResult result, RuleMapperTrace ruleTrace, LlmMapperTrace? llmTrace) = await MapExtractedAsync(
-                transcript,
-                extracted,
-                ctx,
-                mappers,
-                ct
-            )
+        (TranscriptMapResult result, RuleMapperTrace ruleTrace) = await MapExtractedAsync(transcript, extracted, ctx, ruleMapper, ct)
             .ConfigureAwait(false);
 
         if ((decoded.State != DecodeState.Resolved) && (result.Callsign is null) && !CommandNeedsNoCallsign(result.Canonical))
@@ -1010,7 +898,7 @@ public sealed class SpeechRecognitionService(
             result = result with { Canonical = null };
         }
 
-        return new HypothesesMapResult(result, ruleTrace, llmTrace, decoded, decodeSw.Elapsed.TotalMilliseconds);
+        return new HypothesesMapResult(result, ruleTrace, decoded, decodeSw.Elapsed.TotalMilliseconds);
     }
 
     /// <summary>
@@ -1050,7 +938,7 @@ public sealed class SpeechRecognitionService(
     }
 
     /// <summary>
-    /// The callsign an unresolved accurate decode may accept, from the callsign parser or the LLM resolver: the decoder's
+    /// The callsign an unresolved accurate decode may accept, from the callsign parser: the decoder's
     /// best guess on a <see cref="DecodeState.SayAgain"/>, a callsign outside the room on a
     /// <see cref="DecodeState.NoCallsign"/> (the decoder already scored and turned down every room aircraft; one whose
     /// telephony the room does not know is not in it, and is accepted), and nothing else — a doubtful callsign must never
@@ -1058,7 +946,7 @@ public sealed class SpeechRecognitionService(
     /// </summary>
     /// <param name="state">How the decoder settled the callsign.</param>
     /// <param name="bestGuess">The decoder's best guess, non-null only for a say-again.</param>
-    /// <param name="candidate">The callsign the parser or the resolver recovered, or null.</param>
+    /// <param name="candidate">The callsign the parser recovered, or null.</param>
     /// <param name="roomCallsigns">The room's aircraft callsigns, which the decoder has already scored and turned down.</param>
     /// <returns>The candidate to accept, or null.</returns>
     /// <exception cref="ArgumentException">
@@ -1114,7 +1002,7 @@ public sealed class SpeechRecognitionService(
     /// <summary>
     /// Extract a callsign from the transcript and return both the extracted ICAO form and the
     /// transcript with the callsign tokens removed. Runs on a <see cref="AtcNumberParser.NormalizeDigits"/>-
-    /// pre-processed copy of the transcript so rule-engine and LLM-mapper inputs are consistent.
+    /// pre-processed copy of the transcript so the rule engine sees the same normalized text.
     /// Returns the original transcript unchanged (with just digit normalization) and a null
     /// callsign when no leading or trailing callsign was found.
     /// </summary>
@@ -1125,8 +1013,7 @@ public sealed class SpeechRecognitionService(
             return (transcript ?? string.Empty, null);
         }
 
-        // Normalize digit words ("three" → "3") once so downstream mappers see consistent input.
-        // NormalizeDigits returns a space-joined, lowercased, punctuation-free string.
+        // Normalized once ("three" → "3"), so the rule mapper sees the same space-joined, lowercased, punctuation-free text.
         string normalized = AtcNumberParser.NormalizeDigits(transcript);
         string[] tokens = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (tokens.Length == 0)
@@ -1156,7 +1043,6 @@ public sealed class SpeechRecognitionService(
         double audioDurationSec,
         string transcript,
         string? canonical,
-        bool usedLlmFallback,
         long transcribeMs,
         long mapMs,
         long totalMs,
@@ -1172,7 +1058,6 @@ public sealed class SpeechRecognitionService(
             AudioDurationSeconds: audioDurationSec,
             Transcript: transcript,
             CanonicalCommand: canonical,
-            UsedLlmFallback: usedLlmFallback,
             TranscribeElapsedMs: transcribeMs,
             MapElapsedMs: mapMs,
             TotalElapsedMs: totalMs,
@@ -1248,30 +1133,25 @@ public sealed class SpeechRecognitionService(
 /// Output of <see cref="SpeechRecognitionService.MapTranscriptAsync"/>. Captures every signal
 /// the full mapping stage produces so callers (the live pipeline and integration tests) can
 /// inspect which path a transcript took and what came out. <see cref="Canonical"/> is null only
-/// when neither mapper produced output and no callsign was extracted either, and on an accurate
-/// press that accepted no callsign whatever the mappers made of the text.
+/// when the rules produced no output and no callsign was extracted either, and on an accurate
+/// press that accepted no callsign whatever the rules made of the text.
 /// </summary>
-/// <param name="CommandText">Transcript with callsign tokens stripped and digits normalized — the exact string handed to the rule + LLM mappers.</param>
+/// <param name="CommandText">Transcript with callsign tokens stripped and digits normalized — the exact string handed to the rule mapper.</param>
 /// <param name="Canonical">
 /// Final canonical command, or null on total failure and on an accurate press that accepted no callsign. Falls back to the
-/// raw <see cref="CommandText"/> when a callsign was extracted but no mapper matched.
+/// raw <see cref="CommandText"/> when a callsign was extracted but no rule matched.
 /// </param>
-/// <param name="Callsign">Extracted ICAO callsign (rule parser or LLM callsign resolver), or null if none recovered.</param>
-/// <param name="UsedLlmFallback">True when the rule mapper returned null and the LLM command mapper produced the final canonical.</param>
-/// <param name="IsRawTextFallback">True when both mappers failed and <see cref="Canonical"/> is the raw <see cref="CommandText"/> surfaced beside the extracted callsign.</param>
-internal sealed record TranscriptMapResult(string CommandText, string? Canonical, string? Callsign, bool UsedLlmFallback, bool IsRawTextFallback);
-
-/// <summary>The mappers a transcript is mapped through, bundled so both mapping entries take the same set.</summary>
-/// <param name="Rule">The rule mapper every transcript goes through first.</param>
-/// <param name="Llm">The LLM fallback mapper, or null where the deployment has none.</param>
-/// <param name="CallsignResolver">The LLM callsign resolver, or null where the deployment has none.</param>
-internal sealed record SpeechMappers(ISpeechCommandMapper Rule, ISpeechCommandMapper? Llm, LocalLlmCallsignResolver? CallsignResolver);
+/// <param name="Callsign">Extracted ICAO callsign, or null if none recovered.</param>
+/// <param name="IsRawTextFallback">
+/// True when the rules missed and <see cref="Canonical"/> is the raw <see cref="CommandText"/> surfaced beside the extracted callsign.
+/// </param>
+internal sealed record TranscriptMapResult(string CommandText, string? Canonical, string? Callsign, bool IsRawTextFallback);
 
 /// <summary>
 /// What a mapping entry extracted before it maps: the command text, the callsign beside it, and the gate every recovered
 /// callsign passes.
 /// </summary>
-/// <param name="CommandText">The command text handed to the rule and LLM mappers.</param>
+/// <param name="CommandText">The command text handed to the rule mapper.</param>
 /// <param name="Callsign">The ICAO callsign the press extracted, or null when it found none.</param>
 /// <param name="Accept">
 /// The gate every recovered callsign passes: <see cref="SpeechRecognitionService.AcceptUnresolvedCallsign"/> on an unresolved
@@ -1284,26 +1164,18 @@ internal sealed record ExtractedCallsign(string CommandText, string? Callsign, F
 /// <param name="Settings">The decoder's thresholds and weights.</param>
 internal sealed record AccurateDecodeInput(TransmissionContext Context, DecoderSettings Settings);
 
-/// <summary>An accurate-mode mapping: what the mappers made of the n-best and how the decoder settled the callsign.</summary>
+/// <summary>An accurate-mode mapping: what the rules made of the n-best and how the decoder settled the callsign.</summary>
 /// <param name="Result">The mapped transcript.</param>
 /// <param name="RuleTrace">The rule mapper's trace; it carries the failure reason on a miss.</param>
-/// <param name="LlmTrace">The LLM mapper's trace, or null when the rule mapper succeeded.</param>
 /// <param name="Decode">The decoder's answer for the n-best.</param>
 /// <param name="DecodeMs">Wall-clock milliseconds the decode took, mapping excluded.</param>
-internal sealed record HypothesesMapResult(
-    TranscriptMapResult Result,
-    RuleMapperTrace RuleTrace,
-    LlmMapperTrace? LlmTrace,
-    DecodeResult Decode,
-    double DecodeMs
-);
+internal sealed record HypothesesMapResult(TranscriptMapResult Result, RuleMapperTrace RuleTrace, DecodeResult Decode, double DecodeMs);
 
 /// <summary>One press's mapping in the live pipeline, with what its trace records of the path it took.</summary>
 /// <param name="Result">The mapped transcript.</param>
 /// <param name="RuleTrace">The rule mapper's trace.</param>
-/// <param name="LlmTrace">The LLM mapper's trace, or null when the rule mapper succeeded.</param>
 /// <param name="Decode">The transcription path and, on the accurate path, the decode.</param>
-internal sealed record PressMapping(TranscriptMapResult Result, RuleMapperTrace RuleTrace, LlmMapperTrace? LlmTrace, PressDecodeTrace Decode);
+internal sealed record PressMapping(TranscriptMapResult Result, RuleMapperTrace RuleTrace, PressDecodeTrace Decode);
 
 /// <summary>The trace fields a press's transcription path fills.</summary>
 /// <param name="Mode">The path the press was mapped on.</param>
@@ -1326,9 +1198,9 @@ internal sealed record PressDecodeTrace(
 }
 
 /// <summary>Result bundle passed to <see cref="SpeechRecognitionService.CommandReady"/>.</summary>
-/// <param name="Transcript">Raw Whisper transcript (may be empty on failure).</param>
+/// <param name="Transcript">Raw recognizer transcript (may be empty on failure).</param>
 /// <param name="CanonicalCommand">
-/// Canonical YAAT command, or null when neither mapper produced a result and on an accurate press that accepted no callsign.
+/// Canonical YAAT command, or null when the rules produced no result and on an accurate press that accepted no callsign.
 /// </param>
 /// <param name="Callsign">
 /// Extracted ICAO callsign (e.g. "SWA123") if present in the transcript and matched against the
@@ -1365,8 +1237,8 @@ internal static partial class SpeechRecognitionServiceLog
     [LoggerMessage(Level = LogLevel.Information, Message = "PTT ended with zero samples; resetting to idle")]
     internal static partial void PTTEndedWithZeroSamplesResetting(this ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Whisper returned empty transcript")]
-    internal static partial void WhisperReturnedEmptyTranscript(this ILogger logger);
+    [LoggerMessage(Level = LogLevel.Information, Message = "The recognizer returned an empty transcript")]
+    internal static partial void TheRecognizerReturnedAnEmptyTranscript(this ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "PTT transcript: {Transcript}")]
     internal static partial void PTTTranscript(this ILogger logger, string transcript);
@@ -1383,20 +1255,8 @@ internal static partial class SpeechRecognitionServiceLog
     [LoggerMessage(Level = LogLevel.Information, Message = "Rule engine mapped transcript to: {Callsign} {Canonical}")]
     internal static partial void RuleEngineMappedTranscriptTo(this ILogger logger, string callsign, string canonical);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Rule engine returned null, trying LLM fallback")]
-    internal static partial void RuleEngineReturnedNullTryingLLM(this ILogger logger);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "LLM fallback mapped transcript to: {Callsign} {Canonical}")]
-    internal static partial void LLMFallbackMappedTranscriptTo(this ILogger logger, string callsign, string canonical);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "LLM fallback also returned null")]
-    internal static partial void LLMFallbackAlsoReturnedNull(this ILogger logger);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Rule-based callsign extraction failed, trying LLM resolver")]
-    internal static partial void RuleBasedCallsignExtractionFailedTrying(this ILogger logger);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Both mappers failed; surfacing extracted callsign {Callsign} + raw command text")]
-    internal static partial void BothMappersFailedSurfacingExtractedCallsign(this ILogger logger, string callsign);
+    [LoggerMessage(Level = LogLevel.Information, Message = "No rule matched; surfacing extracted callsign {Callsign} + raw command text")]
+    internal static partial void NoRuleMatchedSurfacingExtractedCallsign(this ILogger logger, string callsign);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Accurate decode of {Count} hypotheses: {State} on hypothesis {Index}, callsign {Callsign}")]
     internal static partial void AccurateDecodeOfHypothesesOnHypothesis(

@@ -554,6 +554,13 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
 
     private void OnCenterOnRequested(object? sender, LatLon at) => MapCanvas.CenterOn(at);
 
+    private void OnHelipadBoxClick(object? sender, RoutedEventArgs e)
+    {
+        ViewModel.ToggleSelectedHelipad();
+        // The box has toggled itself by now, and the binding does not push a value equal to its last one.
+        HelipadSidecarBox.SetCurrentValue(ToggleButton.IsCheckedProperty, ViewModel.IsSelectedParkingHelipad);
+    }
+
     // An issue row's click centres the map on the issue.
     private void OnIssueRowClick(object? sender, RoutedEventArgs e)
     {

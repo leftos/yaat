@@ -154,7 +154,7 @@ public partial class ArrivalGeneratorsEditorViewModel : ObservableObject
     private void Revert()
     {
         LoadFrom(_initialSnapshot);
-        StatusMessage = "Reverted to initial state";
+        StatusMessage = "Back to the generators this window opened with";
     }
 
     public string BuildJson() => JsonSerializer.Serialize(BuildPayload());

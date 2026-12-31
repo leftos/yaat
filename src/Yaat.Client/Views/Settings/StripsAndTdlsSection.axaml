@@ -9,7 +9,7 @@
     <StackPanel Margin="16,8,16,16" Spacing="12">
       <WrapPanel Orientation="Horizontal">
         <Button Classes="section-link" Content="Zoom → Appearance" Tag="{x:Static vm:SettingsSectionId.Appearance}" />
-        <Button Classes="section-link" Content="Always on top → General" Tag="{x:Static vm:SettingsSectionId.General}" />
+        <Button Classes="section-link" Content="Flight strips always on top → General" Tag="{x:Static vm:SettingsSectionId.General}" />
       </WrapPanel>
     </StackPanel>
   </ScrollViewer>

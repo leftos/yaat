@@ -77,7 +77,7 @@ public sealed partial class SpawnPlannerViewModel
 public sealed partial class SpawnBandRowViewModel : ObservableObject
 {
     /// <summary>The warning a band shows when its minus jitter is at least its interval.</summary>
-    public const string ReorderWarningText = "Minus jitter is at least the interval: spawns in this band can change order.";
+    public const string ReorderWarningText = "The − jitter is as long as the interval or longer, so spawns in this band can change order.";
 
     /// <summary>The error a row shows when from or to is not minutes, zero or more.</summary>
     public const string MinutesErrorText = "From and To must be minutes, zero or more.";

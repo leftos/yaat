@@ -1,5 +1,11 @@
 import { VALIDATION_CHANNELS } from "./validation-channels.js";
 import supportConfig from "../support-config.json";
+import {
+  PENDING_ARCHIVE_TTL_SECONDS,
+  backfillCommentMirrors,
+  postCommentMirror,
+  updateCommentMirror,
+} from "./comment-mirror.js";
 import { forgetPayment, handleKofiWebhook, refreshSupportDisplay, timingSafeEqual } from "./support.js";
 
 // Discord interaction types
@@ -432,6 +438,7 @@ async function handleIssueEvent(payload, env) {
     }
   } else if (action === "reopened") {
     await stopPendingRearchive(env, threadId);
+    await env.THREAD_ISSUES.delete(`pending-archive:${threadId}`);
     // Skip if the /reopen slash command already handled this (avoids duplicate message)
     const reopenFlag = await env.THREAD_ISSUES.get(`reopen:${issueNumber}`);
     if (reopenFlag) {
@@ -454,7 +461,7 @@ async function handleIssueEvent(payload, env) {
   } else if (action === "closed") {
     const emoji = issue.state_reason === "not_planned" ? "🚫" : "✅";
     await prefixThreadTitle(env.DISCORD_BOT_TOKEN, threadId, emoji);
-    await env.THREAD_ISSUES.put(`pending-archive:${threadId}`, "1", { expirationTtl: 1800 });
+    await env.THREAD_ISSUES.put(`pending-archive:${threadId}`, "1", { expirationTtl: PENDING_ARCHIVE_TTL_SECONDS });
   } else if (action === "reopened") {
     await unmarkThreadResolved(env.DISCORD_BOT_TOKEN, threadId);
   }
@@ -462,7 +469,7 @@ async function handleIssueEvent(payload, env) {
 
 async function handleIssueCommentEvent(payload, env) {
   const { action, comment, issue } = payload;
-  if (action !== "created") return;
+  if (action !== "created" && action !== "edited") return;
 
   // Skip comments posted by the GitHub App (via Discord→GitHub sync) to prevent echo loops.
   // The app posts as a [bot] user, so check user type. Also keep the text heuristic as a fallback.
@@ -472,7 +479,12 @@ async function handleIssueCommentEvent(payload, env) {
   if (!threadId) return;
 
   const issueLink = `[#${issue.number}](${issue.html_url})`;
-  await postToDiscordThread(env.DISCORD_BOT_TOKEN, threadId, mirrorCommentMessage(comment, issueLink));
+  if (action === "edited") {
+    if (payload.changes?.body) await updateCommentMirror(env, threadId, comment, issueLink);
+    return;
+  }
+
+  await postCommentMirror(env, threadId, comment, issueLink);
 
   // If the issue was just closed, the archive was deferred so this comment could be posted first.
   // Title was already updated on close; now that the comment is visible, archive the thread.
@@ -499,23 +511,6 @@ async function findThreadForIssue(env, issueNumber) {
     }
   }
   return null;
-}
-
-// A comment written by an agent is posted through the maintainer's GitHub account,
-// so the default "**leftos** commented" header reads in Discord as the maintainer
-// speaking personally. The agent marks its own comments in the comment body; carry
-// that through to the header, which is where the misattribution actually lands.
-const AGENT_COMMENT_MARKER = "Posted by Claude Code on behalf of";
-
-export function mirrorCommentMessage(comment, issueLink) {
-  const author = comment.user?.login || "Unknown";
-  const body = comment.body || "";
-  const shortBody = body.length > 1800 ? body.slice(0, 1800) + "…" : body;
-  const commentLink = `[comment](${comment.html_url})`;
-  const who = body.includes(AGENT_COMMENT_MARKER)
-    ? `🤖 **Claude Code** (for **${author}**)`
-    : `💬 **${author}**`;
-  return `${who} commented on ${issueLink} (${commentLink}):\n\n${shortBody}`;
 }
 
 async function postToDiscordThread(botToken, threadId, content) {
@@ -1136,13 +1131,7 @@ async function processTrackCommand({ commandName, issueNumber, guildId, token, a
       issueNumber,
       INTERACTION_RETRY_BUDGET_MS,
     );
-    for (const comment of comments) {
-      await postToDiscordThread(
-        env.DISCORD_BOT_TOKEN,
-        thread.id,
-        mirrorCommentMessage(comment, issueLink),
-      );
-    }
+    await backfillCommentMirrors(env, thread.id, comments, issueLink);
 
     // If the issue is already closed, mark the thread accordingly
     if (issue.state === "closed") {
@@ -1288,7 +1277,7 @@ export async function syncAllThreads(env) {
   for (const name of await listAllKeys(env.THREAD_ISSUES, {})) {
     // Thread mappings are keyed by the raw Discord snowflake; everything else in this namespace is
     // bookkeeping under a prefix (issue:, pending-archive:, pending-rename:, pending-issue:, reopen:,
-    // validate-cooldown:).
+    // validate-cooldown:, comment-mirror:).
     if (!/^\d+$/.test(name)) continue;
 
     try {

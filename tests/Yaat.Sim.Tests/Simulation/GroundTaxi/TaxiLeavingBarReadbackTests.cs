@@ -10,8 +10,9 @@ using Yaat.Sim.Simulation;
 namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 
 /// <summary>
-/// The TAXI readback of an aircraft still leaving a runway says nothing of the bar it leaves that runway by, as the controller's
-/// words say nothing of it, unless the controller did clear it across that runway. At KOAK, on B: 28R is north of 28L.
+/// The TAXI readback of an aircraft leaving a runway by its exit says nothing of the bar it leaves that runway by, as the controller's
+/// words say nothing of it, unless the controller did clear it across that runway. A crossing under way is said, once. At KOAK, on B:
+/// 28R is north of 28L.
 /// </summary>
 public class TaxiLeavingBarReadbackTests(ITestOutputHelper output)
 {
@@ -30,7 +31,7 @@ public class TaxiLeavingBarReadbackTests(ITestOutputHelper output)
     public void ExitingArrival_TaxiReadbackSaysNothingOfTheRunwayItLeaves(Leaving leaving) => AssertSaysNothingOf28R(leaving);
 
     [Fact]
-    public void MidCrossing_TaxiReadbackSaysNothingOfTheFarBar() => AssertSaysNothingOf28R(Leaving.MidCrossing);
+    public void MidCrossing_TaxiReadbackSaysTheCrossingOnce() => AssertSaidOnce(IssueAndReadBack(Leaving.MidCrossing, true, "TAXI B C"), "28R");
 
     [Fact]
     public void TaxiWithCrossKeyword_SaysTheCrossing() =>
@@ -39,10 +40,14 @@ public class TaxiLeavingBarReadbackTests(ITestOutputHelper output)
     [Fact]
     public void TaxiThenCross_SaysTheCrossingOnce() => AssertSaidOnce(IssueAndReadBack(Leaving.HoldingAfterExit, true, "TAXI B C; CROSS 28R"), "28R");
 
-    /// <summary>Clear of 28R on its south side, the route goes back across it: a crossing, which the readback says.</summary>
+    /// <summary>Clear of 28R on its south side, the route goes back across it: a crossing that the TAXI does not clear.</summary>
     [Fact]
-    public void RouteBackOverTheRunwayJustLeft_SaysTheCrossing() =>
-        AssertSaidOnce(IssueAndReadBack(Leaving.HoldingAfterExit, false, "TAXI B C", clearOfRunway: true), "28R");
+    public void RouteBackOverTheRunwayJustLeft_SaysHoldShortOfIt()
+    {
+        PilotTransmission readback = IssueAndReadBack(Leaving.HoldingAfterExit, false, "TAXI B C", clearOfRunway: true);
+        Assert.Contains("hold short of runway 28R", readback.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("cross runway 28R", readback.Text, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void AutoCrossedOtherRunway_IsSaid()

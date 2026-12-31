@@ -12,7 +12,7 @@ COMMANDS [disabled]
 Command…
 Note…
 Flag…
-All Commands
+All commands
   Vectors
     HEADING (→ SUNOL) [disabled]
     Present heading alias:FPH
@@ -104,8 +104,8 @@ All Commands
       Reaching an altitude — ···
       Leaving an altitude — ···
       Route fixes · in order [disabled]
-      SUNOL · 8.2 NM · 308° — REPORT SUNOL
-      ALTAM · 18.9 NM · 341° — REPORT ALTAM
+      SUNOL · 8.2 nm · 308° — REPORT SUNOL
+      ALTAM · 18.9 nm · 341° — REPORT ALTAM
     ---
     Ask pilot to say…
       Altitude
@@ -118,7 +118,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -174,8 +174,8 @@ All Commands
     ---
     Blank target
     Unblank target
-  Draw route
-Favorite Commands
+  Draw route…
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

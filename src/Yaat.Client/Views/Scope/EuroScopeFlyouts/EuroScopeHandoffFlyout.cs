@@ -29,7 +29,7 @@ internal static class EuroScopeHandoffFlyout
             title: $"Handoff — {aircraft.Callsign}",
             subtitle: subtitle,
             initialText: "",
-            watermark: "Position alias",
+            watermark: "TCP, sector or callsign",
             presets: [],
             extraActions: actions,
             showClear: true,

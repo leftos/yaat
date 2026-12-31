@@ -154,7 +154,7 @@ public class ScenarioDownloadTests
 
                 DownloadFailure failure = Assert.Single(report.Failed);
                 Assert.Equal("../x", failure.Id);
-                Assert.Equal("invalid id", failure.Reason);
+                Assert.Equal(LocalScenarioStore.UnusableIdText, failure.Reason);
                 Assert.Equal([IdA], report.Downloaded);
                 Assert.False(File.Exists(Path.Combine(root, Zoa, "x.json")));
                 Assert.False(File.Exists(Path.Combine(root, "x.json")));

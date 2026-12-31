@@ -33,16 +33,18 @@ public sealed record ArrivalGeneratorsSaveAsContext(
 public static class ArrivalGeneratorsSaveAs
 {
     /// <summary>The status line when the room's scenario changed after the editor opened.</summary>
-    public const string ScenarioChangedMessage = "Save As refused: the room's scenario changed since this editor opened; reopen the editor";
+    public const string ScenarioChangedMessage = "Could not save the scenario: the room has loaded another one. Close this window and open it again.";
 
     /// <summary>The status line when the server returned no JSON and no reason.</summary>
-    public const string NoJsonMessage = "Save As needs the originally-loaded scenario JSON; none is available";
+    public const string NoJsonMessage = "Could not save the scenario: the server has no copy of the loaded one.";
 
-    private const string SaveAsFailedPrefix = "Save As failed: ";
+    private const string SaveAsFailedPrefix = "Could not save the scenario: ";
 
     private static readonly ILogger Log = AppLog.CreateLogger(nameof(ArrivalGeneratorsSaveAs));
 
     private static readonly string[] GeneratorKeys = ["aircraftGenerators", "vfrArrivalGenerators", "overflightGenerators"];
+
+    private static string SaveAsFailed(string reason) => $"{SaveAsFailedPrefix}{reason.TrimEnd('.')}.";
 
     /// <summary>
     /// Whether the room still runs the scenario the editor opened on. When it does not, the status line says so and Save As
@@ -61,7 +63,7 @@ public static class ArrivalGeneratorsSaveAs
 
     /// <summary>
     /// The room's loaded scenario JSON from the server. Null, with the reason in the status line, when the server refuses
-    /// (a hub error or a denied reason, each after "Save As failed: ") or returns no JSON. The server is asked for the scenario
+    /// (a hub error or a denied reason, each after "Could not save the scenario: ") or returns no JSON. The server is asked for the scenario
     /// the editor opened on, so it refuses when the room's scenario changed after the client's own check.
     /// </summary>
     public static async Task<string?> FetchSourceJsonAsync(ArrivalGeneratorsEditorViewModel vm, ArrivalGeneratorsSaveAsContext context)
@@ -74,13 +76,13 @@ public static class ArrivalGeneratorsSaveAs
         catch (HubException ex)
         {
             Log.SaveAsRefusedByTheServer(ex);
-            vm.StatusMessage = SaveAsFailedPrefix + GfsGridFetcher.RefusalReason(ex.Message);
+            vm.StatusMessage = SaveAsFailed(GfsGridFetcher.RefusalReason(ex.Message));
             return null;
         }
 
         if (source.AccessDeniedReason is { } deniedReason)
         {
-            vm.StatusMessage = SaveAsFailedPrefix + deniedReason;
+            vm.StatusMessage = SaveAsFailed(deniedReason);
             return null;
         }
 
@@ -111,7 +113,7 @@ public static class ArrivalGeneratorsSaveAs
     {
         if (JsonNode.Parse(sourceJson) is not JsonObject obj)
         {
-            vm.StatusMessage = "Loaded scenario JSON is not an object";
+            vm.StatusMessage = "Could not save the scenario: the loaded scenario file is damaged.";
             return null;
         }
 
@@ -119,7 +121,7 @@ public static class ArrivalGeneratorsSaveAs
         // aircraftGenerators stays the upstream vNAS shape, the other two are YAAT extensions.
         if (JsonNode.Parse(vm.BuildJson()) is not JsonObject payload)
         {
-            vm.StatusMessage = "Failed to serialize the generator payload";
+            vm.StatusMessage = "Could not save the scenario: the generators could not be written.";
             return null;
         }
 

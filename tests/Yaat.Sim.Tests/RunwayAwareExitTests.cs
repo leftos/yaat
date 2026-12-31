@@ -16,7 +16,7 @@ public class RunwayAwareExitTests
                 airportId,
                 File.ReadAllText(path),
                 null,
-                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
             );
         }
 

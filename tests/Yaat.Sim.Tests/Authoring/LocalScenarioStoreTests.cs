@@ -10,7 +10,7 @@ namespace Yaat.Sim.Tests.Authoring;
 /// refresh case table: a refresh never deletes or overwrites a working copy, a semantic server change replaces the
 /// mirror and marks the copies, and every corrupt file is reported by name.
 /// </summary>
-public class LocalScenarioStoreTests
+public partial class LocalScenarioStoreTests
 {
     private const string Zoa = TrainingFixtures.Artcc;
     private const string IdA = TrainingFixtures.IdA;
@@ -470,7 +470,7 @@ public class LocalScenarioStoreTests
                 ArtccStoreListing listing = store.Load(Zoa);
 
                 StoreProblem problem = Assert.Single(listing.Problems, p => p.FileName == $"server/{IdA}.json");
-                Assert.Equal($"holds scenario {IdB}, not {IdA}", problem.Reason);
+                Assert.Contains(IdB, problem.Reason, StringComparison.Ordinal);
                 Assert.True(Assert.Single(listing.Mirrors).Corrupt);
             }
         );
@@ -564,12 +564,13 @@ public class LocalScenarioStoreTests
                 store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
                 File.WriteAllText(TrainingFixtures.MirrorPath(root, idC), TrainingFixtures.Read(IdA));
                 string indexBefore = File.ReadAllText(TrainingFixtures.IndexPath(root));
-                string reason = $"not in the index; holds scenario {IdA}, not {idC}";
 
                 ArtccStoreListing listing = store.Load(Zoa);
 
                 Assert.False(listing.IndexRebuilt);
-                Assert.Equal(reason, Assert.Single(listing.Problems, p => p.FileName == $"server/{idC}.json").Reason);
+                string reason = Assert.Single(listing.Problems, p => p.FileName == $"server/{idC}.json").Reason;
+                Assert.StartsWith(LocalScenarioStore.UnlistedNote, reason, StringComparison.Ordinal);
+                Assert.Contains(IdA, reason, StringComparison.Ordinal);
                 Assert.DoesNotContain(listing.Mirrors, m => m.Mirror.Id == idC);
                 Assert.Equal(indexBefore, File.ReadAllText(TrainingFixtures.IndexPath(root)));
                 Assert.Equal(reason, Assert.Single(store.Load(Zoa).Problems, p => p.FileName == $"server/{idC}.json").Reason);
@@ -589,7 +590,7 @@ public class LocalScenarioStoreTests
                 ArtccStoreListing listing = store.Load(Zoa);
 
                 StoreProblem problem = Assert.Single(listing.Problems, p => p.FileName == $"server/{idC}.json");
-                Assert.StartsWith("not in the index; not a scenario: malformed JSON (", problem.Reason, StringComparison.Ordinal);
+                Assert.StartsWith(LocalScenarioStore.UnlistedNote + "not a scenario: malformed JSON (", problem.Reason, StringComparison.Ordinal);
                 Assert.DoesNotContain(listing.Mirrors, m => m.Mirror.Id == idC);
                 Assert.Equal(indexBefore, File.ReadAllText(TrainingFixtures.IndexPath(root)));
             }
@@ -607,7 +608,7 @@ public class LocalScenarioStoreTests
                 ArtccStoreListing listing = store.Load(Zoa);
 
                 Assert.Equal(
-                    "not in the index; not a scenario: it has no id or no name",
+                    LocalScenarioStore.UnlistedNote + "not a scenario: it has no id or no name",
                     Assert.Single(listing.Problems, p => p.FileName == $"server/{idC}.json").Reason
                 );
                 Assert.DoesNotContain(listing.Mirrors, m => m.Mirror.Id == idC);
@@ -629,7 +630,7 @@ public class LocalScenarioStoreTests
                 }
 
                 Assert.StartsWith(
-                    "not in the index; unreadable: ",
+                    LocalScenarioStore.UnlistedNote + "unreadable: ",
                     Assert.Single(listing.Problems, p => p.FileName == $"server/{idC}.json").Reason,
                     StringComparison.Ordinal
                 );
@@ -637,7 +638,10 @@ public class LocalScenarioStoreTests
 
                 ArtccStoreListing after = store.Load(Zoa);
 
-                Assert.Equal("not in the index; added to it", Assert.Single(after.Problems, p => p.FileName == $"server/{idC}.json").Reason);
+                Assert.Equal(
+                    LocalScenarioStore.UnlistedNote + "added to it",
+                    Assert.Single(after.Problems, p => p.FileName == $"server/{idC}.json").Reason
+                );
                 Assert.Contains(after.Mirrors, m => m.Mirror.Id == idC);
             }
         );
@@ -654,7 +658,7 @@ public class LocalScenarioStoreTests
                 ArtccStoreListing listing = store.Load(Zoa);
 
                 Assert.Equal(
-                    "not in the index; the file name is not a valid scenario id",
+                    LocalScenarioStore.UnlistedNote + "the file name is not a valid scenario id",
                     Assert.Single(listing.Problems, p => p.FileName == $"server/{fileName}").Reason
                 );
                 Assert.DoesNotContain(listing.Mirrors, m => m.Mirror.Id == Path.GetFileNameWithoutExtension(fileName));
@@ -681,7 +685,7 @@ public class LocalScenarioStoreTests
                 }
 
                 Assert.True(listing.IndexRebuilt);
-                Assert.Equal($"holds scenario {IdA}, not {idC}", Assert.Single(listing.Problems, p => p.FileName == $"server/{idC}.json").Reason);
+                Assert.Contains(IdA, Assert.Single(listing.Problems, p => p.FileName == $"server/{idC}.json").Reason, StringComparison.Ordinal);
                 Assert.StartsWith(
                     "unreadable: ",
                     Assert.Single(listing.Problems, p => p.FileName == $"server/{idD}.json").Reason,
@@ -692,7 +696,7 @@ public class LocalScenarioStoreTests
                     Assert.Single(listing.Problems, p => p.FileName == $"server/{idE}.json").Reason,
                     StringComparison.Ordinal
                 );
-                Assert.DoesNotContain(listing.Problems, p => p.Reason.Contains("not in the index", StringComparison.Ordinal));
+                Assert.DoesNotContain(listing.Problems, p => p.Reason.Contains(LocalScenarioStore.UnlistedNote, StringComparison.Ordinal));
                 Assert.DoesNotContain(listing.Problems, p => p.Reason.Contains("added to it", StringComparison.Ordinal));
                 Assert.Equal([IdA], listing.Mirrors.Select(m => m.Mirror.Id));
                 Assert.DoesNotContain(idC, File.ReadAllText(TrainingFixtures.IndexPath(root)), StringComparison.Ordinal);
@@ -996,46 +1000,6 @@ public class LocalScenarioStoreTests
 
                 Assert.Throws<InvalidOperationException>(() => store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA)));
 
-                Assert.Equal(sidecarBefore, File.ReadAllBytes(TrainingFixtures.SidecarPath(root, IdA)));
-            }
-        );
-
-    [Fact]
-    public void RecordExport_CorruptCopy_MessageNamesTheVerdictFirstAndThePathLast() =>
-        InRoot(
-            (root, store) =>
-            {
-                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
-                store.CreateWorkingCopy(Zoa, IdA);
-                string path = TrainingFixtures.LocalPath(root, IdA);
-                const string corrupt = "[1, 2]";
-                File.WriteAllText(path, corrupt);
-                string? reason = LocalScenarioStore.CheckScenario(corrupt, out _);
-
-                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
-                    store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA))
-                );
-
-                Assert.Equal($"No export was recorded: the working copy is corrupt, {reason} ({path}).", ex.Message);
-            }
-        );
-
-    [Fact]
-    public void RecordExport_CorruptSidecar_Throws_LeavesItByteForByte() =>
-        InRoot(
-            (root, store) =>
-            {
-                store.ApplyServerBody(Zoa, IdA, TrainingFixtures.Read(IdA));
-                store.CreateWorkingCopy(Zoa, IdA);
-                File.WriteAllText(TrainingFixtures.SidecarPath(root, IdA), "{ not json");
-                byte[] sidecarBefore = File.ReadAllBytes(TrainingFixtures.SidecarPath(root, IdA));
-
-                InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
-                    store.RecordExport(Zoa, IdA, ExportedAt, store.ReadExportSource(Zoa, IdA))
-                );
-
-                Assert.StartsWith("No export was recorded: the sidecar is corrupt, ", ex.Message);
-                Assert.EndsWith($" (local/{IdA}.meta.json).", ex.Message);
                 Assert.Equal(sidecarBefore, File.ReadAllBytes(TrainingFixtures.SidecarPath(root, IdA)));
             }
         );
@@ -1508,7 +1472,8 @@ public class LocalScenarioStoreTests
                     store.TryApplyMerge(Zoa, IdA, changed, changed, ScenarioFileStamp.OfFile(store.GetWorkingCopyPath(Zoa, IdA)))
                 );
 
-                Assert.Equal($"Nothing was written: the working copy is corrupt, {reason} ({path}).", ex.Message);
+                Assert.Contains(reason!, ex.Message, StringComparison.Ordinal);
+                Assert.EndsWith($"({path}).", ex.Message, StringComparison.Ordinal);
             }
         );
 

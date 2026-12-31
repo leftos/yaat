@@ -286,7 +286,7 @@ The initial-contact sites resolve their addressee with `ResolveFor(aircraft, exp
 | `LinedUpAndWaitingPhase` release request (`RunwaySpawnCall.TryRequestRelease`) | the student's `APP` or `CTR` | the runway's airport | no |
 | `FinalApproachPhase` spawn-on-final check-in | `TWR` | the runway's airport, else the approach clearance's | yes |
 | `PatternEntryPhase` closed-traffic request | `TWR` | the pattern runway's airport | yes |
-| `HoldingAfterExitPhase` / `HoldingInPositionPhase` taxi-in call (`Pilot/TaxiInRequest.cs`) | `GND` | `SurfaceAirportOf` | no — a landed aircraft is the cab's already |
+| `HoldingAfterExitPhase` / `HoldingInPositionPhase` / `HoldingAfterPushbackPhase` taxi-in call (`Pilot/TaxiInRequest.cs`) | `GND` | `SurfaceAirportOf` | no — a landed aircraft is the cab's already |
 
 Resolution order: an AI position of the wanted type covering the aircraft first; else the student, when solo training is on and the student's worked range takes in the wanted type at the airport (`StudentAnswers`; with no range set the student answers every type).
 
@@ -477,6 +477,8 @@ The client's pre-load hint, `ScenarioDifficultyHelper.HasParkingSpawns`, runs th
 
 **The taxi-in call.** `RunwayExitPhase.CompleteExit` arms `AircraftGroundOps.AwaitingTaxiInCall`; the idle phase the exit ends in makes the call three seconds after stopping — `Oakland Ground, clear of runway 28R at W, taxi to gate 29.` (`PilotResponder.BuildTaxiInRequest`, AIM 4-3-21.c) — naming the parking the pilot asks for.
 
+An arrival pushed back before it asked calls from `HoldingAfterPushbackPhase` once the push is over, with no runway or exit to name: `Oakland Ground, clear of the runway, taxi to parking 29.`
+
 The pick is `ArrivalParkingPicker`, and the flight plan's parking remark comes first (`FlightPlanParking`), in every room and whatever the operator's usual parking: the stand it names, or with only an area a free stand of that area that fits the type (any of the area's when none fits).
 
 A remark stand that another aircraft holds, that no taxi route reaches or that `nonGateParking` lists is passed over, as is an area with no such stand to give.
@@ -500,7 +502,7 @@ A pilot who gave up his takeoff and was ordered off the runway makes this call f
 A general-aviation arrival whose pool is empty picks nothing and never falls back to an airline gate. The taxi-in call then names no spot — "…, clear of runway 17L at X, taxi to parking." — and the Taxi request is recorded with `PilotPendingRequest.TaxiIn` set and no `ParkingName`. A taxiway spawn's "request taxi to parking" call with no spot that fits does the same. `AnswerTaxiInRule` leaves such a request for the instructor, and an AI ground never answers it as a departure taxi.
 
 **`HasMadeInitialContact` stays student-scoped; the AI latch is per position.** A call answered by an AI position adds only that position's id to `AircraftState.AiInitialContactPositionIds` (`PilotAnsweringPosition.MarkInitialContact` / `HasInitialContact`).
-So a departure handled by AI Ground and AI Local still makes its airborne check-in with a student radar position — the same rule scripted clearances follow (`IsScenarioScripted`) — and an aircraft that called AI Oakland Ground still makes a fresh call to AI San Francisco Local on final at SFO (AIM 4-2-3.a.1.1: each new facility or controller is a new initial contact).
+So a departure handled by AI Ground and AI Local still makes its airborne check-in with a student radar position — the same rule scripted clearances follow (`IsScenarioScripted`) — and an aircraft that called AI Oakland Ground still makes a fresh call to AI San Francisco Local on final at SFO (AIM 4-2-3.a.1: each new facility or controller is a new initial contact).
 The radar-side proactive calls (`TickAirborneCheckIn`, `TickArrivalApproachRequest`, `TickAirspaceBoundaryRespect`) stay student-only until AI radar positions exist. `TickAirborneCheckIn` also makes no call for traffic the tower still works (`PilotProactive.IsTheTowersAirborneTraffic`, read from `AircraftState.TowerPlan`):
 
 - Pattern traffic the tower keeps (`AfterRunway.Keep`), while it still flies the pattern (`TowerCabPhases.IsStillFlyingThePattern`: its current phase is arrival-side, or a pattern leg is still ahead; a final or option still ahead does not count, so a pilot cleared for the option far out calls). A vector or direct that takes it out of the pattern releases the call to the radar student.

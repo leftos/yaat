@@ -34,13 +34,13 @@ public sealed partial class SpeechBenchmarkViewModel : ObservableObject, IDispos
     /// <summary>What the window says before the first run.</summary>
     public const string IntroMessage =
         "Runs each downloaded model in each mode on each device, on 12 short clips, and measures latency and memory on this machine. "
-        + "WER and callsign recall come from YAAT's reference run, not from this machine.";
+        + "The word error rate (WER) and the share of callsigns heard come from YAAT's reference run, not from this machine.";
 
     /// <summary>What the window says while no run goes on.</summary>
     public const string PushToTalkMessage = "Push-to-talk is off during a run: YAAT unloads its speech models first and reloads them after.";
 
     /// <summary>What the window says when the GPU rows were skipped for want of the GPU runtime.</summary>
-    public const string GpuRuntimeMessage = "The GPU rows need the GPU runtime: install it in Settings > Speech > Device, then run again.";
+    public const string GpuRuntimeMessage = "The GPU rows need the GPU runtime: install it in Settings › Speech › Device, then run again.";
 
     private static readonly ILogger Log = AppLog.CreateLogger<SpeechBenchmarkViewModel>();
 
@@ -283,7 +283,7 @@ public sealed partial class SpeechBenchmarkViewModel : ObservableObject, IDispos
         catch (Exception ex)
         {
             Log.ApplyingTheSpeechBenchmarkRowFailed(ex, row.Key);
-            ErrorText = $"Apply failed: {ex.Message}";
+            ErrorText = $"Could not apply the model: {ex.Message.TrimEnd('.')}.";
         }
     }
 

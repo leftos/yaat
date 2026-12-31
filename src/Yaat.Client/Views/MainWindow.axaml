@@ -23,18 +23,18 @@
       <!-- Menu bar -->
       <Menu DockPanel.Dock="Top">
         <MenuItem Header="_File">
-          <MenuItem Header="Connect..." x:Name="ConnectMenuItem" />
+          <MenuItem Header="Connect…" x:Name="ConnectMenuItem" />
           <MenuItem Header="Disconnect" x:Name="DisconnectMenuItem" Command="{Binding DisconnectCommand}" IsVisible="{Binding IsConnected}" />
           <Separator />
           <MenuItem Header="E_xit" Command="{Binding ExitCommand}" />
         </MenuItem>
         <MenuItem Header="_Room">
-          <MenuItem Header="_Create Room" Command="{Binding CreateRoomCommand}" />
-          <MenuItem Header="_Join Room..." Command="{Binding ShowRoomsCommand}" />
+          <MenuItem Header="_Create room" Command="{Binding CreateRoomCommand}" />
+          <MenuItem Header="_Join room…" Command="{Binding ShowRoomsCommand}" />
           <Separator />
-          <MenuItem Header="Room _Members..." Command="{Binding ToggleRoomMembersPanelCommand}" IsEnabled="{Binding IsInRoom}" />
+          <MenuItem Header="Room _members…" Command="{Binding ToggleRoomMembersPanelCommand}" IsEnabled="{Binding IsInRoom}" />
           <Separator />
-          <MenuItem Header="_Leave Room" Command="{Binding LeaveRoomCommand}" />
+          <MenuItem Header="_Leave room" Command="{Binding LeaveRoomCommand}" />
         </MenuItem>
         <MenuItem Header="_View">
           <!-- Each pop-out and bar item shows its hotkey as InputGesture text, set by ApplyKeybinds in code-behind.
@@ -81,7 +81,7 @@
                      'Pop Out Strips (X)' item; non-student entries also get a
                      'Close Strips (X)' item. 'New Strips Tab…' appends a new
                      tab for an accessible facility. -->
-            <MenuItem Header="_Strips" x:Name="StripsSubmenu" IsEnabled="{Binding IsInRoom}" />
+            <MenuItem Header="v_Strips" x:Name="StripsSubmenu" IsEnabled="{Binding IsInRoom}" />
             <!-- vTDLS submenu — populated by RebuildTdlsSubmenu in
                      code-behind, mirroring the Strips submenu shape. -->
             <MenuItem Header="v_TDLS" x:Name="TdlsSubmenu" IsEnabled="{Binding IsInRoom}" />
@@ -106,112 +106,123 @@
         </MenuItem>
         <MenuItem Header="_Scenario">
           <MenuItem
-            Header="_Load Scenario..."
+            Header="_Load scenario…"
             x:Name="LoadScenarioMenuItem"
             IsEnabled="{Binding CanLoadScenario}"
-            ToolTip.Tip="Loading a scenario requires a mentor or instructor."
+            ToolTip.Tip="Loads a scenario into this room. Needs a mentor or instructor, and a room where no scenario is loading."
+            ToolTip.ShowOnDisabled="True"
           />
           <MenuItem
-            Header="Load _Recent Scenario"
+            Header="Load _recent scenario"
             x:Name="RecentScenariosMenuItem"
             IsEnabled="{Binding CanLoadScenario}"
-            ToolTip.Tip="Loading a scenario requires a mentor or instructor."
+            ToolTip.Tip="Loads a scenario you used lately. Needs a mentor or instructor, and a room where no scenario is loading."
+            ToolTip.ShowOnDisabled="True"
           >
             <MenuItem Header="(No recent scenarios)" IsEnabled="False" />
           </MenuItem>
           <MenuItem
-            Header="E_xport Room as Scenario..."
+            Header="E_xport room as scenario…"
             x:Name="ExportRoomAsScenarioMenuItem"
             IsEnabled="{Binding CanExportRoomAsScenario}"
-            ToolTip.Tip="Save every aircraft in the room as a scenario file. Requires a mentor or instructor and at least one aircraft."
+            ToolTip.Tip="Saves every aircraft in the room as a scenario file. Needs a mentor or instructor, and at least one aircraft."
+            ToolTip.ShowOnDisabled="True"
           />
           <MenuItem
-            Header="Start Live _Session..."
+            Header="Start live _session…"
             x:Name="StartLiveSessionMenuItem"
             IsEnabled="{Binding CanStartLiveSession}"
             ToolTip.Tip="{Binding StartLiveSessionToolTip}"
+            ToolTip.ShowOnDisabled="True"
           />
           <MenuItem
-            Header="_Restart Scenario"
+            Header="_Restart scenario"
             Command="{Binding RestartScenarioCommand}"
-            ToolTip.Tip="Re-run this scenario from the start with new traffic."
+            ToolTip.Tip="Runs this scenario again from the start with new traffic. Needs a loaded scenario."
+            ToolTip.ShowOnDisabled="True"
           />
           <MenuItem
-            Header="_Unload Scenario"
+            Header="_Unload scenario"
             Command="{Binding UnloadScenarioCommand}"
-            ToolTip.Tip="Unloading a scenario requires a mentor or instructor."
+            ToolTip.Tip="Deletes every aircraft and unloads the scenario, for everyone in the room. Needs a loaded scenario and a mentor or instructor."
+            ToolTip.ShowOnDisabled="True"
           />
           <Separator />
-          <MenuItem Header="Load _Weather..." x:Name="LoadWeatherMenuItem" IsEnabled="{Binding IsInRoom}" />
-          <MenuItem Header="Load Recent W_eather" x:Name="RecentWeatherMenuItem">
+          <MenuItem Header="Load _weather…" x:Name="LoadWeatherMenuItem" IsEnabled="{Binding IsInRoom}" />
+          <MenuItem Header="Load recent w_eather" x:Name="RecentWeatherMenuItem">
             <MenuItem Header="(No recent weather)" IsEnabled="False" />
           </MenuItem>
-          <MenuItem Header="Load _Live Weather" Command="{Binding LoadLiveWeatherCommand}" />
+          <MenuItem Header="Load _live weather" Command="{Binding LoadLiveWeatherCommand}" />
           <Separator />
-          <MenuItem Header="_Clear Weather" Command="{Binding ClearWeatherCommand}" />
-          <MenuItem Header="Save Weather _As..." Command="{Binding SaveWeatherCommand}" />
+          <MenuItem Header="_Clear weather" Command="{Binding ClearWeatherCommand}" />
+          <MenuItem Header="Save weather _as…" Command="{Binding SaveWeatherCommand}" />
           <Separator />
-          <MenuItem Header="_New Weather..." x:Name="NewWeatherMenuItem" IsEnabled="{Binding IsInRoom}" />
-          <MenuItem Header="Ed_it Weather..." x:Name="EditWeatherMenuItem" />
-          <MenuItem Header="Edit Aircraft _Generators..." x:Name="EditArrivalGeneratorsMenuItem" />
-          <MenuItem Header="Active _Runways…" x:Name="ActiveRunwaysMenuItem" IsEnabled="{Binding HasScenario}" />
+          <MenuItem Header="_New weather…" x:Name="NewWeatherMenuItem" IsEnabled="{Binding IsInRoom}" />
+          <MenuItem Header="Ed_it weather…" x:Name="EditWeatherMenuItem" />
+          <MenuItem Header="Edit aircraft _generators…" x:Name="EditArrivalGeneratorsMenuItem" />
+          <MenuItem Header="Active _runways…" x:Name="ActiveRunwaysMenuItem" IsEnabled="{Binding HasScenario}" />
           <Separator />
-          <MenuItem Header="_Session Report" x:Name="SessionReportMenuItem" IsEnabled="{Binding IsInRoom}" />
+          <MenuItem Header="_Session report" x:Name="SessionReportMenuItem" IsEnabled="{Binding IsInRoom}" />
           <Separator />
-          <MenuItem Header="Load Reco_rding..." Command="{Binding LoadRecordingCommand}" IsEnabled="{Binding IsInRoom}" />
-          <MenuItem Header="Save _Recording..." Command="{Binding SaveRecordingCommand}" IsEnabled="{Binding IsInRoom}" />
-          <MenuItem Header="_File Bug Report..." Command="{Binding FileBugReportCommand}" />
-          <MenuItem Header="Save _Bug Report Bundle..." Command="{Binding SaveBugReportBundleCommand}" IsEnabled="{Binding IsInRoom}" />
+          <MenuItem
+            Header="Load reco_rding…"
+            Command="{Binding LoadRecordingCommand}"
+            ToolTip.Tip="Loads a saved recording into this room. Needs a mentor or instructor, and a room where no scenario is loading."
+            ToolTip.ShowOnDisabled="True"
+          />
+          <MenuItem Header="Save _recording…" Command="{Binding SaveRecordingCommand}" IsEnabled="{Binding IsInRoom}" />
+          <MenuItem Header="_File bug report…" Command="{Binding FileBugReportCommand}" />
+          <MenuItem Header="Save _bug report bundle…" Command="{Binding SaveBugReportBundleCommand}" IsEnabled="{Binding IsInRoom}" />
         </MenuItem>
         <MenuItem Header="_Tools">
           <MenuItem Header="_Settings" x:Name="SettingsMenuItem" />
-          <MenuItem Header="_Import / Export..." x:Name="ImportExportMenuItem" />
-          <MenuItem Header="Scenario _Editor..." x:Name="ScenarioEditorMenuItem" />
-          <MenuItem Header="_Airport Editor..." x:Name="AirportEditorMenuItem" />
+          <MenuItem Header="_Import / export…" x:Name="ImportExportMenuItem" />
+          <MenuItem Header="Scenario _editor…" x:Name="ScenarioEditorMenuItem" />
+          <MenuItem Header="_Airport editor…" x:Name="AirportEditorMenuItem" />
           <Separator />
           <MenuItem
-            Header="Open Strips in _Browser"
+            Header="Open vStrips in _browser"
             Command="{Binding OpenStripsInBrowserCommand}"
-            ToolTip.Tip="Open the connected server's web vStrips in your default browser"
+            ToolTip.Tip="Opens this server's vStrips page in your browser."
           />
           <MenuItem
-            Header="Open _TDLS in Browser"
+            Header="Open v_TDLS in browser"
             Command="{Binding OpenTdlsInBrowserCommand}"
-            ToolTip.Tip="Open the connected server's web vTDLS in your default browser"
+            ToolTip.Tip="Opens this server's vTDLS page in your browser."
           />
           <MenuItem
             Header="Copy traffic _feed URL"
             Command="{Binding CopyTrafficFeedUrlCommand}"
-            ToolTip.Tip="Copy this room's traffic feed URL (VATSIM datafeed format) to the clipboard"
+            ToolTip.Tip="Copies this room's traffic feed URL (VATSIM datafeed format)."
           />
           <Separator />
           <MenuItem
-            Header="Export ASDE-X / SAID Temp _Data..."
+            Header="Export ASDE-X / SAID temp _data…"
             Command="{Binding ExportSurfaceTempDataCommand}"
             IsEnabled="{Binding IsInRoom}"
-            ToolTip.Tip="Save the drawn restricted areas and text as ARTCC sidecar JSON, one file per facility, for committing to the repo"
+            ToolTip.Tip="Saves the drawn restricted areas and text, one JSON file per facility, for adding to the YAAT project."
           />
           <MenuItem
-            Header="Reset ASDE-X / SAID Temp Data to Defaults..."
+            Header="Reset ASDE-X / SAID temp data to defaults…"
             Command="{Binding ResetSurfaceTempDataCommand}"
             IsEnabled="{Binding IsInRoom}"
-            ToolTip.Tip="Discard everything drawn on the surface displays and go back to the geometry shipped with the project"
+            ToolTip.Tip="Deletes every area, label and SET drawn on this room's surface displays, and the copy the server keeps for new rooms, and goes back to YAAT's own areas."
           />
           <Separator />
-          <MenuItem Header="Configure _CRC Environments" x:Name="ConfigureCrcMenuItem" />
+          <MenuItem Header="Configure _CRC environments" x:Name="ConfigureCrcMenuItem" />
         </MenuItem>
         <MenuItem Header="_Help">
-          <MenuItem Header="_Getting Started" x:Name="HelpGettingStartedMenuItem" />
-          <MenuItem Header="_User Guide" x:Name="HelpUserGuideMenuItem" />
-          <MenuItem Header="_Commands Reference" x:Name="HelpCommandsMenuItem" />
-          <MenuItem Header="Command _Cheatsheet" x:Name="HelpCheatsheetMenuItem" />
+          <MenuItem Header="_Getting started" x:Name="HelpGettingStartedMenuItem" />
+          <MenuItem Header="_User guide" x:Name="HelpUserGuideMenuItem" />
+          <MenuItem Header="_Commands reference" x:Name="HelpCommandsMenuItem" />
+          <MenuItem Header="Command _cheatsheet" x:Name="HelpCheatsheetMenuItem" />
           <MenuItem Header="C_hangelog" x:Name="HelpChangelogMenuItem" />
           <Separator />
-          <MenuItem Header="_Report a Bug..." x:Name="HelpReportBugMenuItem" />
+          <MenuItem Header="_Report a bug…" x:Name="HelpReportBugMenuItem" />
           <MenuItem Header="Open on Git_Hub" x:Name="HelpOpenRepoMenuItem" />
           <Separator />
-          <MenuItem Header="Chec_k for Updates..." x:Name="HelpCheckUpdatesMenuItem" IsEnabled="{Binding !IsCheckingForUpdate}" />
-          <MenuItem Header="_About YAAT..." x:Name="AboutMenuItem" />
+          <MenuItem Header="Chec_k for updates…" x:Name="HelpCheckUpdatesMenuItem" IsEnabled="{Binding !IsCheckingForUpdate}" />
+          <MenuItem Header="_About YAAT…" x:Name="AboutMenuItem" />
         </MenuItem>
       </Menu>
 
@@ -379,7 +390,7 @@
                   >
                     <Border.ContextMenu>
                       <ContextMenu>
-                        <MenuItem Header="Rename..." Command="{Binding RenameCommand}" />
+                        <MenuItem Header="Rename…" Command="{Binding RenameCommand}" />
                         <MenuItem Header="Delete" Command="{Binding DeleteCommand}" />
                       </ContextMenu>
                     </Border.ContextMenu>
@@ -448,7 +459,7 @@
           </Border>
           <Button
             Grid.Column="13"
-            Content="Take Control"
+            Content="Take control"
             FontSize="{DynamicResource UiFontSizeSmall}"
             Padding="6,2"
             Margin="4,0,0,0"
@@ -457,13 +468,13 @@
           />
           <Button
             Grid.Column="13"
-            Content="Go Live"
+            Content="Go live"
             FontSize="{DynamicResource UiFontSizeSmall}"
             Padding="6,2"
             Margin="4,0,0,0"
             Command="{Binding GoLiveCommand}"
             IsVisible="{Binding ShowGoLive}"
-            ToolTip.Tip="Leave playback / pause and rejoin real time"
+            ToolTip.Tip="Leaves playback or pause and returns to real time."
           />
           <Border
             Grid.Column="14"
@@ -497,7 +508,7 @@
           <ToggleButton
             Grid.Column="16"
             Content="Command bubbles"
-            ToolTip.Tip="Show a bubble at each aircraft a replayed RPO or CRC command goes to"
+            ToolTip.Tip="Shows a bubble at each aircraft a replayed RPO or CRC command goes to."
             FontSize="{DynamicResource UiFontSizeSmall}"
             Padding="6,2"
             Margin="6,0,0,0"
@@ -535,7 +546,7 @@
               Content="Bookmarks ▾"
               FontSize="{DynamicResource UiFontSizeSmall}"
               Padding="6,2"
-              ToolTip.Tip="Jump to, rename, or delete bookmarks"
+              ToolTip.Tip="Jumps to, renames or deletes bookmarks."
             >
               <Button.Flyout>
                 <Flyout Placement="Bottom">
@@ -640,7 +651,7 @@
                     IsChecked="{Binding IsSpeechEnabled}"
                   />
                   <Separator />
-                  <MenuItem x:Name="MicMenuDebugItem" Header="Show speech recognition debugging..." />
+                  <MenuItem x:Name="MicMenuDebugItem" Header="Show speech recognition debugging…" />
                   <MenuItem x:Name="MicMenuSpeechSettingsItem" Header="Speech settings…" />
                 </MenuFlyout>
               </TextBlock.ContextFlyout>
@@ -662,7 +673,7 @@
                 <MenuFlyout>
                   <MenuItem Header="Enable speech recognition" ToggleType="CheckBox" IsChecked="{Binding IsSpeechEnabled}" />
                   <Separator />
-                  <MenuItem x:Name="MicOffMenuDebugItem" Header="Show speech recognition debugging..." />
+                  <MenuItem x:Name="MicOffMenuDebugItem" Header="Show speech recognition debugging…" />
                   <MenuItem x:Name="MicOffMenuSpeechSettingsItem" Header="Speech settings…" />
                 </MenuFlyout>
               </TextBlock.ContextFlyout>
@@ -695,7 +706,7 @@
             >
               <TextBlock.ContextFlyout>
                 <MenuFlyout>
-                  <MenuItem Header="Live Traffic (SWIM)" ToggleType="CheckBox" IsChecked="{Binding SessionLiveTrafficEnabled}" />
+                  <MenuItem Header="Live traffic (SWIM)" ToggleType="CheckBox" IsChecked="{Binding SessionLiveTrafficEnabled}" />
                   <Separator />
                   <MenuItem
                     Header="Aircraft list: show all"
@@ -730,7 +741,7 @@
           <TabItem Header="{Binding AircraftListTitle}" x:Name="DataGridTab" IsVisible="{Binding !IsDataGridPoppedOut}">
             <views:DataGridView x:Name="EmbeddedDataGridView" />
           </TabItem>
-          <TabItem Header="Ground View" x:Name="GroundViewTab" IsVisible="{Binding !IsGroundViewPoppedOut}">
+          <TabItem Header="Ground view" x:Name="GroundViewTab" IsVisible="{Binding !IsGroundViewPoppedOut}">
             <ground:GroundView DataContext="{Binding Ground}" />
           </TabItem>
           <TabItem Header="{x:Static views:MainWindow.ScopeTabHeader}" x:Name="ScopeTab" IsVisible="{Binding !IsScopePoppedOut}">
@@ -767,7 +778,7 @@
     <Border
       Classes="window-overlay"
       AutomationProperties.AutomationId="UnloadScenarioOverlay"
-      AutomationProperties.Name="Delete All Aircraft?"
+      AutomationProperties.Name="Unload the scenario?"
       IsVisible="{Binding ShowUnloadScenarioConfirmation}"
       Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
@@ -777,13 +788,11 @@
       MinWidth="350"
     >
       <StackPanel Spacing="12">
-        <TextBlock Text="Delete All Aircraft?" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
+        <TextBlock Text="Unload the scenario?" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
         <TextBlock Text="{Binding PendingUnloadScenarioWarning}" TextWrapping="Wrap" Foreground="{DynamicResource YaatWarningBrush}" />
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-          <Button Content="Delete Anyway" Command="{Binding
-                            ConfirmUnloadScenarioCommand}" />
-          <Button Content="Cancel" Command="{Binding
-                            CancelUnloadScenarioCommand}" />
+          <Button Content="Unload" Command="{Binding ConfirmUnloadScenarioCommand}" />
+          <Button Content="Cancel" Command="{Binding CancelUnloadScenarioCommand}" />
         </StackPanel>
       </StackPanel>
     </Border>
@@ -792,7 +801,7 @@
     <Border
       Classes="window-overlay"
       AutomationProperties.AutomationId="RestartScenarioOverlay"
-      AutomationProperties.Name="Restart Scenario?"
+      AutomationProperties.Name="Restart the scenario?"
       IsVisible="{Binding ShowRestartScenarioConfirmation}"
       Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
@@ -802,17 +811,15 @@
       MinWidth="350"
     >
       <StackPanel Spacing="12">
-        <TextBlock Text="Restart Scenario?" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
+        <TextBlock Text="Restart the scenario?" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
         <TextBlock
           Text="This clears all aircraft and starts the scenario over with new traffic. Session progress is lost."
           TextWrapping="Wrap"
           Foreground="{DynamicResource YaatWarningBrush}"
         />
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-          <Button Content="Restart" Command="{Binding
-                            ConfirmRestartScenarioCommand}" />
-          <Button Content="Cancel" Command="{Binding
-                            CancelRestartScenarioCommand}" />
+          <Button Content="Restart" Command="{Binding ConfirmRestartScenarioCommand}" />
+          <Button Content="Cancel" Command="{Binding CancelRestartScenarioCommand}" />
         </StackPanel>
       </StackPanel>
     </Border>
@@ -821,7 +828,7 @@
     <Border
       Classes="window-overlay"
       AutomationProperties.AutomationId="ResetSurfaceTempDataOverlay"
-      AutomationProperties.Name="Reset ASDE-X / SAID Temp Data?"
+      AutomationProperties.Name="Reset ASDE-X / SAID temp data?"
       IsVisible="{Binding ShowResetSurfaceTempDataConfirmation}"
       Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
@@ -831,17 +838,15 @@
       MinWidth="350"
     >
       <StackPanel Spacing="12">
-        <TextBlock Text="Reset ASDE-X / SAID Temp Data?" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
+        <TextBlock Text="Reset ASDE-X / SAID temp data?" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
         <TextBlock
-          Text="Every area, label, and SET drawn on the surface displays is discarded and each facility goes back to the geometry shipped with the project. This affects the server, not just this room, and cannot be undone."
+          Text="Deletes every area, label and SET drawn on this room's surface displays, and the copy the server keeps for new rooms, and goes back to YAAT's own areas. This cannot be undone."
           TextWrapping="Wrap"
           Foreground="{DynamicResource YaatWarningBrush}"
         />
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-          <Button Content="Reset" Command="{Binding
-                            ConfirmResetSurfaceTempDataCommand}" />
-          <Button Content="Cancel" Command="{Binding
-                            CancelResetSurfaceTempDataCommand}" />
+          <Button Content="Reset" Command="{Binding ConfirmResetSurfaceTempDataCommand}" />
+          <Button Content="Cancel" Command="{Binding CancelResetSurfaceTempDataCommand}" />
         </StackPanel>
       </StackPanel>
     </Border>
@@ -850,7 +855,7 @@
     <Border
       Classes="window-overlay"
       AutomationProperties.AutomationId="ScenarioSwitchOverlay"
-      AutomationProperties.Name="Replace Scenario?"
+      AutomationProperties.Name="Replace the scenario?"
       IsVisible="{Binding
                 ShowScenarioSwitchConfirmation}"
       Background="{DynamicResource YaatSurfaceBrush}"
@@ -861,7 +866,7 @@
       MinWidth="350"
     >
       <StackPanel Spacing="12">
-        <TextBlock Text="Replace Scenario?" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
+        <TextBlock Text="Replace the scenario?" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
         <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource YaatTextBrush}">
           <Run Text="Scenario " />
           <Run Text="{Binding ActiveScenarioName}" FontWeight="Bold" />
@@ -881,7 +886,7 @@
     <Border
       Classes="window-overlay"
       AutomationProperties.AutomationId="ScenarioSetupOverlay"
-      AutomationProperties.Name="Scenario Setup"
+      AutomationProperties.Name="Scenario setup"
       IsVisible="{Binding ShowScenarioSetup}"
       Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
@@ -891,7 +896,7 @@
       MinWidth="380"
     >
       <StackPanel Spacing="12">
-        <TextBlock Text="Scenario Setup" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
+        <TextBlock Text="Scenario setup" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
         <StackPanel Spacing="8" IsVisible="{Binding ShowScenarioSetupDifficulty}">
           <TextBlock
             Text="Choose the maximum difficulty level. Higher levels include all lower ones."
@@ -909,7 +914,7 @@
         </StackPanel>
         <StackPanel Spacing="8" IsVisible="{Binding ShowScenarioSetupPacingControls}">
           <StackPanel Spacing="8" IsVisible="{Binding ShowScenarioSetupParkingInitialCallupRate}">
-            <TextBlock Text="Parking initial call-up interval" Foreground="{DynamicResource YaatTextBrush}" />
+            <TextBlock Text="Parking call-up interval" Foreground="{DynamicResource YaatTextBrush}" />
             <TextBlock
               Text="Choose how often parked aircraft make a ready-to-taxi call. Set to 0 to pause new parking call-ups."
               TextWrapping="Wrap"
@@ -957,7 +962,7 @@
           <StackPanel Spacing="8" IsVisible="{Binding ShowScenarioSetupGoAroundProbability}">
             <TextBlock Text="Pilot go-around probability" Foreground="{DynamicResource YaatTextBrush}" />
             <TextBlock
-              Text="Per-approach chance an AI aircraft on final spontaneously goes around. Saved per scenario."
+              Text="Chance on each approach that a pilot goes around with no cause in the traffic. Saved per scenario."
               TextWrapping="Wrap"
               Foreground="{DynamicResource YaatTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"
@@ -1115,7 +1120,7 @@
     <Border
       Classes="window-overlay"
       AutomationProperties.AutomationId="RoomListOverlay"
-      AutomationProperties.Name="Training Rooms"
+      AutomationProperties.Name="Training rooms"
       IsVisible="{Binding ShowRoomList}"
       Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
@@ -1126,7 +1131,7 @@
       MaxHeight="500"
     >
       <StackPanel Spacing="12">
-        <TextBlock Text="Training Rooms" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
+        <TextBlock Text="Training rooms" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
         <TextBlock Text="Create a new room or join an existing one." Foreground="{DynamicResource YaatTextBrush}" TextWrapping="Wrap" />
         <ItemsControl ItemsSource="{Binding ActiveRooms}">
           <ItemsControl.ItemTemplate>
@@ -1153,9 +1158,7 @@
                       <Run Text="{Binding
                                             AircraftCount}" />
                       <Run Text=" aircraft · " />
-                      <Run Text="{Binding
-                                            Members.Count}" />
-                      <Run Text=" member(s)" />
+                      <Run Text="{Binding Members.Count, Converter={x:Static views:RoomMemberLabels.MemberCount}}" />
                     </TextBlock>
                   </StackPanel>
                   <Button
@@ -1173,20 +1176,11 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-          <!-- Shown only when the server permits more than one ARTCC (home + operator grants). -->
-          <ComboBox
-            IsVisible="{Binding HasMultiplePermittedArtccs}"
-            ItemsSource="{Binding PermittedArtccs}"
-            SelectedItem="{Binding SelectedCreateArtccId}"
-            MinWidth="80"
-            VerticalAlignment="Center"
-            ToolTip.Tip="ARTCC for the new room. Its scenario catalog, live sessions and weather follow this choice."
-          />
-          <Button Content="Create Room" Command="{Binding
+          <Button Content="Create room" Command="{Binding
                             CreateRoomCommand}" />
           <Button Content="Refresh" Command="{Binding
                             RefreshRoomListCommand}" />
-          <Button Content="Dismiss" Command="{Binding
+          <Button Content="Close" Command="{Binding
                             DismissRoomListCommand}" />
         </StackPanel>
       </StackPanel>
@@ -1196,7 +1190,7 @@
     <Border
       Classes="window-overlay"
       AutomationProperties.AutomationId="RoomMembersOverlay"
-      AutomationProperties.Name="Room Members"
+      AutomationProperties.Name="Room members"
       IsVisible="{Binding ShowRoomMembersPanel}"
       Background="{DynamicResource YaatSurfaceBrush}"
       HorizontalAlignment="Center"
@@ -1208,7 +1202,7 @@
     >
       <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="12">
-          <TextBlock Text="Room Members" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
+          <TextBlock Text="Room members" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource YaatTextBrush}" />
 
           <!-- Members: each member with its kind badge (YAAT, vStrips, vTDLS, Tower Cab 3D); Kick on any row removes and bans its whole CID -->
           <TextBlock
@@ -1245,6 +1239,7 @@
                     <Button
                       Grid.Column="1"
                       Content="Kick"
+                      ToolTip.Tip="Removes this person and all their connections, and keeps them out of this room until a mentor or instructor pulls them back in."
                       VerticalAlignment="Center"
                       Command="{Binding $parent[Window].DataContext.KickMemberCommand}"
                       CommandParameter="{Binding Cid}"
@@ -1263,7 +1258,7 @@
 
           <!-- CRC Students section -->
           <TextBlock
-            Text="CRC Students"
+            Text="CRC students"
             Foreground="{DynamicResource YaatTextBrush}"
             FontWeight="SemiBold"
             FontSize="{DynamicResource UiFontSizeHeader}"
@@ -1283,12 +1278,13 @@
                       <TextBlock Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}">
                         <Run Text="{Binding PositionId, TargetNullValue='No position'}" />
                         <Run Text=" · " />
-                        <Run Text="{Binding IsActive, StringFormat='Active: {0}'}" />
+                        <Run Text="{Binding IsActive, Converter={x:Static views:RoomMemberLabels.ActiveState}}" />
                       </TextBlock>
                     </StackPanel>
                     <Button
                       Grid.Column="1"
                       Content="Kick"
+                      ToolTip.Tip="Removes this person and all their connections, and keeps them out of this room until a mentor or instructor pulls them back in."
                       VerticalAlignment="Center"
                       Command="{Binding $parent[Window].DataContext.KickCrcClientCommand}"
                       CommandParameter="{Binding ClientId}"
@@ -1307,7 +1303,7 @@
 
           <!-- YAAT lobby: connected non-mentor YAAT clients (RPOs) to pull -->
           <TextBlock
-            Text="YAAT Lobby"
+            Text="YAAT lobby"
             Foreground="{DynamicResource YaatTextBrush}"
             FontWeight="SemiBold"
             FontSize="{DynamicResource UiFontSizeHeader}"
@@ -1348,7 +1344,7 @@
 
           <!-- CRC lobby: connected CRC clients to pull -->
           <TextBlock
-            Text="CRC Lobby"
+            Text="CRC lobby"
             Foreground="{DynamicResource YaatTextBrush}"
             FontWeight="SemiBold"
             FontSize="{DynamicResource UiFontSizeHeader}"

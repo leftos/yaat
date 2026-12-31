@@ -825,7 +825,7 @@ public class GroundViewModelPushRouteTests
                 "SFO",
                 File.ReadAllText(path),
                 null,
-                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
                 FilletMode.Standard
             )
             : null;

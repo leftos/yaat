@@ -34,7 +34,7 @@ internal static class EuroScopeSpeedFlyout
         );
         menu.Items.Add(new Separator());
 
-        var resumeItem = new MenuItem { Header = "Resume Normal Speed (RNS)" };
+        var resumeItem = new MenuItem { Header = "Resume normal speed (RNS)" };
         resumeItem.Click += async (_, _) => await host.SendAsync(aircraft.Callsign, "RNS", initials);
         menu.Items.Add(resumeItem);
         menu.Items.Add(new Separator());

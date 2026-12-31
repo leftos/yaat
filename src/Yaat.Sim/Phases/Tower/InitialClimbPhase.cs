@@ -745,7 +745,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
     /// <summary>
     /// Manages the RV SID heading hold state machine, keyed off comms transfer rather than
     /// track ownership (the two are independent: a HOO or auto-track does not move comms,
-    /// FAA 7110.65 §7-6-11). The aircraft must be transferred to a radar position (<see cref="IsTransferredToRadar"/>: a CT, an FCA
+    /// FAA 7110.65 §7-6-13). The aircraft must be transferred to a radar position (<see cref="IsTransferredToRadar"/>: a CT, an FCA
     /// or a call that tunes the pilot away from the student to anything but a tower-cab position) before the heading hold releases:
     /// <list type="bullet">
     ///   <item>Until then (the student still has comms, or the pilot is on a tower-cab position): fly the published heading

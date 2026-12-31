@@ -36,18 +36,33 @@ public sealed partial class SpawnPlannerViewModel : ObservableObject, IDisposabl
 
     /// <summary>The minimum gap field's guidance text.</summary>
     public const string GapGuidance =
-        "The minimum gap is a time between spawns at one origin, not a separation standard. 60 s suits departures and "
-        + "terminal fixes; use 90-120 s for en route fixes, mixed speeds and starts on final (60 s at 150 kt is 2.5 NM, "
-        + "under the 3 NM radar minimum). For wake, a departure on the same runway waits 2 minutes behind a heavy and 3 "
-        + "behind a super (7110.65 3-9-6f), and arrivals need up to 6 NM behind a heavy and 8 behind a super on final "
-        + "(5-5-4, TBL 5-5-2): a gap of 120 s, or 180 s with supers, keeps the plan clear of those waits.";
+        "Time between spawns at one origin, not a separation standard. 60 s suits departures and terminal fixes; use "
+        + "90-120 s for en route fixes, mixed speeds and starts on final. 120 s also clears the wake waits behind a heavy, "
+        + "and 180 s behind a super (7110.65 3-9-6f, 5-5-4).";
+
+    /// <summary>The minimum gap guidance's tooltip: the distances behind it.</summary>
+    public const string GapGuidanceTip =
+        "60 s at 150 kt is 2.5 nm, under the 3 nm radar minimum. For wake, a departure on the same runway waits 2 minutes "
+        + "behind a heavy and 3 behind a super, and arrivals need up to 6 nm behind a heavy and 8 behind a super on final "
+        + "(TBL 5-5-2).";
 
     /// <summary>The warning a preview shows when compressing would bring same-origin spawns under the minimum gap.</summary>
     /// <param name="gapSec">The smallest same-origin gap the compression leaves.</param>
     /// <param name="minGapSec">The minimum gap the plan asks for.</param>
     /// <returns>The warning text.</returns>
     public static string CompressWarningText(int gapSec, int minGapSec) =>
-        $"Compress the intervals would bring same-origin spawns to {gapSec} s apart, under the {minGapSec} s minimum gap.";
+        $"Compressing the intervals would put same-origin spawns {GapLeftText(gapSec)}, under {GapAskedText(minGapSec)}.";
+
+    // The parts of the two warnings, one for each number, so each number keeps its own words.
+    internal static string GapLeftText(int gapSec) => $"{gapSec} s apart";
+
+    internal static string GapAskedText(int minGapSec) => $"your {minGapSec} s minimum gap";
+
+    internal static string LastSpawnText(int lastSpawnSec) => $"The last spawn at {ScenarioTime.Format(lastSpawnSec)}";
+
+    internal static string TimeLeftText(int freeSec) => $"leaves {ScenarioTime.Format(freeSec)} to work it";
+
+    internal static string TimeAskedText(int workingTimeMinutes) => $"the plan asks for {workingTimeMinutes} min";
 
     /// <summary>The warning a preview shows when the last spawn leaves less working time than the plan asks for.</summary>
     /// <param name="lastSpawnSec">The last spawn's delay.</param>
@@ -55,7 +70,7 @@ public sealed partial class SpawnPlannerViewModel : ObservableObject, IDisposabl
     /// <param name="workingTimeMinutes">The working time the plan asks for.</param>
     /// <returns>The warning text.</returns>
     public static string WorkingTimeWarningText(int lastSpawnSec, int freeSec, int workingTimeMinutes) =>
-        $"The last spawn at {ScenarioTime.Format(lastSpawnSec)} leaves {freeSec} s of the {workingTimeMinutes} min working time.";
+        $"{LastSpawnText(lastSpawnSec)} {TimeLeftText(freeSec)}; {TimeAskedText(workingTimeMinutes)}.";
 
     /// <summary>The error a preview or Apply shows when the planning length is not above zero.</summary>
     public const string LengthErrorText = "The planning length must be more than zero.";
@@ -357,7 +372,7 @@ public sealed partial class SpawnPlannerViewModel : ObservableObject, IDisposabl
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.CannotWriteSpawnPlan(ex, path);
-            PlanError = $"Cannot write the plan file: {ex.Message}";
+            PlanError = SpawnPlanFile.WriteFailedLead + ex.Message;
             return false;
         }
 

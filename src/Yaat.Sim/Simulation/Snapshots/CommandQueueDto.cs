@@ -139,6 +139,11 @@ public sealed class CommandBlockDto
     // short installs nothing. Additive, no schema bump: false (omitted) in older snapshots.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool CrossFeedsFollowingClearance { get; init; }
+
+    // The runways every CROSS applied ahead of this block in that transmission cleared, whatever its form, which a TAXI here
+    // clears on its new route. Additive, no schema bump: null (omitted) in older snapshots.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? RunwaysCrossedInTransmission { get; init; }
 }
 
 public sealed class TrackedCommandDto

@@ -109,15 +109,15 @@ public class ContextMenuBuilderSeamTests
             "Command…",
             "Note…",
             "Flag…",
-            "All Commands",
-            "Favorite Commands",
+            "All commands",
+            "Favorite commands",
             "---",
             "Delete",
             "---",
             ViewSettingsHeader
         );
         Assert.Equal(
-            ["Vectors", "Approach", "Pilot reports", "Track and coordination", "---", "Warp…", "---", "Display", "Draw route"],
+            ["Vectors", "Approach", "Pilot reports", "Track and coordination", "---", "Warp…", "---", "Display", "Draw route…"],
             AllCommandsSequence(menu)
         );
     }
@@ -142,8 +142,8 @@ public class ContextMenuBuilderSeamTests
             "Note…",
             "Flag…",
             "---",
-            "Favorite Commands",
-            "All Commands",
+            "Favorite commands",
+            "All commands",
             "---",
             "Delete",
             "---",
@@ -223,7 +223,7 @@ public class ContextMenuBuilderSeamTests
     {
         AircraftModel shadow = SurfaceShadow("SWA9");
 
-        string[] root = ["Favorite Commands", "All Commands", "---", "Delete"];
+        string[] root = ["Favorite commands", "All commands", "---", "Delete"];
         Assert.Equal([.. root, "---", ViewSettingsHeader], AfterHeader(ScopeSurfaceShadowMenu(shadow)));
         Assert.Equal(root, AfterHeader(GroundSurfaceShadowMenu(shadow)));
         Assert.Equal(root, AfterHeader(ListSurfaceShadowMenu(shadow)));
@@ -271,8 +271,8 @@ public class ContextMenuBuilderSeamTests
             "Command…",
             "Note…",
             "Flag…",
-            "All Commands",
-            "Favorite Commands",
+            "All commands",
+            "Favorite commands",
             "---",
             "Delete"
         );
@@ -315,8 +315,8 @@ public class ContextMenuBuilderSeamTests
             "Command…",
             "Note…",
             "Flag…",
-            "All Commands",
-            "Favorite Commands",
+            "All commands",
+            "Favorite commands",
             "---",
             "Delete"
         );
@@ -362,7 +362,7 @@ public class ContextMenuBuilderSeamTests
             "Note…",
             "Flag…",
             "---",
-            "Favorite Commands",
+            "Favorite commands",
             "---",
             "Spawn now",
             "Change spawn delay",

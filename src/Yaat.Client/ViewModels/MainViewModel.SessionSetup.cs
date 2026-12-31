@@ -177,7 +177,7 @@ public partial class MainViewModel
         }
         else
         {
-            WorkedPositionsPromptError = result.Message ?? $"Positions you work ({code}) was refused";
+            WorkedPositionsPromptError = result.Message ?? FailureText.CouldNot($"set the positions you work to {code}", reason: null);
         }
     }
 
@@ -345,7 +345,7 @@ public partial class MainViewModel
             _isApplyingSessionSettings = true;
             SessionStudentLowestWorkedLevel = _appliedStudentLowestWorkedLevel;
             _isApplyingSessionSettings = false;
-            AddSystemEntry(result.Message ?? $"Positions you work ({level}) was refused");
+            AddSystemEntry(result.Message ?? FailureText.CouldNot($"set the positions you work to {level}", reason: null));
         });
     }
 

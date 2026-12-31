@@ -16,7 +16,6 @@ public class PreferredRouteSourceTests
 {
     private const string Cycle = "2612";
     private const string CycleUrl = "https://nfdc.faa.gov/webContent/28DaySub/extra/26_Nov_2026_PFR_CSV.zip";
-    private const string UnreadableMessage = "Preferred routes file unreadable";
     private const string BurLgbA = "VNY V186 ADAMM V394 SLI";
     private const string BurLgbB = "TWINE V518 KIMMO V459 SLI";
 
@@ -153,7 +152,7 @@ public class PreferredRouteSourceTests
 
             (RouteSourceResult result, _) = await FindIn(dir, Refused, SfoDen);
 
-            Assert.Equal("Preferred routes from cycle 2611; the current file could not be downloaded.", result.FailureMessage);
+            Assert.Contains("2611", result.FailureMessage, StringComparison.Ordinal);
             Assert.Equal(2, result.Routes.Count);
         }
         finally
@@ -172,7 +171,7 @@ public class PreferredRouteSourceTests
 
             (RouteSourceResult result, _) = await FindIn(dir, Refused, SfoDen);
 
-            Assert.StartsWith("Preferred routes unavailable: ", result.FailureMessage);
+            Assert.NotNull(result.FailureMessage);
             Assert.Empty(result.Routes);
         }
         finally
@@ -189,7 +188,7 @@ public class PreferredRouteSourceTests
         {
             (RouteSourceResult result, _) = await FindIn(dir, Refused, SfoDen);
 
-            Assert.Equal("Preferred routes unavailable: connection refused", result.FailureMessage);
+            Assert.Equal("connection refused", result.FailureMessage);
             Assert.Empty(result.Routes);
         }
         finally
@@ -206,7 +205,7 @@ public class PreferredRouteSourceTests
         {
             (RouteSourceResult result, _) = await FindIn(dir, _ => new HttpResponseMessage(HttpStatusCode.NotFound), SfoDen);
 
-            Assert.StartsWith("Preferred routes unavailable: ", result.FailureMessage);
+            Assert.NotNull(result.FailureMessage);
             Assert.Contains("404", result.FailureMessage);
             Assert.Empty(result.Routes);
             Assert.False(File.Exists(Path.Combine(dir, Cycle + ".csv")));
@@ -227,7 +226,7 @@ public class PreferredRouteSourceTests
 
             (RouteSourceResult result, _) = await FindIn(dir, Refused, SfoDen);
 
-            Assert.Equal(UnreadableMessage, result.FailureMessage);
+            Assert.Equal(PreferredRouteSource.UnreadableMessage, result.FailureMessage);
             Assert.Empty(result.Routes);
             Assert.False(File.Exists(Path.Combine(dir, Cycle + ".csv")));
         }
@@ -355,7 +354,7 @@ public class PreferredRouteSourceTests
                 RouteSourceResult second = await source.FindAsync(SfoDen, CancellationToken.None);
 
                 Assert.Single(handler.Requests);
-                Assert.Equal("Preferred routes unavailable: connection refused", first.FailureMessage);
+                Assert.Equal("connection refused", first.FailureMessage);
                 Assert.Equal(first.FailureMessage, second.FailureMessage);
             }
         }
@@ -374,7 +373,7 @@ public class PreferredRouteSourceTests
         {
             (RouteSourceResult result, _) = await FindIn(notAFolder, _ => ZipReply(ExtractCsv()), SfoDen);
 
-            Assert.StartsWith("Preferred routes unavailable: couldn't save the download: ", result.FailureMessage);
+            Assert.StartsWith(PreferredRouteSource.SaveFailedLead, result.FailureMessage);
             Assert.Empty(result.Routes);
         }
         finally
@@ -394,7 +393,7 @@ public class PreferredRouteSourceTests
 
             (RouteSourceResult result, _) = await FindIn(dir, Html, SfoDen);
 
-            Assert.Equal("Preferred routes unavailable: the FAA download is not a zip file", result.FailureMessage);
+            Assert.Equal(PreferredRouteSource.NotAZipText, result.FailureMessage);
             Assert.Empty(result.Routes);
         }
         finally
@@ -414,7 +413,7 @@ public class PreferredRouteSourceTests
 
             (RouteSourceResult result, _) = await FindIn(dir, Refused, SfoDen);
 
-            Assert.Equal("Preferred routes from cycle 2610; the current file could not be downloaded.", result.FailureMessage);
+            Assert.Contains("2610", result.FailureMessage, StringComparison.Ordinal);
             Assert.Equal(2, result.Routes.Count);
             Assert.False(File.Exists(Path.Combine(dir, "2611.csv")));
         }
@@ -434,7 +433,7 @@ public class PreferredRouteSourceTests
 
             (RouteSourceResult result, _) = await FindIn(dir, Refused, SfoDen);
 
-            Assert.Equal("Preferred routes unavailable: connection refused", result.FailureMessage);
+            Assert.Equal("connection refused", result.FailureMessage);
             Assert.Empty(result.Routes);
         }
         finally

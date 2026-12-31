@@ -14,7 +14,7 @@ namespace Yaat.Sim.Phases.Approach;
 ///   4. PtOutbound       — fly the 45° leg until distance / time / altitude gate met.
 ///   5. TurnToInbound    — turn onto the reciprocal of the PT heading: 180° in OneEightyTurnDirection from the 45° leg or
 ///                         the timer, or about 225° toward the barb side when the distance cap is reached on the
-///                         outbound radial (AIM 5-4-9.a.1 keeps the reversal on the manoeuvring side).
+///                         outbound radial (AIM 5-4-9.a keeps the reversal on the manoeuvring side).
 ///   6. InterceptInbound — steer onto the inbound course line through the fix (≤45° cut, <see cref="CourseLineSteering"/>);
 ///                         complete when established on it.
 ///
@@ -240,7 +240,7 @@ public sealed class ProcedureTurnPhase : Phase
         bool altitudeMet = ApproachAltitudeHold.IsHeld(ctx.Aircraft) || (ctx.Aircraft.Altitude >= MinAltitudeFt - 100);
         bool timerDone = _ptOutboundTimerSeconds <= 0;
 
-        // Distance cap is the hard limit per AIM 5-4-9.a.3 — turn back early enough that
+        // Distance cap is the hard limit per AIM 5-4-9.c — turn back early enough that
         // the 180° turn radius still finishes inside MaxOutboundDistanceNm of the fix.
         bool distanceCap = distFromFix >= MaxOutboundDistanceNm - TurnRadiusReserveNm;
 
@@ -276,7 +276,7 @@ public sealed class ProcedureTurnPhase : Phase
     /// <summary>
     /// Starts the turn that ends on <see cref="TurnBackHeading"/>, latching <paramref name="direction"/> for the whole of it.
     /// From the 45° leg or the timer that is the 180° in <see cref="OneEightyTurnDirection"/>; from the outbound radial's
-    /// distance cap it is the barb side instead, about 225° in one continuous turn (AIM 5-4-9.a.1 keeps the reversal on the
+    /// distance cap it is the barb side instead, about 225° in one continuous turn (AIM 5-4-9.a keeps the reversal on the
     /// manoeuvring side).
     /// </summary>
     private void BeginTurnToInbound(PhaseContext ctx, double distFromFix, string reason, TurnDirection direction)
@@ -349,7 +349,7 @@ public sealed class ProcedureTurnPhase : Phase
 
     /// <summary>
     /// The maneuver itself flies at the turn's minimum in both directions: down to it from the turn-fix altitude, and back
-    /// up to it from below (AIM 5-4-9.a). A controller's altitude held until established wins, even below the minimum
+    /// up to it from below (AIM 5-4-9). A controller's altitude held until established wins, even below the minimum
     /// (AIM 5-4-7.f).
     /// </summary>
     private void ApplyMinimumAltitudeTarget(PhaseContext ctx)
@@ -361,7 +361,7 @@ public sealed class ProcedureTurnPhase : Phase
     }
 
     /// <summary>
-    /// AIM 5-4-9.a.3 caps PT IAS at 200 KIAS to keep the maneuver inside protected airspace.
+    /// AIM 5-4-9.c caps PT IAS at 200 KIAS to keep the maneuver inside protected airspace.
     /// Clamp <see cref="ControlTargets.SpeedCeiling"/> for the duration of the phase, except while a forced speed stands that
     /// needs more than the cap (<see cref="ForcedSpeedOverridesCap"/>): that is flown, and the cap returns on the first tick
     /// after a later speed instruction replaces it.

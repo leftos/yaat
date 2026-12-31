@@ -118,13 +118,13 @@ public class SettingsViewModelResetSectionTests
             SettingsSectionId.Radar,
             vm =>
             {
-                vm.TpaConeHalfAngleDegrees = 6.0;
+                vm.ScrollSensitivityPercent = 50.0;
                 vm.SelectedColor = "#123456";
                 vm.AssignmentTintEnabled = true;
                 vm.OtherRpoTintEnabled = true;
             },
-            vm => (vm.TpaConeHalfAngleDegrees, vm.SelectedColor, vm.AssignmentTintEnabled, vm.OtherRpoTintEnabled),
-            p => (p.TpaConeHalfAngleDegrees, p.SelectedColor, p.AssignmentTintEnabled, p.OtherRpoTintEnabled)
+            vm => (vm.ScrollSensitivityPercent, vm.SelectedColor, vm.AssignmentTintEnabled, vm.OtherRpoTintEnabled),
+            p => (p.ScrollSensitivity * 100.0, p.SelectedColor, p.AssignmentTintEnabled, p.OtherRpoTintEnabled)
         );
 
     [AvaloniaFact(Timeout = 60_000)]
@@ -182,13 +182,9 @@ public class SettingsViewModelResetSectionTests
     public void CommandInput_ResetsItsSettings() =>
         AssertResetsToDefault(
             SettingsSectionId.CommandInput,
-            vm =>
-            {
-                vm.AutoExpandSuggestionOnEnter = false;
-                vm.SelectedSignatureHelpPlacementIndex = 1;
-            },
-            vm => (vm.AutoExpandSuggestionOnEnter, vm.SelectedSignatureHelpPlacementIndex),
-            p => (p.AutoExpandSuggestionOnEnter, p.SignatureHelpPlacement == "Below" ? 1 : 0)
+            vm => vm.AutoExpandSuggestionOnEnter = false,
+            vm => vm.AutoExpandSuggestionOnEnter,
+            p => p.AutoExpandSuggestionOnEnter
         );
 
     [AvaloniaFact(Timeout = 60_000)]
@@ -251,22 +247,13 @@ public class SettingsViewModelResetSectionTests
             vm =>
             {
                 vm.PilotVoiceVolume = 30;
-                vm.LlmGpuLayers = 10;
                 vm.AutoFocusInputAfterSpeech = false;
-                vm.SelectedSttModelCard = vm.SttModelCards.Single(c => c.IsWhisper);
+                vm.SelectedSttModelCard = vm.SttModelCards.Single(c => c.Engine == SttEngine.RasrV2Int8);
                 vm.SelectedSttMode = SttMode.Fast;
                 vm.SelectedSttDevice = SttDevice.Gpu;
             },
-            vm =>
-                (
-                    vm.PilotVoiceVolume,
-                    vm.LlmGpuLayers,
-                    vm.AutoFocusInputAfterSpeech,
-                    vm.SelectedSttModelCard?.Engine,
-                    vm.SelectedSttMode,
-                    vm.SelectedSttDevice
-                ),
-            p => (p.PilotVoiceVolume, p.LlmGpuLayers, p.AutoFocusInputAfterSpeech, (SttEngine?)p.SttEngine, p.SttMode, p.SttDevice)
+            vm => (vm.PilotVoiceVolume, vm.AutoFocusInputAfterSpeech, vm.SelectedSttModelCard?.Engine, vm.SelectedSttMode, vm.SelectedSttDevice),
+            p => (p.PilotVoiceVolume, p.AutoFocusInputAfterSpeech, (SttEngine?)p.SttEngine, p.SttMode, p.SttDevice)
         );
 
     [AvaloniaFact(Timeout = 60_000)]

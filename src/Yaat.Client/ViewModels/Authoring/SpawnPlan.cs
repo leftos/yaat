@@ -138,6 +138,12 @@ public static class SpawnPlanFile
 {
     private static readonly ILogger Log = AppLog.CreateLogger("SpawnPlanFile");
 
+    /// <summary>The lead of the error for a plan file that cannot be read; the failure's message follows.</summary>
+    public const string ReadFailedLead = "Could not read the plan file: ";
+
+    /// <summary>The lead of the error for a plan file that cannot be written; the failure's message follows.</summary>
+    public const string WriteFailedLead = "Could not write the plan file: ";
+
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -179,7 +185,7 @@ public static class SpawnPlanFile
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.CannotReadSpawnPlan(ex, path);
-            return new SpawnPlanReadResult(null, $"Cannot read the plan file: {ex.Message}");
+            return new SpawnPlanReadResult(null, ReadFailedLead + ex.Message);
         }
 
         return Parse(text);
@@ -271,7 +277,7 @@ public static class SpawnPlanFile
     private static string? EnumError(SpawnPlan plan)
     {
         bool known = (Enum.IsDefined(plan.Mode)) && (Enum.IsDefined(plan.Remedy)) && ((plan.Filter.Kind is not { } kind) || (Enum.IsDefined(kind)));
-        return known ? null : "The plan names a mode, remedy or start kind this YAAT does not know.";
+        return known ? null : "The plan names a mode, remedy or kind of traffic this YAAT does not know.";
     }
 
     private static string? ContentError(SpawnPlan plan)

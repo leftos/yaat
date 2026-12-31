@@ -1,7 +1,7 @@
 # Airspace Database & Boundary-Crossing Detection
 
 > Read this before touching anything under `src/Yaat.Sim/Data/Airspace/`, `AirspaceBoundaryHoldPhase`,
-> `PilotProactive.TickAirspaceBoundaryRespect`, `PilotProactive.TickBravoCap` (`Pilot/BravoCap*.cs`), `Pilot/BravoPathPredictor.cs`, or the Class B/C separation-minima path in
+> `PilotProactive.TickAirspaceBoundaryRespect`, `PilotProactive.TickBravoCap` (`Pilot/BravoCap.cs`, `Pilot/BravoCapScope.cs`), `Pilot/BravoPathPredictor.cs`, or the Class B/C separation-minima path in
 > `SoloTrainingEvaluator`. This is the point-in-polygon containment engine plus its two consumers.
 > The proactive ticks run in the shared post-physics step, which both repos drive.
 
@@ -148,7 +148,7 @@ this doc does not re-derive it. This is also flagged in
 ## Consumer 1: VFR boundary respect (the hold)
 
 `PilotProactive.TickAirspaceBoundaryRespect(aircraft, scenario, airspace, airportLookup)`
-models AIM §3-2-1.4 pilot responsibility: a VFR student must
+models AIM §3-2-1.d pilot responsibility: a VFR student must
 meet Class B/C entry requirements before crossing the boundary. It early-returns unless **all** of:
 
 - `scenario.SoloTrainingMode` is on,

@@ -132,7 +132,7 @@ public partial class ScenarioEditorWindow : Window
         {
             Log.OpeningTheScenarioEditorSScenario(ex);
 
-            Browser.StatusText = $"Couldn't open the scenario list: {ex.Message}";
+            Browser.StatusText = $"Could not open the scenario list: {ex.Message}";
         }
         finally
         {

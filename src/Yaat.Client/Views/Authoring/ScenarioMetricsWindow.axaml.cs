@@ -13,7 +13,7 @@ namespace Yaat.Client.Views.Authoring;
 
 /// <summary>
 /// The Scenario Metrics window over one scenario's metrics: the summary line, the interval and the sheet of cards, each
-/// its own scroll, with a Categories dialog of one checkbox per card and Show All. Closing it disposes the metrics.
+/// its own scroll, with a Categories dialog of one checkbox per card and Show all. Closing it disposes the metrics.
 /// </summary>
 public partial class ScenarioMetricsWindow : Window
 {
@@ -35,7 +35,7 @@ public partial class ScenarioMetricsWindow : Window
         _viewModel = viewModel;
         _geometry = new WindowGeometryHelper(this, preferences, GeometryKey, 920, 660);
         _geometry.Restore();
-        Title = $"Scenario metrics - {scenarioName}";
+        Title = $"Scenario metrics — {scenarioName}";
         DataContext = viewModel;
         CategoriesButton.Click += OnCategoriesClick;
         Closed += OnClosed;
@@ -63,7 +63,7 @@ public partial class ScenarioMetricsWindow : Window
 
     private async void OnCategoriesClick(object? sender, RoutedEventArgs e) => await ShowCategoriesAsync();
 
-    // One checkbox per card, two-way on its hidden flag, and Show All; the dialog is modal over its window.
+    // One checkbox per card, two-way on its hidden flag, and Show all; the dialog is modal over its window.
     private async Task ShowCategoriesAsync()
     {
         var dialog = new Window
@@ -92,7 +92,7 @@ public partial class ScenarioMetricsWindow : Window
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 6, 0, 0),
         };
-        var showAll = new Button { Content = "Show All", Padding = new Thickness(8, 3) };
+        var showAll = new Button { Content = "Show all", Padding = new Thickness(8, 3) };
         showAll.Click += (_, _) => _viewModel.ShowAllCards();
         var close = new Button { Content = "Close", Padding = new Thickness(8, 3) };
         close.Click += (_, _) => dialog.Close();

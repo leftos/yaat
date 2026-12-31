@@ -76,7 +76,7 @@ public sealed class HoldingPatternPhase : Phase
     /// The altitude a hold-in-lieu of a procedure turn is flown at once the aircraft reaches its fix: the hold leg's published
     /// minimum, whatever crossing the controller gave at the fix, set by the approach clearance that builds the hold
     /// (<see cref="ApproachCommandHandler"/>). The aircraft descends (or climbs) to it in the pattern and holds it until it
-    /// leaves inbound (AIM 5-4-9.a: a minimum altitude until established on the inbound course). Null for every other hold,
+    /// leaves inbound (AIM 5-4-9.e: a minimum altitude until established on the inbound course). Null for every other hold,
     /// which leaves the altitude to the aircraft's targets.
     /// </summary>
     public double? HoldAltitudeFt { get; init; }
@@ -750,7 +750,10 @@ public sealed class HoldingPatternPhase : Phase
         return new TrueHeading(_outboundHeading.Degrees - (TripleDriftFactor * inboundWca));
     }
 
-    /// <summary>The wind at the aircraft's position and altitude, with its cached declination turning a gridded wind magnetic.</summary>
+    /// <summary>
+    /// The wind at the aircraft's position and altitude. Its cached declination turns a gridded wind magnetic, but in weather whose
+    /// directions are true (<see cref="WeatherProfile.WindDirectionsAreTrue"/>) it stays true.
+    /// </summary>
     private static WindAtAltitude WindAtAircraft(PhaseContext ctx, WeatherProfile weather) =>
         WindInterpolator.GetWindAt(
             weather,

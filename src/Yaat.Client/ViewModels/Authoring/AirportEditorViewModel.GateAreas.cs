@@ -66,13 +66,34 @@ public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
 
     private bool HasUnwrittenAreaEdits => _areaDrafts.Exists(d => d.Changed);
 
+    // Why a stand can never be arrival parking, so cannot be tagged: listed as non-gate, or flagged as a helipad.
+    private string? StandRefusal(string stand)
+    {
+        if (_areaBaseline.NonGateParking.Contains(stand))
+        {
+            return GateAreaRules.NonGateRefusal(stand);
+        }
+
+        return EffectiveHelipads().Contains(stand) ? HelipadRefusalFor(stand) : null;
+    }
+
+    // The refusal, with each other sidecar that lists the stand named: the flag cannot be cleared from here while one does.
+    private string HelipadRefusalFor(string stand) =>
+        string.Join(
+            '\n',
+            [
+                GateAreaRules.HelipadRefusal(stand),
+                .. _otherHelipads.GetValueOrDefault(stand, []).Select(file => AirportSidecarWriter.AlsoListedLine(stand.ToUpperInvariant(), file)),
+            ]
+        );
+
     /// <inheritdoc/>
     public AirportEditorGateAreaView View(string stand, string? shownLabel)
     {
         EnsureBaseline();
-        if (_areaBaseline.NonGateParking.Contains(stand))
+        if (StandRefusal(stand) is { } refused)
         {
-            return new AirportEditorGateAreaView(stand, GateAreaRules.NonGateRefusal(stand), false, false, [], -1, null);
+            return new AirportEditorGateAreaView(stand, refused, false, false, [], -1, null);
         }
 
         List<AreaEntry> entries = AreaEntries();
@@ -153,9 +174,9 @@ public sealed partial class AirportEditorViewModel : IAirportEditorGateAreaHost
             return null;
         }
 
-        if ((add) && (_areaBaseline.NonGateParking.Contains(stand)))
+        if ((add) && (StandRefusal(stand) is { } refused))
         {
-            return GateAreaRules.NonGateRefusal(stand);
+            return refused;
         }
 
         StandEditCheck check = CheckStand(draft.State, stand, add);

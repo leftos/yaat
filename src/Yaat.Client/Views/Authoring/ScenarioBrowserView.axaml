@@ -103,10 +103,27 @@
         <MenuItem x:Name="ExportJsonMenuItem" Header="Export JSON…" Command="{Binding ExportJsonCommand}" />
         <MenuItem x:Name="ExportCleanJsonMenuItem" Header="Export ATCTrainer-compatible JSON…" Command="{Binding ExportCleanJsonCommand}" />
         <MenuItem x:Name="ExportAllUnexportedMenuItem" Header="Export all unexported…" Command="{Binding ExportAllUnexportedCommand}" />
-        <MenuItem x:Name="TestInRoomMenuItem" Header="Test in Room" Command="{Binding TestInRoomCommand}" />
+        <MenuItem x:Name="TestInRoomMenuItem" Header="Test in Room" Command="{Binding TestInRoomCommand}" ToolTip.ShowOnDisabled="True">
+          <MenuItem.Styles>
+            <Style Selector="MenuItem:disabled">
+              <Setter Property="ToolTip.Tip" Value="{x:Static vm:ScenarioBrowserViewModel.TestInRoomNeeds}" />
+            </Style>
+          </MenuItem.Styles>
+        </MenuItem>
         <Separator />
         <MenuItem x:Name="RefreshMenuItem" Header="Refresh" Command="{Binding RefreshCommand}" />
-        <MenuItem x:Name="ResolveServerChangesMenuItem" Header="Merge server changes…" Command="{Binding ResolveServerChangesCommand}" />
+        <MenuItem
+          x:Name="ResolveServerChangesMenuItem"
+          Header="Merge server changes…"
+          Command="{Binding ResolveServerChangesCommand}"
+          ToolTip.ShowOnDisabled="True"
+        >
+          <MenuItem.Styles>
+            <Style Selector="MenuItem:disabled">
+              <Setter Property="ToolTip.Tip" Value="{x:Static vm:ScenarioBrowserViewModel.MergeServerChangesNeeds}" />
+            </Style>
+          </MenuItem.Styles>
+        </MenuItem>
         <MenuItem x:Name="CompareMenuItem" Header="Compare with…" Command="{Binding CompareCommand}" />
       </ContextMenu>
     </TabControl.ContextMenu>
@@ -145,8 +162,8 @@
                 <Binding Path="LocalRows.Count" />
               </MultiBinding>
             </StackPanel.IsVisible>
-            <TextBlock Text="No local copies yet." />
-            <TextBlock Classes="sub" Text="Use New or Import to add one." />
+            <TextBlock Text="No working copies yet." />
+            <TextBlock Classes="sub" Text="Double-click a scenario on the vNAS tab, or use New or Import." />
           </StackPanel>
           <StackPanel Classes="empty" IsVisible="{Binding !HasArtcc}">
             <TextBlock Text="{Binding EmptyStateText}" />
@@ -157,7 +174,7 @@
     <TabItem x:Name="ServerTab">
       <TabItem.Header>
         <StackPanel Orientation="Horizontal" Spacing="5">
-          <TextBlock Text="Server" VerticalAlignment="Center" />
+          <TextBlock Text="vNAS" VerticalAlignment="Center" />
           <Border Classes="count">
             <TextBlock Text="{Binding ServerRows.Count}" />
           </Border>
@@ -190,7 +207,7 @@
               </MultiBinding>
             </StackPanel.IsVisible>
             <TextBlock Text="{Binding ArtccLabelText, StringFormat='No downloaded scenarios for {0}.'}" />
-            <TextBlock Classes="sub" Text="Connect to the internet and press Refresh." />
+            <TextBlock Classes="sub" Text="Press Refresh to download them; it needs the internet." />
           </StackPanel>
           <StackPanel Classes="empty" IsVisible="{Binding !HasArtcc}">
             <TextBlock Text="{Binding EmptyStateText}" />

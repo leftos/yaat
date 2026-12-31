@@ -5,7 +5,7 @@
   x:Class="Yaat.Client.Views.SpeechBenchmarkWindow"
   x:DataType="vm:SpeechBenchmarkViewModel"
   Icon="avares://Yaat.Client/Resources/icon.png"
-  Title="Speech benchmark"
+  Title="Speech Benchmark"
   Background="{DynamicResource YaatWindowBackgroundBrush}"
   Width="900"
   Height="520"
@@ -128,16 +128,37 @@
         <Grid DockPanel.Dock="Top" ColumnDefinitions="28,190,76,60,64,70,70,80,80,64,84" RowDefinitions="Auto,Auto">
           <Border Grid.Row="0" Grid.RowSpan="2" Grid.Column="9" Grid.ColumnSpan="2" Classes="reference" />
           <TextBlock Grid.Row="0" Grid.Column="4" Grid.ColumnSpan="5" Text="This machine" Classes="subtle" HorizontalAlignment="Center" />
-          <TextBlock Grid.Row="0" Grid.Column="9" Grid.ColumnSpan="2" Text="Reference (CI)" Classes="subtle" HorizontalAlignment="Center" />
+          <TextBlock Grid.Row="0" Grid.Column="9" Grid.ColumnSpan="2" Text="Reference run" Classes="subtle" HorizontalAlignment="Center" />
           <TextBlock Grid.Row="1" Grid.Column="1" Text="Model" FontWeight="SemiBold" />
           <TextBlock Grid.Row="1" Grid.Column="2" Text="Mode" FontWeight="SemiBold" />
           <TextBlock Grid.Row="1" Grid.Column="3" Text="Device" FontWeight="SemiBold" />
           <TextBlock Grid.Row="1" Grid.Column="4" Text="Load" Classes="figure" FontWeight="SemiBold" />
-          <TextBlock Grid.Row="1" Grid.Column="5" Text="p50 ms" Classes="figure" FontWeight="SemiBold" />
-          <TextBlock Grid.Row="1" Grid.Column="6" Text="p90 ms" Classes="figure" FontWeight="SemiBold" />
+          <TextBlock
+            Grid.Row="1"
+            Grid.Column="5"
+            Text="p50 ms"
+            ToolTip.Tip="Half the clips took no longer than this."
+            Classes="figure"
+            FontWeight="SemiBold"
+          />
+          <TextBlock
+            Grid.Row="1"
+            Grid.Column="6"
+            Text="p90 ms"
+            ToolTip.Tip="9 of 10 clips took no longer than this."
+            Classes="figure"
+            FontWeight="SemiBold"
+          />
           <TextBlock Grid.Row="1" Grid.Column="7" Text="Peak RAM" Classes="figure" FontWeight="SemiBold" />
           <TextBlock Grid.Row="1" Grid.Column="8" Text="Peak VRAM" Classes="figure" FontWeight="SemiBold" />
-          <TextBlock Grid.Row="1" Grid.Column="9" Text="WER" Classes="figure" FontWeight="SemiBold" />
+          <TextBlock
+            Grid.Row="1"
+            Grid.Column="9"
+            Text="WER"
+            ToolTip.Tip="Word error rate: the share of words heard wrong. Lower is better."
+            Classes="figure"
+            FontWeight="SemiBold"
+          />
           <TextBlock Grid.Row="1" Grid.Column="10" Text="Callsigns" Classes="figure" FontWeight="SemiBold" />
         </Grid>
         <ScrollViewer>

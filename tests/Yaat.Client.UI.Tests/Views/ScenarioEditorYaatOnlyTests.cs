@@ -144,7 +144,7 @@ public class ScenarioEditorYaatOnlyTests
             Visual focused = Assert.IsType<Visual>(window.FocusManager!.GetFocusedElement(), exactMatch: false);
             Assert.True(vfrRow.IsVisualAncestorOf(focused));
 
-            await ClickLinkAsync(window, r => r.Setting == "Arrival generator Enabled");
+            await ClickLinkAsync(window, r => r.Setting == "Arrival generator on/off");
 
             Control ifrRow = general.FindControl<ItemsControl>("ArrivalGeneratorList")!.ContainerFromIndex(0)!;
             CheckBox enabled = ifrRow.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "GeneratorEnabledBox");

@@ -75,7 +75,6 @@ public sealed partial class UserPreferences
         ("showConflictAlerts", Flag),
         ("showTypeMismatchHints", Flag),
         ("showAtpa", Flag),
-        ("tpaConeHalfAngleDegrees", DoubleRange(TpaConeHalfAngleMin, TpaConeHalfAngleMax)),
         ("scrollSensitivity", DoubleRange(ScrollSensitivityMin, ScrollSensitivityMax)),
         ("mvaHintDefaultGnd", Flag),
         ("mvaHintDefaultTwr", Flag),
@@ -153,7 +152,6 @@ public sealed partial class UserPreferences
         ("soundCueWarningSound", OneOf("wrn-low-chime", "wrn-mid-chime", "wrn-glass-ding", "custom")),
         ("soundCueVolume", IntRange(0, 100)),
         // Command input, strips and vTDLS
-        ("signatureHelpPlacement", OneOf("Above", "Below")),
         ("autoExpandSuggestionOnEnter", Flag),
         ("stripsZoomPercent", IntRange(50, 200)),
         ("tdlsZoomPercent", IntRange(50, 200)),
@@ -176,11 +174,8 @@ public sealed partial class UserPreferences
         ("openSettingsKey", KeyName),
         ("quickBookmarkKey", KeyName),
         ("pttKey", KeyName),
-        // Speech; a model source is exported only without a local path, user part or query, and imported only as a
-        // curated id or a huggingface.co address (BundledPreferenceRule.ModelSource)
+        // Speech
         ("speechEnabled", Flag),
-        ("whisperModelSize", ModelSource),
-        ("llmModelPath", ModelSource),
         ("autoFocusInputAfterSpeech", Flag),
         ("speechSampleCacheMaxMb", IntRange(10, 500)),
     ];
@@ -197,8 +192,6 @@ public sealed partial class UserPreferences
         ["starsDcbScalePercent", "eramToolbarScalePercent", "scopeBarScalePercent"],
         StringComparer.Ordinal
     );
-
-    private static readonly HashSet<string> ModelSourceKeys = new(["whisperModelSize", "llmModelPath"], StringComparer.Ordinal);
 
     // Every preference key that does not travel in a bundle, with the reason. A key added to the preferences file
     // must be placed here or in BundledRules: SettingsBundlePreferencesTests fails until it is.
@@ -235,6 +228,7 @@ public sealed partial class UserPreferences
         ["lastScenarioFolder"] = "a path on this machine",
         ["layoutOverrideFiles"] = "a path on this machine",
         ["scenarioEditorLastArtcc"] = "session state: the Scenario Editor's last ARTCC pick",
+        ["loadScenarioLastArtcc"] = "session state: the Load Scenario window's last ARTCC pick",
         ["spawnPlannerLastFolder"] = "a path on this machine",
         ["scenarioEditorAircraftGrid"] = "per-machine view state of the Scenario Editor's aircraft grid",
         ["scenarioMetricsHiddenCards"] = "per-machine view state of the Scenario Metrics window",
@@ -251,7 +245,6 @@ public sealed partial class UserPreferences
         ["audioInputDevice"] = "an audio device on this machine",
         ["audioOutputDevice"] = "an audio device on this machine",
         ["rendererMode"] = "a graphics backend choice for this machine",
-        ["llmGpuLayers"] = "depends on this machine's GPU",
         ["sttDevice"] = "depends on this machine's GPU and its installed CUDA set",
         ["sttEngine"] = "names a model downloaded on this machine, sized to its RAM",
         ["sttMode"] = "its latency depends on this machine's CPU or GPU",
@@ -346,7 +339,7 @@ public sealed partial class UserPreferences
         var bundled = new JsonObject();
         foreach (string key in BundledKeys)
         {
-            if (all.TryGetPropertyValue(key, out JsonNode? value) && IsExportable(key, value))
+            if (all.TryGetPropertyValue(key, out JsonNode? value))
             {
                 bundled[key] = value?.DeepClone();
             }
@@ -578,10 +571,6 @@ public sealed partial class UserPreferences
 
         Log.IgnoredImportedCommandRunDelayMinimum(min, max);
     }
-
-    /// <summary>Whether a bundled preference's value goes into an export: a model source that names a local file does not.</summary>
-    internal static bool IsExportable(string key, JsonNode? value) =>
-        !ModelSourceKeys.Contains(key) || ((value is JsonValue json) && json.TryGetValue(out string? source) && IsExportableModelSource(source));
 }
 
 internal static partial class UserPreferencesBundleLog

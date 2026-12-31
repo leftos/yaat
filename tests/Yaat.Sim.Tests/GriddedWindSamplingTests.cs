@@ -1,4 +1,12 @@
+using System.Runtime;
+using System.Text.Json;
 using Xunit;
+using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Tests.Weather;
 using Yaat.Sim.Weather;
 
 namespace Yaat.Sim.Tests;
@@ -141,7 +149,8 @@ public class GriddedWindSamplingTests
                 (double gust, double spread) = inBand
                     ? Capped(sample.SpeedKts, surface?.GustExcessKts ?? 0, surface?.HalfSpreadDeg ?? 0)
                     : (0.0, 0.0);
-                column.Add(new RefLevel(sample.AltitudeFt, Magnetic(sample, at), sample.SpeedKts, gust, spread, false));
+                double direction = profile.WindDirectionsAreTrue ? sample.DirectionTrueDeg : Magnetic(sample, at);
+                column.Add(new RefLevel(sample.AltitudeFt, direction, sample.SpeedKts, gust, spread, false));
             }
         }
 
@@ -559,5 +568,335 @@ public class GriddedWindSamplingTests
                 );
             }
         }
+    }
+
+    // --- Weather that flies its stations' winds ---
+
+    private const string Tahoe = "KTVL 161453Z 20012G22KT 10SM CLR 08/M02 A3010";
+
+    private static WeatherProfile StationWeather(bool grid, bool marked) =>
+        SurfaceWindFieldTests.LiveWeather(
+            [SurfaceWindFieldTests.Ksfo, SurfaceWindFieldTests.Koak, SurfaceWindFieldTests.Ksql, Tahoe],
+            grid ? Field : null,
+            marked
+        );
+
+    /// <summary>The lowest level over a field that clears it: of the grid by its pressure altitude, of the layers by its elevation.</summary>
+    private static RefLevel FirstLevelAbove(WeatherProfile weather, LatLon position, double fieldFt, double altimeterInHg)
+    {
+        if (weather.WindGrid is null)
+        {
+            WindLayer layer = weather.WindLayers.First(l => l.Altitude >= fieldFt + 500);
+            return new RefLevel(layer.Altitude, layer.Direction, layer.Speed, 0, 0, false);
+        }
+
+        double floorFt = fieldFt + ((29.92 - altimeterInHg) * 1000.0) + 500.0;
+        GriddedWindSample sample = weather.WindGrid.SampleColumn(position.Lat, position.Lon)!.First(s => s.AltitudeFt >= floorFt);
+        return new RefLevel(sample.AltitudeFt, sample.DirectionTrueDeg, sample.SpeedKts, 0, 0, false);
+    }
+
+    /// <summary>Two winds lerped as whole vectors.</summary>
+    private static WindAtAltitude VectorLerp(RefLevel low, RefLevel high, double t)
+    {
+        double north =
+            ((1 - t) * low.SpeedKts * Math.Cos(low.DirectionDeg * DegToRad)) + (t * high.SpeedKts * Math.Cos(high.DirectionDeg * DegToRad));
+        double east = ((1 - t) * low.SpeedKts * Math.Sin(low.DirectionDeg * DegToRad)) + (t * high.SpeedKts * Math.Sin(high.DirectionDeg * DegToRad));
+        return new WindAtAltitude(((Math.Atan2(east, north) * RadToDeg) + 360.0) % 360.0, Math.Sqrt((north * north) + (east * east)));
+    }
+
+    /// <summary>
+    /// The wind over a station the long way: its report at its field, whole vectors and amplitudes lerped to the first level
+    /// above, a grid level in the taper band carrying the report's amplitudes capped, then perturbed.
+    /// </summary>
+    private static WindAtAltitude OverStation(WeatherProfile weather, LatLon position, string metar, double altitudeFt, double second)
+    {
+        MetarParser.ParsedMetar report = MetarParser.Parse(metar)!;
+        double fieldFt = NavigationDatabase.Instance.GetAirportElevation(report.StationId)!.Value;
+        (double gust, double spread) = WindVariation.ResolveAmplitudes(report.WindSpeedKts!.Value, report.WindGustKts, null, false);
+        var low = new RefLevel(fieldFt, report.WindDirectionDeg!.Value, report.WindSpeedKts.Value, gust, spread, false);
+        RefLevel high = FirstLevelAbove(weather, position, fieldFt, report.AltimeterInHg!.Value);
+        bool carries = (weather.WindGrid is not null) && (high.AltitudeFt - fieldFt < 3_000);
+        (double highGust, double highSpread) = carries ? Capped(high.SpeedKts, gust, spread) : (0, 0);
+        double t = (altitudeFt - fieldFt) / (high.AltitudeFt - fieldFt);
+        Assert.InRange(t, 0, 1);
+        WindAtAltitude mean = VectorLerp(low, high, t);
+        var inputs = new WindPerturbationInputs(
+            mean.DirectionDeg,
+            mean.SpeedKts,
+            gust + (t * (highGust - gust)),
+            spread + (t * (highSpread - spread)),
+            false,
+            altitudeFt - fieldFt
+        )
+        {
+            EddySpeedKts = weather.WindLayers[0].Speed,
+        };
+        return WindVariation.Compute(inputs, second, 11);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StationWinds_ShortFinalTo19L_FliesKsfosWind(bool grid)
+    {
+        WeatherProfile weather = StationWeather(grid, marked: true);
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("KSFO", "19L")!;
+        LatLon final = GeoMath.ProjectPoint(
+            new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude),
+            new TrueHeading(runway.TrueHeading.Degrees + 180),
+            1
+        );
+        double altitudeFt = runway.ElevationFt + 320;
+
+        for (int second = 0; second < 120; second += 10)
+        {
+            AssertWind(
+                OverStation(weather, final, SurfaceWindFieldTests.Ksfo, altitudeFt, second),
+                WindInterpolator.GetWindAt(weather, PointAt(final), altitudeFt, second, 11),
+                $"t={second}"
+            );
+        }
+    }
+
+    /// <summary>South Lake Tahoe, 6,269 ft: neither the 6,000 ft layer nor a grid level near it lies above the field by enough.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StationWinds_AtAFieldAboveFiveThousandFeet_StartAtThatField(bool grid)
+    {
+        WeatherProfile weather = StationWeather(grid, marked: true);
+        LatLon tahoe = SurfaceWindFieldTests.Airport("KTVL");
+        double fieldFt = NavigationDatabase.Instance.GetAirportElevation("KTVL")!.Value;
+        Assert.InRange(fieldFt, 5_500.1, 7_000);
+
+        foreach (double aboveFt in new[] { 0.0, 200, 500 })
+        {
+            AssertWind(
+                OverStation(weather, tahoe, Tahoe, fieldFt + aboveFt, 40),
+                WindInterpolator.GetWindAt(weather, PointAt(tahoe), fieldFt + aboveFt, 40, 11),
+                $"{aboveFt} ft above the field"
+            );
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StationWinds_BetweenTheFieldAndTheFirstLevel_AreLinear(bool grid)
+    {
+        WeatherProfile weather = StationWeather(grid, marked: true);
+        LatLon ksfo = SurfaceWindFieldTests.Airport("KSFO");
+        double fieldFt = NavigationDatabase.Instance.GetAirportElevation("KSFO")!.Value;
+        double topFt = FirstLevelAbove(weather, ksfo, fieldFt, 30.00).AltitudeFt;
+
+        (double North, double East) MeanAt(double share)
+        {
+            WindAtAltitude mean = WindInterpolator.GetGriddedMeanWindTrueAt(weather, PointAt(ksfo), fieldFt + (share * (topFt - fieldFt)))!.Value;
+            return (mean.SpeedKts * Math.Cos(mean.DirectionDeg * DegToRad), mean.SpeedKts * Math.Sin(mean.DirectionDeg * DegToRad));
+        }
+
+        (double North, double East) ground = MeanAt(0);
+        (double North, double East) top = MeanAt(1);
+        Assert.Equal(-18, ground.North, 9);
+        Assert.True(Math.Abs(top.North - ground.North) > 1, $"ground {ground}, top {top}");
+        foreach (double share in new[] { 0.1, 0.25, 0.5, 0.75, 0.9 })
+        {
+            (double north, double east) = MeanAt(share);
+            Assert.Equal(ground.North + (share * (top.North - ground.North)), north, 9);
+            Assert.Equal(ground.East + (share * (top.East - ground.East)), east, 9);
+        }
+    }
+
+    /// <summary>Without the mark the same METARs change nothing: the samples are those of the column without station winds.</summary>
+    [Fact]
+    public void WithoutTheStationMark_EverySampleIsTheLayersOrTheGrids()
+    {
+        AssertSameAsWithoutPosition(StationWeather(grid: false, marked: false), PointAt(Sfo));
+
+        WeatherProfile unmarked = StationWeather(grid: true, marked: false);
+        unmarked.WindDirectionsAreTrue = false;
+        WeatherProfile markedAlone = StationWeather(grid: true, marked: true);
+        markedAlone.WindDirectionsAreTrue = false;
+        foreach (LatLon position in new[] { Sfo, Reno, Jfk })
+        {
+            WindSamplePoint at = PointAt(position);
+            foreach (double altitudeFt in Altitudes)
+            {
+                WindAtAltitude actual = WindInterpolator.GetWindAt(unmarked, at, altitudeFt, 37, 11);
+                Assert.Equal(ReferenceWind(unmarked, at, altitudeFt, 37, 11), actual);
+                Assert.Equal(actual, WindInterpolator.GetWindAt(markedAlone, at, altitudeFt, 37, 11));
+            }
+        }
+    }
+
+    [Fact]
+    public void StationMark_SurvivesTheJson_AndIsLeftOutWhileFalse()
+    {
+        string marked = JsonSerializer.Serialize(StationWeather(grid: false, marked: true));
+
+        Assert.True(WindGridRegistryTests.ParseProfile(marked).FliesStationWinds);
+        Assert.DoesNotContain(
+            "stationSurfaceWinds",
+            JsonSerializer.Serialize(StationWeather(grid: false, marked: false)),
+            StringComparison.OrdinalIgnoreCase
+        );
+    }
+
+    [Fact]
+    public void StationMark_SurvivesASnapshot()
+    {
+        SimulationEngine engine = LoadedEngine();
+        engine.World.Weather = StationWeather(grid: false, marked: true);
+        string snapshot = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
+
+        SimulationEngine restored = LoadedEngine();
+        restored.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(snapshot, RecordingJsonOptions.Default)!);
+
+        Assert.True(restored.World.Weather!.FliesStationWinds);
+    }
+
+    private static SimulationEngine LoadedEngine()
+    {
+        var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped());
+        engine.LoadScenario(WindGridRegistryTests.AirborneNearOakScenarioJson, 1, MagneticDeclination.EvaluationDateUtc);
+        return engine;
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(15 * 60)]
+    [InlineData(30 * 60)]
+    public void TimelineOfMarkedWeather_HasNoStationMark(double elapsedSeconds)
+    {
+        string period = JsonSerializer.Serialize(StationWeather(grid: false, marked: true)).TrimStart('{');
+        string json = $$"""
+            {"name":"Shift","windDirectionsAreTrue":true,"stationSurfaceWinds":true,"periods":[
+              {"startMinutes":0,"transitionMinutes":0,{{period}},
+              {"startMinutes":10,"transitionMinutes":10,{{period}}
+            ]}
+            """;
+
+        WeatherProfile weather = WeatherTimelineParser.Parse(json).Timeline!.GetWeatherAt(elapsedSeconds);
+
+        Assert.Equal(4, weather.Metars.Count);
+        Assert.True(weather.WindDirectionsAreTrue);
+        Assert.False(weather.StationSurfaceWinds);
+    }
+
+    /// <summary>Weather without the station mark: with a grid or not, its directions true or magnetic.</summary>
+    private static WeatherProfile Unmarked(bool grid, bool trueDirections)
+    {
+        WeatherProfile weather = StationWeather(grid, marked: false);
+        weather.WindDirectionsAreTrue = trueDirections;
+        return weather;
+    }
+
+    [Fact]
+    public void WithoutTheStationMark_WithTrueDirections_EverySampleIsTheGridColumns()
+    {
+        WeatherProfile unmarked = Unmarked(grid: true, trueDirections: true);
+        foreach (LatLon position in new[] { Sfo, Reno, Jfk })
+        {
+            WindSamplePoint at = PointAt(position);
+            foreach (double altitudeFt in Altitudes)
+            {
+                Assert.Equal(ReferenceWind(unmarked, at, altitudeFt, 37, 11), WindInterpolator.GetWindAt(unmarked, at, altitudeFt, 37, 11));
+            }
+        }
+    }
+
+    private static AircraftState OnFinalNear(LatLon position, double altitudeFt) =>
+        new()
+        {
+            Callsign = "TST1",
+            AircraftType = "A319",
+            Position = position,
+            TrueHeading = new TrueHeading(280),
+            Altitude = altitudeFt,
+            IndicatedAirspeed = 135,
+        };
+
+    /// <summary>The smoothed angle the long way: the wind's components sampled anew at each of the seven seconds, then averaged.</summary>
+    private static double SampledEachSecond(AircraftState aircraft, WeatherProfile weather, double courseDeg, double simTimeSeconds)
+    {
+        var at = new WindSamplePoint(aircraft.Position, aircraft.Declination);
+        double phase = WindVariation.PhaseSecondsFor(aircraft.Callsign);
+        double north = 0;
+        double east = 0;
+        for (int back = 0; back <= 6; back++)
+        {
+            (double n, double e) = WindInterpolator.GetWindComponents(weather, at, aircraft.Altitude, simTimeSeconds - back, phase);
+            north += n;
+            east += e;
+        }
+
+        north /= 7;
+        east /= 7;
+        double fromDeg = (Math.Atan2(-east, -north) * 180.0 / Math.PI + 360.0) % 360.0;
+        double tas = WindInterpolator.IasToTas(aircraft.IndicatedAirspeed, aircraft.Altitude);
+        double angle = WindInterpolator.ComputeWindCorrectionAngle(courseDeg, tas, fromDeg, Math.Sqrt((north * north) + (east * east)));
+        return Math.Clamp(angle, -25, 25);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void WithoutTheStationMark_TheSmoothedAngleIsTheSevenSamplesOwn(bool grid, bool trueDirections)
+    {
+        WeatherProfile weather = Unmarked(grid, trueDirections);
+        foreach (LatLon position in new[] { Sfo, Reno, Jfk })
+        {
+            foreach (double altitudeFt in Altitudes)
+            {
+                AircraftState aircraft = OnFinalNear(position, altitudeFt);
+                Assert.Equal(SampledEachSecond(aircraft, weather, 280, 40), FlightPhysics.SmoothedWindCorrectionAngleDeg(aircraft, weather, 280, 40));
+            }
+        }
+    }
+
+    /// <summary>
+    /// As the tick's allocation tests measure it: batch latency mode keeps a background collection from charging this thread, and
+    /// the first calls settle the JIT and build the profile's field.
+    /// </summary>
+    private static long AllocatedBytes(Action body)
+    {
+        for (int i = 0; i < 200; i++)
+        {
+            body();
+        }
+
+        GCLatencyMode saved = GCSettings.LatencyMode;
+        try
+        {
+            GCSettings.LatencyMode = GCLatencyMode.Batch;
+            GC.Collect();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 200; i++)
+            {
+                body();
+            }
+
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        finally
+        {
+            GCSettings.LatencyMode = saved;
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StationWinds_ASampleAndASmoothedAngle_AllocateNothing(bool grid)
+    {
+        WeatherProfile weather = StationWeather(grid, marked: true);
+        WindSamplePoint between = PointAt(new LatLon(37.67, -122.30));
+        AircraftState aircraft = OnFinalNear(between.Position, 700);
+
+        Assert.Equal(0, AllocatedBytes(() => WindInterpolator.GetWindAt(weather, between, 700, 40, 11)));
+        Assert.Equal(0, AllocatedBytes(() => WindInterpolator.GetGroundWindComponents(weather, between, 700, 40, 11)));
+        Assert.Equal(0, AllocatedBytes(() => FlightPhysics.SmoothedWindCorrectionAngleDeg(aircraft, weather, 280, 40)));
     }
 }

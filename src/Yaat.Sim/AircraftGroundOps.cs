@@ -422,6 +422,13 @@ public class AircraftGroundOps
     public TrueHeading? PushbackTrueHeading { get; set; }
 
     /// <summary>
+    /// Seconds until the nose of an aircraft that touched down crabbed is on its steering target; null when no crab is being
+    /// taken out. While set, the aircraft moves along that target and not along its nose. Set at touchdown
+    /// (<see cref="GroundFrame.TouchDown"/>), counted down and ended by <see cref="FlightPhysics"/>.
+    /// </summary>
+    public double? CrabRemovalSecondsLeft { get; set; }
+
+    /// <summary>
     /// The direction from the nose gear out along the towbar to the tug, degrees true — the tug's pose for anything
     /// that draws it. Null when no tug is attached. Set by <c>PushbackPhase</c> from the nose-gear steer angle the
     /// step it just flew implies, so on a straight tow it lies along the fuselage axis and in a turn it leans off it.
@@ -665,6 +672,7 @@ public class AircraftGroundOps
             RunwayQueueRunway = RunwayQueueRunway,
             RunwayQueueIntersection = RunwayQueueIntersection,
             PushbackTrueHeadingDeg = PushbackTrueHeading?.Degrees,
+            CrabRemovalSecondsLeft = CrabRemovalSecondsLeft,
             TowbarTrueHeadingDeg = TowbarTrueHeading?.Degrees,
             HasAnnouncedReady = HasAnnouncedReady,
             InitialCallupDecisionProcessed = InitialCallupDecisionProcessed,
@@ -733,6 +741,7 @@ public class AircraftGroundOps
             RunwayQueueRunway = dto.RunwayQueueRunway,
             RunwayQueueIntersection = dto.RunwayQueueIntersection,
             PushbackTrueHeading = dto.PushbackTrueHeadingDeg.HasValue ? TrueHeading.FromSnapshot(dto.PushbackTrueHeadingDeg.Value) : null,
+            CrabRemovalSecondsLeft = dto.CrabRemovalSecondsLeft,
             TowbarTrueHeading = dto.TowbarTrueHeadingDeg.HasValue ? TrueHeading.FromSnapshot(dto.TowbarTrueHeadingDeg.Value) : null,
             HasAnnouncedReady = dto.HasAnnouncedReady,
             InitialCallupDecisionProcessed = dto.InitialCallupDecisionProcessed,

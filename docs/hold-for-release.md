@@ -229,7 +229,7 @@ broadcast path, both `AircraftChangeTracker` sites). The **client** owns all ale
 `CfrAlertEvaluator` fire early/late/expired-grounded via `MainViewModel.OnAircraftUpdated` (on wheels-up, capturing was-on-ground) plus
 a 1s `DispatcherTimer` sweep (`SweepCfrExpiry`, for the expired-while-stationary case that stops broadcasting). Alerts surface as a
 warning terminal line + amber bubble (`AddAircraftWarning`) — no datablock flash, no flyout countdown, no audio ding. A live `CFR M:SS`
-countdown badge (amber, red when expired) renders in the Aircraft List Info column (`AircraftModel.UpdateCfrBadge` via shared
+countdown badge (amber, red when expired) renders in the aircraft list Info column (`AircraftModel.UpdateCfrBadge` via shared
 `CfrCountdown.Evaluate`, on-ground only).
 
 **Excluded from the recorded action log** (`RoomEngine` negative filter next to Pause/SimRate) — the window itself survives snapshot

@@ -2038,7 +2038,7 @@ public sealed class NavigationCommandTests : IDisposable
 
     /// <summary>
     /// The same route with a published (Procedure) restriction, no via clearance and an assigned altitude: the published
-    /// altitude is not in force (AIM 5-2-9.h.8, 5-4-1.a.2), so no planning starts and the target stays the assigned one.
+    /// altitude is not in force (AIM 5-2-9.h.6(c), 5-4-1.a.2), so no planning starts and the target stays the assigned one.
     /// </summary>
     [Fact]
     public void PublishedRestriction_NoVia_DoesNotTriggerPlanning()

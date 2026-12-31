@@ -71,10 +71,11 @@ tightly coupled: `RouteExpander` reads SID/STAR/airway data straight out of a `N
 | `src/Yaat.Sim/Data/Vnas/VnasConfig.cs` | Config API DTO |
 | `src/Yaat.Sim/Data/Vnas/CacheManifest.cs` | Cache manifest tracking serials |
 | `src/Yaat.Sim/Data/Vnas/AircraftSpecEntry.cs` | VNAS aircraft specs model; `Manufacturer` reads the file's ManufacturerCode, `TypeDescription` its Description and `Model` its ModelFullName |
-| `src/Yaat.Sim/Data/Vnas/AircraftTypeCatalog.cs` | The AircraftSpecs types retained for the Scenario Editor's type autocomplete (`AircraftTypeEntry`: designator, manufacturer, model, wake category): `Initialize(specs)` is fed by `VnasDataService` and `TestVnasData` beside `AircraftCategorization`, one entry per designator (first row wins); `Search(prefix, limit)` by designator prefix, `IsKnown`; `Specs` gives every AircraftSpecs row it was fed, read-only (the registry type match's fallback); `IsEmpty` is true until it is fed (the live checks' unknown-type warning stays silent then). Tests install a catalog only through `ScopedOverride` |
+| `src/Yaat.Sim/Data/Vnas/AircraftTypeCatalog.cs` | The retained AircraftSpecs types, for the Scenario Editor's autocomplete (`AircraftTypeEntry`: designator, manufacturer, model, wake category): `Initialize(specs)` is fed by `VnasDataService` and `TestVnasData` beside `AircraftCategorization`, one entry per designator (first row wins); `Search(prefix, limit)` by designator prefix, `IsKnown`, `WakeCategoryOf`; `Specs` gives every AircraftSpecs row it was fed, read-only (the registry type match's fallback); `IsEmpty` until fed (the live unknown-type warning is silent then). Tests install a catalog only through `ScopedOverride` |
 | `src/Yaat.Sim/Data/Vnas/AircraftCwtEntry.cs` | VNAS aircraft CWT model |
 | `src/Yaat.Sim/Data/Vnas/ArtccConfig.cs` | ARTCC config models (ArtccConfigRoot, FacilityConfig, PositionConfig, TcpConfig, StarsConfig, EramFacilityConfig with its EramGeoMapConfig list, etc.) |
 | `src/Yaat.Sim/Data/Vnas/ArtccConfigResolver.cs` | Pure-function resolvers as extension methods on ArtccConfigRoot: ResolvePosition / ResolveTcpCode / ResolveEramCode / FindEramFacilityForSector / ResolveEramToStarsHandoffCode (Q2B-style ERAM→STARS prefix) / FindPositionByCallsign / FindTcpByCode / ExpandTcpShorthand / GetCoordinationChannels / GetAllAsdexAirports / GetAllTowerCabAirports / GetAllAccessibleStripBays (display set) / GetAllCommandTargetableStripBays (authorization set) / GetAccessibleStripBay(position, facilityId, bayName) / GetAccessibleStripFacilities (own + descendants + externalBays-linked) / GetAccessibleTdlsFacilities (own + descendants, with MemberFacilityIds for the consolidated parent page) / StarsViewingFacilities (a facility plus its descendant facilities with a STARS configuration or STARS position: who is shown a STARS conflict alert the facility owns) / GetConsolidationItems / GetConsolidationOwner / GetSidDepartureAltitude (what a bare CTO gives a SID departure from the transition's TDLS defaults: TdlsDepartureAltitude None / Maintain / ClimbVia) / GetSidTdlsTopAltitude (a bare CVIA's top: the SID's TDLS climb-via "EXC MAINT" altitude, else its TDLS initial altitude) / etc. Server's ArtccConfigService delegates to these; replay applier uses them via TrackResolver. |
+| `src/Yaat.Sim/Data/Vnas/ArtccConfigResolver.Frequency.cs` | Partial of ArtccConfigResolver: FindPositionByFrequency / FindPositionsByFrequency (a shared frequency ordered: the student's position, the hinted facility, the airport's cab facility, the one above it, then load order; FrequencyListener) and GetSidTdlsDepartureFrequency |
 | `src/Yaat.Sim/Data/Vnas/TdlsSidTopAltitude.cs` | Record struct (AltitudeFt, IsExceptMaintain): the top altitude ArtccConfigResolver.GetSidTdlsTopAltitude reads from a SID's TDLS config for a bare CVIA |
 | `src/Yaat.Sim/Data/Vnas/ArtccAccessRecords.cs` | AccessibleBay, AccessibleFacility, AccessibleTdlsFacility (+ MemberFacilityIds), AsdexAirportInfo, TowerCabAirportInfo records used by the resolvers. |
 | `src/Yaat.Sim/Data/Vnas/BeaconCodePool.cs` | Discrete-code allocator. AssignNextCode(isVfr) draws from the ARTCC config's banks (Ifr→Any for IFR, Vfr→Any for VFR), falling back to sequential 0001-7777 octal when no matching bank exists or a bank is exhausted; returns 0 only when all 4096 are in use. Tracks assigned codes (MarkUsed/Release) so no two live aircraft share one. IsAssignableCode is the single reserved-code gate for every assigning path: excludes non-discrete codes (ending in 00), the whole 7500-7777 block, the monitored VFR conspicuity codes (1202/1203/1255/1276/1277), and the DoD 5000-5062 block. Callers: ScenarioLoader.AssignSpawnBeacons (post-load pass, after banks are configured), AircraftGenerator (ADD/arrival IFR spawns), SimulationEngine (FP file + amend). SimulationWorld.GenerateBeaconCode (RANDSQ) reuses only the IsAssignableCode gate. NextCandidate/BankCursors + RestoreCursors round-trip the draw cursors through snapshots. |
@@ -94,7 +95,7 @@ CIFP column-offset details belong to the CIFP-reference section of `CLAUDE.md` a
 |---|---|
 | `Initialize(navData, cifpFilePath, artccsBaseDir?, supplementaryCifpFilePaths?)` | Constructs the instance and stores it as the **process-wide default** (`DefaultSlot`). |
 | `SetInstance(db)` | Replaces the process-wide default directly (used by tests and re-init). |
-| `SetTestDefaultLoader(loader)` | Registers a test assembly's loader, run at most once (`Lazy`, `ExecutionAndPublication`) on the first read that finds no override, no filled holder and no installed default; its result becomes the default, so a later `SetInstance` still replaces it. Only Yaat.Sim.Tests registers one (`ModuleInit`, the real navdata). |
+| `SetTestDefaultLoader(loader)` | Registers a test assembly's loader, run at most once (`Lazy`, `ExecutionAndPublication`) on the first read that finds no override, no filled holder and no installed default; its result becomes the default, so a later `SetInstance` still replaces it. Each yaat test project registers one (`ModuleInit`, the real navdata). |
 | `ScopedOverride(db)` → `IDisposable` | Sets a **thread-local (`AsyncLocal`) override** visible only to the current async context; disposing restores the override it replaced (so scopes nest), falling back to the default when there was none. |
 | `OpenTestHolder()` → `IDisposable` | Opens an empty **per-test holder** (`AsyncLocal` reference) in the current async context; a test framework hook calls it before each test. |
 | `SetTestInstance(db)` | Places `db` in the open per-test holder. **Throws** `InvalidOperationException` when no holder is open in this execution context. |
@@ -132,7 +133,7 @@ order: `LoadCifpRunwayEnds` (see below — it must precede `BuildIndex`, which s
 ### Runway end elevations come from the CIFP
 
 The vNAS NavData carries **one elevation per airport**, so `RunwayInfo.Elevation1Ft`/`Elevation2Ft` used to be field elevation
-on both ends. A glidepath is referenced to the **landing threshold** of the end being flown to (AIM 5-4-5.b.3: the TCH is "the
+on both ends. A glidepath is referenced to the **landing threshold** of the end being flown to (AIM 5-4-5.m.5(c): the TCH is "the
 height of the glide slope above threshold"), so on a sloped runway that put the whole final approach off by the runway's rise —
 140 ft at KASE, whose RWY 15 threshold is 7,680 ft and RWY 33 is 7,820 ft.
 
@@ -560,8 +561,8 @@ first. See [speech-recognition-pipeline.md](speech-recognition-pipeline.md) for 
 `Data/ARTCCs/{ARTCC}/FixPronunciations/*.json` under `src/Yaat.Sim/` (loaded by `FixPronunciationLoader` → `LoadFixPronunciations`) carries two **distinct**
 concepts per `FixPronunciationDefinition` entry:
 
-- `pronunciations` — phonetic spelling hints for the speech engine. Used to seed Whisper's `initial_prompt` and to collapse spoken
-  transcripts back to the fix identifier. These can be deliberately mis-spelled for the decoder (e.g. `SYRAH` → "see rah",
+- `pronunciations` — phonetic spelling hints for how the fix is said. Used by the speech-to-text context layer, by solo pilot speech (the first entry)
+  and to collapse spoken transcripts back to the fix identifier. These can be deliberately mis-spelled to match the sound (e.g. `SYRAH` → "see rah",
   `VPCOL` → "Oakland Colliseum").
 - `displayName` (optional) — a genuine human-readable name shown in operator-facing terminal text. **Only entries that supply a
   `displayName` surface in the display** — so phonetic-only hints like "see rah" never leak into a command response. Populated into
@@ -571,7 +572,7 @@ Three accessors expose these, with different fallback chains:
 
 | Method | Returns | Fallback chain | Used by |
 |--------|---------|----------------|---------|
-| `GetFixPronunciations(fix)` (`:878`) | phonetic list | — (empty if none) | speech pipeline (Whisper hints) |
+| `GetFixPronunciations(fix)` | phonetic list | — (empty if none) | speech-to-text context layer, solo pilot speech |
 | `GetFixFriendlyName(fix)` (`:913`) | spoken label | `pronunciations[0]` → custom-fix `name` → raw id | spoken traffic advisories |
 | `GetFixDisplayName(fix)` (`:932`) | **display** name or `null` | `displayName` → custom-fix `name` → `null` (never phonetic, never navaid/airport) | command responses, pilot readbacks, `AT <fix>` conditions, SPOS/SHDG |
 

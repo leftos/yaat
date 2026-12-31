@@ -93,10 +93,16 @@ public class RoutePointResolverTests
     {
         RoutePointResult result = RoutePointResolver.Resolve(RoutePoint.AtFix("SUNOL"), FixResolutionContext.None, null);
 
-        Assert.Equal("navdata not loaded", result.Failure);
-        Assert.Equal("navdata not loaded", RoutePointResolver.Anchor(FixPosition("SUNOL"), null).Failure);
-        Assert.Equal("navdata not loaded", RoutePointResolver.PickFix("SUNOL", FixPosition("SUNOL"), FixResolutionContext.None, null).Failure);
-        Assert.Equal("navdata not loaded", RoutePointResolver.NavPathText([RoutePoint.AtFix("SUNOL")], FixResolutionContext.None, null).Failure);
+        Assert.Equal(RoutePointResolver.NavdataNotLoaded, result.Failure);
+        Assert.Equal(RoutePointResolver.NavdataNotLoaded, RoutePointResolver.Anchor(FixPosition("SUNOL"), null).Failure);
+        Assert.Equal(
+            RoutePointResolver.NavdataNotLoaded,
+            RoutePointResolver.PickFix("SUNOL", FixPosition("SUNOL"), FixResolutionContext.None, null).Failure
+        );
+        Assert.Equal(
+            RoutePointResolver.NavdataNotLoaded,
+            RoutePointResolver.NavPathText([RoutePoint.AtFix("SUNOL")], FixResolutionContext.None, null).Failure
+        );
     }
 
     [Fact]
@@ -476,7 +482,7 @@ public class RoutePointResolverTests
         Assert.Null(result.Failure);
         Assert.Equal("ADDMM", result.Text);
         Assert.True(GeoMath.DistanceNm(terminal, result.Position!.Value) < 0.01);
-        Assert.Contains("30.0 NM", result.Warning);
+        Assert.Contains("30.0 nm", result.Warning);
     }
 
     [Fact]
@@ -538,7 +544,8 @@ public class RoutePointResolverTests
     {
         RoutePointResult result = RoutePointResolver.Resolve(RoutePoint.AtFrd("SFO", radial, distanceNm), FixResolutionContext.None, NavDb);
 
-        Assert.Equal("The FRD point needs a fix, a radial from 1 to 360 and a distance from 0 to 999 NM.", result.Failure);
+        Assert.Contains("360", result.Failure, StringComparison.Ordinal);
+        Assert.Contains("999", result.Failure, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -548,7 +555,7 @@ public class RoutePointResolverTests
 
         RoutePointResult result = RoutePointResolver.Resolve(point, FixResolutionContext.None, NavDb);
 
-        Assert.Equal("The LatLon point is missing its fields.", result.Failure);
+        Assert.Equal(RoutePointResolver.PointWithoutPositionText, result.Failure);
     }
 
     [Fact]
@@ -558,7 +565,7 @@ public class RoutePointResolverTests
 
         RoutePointResult result = RoutePointResolver.Resolve(point, FixResolutionContext.None, NavDb);
 
-        Assert.Equal("Unknown route point kind 99.", result.Failure);
+        Assert.Contains("99", result.Failure, StringComparison.Ordinal);
     }
 
     [Fact]

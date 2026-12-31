@@ -104,7 +104,7 @@ public sealed class StopAndGoPhase : Phase, IGroundRollClock
         _pauseDuration = CategoryPerformance.StopAndGoPauseSeconds(ctx.Category);
 
         // Air → ground frame flip: the field becomes wheel speed.
-        GroundFrame.EnterGround(ctx.Aircraft, ctx.Aircraft.IndicatedAirspeed);
+        GroundFrame.TouchDown(ctx.Aircraft, ctx.Aircraft.IndicatedAirspeed, _runwayHeading);
         LandingPhase.SetTouchdownField(ctx.Aircraft, ctx.Runway);
         GroundFrame.RecordTouchdownUse(ctx.Aircraft, ctx.Runway);
 

@@ -380,7 +380,7 @@ public class MetarParserTests
         Assert.Equal(expectedGust, result.WindGustKts);
     }
 
-    // AIM 7-1-28.b.5: "VRB" when the direction is variable; a dddVddd group follows the
+    // AIM 7-1-29.b.5: "VRB" when the direction is variable; a dddVddd group follows the
     // wind group when direction varies ≥60° at >6 kt, extremes coded clockwise (280V350
     // spans 70°; 350V030 wraps through north).
     [Theory]

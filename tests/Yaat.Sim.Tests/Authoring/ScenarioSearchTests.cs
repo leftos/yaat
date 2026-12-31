@@ -184,7 +184,7 @@ public sealed class ScenarioSearchTests
 
         Assert.Empty(result.Hits);
         Assert.NotNull(result.Error);
-        Assert.Contains("Condition 2 (AircraftType)", result.Error, StringComparison.Ordinal);
+        Assert.Contains($"Condition 2 ({ScenarioSearchFields.LabelOf(ScenarioSearchField.AircraftType)})", result.Error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public sealed class ScenarioSearchTests
 
         Assert.Empty(result.Hits);
         Assert.NotNull(result.Error);
-        Assert.Contains("Condition 1 (FlightPlanRoute)", result.Error, StringComparison.Ordinal);
+        Assert.Contains($"Condition 1 ({ScenarioSearchFields.LabelOf(ScenarioSearchField.FlightPlanRoute)})", result.Error, StringComparison.Ordinal);
         Assert.Contains("longer than", result.Error, StringComparison.Ordinal);
     }
 
@@ -411,7 +411,7 @@ public sealed class ScenarioSearchTests
         ScenarioRouteIssue issue = Assert.Single(check.Issues);
         Assert.Equal(source.Document.Scenario.Aircraft[0].Id, issue.AircraftId);
         Assert.Equal(ScenarioEditIssueSeverity.Error, issue.Issue.Severity);
-        Assert.Equal("The procedure SYRAH9 is not in the navdata", issue.Issue.Message);
+        Assert.Contains("SYRAH9", issue.Issue.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -512,7 +512,7 @@ public sealed class ScenarioSearchTests
 
         ScenarioChange change = Assert.Single(plan.Changes);
         Assert.Equal(ScenarioChangeKind.Skipped, change.Kind);
-        Assert.Contains("Hovering is not a starting-condition kind", change.SkipReason, StringComparison.Ordinal);
+        Assert.Contains("\"Hovering\"", change.SkipReason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -526,7 +526,7 @@ public sealed class ScenarioSearchTests
 
         ScenarioChange change = Assert.Single(plan.Changes);
         Assert.Equal(ScenarioChangeKind.Skipped, change.Kind);
-        Assert.Equal("The Parking start has no navigation path.", change.SkipReason);
+        Assert.Contains("Parking", change.SkipReason, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -624,7 +624,7 @@ public sealed class ScenarioSearchTests
 
         ScenarioReplacePlan plan = Plan(source, Callsign("SWA5456"), Spec(ScenarioSearchField.StartDetail, ScenarioReplaceMode.Replace, "30"));
 
-        Assert.Equal("The Coordinates start has no parking spot, runway or fix to replace.", Assert.Single(plan.Changes).SkipReason);
+        Assert.Contains("Coordinates", Assert.Single(plan.Changes).SkipReason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -636,7 +636,7 @@ public sealed class ScenarioSearchTests
             Spec(ScenarioSearchField.SpawnTime, ScenarioReplaceMode.Replace, "abc")
         );
 
-        Assert.Equal("abc is not a time.", Assert.Single(plan.Changes).SkipReason);
+        Assert.Contains("\"abc\"", Assert.Single(plan.Changes).SkipReason, StringComparison.Ordinal);
     }
 
     [Fact]

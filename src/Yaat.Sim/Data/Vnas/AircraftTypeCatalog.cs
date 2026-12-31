@@ -52,7 +52,14 @@ public static class AircraftTypeCatalog
     /// <summary>Whether <paramref name="designator"/> is a catalog type, compared ignoring case.</summary>
     /// <param name="designator">The type designator to look up.</param>
     /// <returns><c>true</c> when the catalog holds the type; <c>false</c> for an unknown or blank one, or an empty catalog.</returns>
-    public static bool IsKnown(string designator) => (designator is not null) && Current().Designators.Contains(designator.Trim());
+    public static bool IsKnown(string designator) => (designator is not null) && Current().WakeCategories.ContainsKey(designator.Trim());
+
+    /// <summary>
+    /// The ICAO wake turbulence category of <paramref name="designator"/> as its first row gives it (<c>L</c>, <c>M</c>, or
+    /// <c>L/M</c> for a type with variants in both), compared ignoring case; null for a type the catalog does not hold.
+    /// </summary>
+    /// <param name="designator">The type designator to look up.</param>
+    public static string? WakeCategoryOf(string designator) => Current().WakeCategories.GetValueOrDefault(designator);
 
     /// <summary>
     /// Gets whether the catalog holds no type (not fed yet, or fed nothing), read as <see cref="Search"/> reads it, a scoped
@@ -101,7 +108,7 @@ public static class AircraftTypeCatalog
         public void Dispose() => Scoped.Value = previous;
     }
 
-    // One immutable catalog: the entries in ordinal designator order, their designators and every row it was fed, swapped as one reference.
+    // One immutable catalog: the entries in ordinal designator order, their wake categories and every row it was fed, swapped as one reference.
     private sealed class Snapshot(AircraftTypeEntry[] entries, ReadOnlyCollection<AircraftSpecEntry> specs)
     {
         public static readonly Snapshot Empty = new([], []);
@@ -110,7 +117,9 @@ public static class AircraftTypeCatalog
 
         public ReadOnlyCollection<AircraftSpecEntry> Specs { get; } = specs;
 
-        public FrozenSet<string> Designators { get; } = entries.Select(e => e.Designator).ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+        /// <summary>The wake category of every entry, by designator.</summary>
+        public FrozenDictionary<string, string> WakeCategories { get; } =
+            entries.ToFrozenDictionary(e => e.Designator, e => e.Wtc, StringComparer.OrdinalIgnoreCase);
 
         public static Snapshot Build(IEnumerable<AircraftSpecEntry> specs)
         {

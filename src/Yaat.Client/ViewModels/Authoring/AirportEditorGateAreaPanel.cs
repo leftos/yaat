@@ -57,7 +57,7 @@ public sealed record AirportEditorGateAreaShown(
 
 /// <summary>What the Gate area section shows for the selected stand.</summary>
 /// <param name="Stand">The stand.</param>
-/// <param name="Refusal">Why the stand cannot be tagged (it is under <c>nonGateParking</c>), or null.</param>
+/// <param name="Refusal">Why the stand cannot be tagged (it is under <c>nonGateParking</c>, or flagged as a helipad), or null.</param>
 /// <param name="InNoArea">Whether no area covers the stand.</param>
 /// <param name="NewAreaOffered">
 /// Whether New area is offered: no area covers the stand, or an editable area lists it by name (New area moves it).

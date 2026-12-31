@@ -1,8 +1,14 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MsBox.Avalonia.Windows;
 using Xunit;
+using Yaat.Client.Automation;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.UI.Tests.Helpers;
@@ -137,6 +143,87 @@ public class FavoritesEditorWindowTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData("Delete set", false)]
+    [InlineData("Cancel", true)]
+    public void DeleteSet_Asks_AndOnlyTheDeleteVerbDeletes(string answer, bool setKept)
+    {
+        FavoriteStore store = NewStore();
+        FavoriteSet set = store.CreateNamedSet("FSE-Ask")!;
+        var editor = new FavoritesEditorWindow(new UserPreferences(), store);
+        editor.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            ListBox containers = editor.FindControl<ListBox>("ContainersList")!;
+            containers.SelectedItem = containers.ItemsSource!.Cast<ListBoxItem>().Single(i => (i.Tag as string) == set.Id);
+            Dispatcher.UIThread.RunJobs();
+
+            Answer(editor, "DeleteSetButton", answer);
+
+            Assert.Equal(setKept, store.GetSet(set.Id) is not null);
+        }
+        finally
+        {
+            editor.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Delete favorites", false)]
+    [InlineData("Cancel", true)]
+    public void DeleteFavorites_Asks_InTheSingular_AndOnlyTheDeleteVerbDeletes(string answer, bool kept)
+    {
+        FavoriteStore store = NewStore();
+        var favorite = new FavoriteCommand { Label = "Doomed", CommandText = "FH 090" };
+        store.SaveFavorite(favorite);
+        store.AddToSet(store.GlobalSet.Id, favorite.Id);
+        var editor = new FavoritesEditorWindow(new UserPreferences(), store);
+        editor.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            ListBox favorites = editor.FindControl<ListBox>("FavoritesList")!;
+            favorites.SelectedItems!.Add(FavoriteRows(editor).Single());
+            Dispatcher.UIThread.RunJobs();
+
+            Answer(editor, "DeleteFavoritesButton", answer);
+
+            Assert.Equal(kept, store.GetFavorite(favorite.Id) is not null);
+        }
+        finally
+        {
+            editor.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    // Clicks the editor's button, then the answer with that name in the box it opens.
+    private static void Answer(Window editor, string buttonName, string answer)
+    {
+        AutomationMode.IsEnabled = true;
+        try
+        {
+            editor.FindControl<Button>(buttonName)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            MsBoxWindow box = Assert.IsType<MsBoxWindow>(Assert.Single(editor.OwnedWindows));
+            box.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            Button button = box.GetVisualDescendants()
+                .OfType<Button>()
+                .Single(b => b.IsEffectivelyVisible && string.Equals(b.Content as string, answer, StringComparison.Ordinal));
+            Point center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), box)!.Value;
+            box.MouseDown(center, MouseButton.Left);
+            box.MouseUp(center, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            AutomationMode.IsEnabled = false;
+        }
+    }
+
     [AvaloniaFact]
     public void Editor_SetAndSelectionButtons_ReadLinkDuplicateAndMove()
     {
@@ -148,10 +235,10 @@ public class FavoritesEditorWindowTests
 
         try
         {
-            Assert.Equal("Link to...", editor.FindControl<Button>("LinkToButton")!.Content as string);
-            Assert.Equal("Duplicate to...", editor.FindControl<Button>("DuplicateToButton")!.Content as string);
-            Assert.Equal("Move to...", editor.FindControl<Button>("MoveToButton")!.Content as string);
-            Assert.Equal("Duplicate set...", editor.FindControl<Button>("DuplicateSetButton")!.Content as string);
+            Assert.EndsWith("…", editor.FindControl<Button>("LinkToButton")!.Content as string);
+            Assert.EndsWith("…", editor.FindControl<Button>("DuplicateToButton")!.Content as string);
+            Assert.EndsWith("…", editor.FindControl<Button>("MoveToButton")!.Content as string);
+            Assert.EndsWith("…", editor.FindControl<Button>("DuplicateSetButton")!.Content as string);
             Assert.Null(editor.FindControl<Button>("AddToButton"));
         }
         finally

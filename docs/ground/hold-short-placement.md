@@ -118,7 +118,7 @@ Where two runways cross, a taxi along one holds short of the other at a bar pain
 
 ## Stopping short of a taxiway — the wingtip-clearance floor
 
-Where no intersecting-taxiway marking is painted (the layout carries none), AIM 2-3-5.b.3 has the pilot stop "at a point which provides adequate clearance from an aircraft on the intersecting taxiway". `HoldShortAnnotator.ComputeHoldShortPositions` does that for every hold-short whose target is a **taxiway** (explicit `HS <twy>`, router-added, or `HS <x>@<twy>` naming a taxiway):
+Where no intersecting-taxiway marking is painted (the layout carries none), AIM 2-3-5.c has the pilot stop "at a point which provides adequate clearance from an aircraft on the intersecting taxiway". `HoldShortAnnotator.ComputeHoldShortPositions` does that for every hold-short whose target is a **taxiway** (explicit `HS <twy>`, router-added, or `HS <x>@<twy>` naming a taxiway):
 
 - **Which branch.** The half-length "nose at the mark" stop is keyed on the target — a runway crossing or destination runway, a `RunwayHoldShort` node, or a spot target — never on the node's type. SFO's B/T bar node is Spot "32", and keying on the node type stopped a B744 holding short of T with its nose 34.5 ft from T's centreline (#458).
 - **The floor.** The nose stays at least `max(L/2 + 30, floor)` from the crossed taxiway's centreline, measured perpendicular to its straight edges (fillet arcs excluded), never to the bar node.
@@ -180,19 +180,13 @@ Where no intersecting-taxiway marking is painted (the layout carries none), AIM 
 
 ## Placement is not selection
 
-This file covers where the bars **are**. Which one a *route* binds its `HoldShortPoint` to is a separate
-decision, made by `RouteMaterialiser.AnnotateHoldShorts` — see
-[pathfinder.md](./pathfinder.md#hold-short-handling--truncation). Both bars of a crossing are placed
-correctly and carry the same combined `RunwayId` (`10R/28L`), so a name match alone cannot tell them
-apart; the route must bind the bar on the side the aircraft approaches from.
+This file covers where the bars **are**. Which one a *route* binds its `HoldShortPoint` to is a separate decision, made by `RouteMaterialiser.AnnotateHoldShorts` — see [pathfinder.md](./pathfinder.md#hold-short-handling--truncation). Both bars of a crossing are placed correctly and carry the same combined `RunwayId` (`10R/28L`), so a name match alone cannot tell them apart; the route must bind the bar on the side the aircraft approaches from.
 
-The shape that breaks a naive pairing: **the crossing point can also be a taxiway junction**, which puts
-the two bars of one crossing on differently-named taxiways. At SFO the F/C junction sits exactly on the
-28L centerline, so 10R/28L's near bar is on `F` and its far bar is on `C`. Any pairing walk that stops at
-a taxiway change misses the pair — that was issue #316, where a departure told to hold short of 10R drove
-over an occupied 28L to reach the Charlie bar. Pair by *"does the route pass over the runway in between"*
-(`HoldShortAnnotator.RouteCrossesRunwayAfterStart`), never by taxiway name.
+The shape that breaks a naive pairing: **the crossing point can also be a taxiway junction**, which puts the two bars of one crossing on differently-named taxiways. At SFO the F/C junction sits exactly on the 28L centerline, so 10R/28L's near bar is on `F` and its far bar is on `C`. Any pairing walk that stops at a taxiway change misses the pair — that was issue #316, where a departure told to hold short of 10R drove over an occupied 28L to reach the Charlie bar.
 
+Pair by which side of the runway's centreline the route comes from and goes to at each bar (`RouteRunwayBars.Of`), never by taxiway name.
+
+**A line passed twice is stopped at on the entry side.** When a route leaves a runway over a bar and later comes back to it (`HoldShortPoint.ExemptFromNodeId`, [pathfinder.md](./pathfinder.md#hold-short-handling--truncation)), `VirtualNode.OffsetBefore` walks the setback back along the segments of the later pass, so the painted stop is not on the runway side of the line.
 The runtime half of the same case: a bar on the route's **own start node** (`segments[0].FromNodeId`) is invisible to `ArriveAtNode` — it is no segment's ToNode — so `TaxiingPhase` takes that stop itself, in one of two ways.
 
 With the nose short of the bar's marking, `TaxiingPhase.TryHoldAtRouteStartNode` takes it. It is checked **every tick** until the hold binds or stops applying, not once: a re-route can arrive with the aircraft still rolling toward the bar from beyond the 150 ft parked radius (a runway-exit hand-off on a sparse stretch whose nearest node is the bar), and a one-shot early check would let it sail across the runway uncleared.
@@ -211,9 +205,11 @@ The finding is latched on the bar's node (`TaxiingPhaseDto.PassedStartBarNodeId`
 
 `HoldInsideStoppingDistanceOfBarTests` pins an `HS` that re-arms the start bar, live and after a rewind. A re-route with no `HS` that leaves the aircraft partway across that runway keeps the crossing cleared and finishes it, so it never reaches this stop ([navigator.md](./navigator.md) § A re-route mid-crossing keeps the crossing).
 
-**A start bar is a hold or a runway entry only for a route leading toward its runway.** The holding position marking stops traffic not cleared onto the runway; for traffic leaving the runway it marks the point where the aircraft is clear (AIM 2-3-5.a.1, 4-3-21.a). So a start bar whose route's first leg leads away from the runway (its far node farther from the runway centreline than the bar; `HoldShortAnnotator.FirstLegLeadsTowardRunway` is the test for the opposite) is neither a hold nor a crossing.
+**A start bar is a hold or a runway entry only for a route leading toward its runway.** The holding position marking stops traffic not cleared onto the runway; for traffic leaving the runway it marks the point where the aircraft is clear (AIM 2-3-5.a.1, 4-3-21.b). So a start bar whose route's first leg leads away from the runway (its far node farther from the runway centreline than the bar; `HoldShortAnnotator.FirstLegLeadsTowardRunway` is the test for the opposite) is neither a hold nor a crossing.
 
-A start on a runway's bar whose route crosses that runway on a straight-over leg ([pathfinder.md](./pathfinder.md), offset runway crossings) is a crossing too: the leg's virtual edges touch no centreline node, so `HoldShortAnnotator.VirtualSegmentCrossesRunway` recognises the crossing by a virtual segment with its ends on opposite sides of the centreline and its crossing point inside the runway's length (counted in `RouteCrossesRunwayAfterStart`). Without it the far bar reads as a new entry and the aircraft crosses unheld. The client's Taxi-here menu uses the same test (`GroundViewModel.TravelsOnRunway`) so a route that crosses the runway on such a leg is not offered as an entry to it.
+A start on a runway's bar whose route crosses that runway on a straight-over leg ([pathfinder.md](./pathfinder.md), offset runway crossings) is a crossing too: the leg's virtual edges touch no centreline node, so `RouteRunwayBars` also counts a leg from the bar with its ends on opposite sides of the centreline and its crossing point inside the runway's length as leading toward the runway (`LegCrossesRunway`, which `HoldShortAnnotator.VirtualSegmentCrossesRunway` shares).
+
+The client's Taxi-here menu uses the same test (`GroundViewModel.TravelsOnRunway`) so a route that crosses the runway on such a leg is not offered as an entry to it.
 
 An arrival's `TAXI` off the runway adds no "(cross 28R/10L)" for the exit bar it leaves by, and a second `TAXI` given off the pavement short of the far marking holds at no 28R point.
 
@@ -225,7 +221,7 @@ The bar also has to be still ahead of the aircraft along that first leg (`StartB
 
 The caller passes the aircraft's `StartPose` (main gear position, heading, body from the type; `StartPose.Of(aircraft)` or `Of(position, heading, type)`); a route that starts elsewhere than at the aircraft, an extension past another route's end, passes none and its start bar is never a hold. `TaxiPathfinder.FindAdjacentRunwayRoute` requires a pose.
 
-The start-node hold is taken by the phase (`TaxiingPhase.FirstRunwayBarAhead` returns it with index -1 while the route has not advanced, so a crossing clearance the aircraft already holds carries over to a new `TAXI`), and when the navigator holds an unsaid turn-about unable, the unable is said before the hold.
+The start-node hold is taken by the phase (`TaxiingPhase.TryHoldAtRouteStartNode`, while the route is on its first segment, or `TryHoldPastStartBar` once the nose is past the marking). A point already cleared takes none, so a crossing clearance the aircraft already holds carries over to a new `TAXI`. When the navigator holds an unsaid turn-about unable, the unable is said before the hold.
 
 ## Full-length vs intersection entry — `RunwayEntryPoint`
 

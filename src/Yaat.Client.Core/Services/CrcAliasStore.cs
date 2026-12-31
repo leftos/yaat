@@ -191,7 +191,7 @@ public sealed class CrcAliasStore
             if (--budget <= 0)
             {
                 expanded = "";
-                error = "Infinite recursion detected. Possible self-referential alias.";
+                error = "This alias calls itself, so it never ends";
                 return false;
             }
 

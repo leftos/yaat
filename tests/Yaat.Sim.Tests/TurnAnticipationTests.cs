@@ -334,7 +334,7 @@ public class TurnAnticipationTests
     public void ArcBlended_MonotonicHeadingProgression_RightTurn()
     {
         // Sample heading at multiple distances along the anticipation zone for a 90° right turn.
-        // Per AIM 5-5-5.b.11.NOTE.2, heading should progress monotonically from inbound → outbound.
+        // The turn is flown by (AIM 1-2-1, fly-by waypoints), so the heading is expected to move one way only, inbound to outbound.
         double currentLeg = 0; // northbound
         double nextLeg = 90; // then eastbound
 
@@ -404,7 +404,7 @@ public class TurnAnticipationTests
     [Fact]
     public void ArcBlended_NearWaypoint_HeadingNearBisector()
     {
-        // Per AIM 5-5-5.b.11.NOTE.2, leg transition occurs at the turn bisector.
+        // Per AIM 5-5-16.a.11 NOTE 2, leg transition occurs at the turn bisector.
         // At the point abeam the waypoint, heading should approximate the bisector heading.
         double currentLeg = 0;
         double nextLeg = 90;

@@ -497,7 +497,7 @@ public class NavigationTarget
 
     /// <summary>
     /// The true course, in degrees, of the clearance-limit direct's leg at the airport: from where the direct was created
-    /// to the airport, measured at the airport. The inbound course of the hold the pilot enters there (AIM 5-3-8.a.3).
+    /// to the airport, measured at the airport. The inbound course of the hold the pilot enters there (AIM 5-3-8.c).
     /// Null on any other target, and on a direct restored from a snapshot that predates it.
     /// </summary>
     public double? ArrivalTrueCourse { get; init; }

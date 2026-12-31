@@ -15,7 +15,7 @@ namespace Yaat.Client.Tests;
 /// runway-only because the hint check substring-matched "runway" inside "taxiway/runway" and no
 /// taxiway source existed.
 /// </summary>
-public class ArgumentSuggesterTaxiwayTests
+public sealed class ArgumentSuggesterTaxiwayTests : IDisposable
 {
     private const string Airport = "KOAK";
 
@@ -23,10 +23,9 @@ public class ArgumentSuggesterTaxiwayTests
     /// A primary airport with one runway, so a slot that offers runways produces something: an assertion
     /// that a later slot offers nothing would otherwise pass on an empty navigation database alone.
     /// </summary>
-    public ArgumentSuggesterTaxiwayTests()
-    {
-        NavigationDatabase.SetInstance(NavigationDatabase.ForTesting(runways: [Runway()]));
-    }
+    private readonly IDisposable _navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting(runways: [Runway()]));
+
+    public void Dispose() => _navData.Dispose();
 
     private static RunwayInfo Runway() =>
         new()

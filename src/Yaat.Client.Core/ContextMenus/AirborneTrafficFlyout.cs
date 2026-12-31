@@ -50,7 +50,7 @@ public static class AirborneTrafficFlyout
     public const string ForceText = "Force";
 
     /// <summary>The Force toggle's tooltip.</summary>
-    public const string ForceTip = "Follow traffic not reported in sight: FOLLOWF folds RTISF in (RPO only)";
+    public const string ForceTip = "Follows traffic the pilot has not reported in sight (FOLLOWF, RPO only).";
 
     /// <summary>The box's label and accessible name.</summary>
     public const string BoxLabel = "Traffic";
@@ -96,7 +96,7 @@ public static class AirborneTrafficFlyout
     /// (<see cref="AirborneTrafficRows.ListedRadiusNm"/>), with nothing typed: <c>No other aircraft within 10 NM.</c>
     /// </summary>
     public static string NoneInRangeText =>
-        $"No other aircraft within {AirborneTrafficRows.ListedRadiusNm.ToString(CultureInfo.InvariantCulture)} NM.";
+        $"No other aircraft within {AirborneTrafficRows.ListedRadiusNm.ToString(CultureInfo.InvariantCulture)} nm.";
 
     /// <summary>
     /// The entry labelled <paramref name="label"/>: the Report traffic in sight… flyout, or, with no other aircraft airborne,

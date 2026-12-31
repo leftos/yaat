@@ -1,16 +1,9 @@
 # Solo Training Evaluation & Scoring
 
-> Read this before touching `src/Yaat.Sim/Training/SoloTrainingEvaluator.cs`, `AircraftCompletion.cs`,
-> `AircraftDebriefCoachingTemplates.cs`, the callers `SimulationEngine.TickSoloTrainingEvaluation` /
-> `TrainingHub.GetSessionReport`, or anything that emits a scoring finding. This is the rule-to-code map for the
-> solo-training scorer: it turns "7110.65 §X-Y-Z" or "the report shows a finding I don't recognize" into the exact
-> helper that produced it.
+> Read this before touching `src/Yaat.Sim/Training/SoloTrainingEvaluator.cs`, `IfrSeparationMinima.cs`, `AircraftCompletion.cs`, `AircraftDebriefCoachingTemplates.cs`, the callers `SimulationEngine.TickSoloTrainingEvaluation` / `TrainingHub.GetSessionReport`, or anything that emits a scoring finding.
+> This is the rule-to-code map for the solo-training scorer: it turns "7110.65 §X-Y-Z" or "the report shows a finding I don't recognize" into the exact helper that produced it.
 
-Solo-training scoring grades a student controller's session against FAA separation, advisory, runway, wake, and
-approach rules. The whole subsystem is one Yaat.Sim class — `SoloTrainingEvaluator` — plus its data records in
-`AircraftCompletion.cs` and the coaching-note templates in `AircraftDebriefCoachingTemplates.cs`. The two callers
-that drive it are the engine's per-second spine step (Yaat.Sim) and the report hub method (yaat-server).
-
+Solo-training scoring grades a student controller's session against FAA separation, advisory, runway, wake, and approach rules. The subsystem is the Yaat.Sim class `SoloTrainingEvaluator`, with the IFR radar minima in `IfrSeparationMinima`, its data records in `AircraftCompletion.cs`, coaching-note templates in `AircraftDebriefCoachingTemplates.cs`, and `SessionGradability`.
 This doc owns the evaluator's rule catalog, event lifecycle, scoring math, and the same-runway / wake tracker. For
 the **upstream `ApproachScore`** that feeds the Approaches bucket, see
 [approach-and-pattern-geometry.md](approach-and-pattern-geometry.md). For the **pilot TTS side** (pilot
@@ -28,10 +21,7 @@ state-mutators:
 | `Evaluate(aircraft, elapsed, airspace, serviceContext)` | `SimulationEngine.TickSoloTrainingEvaluation` (spine step `StepId.SoloTrainingEvaluation`, `Spine/SpineOrder.cs`) | every sim-second, on every run kind | Samples every airborne pair + runway op, upserts findings, deactivates stale ones, returns newly-raised notices. |
 | `BuildReport(soloMode, elapsed, approachReport, debriefContext)` | `TrainingHub.GetSessionReport` | on demand (poll) | Tallies the five score buckets, grades, builds coaching notes and per-aircraft debriefs. |
 | `RecordControllerCommand(aircraft, command, elapsed, knownAircraft)` | `SimulationEngine.RecordStudentCommand` (after a successful dispatch) | per accepted command not judged someone else's than the student's | Captures **proofs** (RTIS / SAFAL / CWT / field-in-sight) that clear findings. |
-| `Reset()` | `RecordingManager`, `ScenarioLifecycleService` | scenario load / rewind / restore | Clears all events, proofs, the tracker, and the debrief cache. |
-
-`Evaluate` and `RecordControllerCommand` write to the evaluator's mutable state (`_events`, the proof collections,
-the runway tracker); `BuildReport` is a read of that state plus the externally-supplied `ApproachReportData`.
+| `Reset()` | see [Reset semantics](#reset-semantics) | scenario load / rewind / restore | Clears the evaluator's state. |
 
 ### Per-tick `Evaluate`
 
@@ -41,7 +31,7 @@ For each sim-second the server passes the world snapshot, elapsed seconds, the a
 1. Filter to `IsEligibleAirborneTarget`: not on ground, Mode-C transponder, not an unsupported track.
 2. **Pairwise loop** over eligible aircraft. For each pair, skip if covered by an accepted visual follow
    (`IsCoveredByVisualFollow`), else:
-   - `SamplePair` resolves a separation requirement and a severity; `EvaluatePair` records it only when either aircraft is the student's traffic.
+   - `SamplePair` classifies a severity against the pair's requirement (`PairRequirements`); `EvaluatePair` records it only when either aircraft is the student's traffic. A center-worked pair is scored against 5 NM instead (`SampleCenterWorkedPair`).
    - `SampleAdvisoryPair` emits a traffic-advisory / safety-alert finding when no matching proof exists.
    - If the pair has no separation requirement, `SampleNoMinimaAdvisoryPair` still flags a missing
      traffic-advisory-service finding when the two are proximate (≤3 NM and ≤1000 ft).
@@ -67,12 +57,16 @@ primary airport, then calls `SoloTrainingEvaluator.BuildReport`. That method:
 
 - materializes the timeline (every `TrackedEvent.ToEvent()`), and the active subset sorted by severity then exposure;
 - computes the five bucket losses (`ComputeEventLoss` / `ComputeApproachLoss` / `ComputeRecoveryLoss`);
-- clamps `score = 100 − Σ bucketLost` to `[0, 100]` and grades it (`GradeFor`);
+- clamps `score = 100 − Σ bucketLost` to `[0, 100]` and grades it (`GradeFor`); a solo session that is [not graded](#not-graded) gets `NotGraded` and grade "N/A";
 - builds the top-4 coaching notes (`BuildCoachingNotes`) and the per-aircraft debriefs.
+
+### Not graded
+
+`SessionGradability` latches whether the student had traffic and whether they issued an accepted pilot command (not say-again alone) or track action, in any mode. Traffic with no command is not graded. An action with no issuer verdict (CRC, ERAM) counts when it acts as the student's position.
 
 ### Whose traffic is scored
 
-`IsStudentTraffic`: the aircraft's track is owned by a position the student works, or it has made initial contact and is tuned to one (a null `TunedPosition` is the student's own frequency).
+`SessionGradability.IsStudentTraffic`: the aircraft's track is owned by a position the student works, or it has made initial contact and is tuned to one (a null `TunedPosition` is the student's own frequency).
 
 `IsWorkedByStudent`: the student's own position, or a position whose level is in the "Positions you work" range at its airport (`PilotContactRoster.StudentRange`, the airport read from the callsign prefix) and that no AI position staffs. With no range set, only the student's own.
 
@@ -100,8 +94,7 @@ TrainingHub.GetSessionReport (poll)                                  │   ← R
 
 `SoloTrainingServiceContext`'s inputs include:
 
-- `InitialContactEligibilityContext` — student TCP, position type,
-  ARTCC, primary airport, and the initial-contact transfer catalog. Drives `IsStudentServiceRecipient`:
+- `InitialContactEligibilityContext` — student TCP, position type, ARTCC, primary airport, and the initial-contact transfer catalog. A `CTR` position type selects the center minimum ([Separation](#separation-airborne-radar)). The context also drives `IsStudentServiceRecipient`:
   advisory/visual/wake findings only fire for aircraft that have made initial contact, are not tuned away from the student's position (`AircraftState.IsTunedAwayFrom` against `StudentPosition`), and are eligible to be the student's traffic.
 
   Track ownership and comms stay distinct when judging the student: who owns the track says whose traffic an aircraft is, `TunedPosition` says whose frequency it is on, and neither stands in for the other. An aircraft spawns tuned to its track owner when airborne and to the student's position on the ground, so a spawn the student owns starts on the student's frequency, and a handoff away from the student moves the owner without retuning the pilot until the frequency change is made. The student accepting a handoff from another position, the pilot's initial call to the student and any contact naming the student retune it to the student (CONTEXT.md "Tuned position").
@@ -114,8 +107,6 @@ TrainingHub.GetSessionReport (poll)                                  │   ← R
 The registry is `SimulationWorld.GetCompletedAircraft`, a FIFO list of `CompletedAircraftRecord` capped at `CompletedAircraftCapacity = 500`: when an aircraft is removed, its callsign, type, filed endpoints, spawn/completion times, and completion reason/detail are preserved so a landed/handed-off/dropped aircraft still appears on the debrief.
 
 Only a stamped aircraft is recorded (`CompletionReason != Active`): landings stamp `Landed` (`LandingPhase`), `CT`/`FCA` stamp `HandedOff` (`ContactCommandHandler`), corridor exits stamp `Transited` (`TickAutoDelete`), a departure removed past the session's departure auto-delete distance stamps `Departed` (`TickAutoDelete`; debrief note "Departed the area.", status "Departed"), and `DEL` stamps `Dropped` through `SimulationEngine.DeleteAircraft`.
-
-That is the router's `DEL` arm on every run kind, so a deleted aircraft never vanishes without a row.
 
 Scenario unload (`World.Clear()`) still records nothing.
 
@@ -157,15 +148,13 @@ code.
 
 ### Separation (airborne radar)
 
-`ResolveRequirement` picks the applicable rule from the two aircraft's flight rules and the airspace they're
-in (or project into over a 30 s / 60 s look-ahead). `SamplePair` then classifies severity: a current
-violation is `Safety`; a 30 s-projected violation or being within the `WarningMargin` (1.10×) is `Warning`; a
-60 s-projected violation is `Coach`. `Violates` requires *both* horizontal **and** vertical to be under
-minima.
+`ResolveRequirement` picks the applicable rule from the two aircraft's flight rules and the airspace they're in (or project into over a 30 s / 60 s look-ahead). `SamplePair` then classifies severity: a current violation is `Safety`; a 30 s-projected violation or being within the warning margin is `Warning`; a 60 s-projected violation is `Coach`.
+The margin (`PairRequirements.IsWithinWarningMargin`) is the `WarningMargin` (1.10×) on both minima, except for a [center-worked pair](#center-worked-pairs). `Violates` requires *both* horizontal **and** vertical to be under minima.
 
 | Criterion (`SeparationRequirement.Name`) | Rule reference | When it applies | Minima |
 |---|---|---|---|
-| IFR radar separation | `7110.65 §5-5-4, §5-5-5, §4-5-1` | both aircraft IFR (VFR-on-top excluded — see below) | 3.0 NM / 1000 ft |
+| IFR radar separation | `7110.65 §5-5-4, §5-5-5, §4-5-1` | both aircraft IFR (VFR-on-top excluded — see below), pair not center-worked | 3.0 NM / 1000 ft |
+| IFR radar separation, center-worked pair | `7110.65 §5-5-4, §5-5-5, §4-5-1` | see [Center-worked pairs](#center-worked-pairs) | 5.0 NM / 1000 ft |
 | Class B target-resolution separation | `7110.65 §7-9-4` | pair in Class B, neither large/turbojet | 0.25 NM / 500 ft |
 | Class B large/turbojet separation | `7110.65 §7-9-4` | pair in Class B, one is large (>19,000 lb) or turbojet | 1.5 NM / 500 ft |
 | Class C (outer-area) IFR/VFR target-resolution | `7110.65 §7-8-2; 7110.65 §7-8-3; AIM §3-2-4` | Class C (or within 20 NM outer area) and one IFR + one VFR | 0.25 NM / 500 ft |
@@ -174,8 +163,18 @@ minima.
 `AircraftCategorization`. The Class C outer-area test (`IsInClassCOuterArea`) treats any Class C airport
 within 20 NM and below the volume ceiling as outer area.
 
-**VFR-on-top is the VFR party for separation.** `ResolveRequirement` computes
-`aVfrForSeparation = FlightPlan.IsVfr || FlightPlan.Altitude.IsVfrOnTop` (not bare `IsVfr`). A VFR-on-top
+#### Center-worked pairs
+
+`IfrSeparationMinima.IsCenterWorked` selects the 5 NM minimum when the student's position type is `CTR`, both aircraft are IFR, and at least one is not owned by a STARS position (an ERAM owner, no owner, or any other owner type). Two STARS-owned aircraft keep 3 NM, and so does every pair for a student of another position type.
+The 5 NM applies to the current sample and both projections. Nothing is raised at exactly 1,000 ft, and from 5.0 to 5.5 NM the current spacing is a `Warning` only while the pair closes (`IsClosing`). The 3 NM area up to FL230 near radar sites is not modelled.
+
+**Handovers from approach control** (§5-5-4, 3 NM increasing to 5 NM or greater). A center-worked pair raises no separation finding while both aircraft are remembered as coming from an approach control, they are at least 3 NM apart, the distance is opening now and it will be at least 0.05 NM larger in 30 s (`IsSparedHandover`).
+`ObserveOwners` remembers an aircraft that a STARS position owned before any ERAM position did. `ForgetCleared` keeps that memory while a STARS position still owns an aircraft no ERAM position has owned.
+Otherwise it ends the memory once no other aircraft remembered as coming from an approach control is within 5 NM laterally, and no IFR aircraft it is center-worked with would raise a finding against it under 5 NM now or in 30 or 60 s (`RaisesUnderCenter`). `Reset` clears the memory, so after a restore it is rebuilt from the current and later track owners.
+
+The advisory and safety-alert samples of a center-worked pair still judge proximity on the 3 NM / 1000 ft sample, and the broad-phase reject (`PairTooFarToInteract`) widens to 5 NM for it. `ConflictAlertDetector` and `EramConflictDetector` do not use these minima.
+
+**VFR-on-top is the VFR party for separation.** `ResolveRequirement` takes `aVfrForSeparation` from `IfrSeparationMinima.IsSeparatedAsIfr`, which excludes `FlightPlan.Altitude.IsVfrOnTop` as well as `FlightPlan.IsVfr`. A VFR-on-top
 aircraft is an *IFR* flight everywhere else in the sim (clearances, SIDs, phraseology — AIM §4-4-8), but it is
 **never provided IFR separation** (7110.65 §7-3-1 NOTE 2), so for the minima above it is treated as the VFR side:
 outside Class B/C an OTP + IFR pair gets no separation minimum (advisory only); in Class B it takes the reduced
@@ -186,20 +185,20 @@ duty to all aircraft (§2-1-6), including VFR-on-top.
 
 Two invariants around that rule:
 
-- **The Class B 1.5 NM floor keys on the aircraft the VFR is separated *from*** (§7-9-4.2/.3), not on the VFR's own
+- **The Class B 1.5 NM floor keys on the aircraft the VFR is separated *from*** (§7-9-4.b/c), not on the VFR's own
   weight. The Class B branch computes `separatedFromHeavyOrTurbojet` as `IsLargeOrTurbojet(a) || IsLargeOrTurbojet(b)`
   only when *both* parties are VFR-for-separation (each is separated from the other); a mixed pair keys on the non-VFR
   party. A bare OR let a VFR/OTP turbojet against a light IFR draw 1.5 NM instead of 0.25 NM target resolution — a false
   Safety finding. The branch is reachable only with at least one VFR-for-separation party (both-IFR returns early), so
   the "exactly one VFR" arm cannot misfire.
-- **`aVfrForSeparation` is the only `IsVfr` reader where OTP ≠ IFR.** Do not relax the other `IsVfr` readers to match,
+- **`IfrSeparationMinima.IsSeparatedAsIfr` is the only `IsVfr` reader where OTP ≠ IFR.** Do not relax the other `IsVfr` readers to match,
   and keep `ConflictAlertDetector` / `EramConflictDetector` rules-agnostic. Pinned by
   `SoloTrainingEvaluatorTests.ResolveRequirement_Otp*`.
 
 ### Advisory / Visual
 
 These are **proof-based**: the finding fires when the geometry warrants the service and clears when the controller
-issued the matching command. The constructors set the category to `AdvisoryVisual`.
+issued the matching command. The constructors set the category to `AdvisoryVisual`. The separation pair in the table below is the 3 NM / 1000 ft sample for two IFR aircraft, center-worked or not.
 
 | Criterion | Rule reference | Trigger | Clearing proof |
 |---|---|---|---|
@@ -310,7 +309,7 @@ count (helicopters → I), defaulting to III.
 - Departure wake interval (`TryResolveDepartureWakeRequirement`) — `§3-9-6(f)/(g)` same/parallel, `§3-9-7(a)`
   intersection-departure, in seconds (120/180/240). Satisfied by elapsed time **or** the directly-behind CWT distance
   (`RequiredDirectlyBehindWakeNm`).
-- Approach wake spacing (`CreateApproachWakeViolations`) — `§5-5-4(h)`, distance in NM from
+- Approach wake spacing (`CreateApproachWakeViolations`) — `§5-5-4(i)`, distance in NM from
   `RequiredApproachWakeNm`, for same-runway or close-parallel (<2,500 ft) arrivals.
 - Projected-flight-path wake (`TryResolveProjectedFlightPathWakeRequirement`) — `§3-9-8(a)(4)` /
   `§3-9-9(a)(3)` / `§3-10-4(a)(3)`, seconds from `RunwayDepartureSeparation.DepartureWakeIntervalFor`, whose table is the controller core's (`WakeIntervals.BehindDeparture`).
@@ -410,10 +409,8 @@ debrief.
 
 ## Reset semantics
 
-`Reset()` clears `_events`, the proof collections, the same-runway tracker (`Reset`), the judged and student approaches, and the
-debrief cache. The server calls it on scenario load, rewind, and snapshot restore from `RecordingManager` and
-`ScenarioLifecycleService`. The tracker carries the most per-tick state, so any new tracker field that isn't cleared
-in `SameRunwaySeparationTracker.Reset` leaks across scenarios.
+`Reset()` clears `_events`, the proof collections, the same-runway tracker (`Reset`), the handed-over memory (`IfrSeparationMinima.Reset`), the judged and student approaches, and the debrief cache.
+It runs on scenario load, rewind, and snapshot restore: from `SimulationEngine.LoadScenario` and `RestoreFromSnapshot` in Yaat.Sim, and from `RecordingManager` and `ScenarioLifecycleService` in yaat-server. The tracker carries the most per-tick state, so any new tracker field that isn't cleared in `SameRunwaySeparationTracker.Reset` leaks across scenarios.
 
 ## Adding a new scoring criterion
 

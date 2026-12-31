@@ -112,11 +112,6 @@ public sealed partial class SettingsWindow : Window, IDisposable
         DataContext = vm;
         _importTarget = new SettingsViewModelImportTarget(vm, favorites);
 
-        // Fire-and-forget by design: the model pickers and GPU panel fill in a moment later so the
-        // window opens immediately. LoadModelCatalogsAsync handles its own failures and never throws,
-        // so there is no unobserved exception to chase here.
-        _ = vm.LoadModelCatalogsAsync();
-
         new WindowGeometryHelper(this, preferences, "Settings", 1040, 720).Restore();
 
         _sections = CreateSections(vm);
@@ -226,8 +221,8 @@ public sealed partial class SettingsWindow : Window, IDisposable
         _macros.ExportMacrosButton.Click += (_, _) => OpenImportExport([SettingsItemType.Macros], ImportExportTab.Export, selectedMacros: null);
         _macros.ExportSelectedMacrosButton.Click += (_, _) =>
             OpenImportExport([SettingsItemType.Macros], ImportExportTab.Export, selectedMacros: SelectedMacros());
-        _macros.MacroDataGrid.SelectionChanged += (_, _) =>
-            _macros.ExportSelectedMacrosButton.IsEnabled = _macros.MacroDataGrid.SelectedItems.Count > 0;
+        _macros.MacroDataGrid.SelectionChanged += (_, _) => UpdateExportSelectedMacros();
+        UpdateExportSelectedMacros();
         _macros.BrowseCrcAliasDirectoryButton.Click += OnBrowseCrcAliasDirectoryClick;
         _ground.BrowseSidecarCheckoutFolderButton.Click += OnBrowseSidecarCheckoutFolderClick;
         _ground.ClearSidecarCheckoutFolderButton.Click += (_, _) =>
@@ -239,7 +234,6 @@ public sealed partial class SettingsWindow : Window, IDisposable
         };
         _verbs.ImportVerbsButton.Click += (_, _) => OpenImportExport([SettingsItemType.Verbs], ImportExportTab.Import, selectedMacros: null);
         _verbs.ExportVerbsButton.Click += (_, _) => OpenImportExport([SettingsItemType.Verbs], ImportExportTab.Export, selectedMacros: null);
-        _speech.BrowseLlmModelButton.Click += OnBrowseLlmModelClick;
         _speech.BenchmarkButton.Click += (_, _) => BenchmarkRequested?.Invoke();
     }
 
@@ -341,6 +335,14 @@ public sealed partial class SettingsWindow : Window, IDisposable
         {
             this.RestoreAndActivate();
         }
+    }
+
+    // Export of the selected macros needs a selection; while it has none, its tooltip says so.
+    private void UpdateExportSelectedMacros()
+    {
+        bool anySelected = _macros.MacroDataGrid.SelectedItems.Count > 0;
+        _macros.ExportSelectedMacrosButton.IsEnabled = anySelected;
+        ToolTip.SetTip(_macros.ExportSelectedMacrosButton, anySelected ? null : "Select one or more macros first.");
     }
 
     // The macro rows selected in the grid, in grid order, trimmed, without the rows lacking a name or an expansion (as
@@ -613,22 +615,6 @@ public sealed partial class SettingsWindow : Window, IDisposable
 
     private static bool IsKeyCaptureButton(object? source) => (source is Button button) && button.Classes.Contains(KeyCaptureClass);
 
-    private async void OnBrowseLlmModelClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (DataContext is not SettingsViewModel vm)
-        {
-            return;
-        }
-
-        string? path = await _filePicker.OpenFileAsync(
-            new OpenFileOptions("Select LLM Model File (GGUF)", [new FilePickerFilter("GGUF Models", ["*.gguf"])])
-        );
-        if (!string.IsNullOrEmpty(path))
-        {
-            vm.LlmModelPath = path;
-        }
-    }
-
     private void OnOkClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is SettingsViewModel vm)
@@ -656,7 +642,7 @@ public sealed partial class SettingsWindow : Window, IDisposable
             return;
         }
 
-        string? folder = await _filePicker.OpenFolderAsync(new OpenFolderOptions("Select CRC Aliases Folder"));
+        string? folder = await _filePicker.OpenFolderAsync(new OpenFolderOptions("Select the CRC aliases folder"));
         if (folder is not null)
         {
             vm.CrcAliasDirectory = folder;

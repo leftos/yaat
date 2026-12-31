@@ -34,6 +34,15 @@ public static class WorkingCopyExporter
     /// </summary>
     public const string AircraftRpoNoteKey = "yaatRpoNote";
 
+    /// <summary>What leads the list of the parts and settings an export left out.</summary>
+    public const string LeftOutLead = "Left out, because only YAAT reads them";
+
+    /// <summary>What leads the list of the YAAT-only parts the exported file holds.</summary>
+    public const string KeptLead = "Kept in the file, though only YAAT reads them";
+
+    /// <summary>What leads the list of the parts and settings only the sidecar holds, which the file lacks.</summary>
+    public const string NotInFileLead = "Not in the exported file, because only the scenario sidecar holds them";
+
     /// <summary>The <see cref="YaatOnlyPart.Kind"/> of a VFR arrival generator.</summary>
     public const string VfrArrivalGeneratorKind = "vfrArrivalGenerator";
 
@@ -193,7 +202,7 @@ public static class WorkingCopyExporter
         if (VnasCacheFolder.Contains(cacheDir, path))
         {
             throw new InvalidOperationException(
-                $"Refusing to export to {path}: it is inside the vNAS cache ({cacheDir}), which only the downloaders write."
+                $"{path} is inside YAAT's vNAS cache ({cacheDir}), where only downloads are written. Choose another folder."
             );
         }
     }
@@ -231,7 +240,7 @@ public static class WorkingCopyExporter
         ScenarioValidationResult result = ScenarioValidator.Validate(scenario);
         var issues = new List<ExportIssue>();
         issues.AddRange(
-            result.Failures.Select(f => Error($"{f.AircraftId}: the preset command \"{f.Command}\" does not parse ({f.Reason ?? "no reason"})"))
+            result.Failures.Select(f => Error($"{f.AircraftId}: YAAT can't read the preset command \"{f.Command}\" ({f.Reason ?? "no reason"})"))
         );
         issues.AddRange(result.ProcedureIssues.Select(ProcedureIssueOf));
         issues.AddRange(result.TransitionFixSubstitutions.Select(TransitionIssueOf));
@@ -243,10 +252,28 @@ public static class WorkingCopyExporter
         return issues;
     }
 
+    /// <summary>Sorts the YAAT-only parts an export found by what became of each.</summary>
+    /// <param name="kind">The export kind: a full export writes the copy's own text, a clean one drops every part.</param>
+    /// <param name="parts">The parts the export found.</param>
+    /// <param name="sidecarParts">The reported parts the copy's own text does not carry.</param>
+    /// <returns>The parts in the exported file, those only the sidecar holds, and those the export left out.</returns>
+    public static YaatOnlyFates SortParts(ExportKind kind, IReadOnlyList<YaatOnlyPart> parts, IReadOnlyList<YaatOnlyPart> sidecarParts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        ArgumentNullException.ThrowIfNull(sidecarParts);
+        if (kind == ExportKind.Clean)
+        {
+            return new YaatOnlyFates([], [], parts);
+        }
+
+        var onlySidecar = new HashSet<(string Kind, string Name)>(sidecarParts.Select(part => (part.Kind, part.Name)));
+        return new YaatOnlyFates([.. parts.Where(part => !onlySidecar.Contains((part.Kind, part.Name)))], sidecarParts, []);
+    }
+
     /// <summary>
-    /// The warning naming each YAAT-only part an export kept or dropped, and, for a full export, that the parts only the
-    /// sidecar holds are not in the exported file; then the settings only the sidecar holds (active runways, the student's
-    /// lowest position), which every export that leaves the sidecar out drops. Null when there is none of either.
+    /// The warning naming each YAAT-only part an export kept or left out: a full export lists the parts its file holds, then
+    /// the parts and settings (active runways, the lowest position worked) only the sidecar holds, which are not in the
+    /// file; a clean export lists everything it left out. Null when there is none of either.
     /// </summary>
     /// <param name="kind">The export kind: a full export keeps the parts, a clean one drops them.</param>
     /// <param name="parts">The parts the export found.</param>
@@ -266,32 +293,25 @@ public static class WorkingCopyExporter
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(sidecarParts);
         ArgumentNullException.ThrowIfNull(sidecarSettings);
-        IReadOnlyList<string> settings = sidecarSettings;
-        if (kind == ExportKind.Clean)
-        {
-            IReadOnlyList<string> dropped = [.. parts.Select(DescribePart), .. settings];
-            return (dropped.Count == 0) ? null : $"Dropped YAAT-only parts: {string.Join(", ", dropped)}.";
-        }
-
-        string? kept = (parts.Count == 0) ? null : $"Kept YAAT-only parts: {string.Join(", ", parts.Select(DescribePart))}.";
-        if ((kept is not null) && (sidecarParts.Count > 0))
-        {
-            kept += " Its YAAT-only settings in the sidecar are not in the exported file.";
-        }
-
-        string? droppedSettings = (settings.Count == 0) ? null : $"Dropped YAAT-only parts: {string.Join(", ", settings)}.";
-        return (kept, droppedSettings) switch
-        {
-            (null, null) => null,
-            (null, { } d) => d,
-            ({ } k, null) => k,
-            ({ } k, { } d) => $"{k} {d}",
-        };
+        YaatOnlyFates fates = SortParts(kind, parts, sidecarParts);
+        string?[] sentences =
+        [
+            ListSentence(LeftOutLead, (kind == ExportKind.Clean) ? [.. Named(fates.Dropped), .. sidecarSettings] : []),
+            ListSentence(KeptLead, [.. Named(fates.Kept)]),
+            ListSentence(NotInFileLead, (kind == ExportKind.Full) ? [.. Named(fates.NotInFile), .. sidecarSettings] : []),
+        ];
+        string warning = string.Join(' ', sentences.Where(sentence => sentence is not null));
+        return (warning.Length == 0) ? null : warning;
     }
+
+    private static IEnumerable<string> Named(IReadOnlyList<YaatOnlyPart> parts) => parts.Select(DescribePart);
+
+    private static string? ListSentence(string lead, IReadOnlyList<string> names) =>
+        (names.Count == 0) ? null : $"{lead}: {string.Join(", ", names)}.";
 
     /// <summary>
     /// Names each setting only the scenario sidecar holds, as an export warning lists it: "active runways for {airport}"
-    /// for each airport with active runways (NONE included), then "student lowest position {code}".
+    /// for each airport with active runways (NONE included), then "lowest position worked {code}".
     /// </summary>
     /// <param name="settings">The sidecar's sidecar-only settings.</param>
     /// <returns>The names, in that order; empty when it holds neither.</returns>
@@ -301,7 +321,7 @@ public static class WorkingCopyExporter
         List<string> names = [.. settings.ActiveRunwayTokens.Keys.Select(airport => $"active runways for {airport}")];
         if (settings.StudentLowestPosition is { } level)
         {
-            names.Add($"student lowest position {AtcPositionLevels.Code(level)}");
+            names.Add($"lowest position worked {AtcPositionLevels.Code(level)}");
         }
 
         return names;
@@ -310,13 +330,16 @@ public static class WorkingCopyExporter
     private static string DescribePart(YaatOnlyPart part) =>
         part.Kind switch
         {
-            VfrArrivalGeneratorKind => $"VFR arrival generator {part.Name}",
-            OverflightGeneratorKind => $"overflight generator {part.Name}",
-            LiveSessionKind => "live session flag",
-            GeneratorEnabledKind => $"enabled flag of aircraft generator {part.Name}",
+            VfrArrivalGeneratorKind => $"VFR arrival generator {RowNumber(part)}",
+            OverflightGeneratorKind => $"overflight generator {RowNumber(part)}",
+            LiveSessionKind => "live session",
+            GeneratorEnabledKind => $"arrival generator {RowNumber(part)} on/off",
             AircraftYaatFieldKind => part.Name,
             _ => $"{part.Kind} {part.Name}",
         };
+
+    // The generator's row as the Checks list counts it, from 1; every generator part carries its target.
+    private static int RowNumber(YaatOnlyPart part) => part.Target!.Index + 1;
 
     // A copy the store lists corrupt (not an object with a text id and name) is corrupt here too, with the store's reason.
     private static bool TryRead(string text, [NotNullWhen(true)] out ScenarioDocument? document, [NotNullWhen(false)] out string? reason)
@@ -337,7 +360,7 @@ public static class WorkingCopyExporter
         }
         catch (JsonException ex)
         {
-            reason = "The working copy is not a readable scenario: " + ex.Message;
+            reason = "the working copy can't be read as a scenario: " + ex.Message;
             LogUnreadable(reason);
             return false;
         }
@@ -523,14 +546,14 @@ public static class WorkingCopyExporter
 
     private static ExportIssue ProcedureIssueOf(ProcedureIssue issue) =>
         (issue.Kind == ProcedureIssueKind.NotFound)
-            ? Error($"{issue.AircraftId}: the procedure {issue.ProcedureId} is not in the navigation data")
+            ? Error($"{issue.AircraftId}: the procedure {issue.ProcedureId} is not in the navdata")
             : Warning($"{issue.AircraftId}: the procedure {issue.ProcedureId} is now {issue.ResolvedId}");
 
     private static ExportIssue TransitionIssueOf(TransitionFixSubstitution sub) =>
         Warning(
             (sub.NewFix is null)
                 ? $"{sub.AircraftId}: {sub.OldFix} is not on {sub.ProcedureId} and no transition fix replaces it"
-                : $"{sub.AircraftId}: {sub.OldFix} is not on {sub.ProcedureId}; the nearest transition fix is {sub.NewFix}"
+                : $"{sub.AircraftId}: {sub.OldFix} is not on {sub.ProcedureId}; the nearest transition fix, {sub.NewFix}, replaces it"
         );
 
     private static ExportIssue Error(string message) => new(ExportIssueSeverity.Error, message);
@@ -599,6 +622,12 @@ public sealed record YaatOnlyPart(string Kind, string Name)
     /// <summary>Gets where the part is edited: its list and index, or its aircraft and field; null for <c>liveSession</c>.</summary>
     public YaatOnlyTarget? Target { get; init; }
 }
+
+/// <summary>What became of each YAAT-only part in an export.</summary>
+/// <param name="Kept">The parts the exported file holds.</param>
+/// <param name="NotInFile">The parts a full export does not hold, because only the scenario sidecar has them.</param>
+/// <param name="Dropped">The parts a clean export left out.</param>
+public sealed record YaatOnlyFates(IReadOnlyList<YaatOnlyPart> Kept, IReadOnlyList<YaatOnlyPart> NotInFile, IReadOnlyList<YaatOnlyPart> Dropped);
 
 /// <summary>Where a <see cref="YaatOnlyPart"/> is edited in the Scenario Editor.</summary>
 /// <param name="List">

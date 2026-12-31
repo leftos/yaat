@@ -103,7 +103,12 @@ public class PushPlanStoreLocalOverrideTests
     private static string OakMap() => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "oak.geojson"));
 
     private static AirportGroundLayout Parse(string geoJson) =>
-        GeoJsonParser.Parse("oak", geoJson, "OAK", new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None));
+        GeoJsonParser.Parse(
+            "oak",
+            geoJson,
+            "OAK",
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
+        );
 
     // The map with the named parking stand's heading turned by degrees.
     private static string WithStandTurned(string geoJson, string stand, double degrees)

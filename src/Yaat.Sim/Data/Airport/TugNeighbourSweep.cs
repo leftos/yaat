@@ -67,7 +67,43 @@ internal static class TugNeighbourSweep
     /// <param name="frameOrigin">Where the tow starts; both outlines are built in a flat frame centred on it.</param>
     /// <param name="mover">The towed aircraft's dimensions; they set its outline.</param>
     /// <returns>The closest approach, feet; <see cref="double.MaxValue"/> when the moves carry no sample.</returns>
-    internal static double ClosestFt(IReadOnlyList<TugMoveTrace> traces, TugParkedNeighbour neighbour, LatLon frameOrigin, AircraftFootprint mover)
+    internal static double ClosestFt(IReadOnlyList<TugMoveTrace> traces, TugParkedNeighbour neighbour, LatLon frameOrigin, AircraftFootprint mover) =>
+        Clearances(traces, neighbour, frameOrigin, mover).Select(sample => sample.ClearanceFt).DefaultIfEmpty(double.MaxValue).Min();
+
+    /// <summary>
+    /// Where the tow's reference point is at the first sample of the flown moves whose outline touches the neighbour's, over the
+    /// samples <see cref="ClosestFt"/> measures; null when none touches it.
+    /// </summary>
+    /// <param name="traces">The moves as flown, in order.</param>
+    /// <param name="neighbour">The parked neighbour.</param>
+    /// <param name="frameOrigin">Where the tow starts; both outlines are built in a flat frame centred on it.</param>
+    /// <param name="mover">The towed aircraft's dimensions; they set its outline.</param>
+    /// <returns>The position there, or null.</returns>
+    internal static LatLon? FirstContactAt(
+        IReadOnlyList<TugMoveTrace> traces,
+        TugParkedNeighbour neighbour,
+        LatLon frameOrigin,
+        AircraftFootprint mover
+    )
+    {
+        foreach ((PushbackPose pose, double clearanceFt) in Clearances(traces, neighbour, frameOrigin, mover))
+        {
+            if (clearanceFt <= 0.0)
+            {
+                return pose.Position;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Each sample of the flown moves with how far the mover's outline there stands from the neighbour's, feet.</summary>
+    private static IEnumerable<(PushbackPose Pose, double ClearanceFt)> Clearances(
+        IReadOnlyList<TugMoveTrace> traces,
+        TugParkedNeighbour neighbour,
+        LatLon frameOrigin,
+        AircraftFootprint mover
+    )
     {
         var frame = new GroundOutlineFrame(frameOrigin);
         var outline = GroundOutline.At(
@@ -75,20 +111,14 @@ internal static class TugNeighbourSweep
             neighbour.TrueHeadingDeg,
             GroundOutlineSize.Of(neighbour.Footprint, towedNoseFirst: neighbour.TowedNoseFirst)
         );
-        double closestFt = double.MaxValue;
         foreach (TugMoveTrace trace in traces)
         {
             var moverSize = GroundOutlineSize.Of(mover, towedNoseFirst: trace.Move.Kind == PushbackLegKind.Pull);
             foreach ((PushbackPose pose, _) in TugPathSamples.Subdivide(trace.Samples))
             {
-                closestFt = Math.Min(
-                    closestFt,
-                    GroundOutline.Clearance(GroundOutline.At(frame.ToLocal(pose.Position), pose.NoseTrueDeg, moverSize), outline)
-                );
+                yield return (pose, GroundOutline.Clearance(GroundOutline.At(frame.ToLocal(pose.Position), pose.NoseTrueDeg, moverSize), outline));
             }
         }
-
-        return closestFt;
     }
 
     /// <summary>

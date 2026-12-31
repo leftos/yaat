@@ -17,17 +17,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// </summary>
 public class ScopeCommandTests
 {
-    private const string Usage =
-        "Usage: .scope range <0.125-256> | .scope brite <group> <value>"
-        + " | .scope map <id> <on|off> | .scope db <item> <value>"
-        + " | .scope pref <save|saveas|load|rename|delete> | .scope profile <stars|eram|mixed> | .scope datablock <default|euroscope>"
-        + " | .scope others <full|partial> | .scope auto | .scope vector <0|0.5|1|1.5|2|2.5|3|4|8|own|all|auto> | .scope hist <0-10|auto>"
-        + " | .scope rings <jring|cone> <size> <callsign> | .scope rings <dri5|dri3> <callsign> | .scope rings clear [callsign]"
-        + " | .scope tdm <on|off> | .scope ptl <callsign> | .scope ptl clear [callsign]"
-        + " | .scope lens <on|off> | .scope lens path <on|off|callsign> | .scope lens <queue|checkin> <on|off>"
-        + " | .scope mva <on|off> | .scope lock <on|off> | .scope center"
-        + " | .scope rr <on|off|place|center> | .scope rr size <2|5|10|15|20> | .scope wx <on|off> | .scope fix <on|off>"
-        + " | .scope dcnf <off|snap|free> | .scope bar <hide|show> | .scope rdb <45|90|135|180|225|270|315> | .scope declutter <0-3>";
+    private const string Usage = MainViewModel.ScopeUsage;
 
     private const string RdbUsage = "Usage: .scope rdb <45|90|135|180|225|270|315>";
 

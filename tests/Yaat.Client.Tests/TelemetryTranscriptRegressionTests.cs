@@ -16,8 +16,7 @@ namespace Yaat.Client.Tests;
 /// Each row maps with the production text pipeline — callsign extraction then
 /// <see cref="PhraseologyCommandMapper"/>, the same call <c>tools/Yaat.SpeechSandbox</c> makes when
 /// it verifies a synthetic corpus label — so a rule regression shows up as the exact transcript
-/// that broke. No LLM mapper and no STT stage: the corpus pins the deterministic half of the
-/// pipeline.
+/// that broke. No STT stage: the corpus pins the deterministic half of the pipeline.
 /// </summary>
 public sealed class TelemetryTranscriptRegressionTests
 {
@@ -54,7 +53,7 @@ public sealed class TelemetryTranscriptRegressionTests
 
     /// <summary>
     /// In-code rows that must map, used to prove the harness bites. Both are rule-engine hits with a
-    /// phonetic callsign, so they hold without the LLM fallback and without navdata (the client test
+    /// phonetic callsign, so they hold without navdata (the client test
     /// project carries none — see <c>NaturalCommandNormalizerTests</c>).
     /// </summary>
     private static readonly Entry[] KnownGoodEntries =
@@ -158,7 +157,7 @@ public sealed class TelemetryTranscriptRegressionTests
     {
         // Production builds SpeechContext from live simulation state (MainViewModel.BuildSpeechContext);
         // the promoted entry carries the same state, so every field it has goes back in.
-        var context = new SpeechContext(entry.ActiveCallsigns ?? [], entry.ProgrammedFixes ?? [], WhisperBiasingPrompt.Default)
+        var context = new SpeechContext(entry.ActiveCallsigns ?? [], entry.ProgrammedFixes ?? [])
         {
             AvailableRunways = ToRunways(entry.AvailableRunwaysByAirport),
             AircraftDestinations = new Dictionary<string, string>(entry.AircraftDestinations ?? NoDestinations, StringComparer.OrdinalIgnoreCase),
@@ -169,8 +168,6 @@ public sealed class TelemetryTranscriptRegressionTests
             entry.Transcript,
             context,
             new PhraseologyCommandMapper(),
-            llmMapper: null,
-            callsignResolver: null,
             CancellationToken.None
         );
 

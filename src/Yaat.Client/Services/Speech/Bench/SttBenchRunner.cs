@@ -217,17 +217,17 @@ public static class SttBenchRunner
         long started = row.Meters.Time.GetTimestamp();
         try
         {
-            await row.Engine.TranscribeAsync(clip.Samples, null, ct).ConfigureAwait(false);
+            await row.Engine.TranscribeAsync(clip.Samples, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return new ClipRun(0, new RowFailure($"transcribe failed on {clip.Id}: {ex.Message}", ex));
+            return new ClipRun(0, new RowFailure($"{clip.Id}: {ex.Message.TrimEnd('.')}", ex));
         }
         return new ClipRun(row.Meters.Time.GetElapsedTime(started).TotalMilliseconds, null);
     }
 
     private static SttBenchResult LoadFailed(SttBenchJob job, int clipCount, Exception ex) =>
-        Fail(job, new RowFailure($"load failed: {ex.Message}", ex), clipCount, null);
+        Fail(job, new RowFailure(ex.Message.TrimEnd('.'), ex), clipCount, null);
 
     private static SttBenchResult Fail(SttBenchJob job, string failure, int clipCount, SttMode? loadedMode) =>
         Fail(job, new RowFailure(failure, null), clipCount, loadedMode);

@@ -373,7 +373,7 @@ public static class SituationFlagCalculator
 
         for (int i = route.CurrentSegmentIndex; i < route.Segments.Count; i++)
         {
-            if (route.GetHoldShortAt(route.Segments[i].ToNodeId) is { } bar)
+            if (route.HoldAtSegmentEnd(i) is { } bar)
             {
                 yield return bar;
             }
@@ -390,7 +390,7 @@ public static class SituationFlagCalculator
 
         for (int i = 0; i < Math.Min(route.CurrentSegmentIndex, route.Segments.Count); i++)
         {
-            if (route.GetHoldShortAt(route.Segments[i].ToNodeId) is { } bar)
+            if (route.HoldAtSegmentEnd(i) is { } bar)
             {
                 yield return bar;
             }

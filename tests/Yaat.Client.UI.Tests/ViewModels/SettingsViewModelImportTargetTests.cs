@@ -22,17 +22,7 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 public sealed class SettingsViewModelImportTargetTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-settings-import-target-tests", Guid.NewGuid().ToString("N"));
-    private static readonly string[] NonEnumImportValues =
-    [
-        "#80123456",
-        "Never",
-        "OnLanding",
-        "Parked",
-        "Above",
-        "Below",
-        "say-glass-tick",
-        "wrn-glass-ding",
-    ];
+    private static readonly string[] NonEnumImportValues = ["#80123456", "Never", "OnLanding", "Parked", "say-glass-tick", "wrn-glass-ding"];
 
     public void Dispose()
     {
@@ -234,9 +224,8 @@ public sealed class SettingsViewModelImportTargetTests : IDisposable
         foreach ((string key, JsonNode? defaultValue) in defaults)
         {
             BundledPreferenceRule rule = UserPreferences.BundledPreferenceRules[key];
-            IEnumerable<JsonNode?> candidates =
-                ReferenceEquals(rule, BundledPreferenceRule.KeyName) ? [JsonValue.Create($"Ctrl+Alt+{(char)('A' + keybind++)}")]
-                : ReferenceEquals(rule, BundledPreferenceRule.ModelSource) ? [JsonValue.Create("fhi-model-" + key)]
+            IEnumerable<JsonNode?> candidates = ReferenceEquals(rule, BundledPreferenceRule.KeyName)
+                ? [JsonValue.Create($"Ctrl+Alt+{(char)('A' + keybind++)}")]
                 : Candidates(defaultValue);
             JsonNode? value = candidates.FirstOrDefault(c =>
                 !JsonNode.DeepEquals(c, defaultValue) && UserPreferences.TryReadBundledPreference(key, c, out _)

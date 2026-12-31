@@ -1084,10 +1084,12 @@ public sealed class PushOffStandRule : IQueueServingRule
 
     /// <summary>
     /// The stand a pusher names: the spot it is parked on while it is in <see cref="AtParkingPhase"/> (a push issued but
-    /// not started), else the stand it pushed back from.
+    /// not started), else the stand its tow started at; null for a tow that started on a taxiway.
     /// </summary>
     private static string? StandOf(AircraftState pusher) =>
-        (pusher.Phases?.CurrentPhase is AtParkingPhase) ? pusher.Ground.ParkingSpot : pusher.Ground.PushedBackFrom;
+        (pusher.Phases?.CurrentPhase is AtParkingPhase) ? pusher.Ground.ParkingSpot
+        : (pusher.Ground.TowedFromStand is null) ? null
+        : pusher.Ground.PushedBackFrom;
 
     /// <summary>
     /// Whether <paramref name="pusher"/> is pushing in the ramp area of <paramref name="standNode"/>: its lane (the lead-out
@@ -1122,8 +1124,9 @@ public sealed class PushOffStandRule : IQueueServingRule
         );
 
     /// <summary>
-    /// The lane a pusher is in: the lead-out lane of the stand it pushed from (or is still parked on, its push issued but
-    /// not started), else the nearest taxi edge's name, else null.
+    /// The lane a pusher is in: the lead-out lane of the stand its tow started at (or it is still parked on, its push issued but
+    /// not started), else the nearest taxi edge's name, else null. <see cref="AircraftGroundOps.PushedBackFrom"/> outlives the
+    /// taxi after that push, so it counts only while the tow itself started at a stand.
     /// </summary>
     private static string? PusherLane(AirportGroundLayout layout, AircraftState pusher)
     {

@@ -19,7 +19,7 @@
         <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap" Text="{Binding ServerUpdateNotice}" />
         <Button
           Grid.Column="1"
-          Content="Check for Update"
+          Content="Check for updates"
           FontSize="{DynamicResource UiFontSizeSmall}"
           Padding="8,2"
           Margin="4,0"
@@ -69,7 +69,7 @@
         <!-- Update button -->
         <Button
           Grid.Column="2"
-          Content="Update Now"
+          Content="Update now"
           FontSize="{DynamicResource UiFontSizeSmall}"
           Padding="8,2"
           Margin="4,0"

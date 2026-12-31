@@ -20,7 +20,7 @@ public static partial class ProcedureFixup
         ProcedureFixupRow[] suffix = SuffixRows(rename, spawn.Rest, current);
         if ((spawn.Fix is not null) && !IsOn(spawn.Fix, current, nav))
         {
-            string reason = $"needs re-spawn: {spawn.Fix} is not on {current.Id}";
+            string reason = $"{spawn.Fix} is not on {current.Id}; choose another spawn fix by hand";
             return [rename with { Action = ProcedureFixupAction.List, Class = ProcedureFixupClass.Reauthor, Reason = reason }, .. suffix];
         }
 

@@ -88,6 +88,21 @@ public sealed class CommandScoringTests
         Assert.Equal(wrongArgs + wrongVerb + inserted, score.Wrong);
     }
 
+    [Fact]
+    public void A_Semicolon_Separates_Clauses()
+    {
+        ClauseScore score = CommandScoring.Score("CT 121.7; GIVEWAY DAL512 TAXI A C", "CT 121.8; GIVEWAY DAL512 TAXI A C", false);
+
+        Assert.Equal((2, 1, 1), (score.Gold, score.Recognised, score.WrongArgs));
+    }
+
+    [Fact]
+    public void The_Canonical_Comparison_Ignores_Space_Round_A_Semicolon()
+    {
+        Assert.True(EvalRunner.CanonicalsMatch("CT 121.7; GIVEWAY DAL512 TAXI A C", "CT 121.7 ;GIVEWAY DAL512 TAXI A C"));
+        Assert.False(EvalRunner.CanonicalsMatch("CT 121.7; GIVEWAY DAL512 TAXI A C", "CT 121.7, GIVEWAY DAL512 TAXI A C"));
+    }
+
     [Theory]
     [MemberData(nameof(Inputs))]
     public void Every_Gold_Clause_Is_Recognised_Wrong_Or_Rejected(string gold, string? hypothesis, bool rawTextFallback)

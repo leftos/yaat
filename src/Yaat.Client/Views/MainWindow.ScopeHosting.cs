@@ -23,7 +23,7 @@ public partial class MainWindow
     public const string ScopePopOutMenuHeader = "_Radar";
 
     /// <summary>The View › Windows item that opens another Scope window.</summary>
-    public const string NewScopeWindowMenuHeader = "New Radar _window…";
+    public const string NewScopeWindowMenuHeader = "New radar _window…";
 
     private ScopeWindow? _scopeWindow;
 

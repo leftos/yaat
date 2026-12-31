@@ -32,6 +32,7 @@ tools/build-artcc-boundaries.py   # Downloads the NASR 28-day ARB CSV (or --zip)
 tools/bug_bundle.py               # Inspects, extracts, installs, and validates v4 bug bundles (*.yaat-bug-report-bundle.zip, *-recording.zip): info (bundle contents, incl. the `Server:` line), history (per-callsign triage), snapshot (at a tick), actions (filtered log), terminal-log (all broadcasts), bookmarks (timeline bookmarks and FLAG notes). Subcommands bridge RecordingArchive queries and the bundle export manifest.
 tools/erase-user-data.ps1         # Privacy deletion request: calls the server's DELETE /admin/data/{cid} (ADMIN_PASSWORD from .env.<target> or .env) and prints what was removed; exits 0 erased, 1 retry (409), 2 incomplete, 3 failure
 tools/refresh-faa-airspace.ps1    # Reads vNAS training scenario primary airports by ARTCC, then downloads matching FAA AIS Class Airspace GeoJSON/Brotli.
+tools/refresh-faa-pubs.py         # `7110` or `aim`: fetches the current FAA Order JO 7110.65 with the Pilot/Controller Glossary, or the Aeronautical Information Manual, from faa.gov and converts it into .claude/reference/faa/7110.65/ or .claude/reference/faa/aim/, writing nothing when its completeness check fails; `--check` compares editions (tests: tools/tests/test_refresh_faa_pubs.py)
 tools/refresh-airport-airlines.ps1 # Builds Data/airport-airlines.json.br from BTS T-100 segment ZIPs, OurAirports, and OpenFlights carrier/route crosswalks.
 tools/refresh-test-layouts.py     # Re-fetches each tests/Yaat.Sim.Tests/TestData/<ID>.geojson (plain 3-4 letter stems only; `-`/prefixed snapshots are skipped) from the vNAS training-airport map API, normalized to LF; an airport with no map is kept as committed. Also re-fetches each TestData/TowerCabMaps/<id>.geojson tower-cab videomap (the ARTCC config's tower-cab `videoMapId`, ARTCC from the script's `TOWER_CAB_ARTCC`); a response that is not a FeatureCollection keeps the fixture. `--all` adds a fixture for each airport in `TestData/layout-airports.txt` that has none (`--force` also refreshes the listed airports' committed fixtures); `--check` reports what would change and each listed airport missing from TestData, and exits 1 if anything would.
 tools/refresh-navdata.py          # One-command repin of the test pin: downloads vNAS NavData and the FAA CIFP zip for the NavData's own AIRAC cycle, writes NavData.dat, FAACIFP18.gz and both manifests under tests/Yaat.Sim.Tests/TestData together (nothing on a failed download); then commit. See docs/test-harness.md
@@ -161,11 +162,11 @@ CRC closes an area's ring itself and draws it as an outline plus a hatched fill,
 
 `--append` merges a second flow's group into the same facility file, each group in its own SET; `--length`, `--tick-interval`, and `--tick-length` tune the geometry; `--set` files everything into one CRC SET so a controller can toggle the whole overlay off.
 
-Committing generated output is one way to author a sidecar; the other is drawing it in CRC and using the client's **Tools → Export ASDE-X / SAID Temp Data...**, which emits the same schema from a live room.
+Committing generated output is one way to author a sidecar; the other is drawing it in CRC and using the client's **Tools → Export ASDE-X / SAID temp data...**, which emits the same schema from a live room.
 
 ### yaat-crc-config — Standalone Rust binary (`tools/yaat-crc-config/`)
 
-Tiny (~200 KB) standalone tool that ports the YAAT client's `Tools → Configure CRC Environments` flow into a single small binary. Lets students who only want to point CRC at YAAT skip installing the full client.
+Tiny (~200 KB) standalone tool that ports the YAAT client's `Tools → Configure CRC environments` flow into a single small binary. Lets students who only want to point CRC at YAAT skip installing the full client.
 
 Released independently from the `crc-config-v*` tag via `.github/workflows/yaat-crc-config.yml`; the macOS build wraps the binary in a minimal `.app` bundle (the tool is dialog-driven, so it is double-clickable), signs it with the client's Developer ID Application certificate, and ships it notarized and stapled inside a likewise-notarized `.dmg`.
 

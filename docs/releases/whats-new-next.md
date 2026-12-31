@@ -6,7 +6,7 @@ Replaying a scenario from the Timeline Bar now shows each command where it went.
 
 ## Local airport layout overrides
 
-The Load Scenario window has a new Layout overrides section. Add your own airport map files (GeoJSON) and that load uses them in place of the vNAS maps, so you can try a map change in a room before it is published. The Ground View shows a Local layout override badge, and recordings keep the maps they ran on. CRC's video maps stay the vNAS ones.
+The Load Scenario window has a new Layout overrides section. Add your own airport map files (GeoJSON) and that load uses them in place of the vNAS maps, so you can try a map change in a room before it is published. The ground view shows a Local layout override badge, and recordings keep the maps they ran on. CRC's video maps stay the vNAS ones.
 
 ![The Load Scenario window with its Layout overrides section](../user-guide/img/load-scenario-dialog.png)
 

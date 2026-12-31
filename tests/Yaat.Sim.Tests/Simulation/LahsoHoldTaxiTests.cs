@@ -498,9 +498,9 @@ public class LahsoHoldTaxiTests(ITestOutputHelper output)
         AssertCrossesAndTaxisOnE(run);
     }
 
-    /// <summary>A TAXI sent after CROSS and before the hold's next tick ends it is not stored: the crossing is cleared; it runs at once.</summary>
+    /// <summary>A TAXI sent after CROSS, before the hold's next tick ends it, lapses the CROSS: it is stored and the hold stays.</summary>
     [Fact]
-    public void CrossThenTaxi_BeforeTheNextTick_RunsAtOnce()
+    public void CrossThenTaxi_BeforeTheNextTick_IsStoredAndKeepsHolding()
     {
         HeldRun? run = StageHeld(null);
         if (run is null)
@@ -509,11 +509,7 @@ public class LahsoHoldTaxiTests(ITestOutputHelper output)
         }
 
         Assert.True(Send(run, "CROSS 1L").Success);
-        CommandResult taxi = Send(run, $"TAXI {TaxiwayPastHold}");
-        Assert.True(taxi.Success, $"TAXI {TaxiwayPastHold} refused: {taxi.Message}");
-        Assert.Null(run.Aircraft.Phases!.TaxiRoute);
-        Assert.NotNull(run.Aircraft.Ground.AssignedTaxiRoute);
-        AssertCrossesAndTaxisOnE(run);
+        AssertStoredAndHolding(run, Send(run, $"TAXI {TaxiwayPastHold}"), $"TAXI {TaxiwayPastHold}");
     }
 
     /// <summary><c>CROSS 1L EXP</c> starting a TAXI stored at the hold expedites the route, not a runway exit that never runs.</summary>
@@ -748,6 +744,45 @@ public class LahsoHoldTaxiTests(ITestOutputHelper output)
         return behind.Taxiway;
     }
 
+    [Theory]
+    [InlineData("CROSS 1L HS V, TAXI E")]
+    [InlineData("CROSS 1L 1R, TAXI E")]
+    [InlineData("CROSS E 1L, TAXI E")]
+    [InlineData("CROSS, RTAXI E")]
+    public void ACrossTheHoldCannotTake_RefusesTheLineWithTheTaxi(string line)
+    {
+        HeldRun? run = StageHeld(null);
+        if (run is null)
+        {
+            return;
+        }
+
+        CommandResult result = Send(run, line);
+
+        Assert.False(result.Success, result.Message);
+        Assert.IsType<RunwayHoldingPhase>(run.Aircraft.Phases!.CurrentPhase);
+        Assert.Null(run.Aircraft.ActiveOrStoredTaxiRoute);
+    }
+
+    [Theory]
+    [InlineData("CROSS, TAXI E")]
+    [InlineData("CROSS, TAXIAUTO @B2")]
+    [InlineData("CROSS 1L, TAXIAUTO @B2")]
+    public void CrossThenTaxi_InOneLine_StartsTheTaxi(string line)
+    {
+        HeldRun? run = StageHeld(null);
+        if (run is null)
+        {
+            return;
+        }
+
+        CommandResult taxi = Send(run, line);
+        Assert.True(taxi.Success, $"{line} refused: {taxi.Message}");
+        Assert.IsType<TaxiRoute>(run.Aircraft.Ground.AssignedTaxiRoute);
+        Assert.Null(run.Aircraft.Phases!.TaxiRoute);
+        Assert.IsNotType<RunwayHoldingPhase>(run.Aircraft.Phases.CurrentPhase);
+    }
+
     [Fact]
     public void CrossThenTaxi_RouteCarriesTheReleasedCrossingOfTheBarOn28R()
     {
@@ -757,9 +792,8 @@ public class LahsoHoldTaxiTests(ITestOutputHelper output)
             return;
         }
 
-        Assert.True(Send(run, "CROSS 1L").Success);
-        CommandResult taxi = Send(run, "TAXI E");
-        Assert.True(taxi.Success, $"TAXI E refused: {taxi.Message}");
+        CommandResult taxi = Send(run, "CROSS 1L, TAXI E");
+        Assert.True(taxi.Success, $"CROSS 1L, TAXI E refused: {taxi.Message}");
         TaxiRoute route = Assert.IsType<TaxiRoute>(run.Aircraft.Ground.AssignedTaxiRoute);
         var onTheRunway = route
             .HoldShortPoints.Where(h =>
@@ -788,9 +822,8 @@ public class LahsoHoldTaxiTests(ITestOutputHelper output)
             return;
         }
 
-        Assert.True(Send(run, "CROSS 1L").Success);
-        CommandResult taxi = Send(run, $"TAXI {TaxiwayPastHold} HS 1L");
-        Assert.True(taxi.Success, $"TAXI {TaxiwayPastHold} HS 1L refused: {taxi.Message}");
+        CommandResult taxi = Send(run, $"CROSS 1L, TAXI {TaxiwayPastHold} HS 1L");
+        Assert.True(taxi.Success, $"CROSS 1L, TAXI {TaxiwayPastHold} HS 1L refused: {taxi.Message}");
         TaxiRoute route = Assert.IsType<TaxiRoute>(run.Aircraft.Ground.AssignedTaxiRoute);
         HoldShortPoint bar = Assert.Single(
             route

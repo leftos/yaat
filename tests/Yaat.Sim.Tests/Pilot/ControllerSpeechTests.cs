@@ -100,7 +100,7 @@ public sealed partial class ControllerSpeechTests
 
     /// <summary>An arrival clear of 28R on its north side, sent back over it: that is a crossing, and it is said.</summary>
     [Fact]
-    public void TaxiBackOverTheRunwayJustLeft_SaysCross()
+    public void TaxiBackOverTheRunwayJustLeft_SaysHoldShortOfIt()
     {
         const string command = "TAXI C B W 30";
         AirportGroundLayout layout = Oak();
@@ -110,7 +110,8 @@ public sealed partial class ControllerSpeechTests
 
         PilotSpeechText said = Said(command, TaxiOf(aircraft, layout, command, AutoCrossRunwayMode.Off));
 
-        AssertInOrder(said.Terminal, "taxi via C, B, W", "cross runway 28R", "hold short of runway 28L");
+        AssertInOrder(said.Terminal, "taxi via C, B, W", "hold short of runway 28R");
+        Assert.DoesNotContain("cross runway 28R", said.Terminal, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -330,8 +331,10 @@ public sealed partial class ControllerSpeechTests
         AircraftState asker = Aircraft("AAL5", "B738");
         AircraftState one = OnW(layout, "SWA12", "B738");
         one.Ground.PushedBackFrom = "S5";
+        one.Ground.TowedFromStand = "S5";
         AircraftState two = OnW(layout, "UAL7", "A321");
         two.Ground.PushedBackFrom = "RON9";
+        two.Ground.TowedFromStand = "RON9";
         List<AircraftState> three = [one, two, OnW(layout, "DAL9", "B738")];
 
         AssertWords(GroundTrafficSaid.Traffic(one, layout, hasRoute: false), "southwest");
@@ -507,7 +510,10 @@ public sealed partial class ControllerSpeechTests
             ResultReachesController: false,
             ListAircraft: null,
             GroundCommandHandler.DepartureRunwayClearance.Taxi
-        );
+        )
+        {
+            ClearsHeldCrossing = false,
+        };
         TaxiCommand taxi = Assert.IsType<TaxiCommand>(Parsed(command));
         TaxiRoute? route = GroundCommandHandler.ResolveTaxiRoute(aircraft, taxi, layout, dispatch);
         Assert.NotNull(route);
@@ -515,7 +521,7 @@ public sealed partial class ControllerSpeechTests
             aircraft,
             layout,
             route,
-            new GroundCommandHandler.RunwayCrossingRules(autoCross, ActiveRunways.Empty, KeepsHeldCrossing: false)
+            new GroundCommandHandler.RunwayCrossingRules(autoCross, ActiveRunways.Empty, dispatch.ClearsHeldCrossing)
         );
         var chooser = new PhraseologyVerbalizer.RunwayEndChooser(
             aircraft,

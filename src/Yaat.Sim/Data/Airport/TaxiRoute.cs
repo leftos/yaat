@@ -6,7 +6,7 @@ namespace Yaat.Sim.Data.Airport;
 /// <summary>
 /// A resolved taxi route: an ordered sequence of segments with hold-short points.
 /// </summary>
-public sealed class TaxiRoute
+public sealed partial class TaxiRoute
 {
     public required List<TaxiRouteSegment> Segments { get; init; }
     public required List<HoldShortPoint> HoldShortPoints { get; init; }
@@ -227,7 +227,8 @@ public sealed class TaxiRoute
 
     /// <summary>
     /// Returns a shallow copy of this route truncated to end at the segment whose
-    /// ToNodeId matches <paramref name="nodeId"/>. If the node is not found, returns this route. A spot line-up's
+    /// ToNodeId matches <paramref name="nodeId"/>, past a pass that only leaves a runway over a bar there
+    /// (<see cref="IsExitPass"/>). If no such segment is found, returns this route. A spot line-up's
     /// pull (<see cref="SpotLineUpPullFromSegment"/>) survives when its first segment is kept. A hold-short on the route's
     /// own start node survives too, in whatever cleared state it carries: an aircraft standing at a runway bar holds there
     /// with no segment ending at it, as <see cref="Pathfinding.RouteMaterialiser"/>'s cut of the last required stop keeps it.
@@ -236,7 +237,7 @@ public sealed class TaxiRoute
     {
         for (int i = 0; i < Segments.Count; i++)
         {
-            if (Segments[i].ToNodeId == nodeId)
+            if ((Segments[i].ToNodeId == nodeId) && !IsExitPass(i))
             {
                 int startNodeId = Segments[0].FromNodeId;
                 return new TaxiRoute
@@ -268,26 +269,11 @@ public sealed class TaxiRoute
     public bool IsComplete => CurrentSegmentIndex >= Segments.Count;
 
     /// <summary>
-    /// Check if the given node is a hold-short point in this route.
-    /// </summary>
-    public HoldShortPoint? GetHoldShortAt(int nodeId)
-    {
-        foreach (HoldShortPoint hs in HoldShortPoints)
-        {
-            if (hs.NodeId == nodeId)
-            {
-                return hs;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
     /// The first hold short still ahead of the aircraft and not cleared, in the order the route reaches them rather than the
     /// order <see cref="HoldShortPoints"/> lists them: a hold short added while taxiing is appended to the list. A bar is ahead
-    /// when a segment from <see cref="CurrentSegmentIndex"/> on ends at its node. "Next" is route order from the current segment
-    /// by design: a bar behind the aircraft is never next, whatever its cleared state. Null when there is none.
+    /// when a segment from <see cref="CurrentSegmentIndex"/> on ends at its node, a pass that only leaves the runway over it left out
+    /// (<see cref="BindingSegmentIndexAhead"/>). "Next" is route order from the current segment by design: a bar behind the aircraft is
+    /// never next, whatever its cleared state. Null when there is none.
     /// </summary>
     public HoldShortPoint? NextUnclearedHoldShortAhead() => FirstHoldShortAhead(skipCleared: true);
 
@@ -308,7 +294,7 @@ public sealed class TaxiRoute
                 continue;
             }
 
-            int index = SegmentIndexAhead(hs.NodeId);
+            int index = BindingSegmentIndexAhead(hs);
             if (index < nextIndex)
             {
                 next = hs;
@@ -823,13 +809,14 @@ public sealed class TaxiRoute
                     Longitude = hs.Longitude,
                     Reason = hs.Reason,
                     ClearedByAutoCross = hs.ClearedByAutoCross,
-                    RecrossesLandingRunway = hs.RecrossesLandingRunway ? true : null,
+                    ExemptFromNodeId = hs.ExemptFromNodeId,
                     IsExpedited = hs.IsExpedited ? true : null,
                     TailOverRunwayNodeId = hs.TailOverRunwayNodeId,
                     Unable = hs.Unable,
                     StopMoved = hs.StopMoved ? true : null,
                     WindowJudged = hs.WindowJudged ? true : null,
                     EndsNoDestinationRoute = hs.EndsNoDestinationRoute,
+                    AwaitsTaxiClearance = hs.AwaitsTaxiClearance,
                 }),
             ],
             Description = ToSummary(),
@@ -913,7 +900,7 @@ public sealed class TaxiRoute
                         TargetName = hs.RunwayId,
                         IsCleared = hs.IsSatisfied,
                         ClearedByAutoCross = hs.ClearedByAutoCross,
-                        RecrossesLandingRunway = hs.RecrossesLandingRunway ?? false,
+                        ExemptFromNodeId = hs.ExemptFromNodeId,
                         IsExpedited = hs.IsExpedited ?? false,
                         Latitude = hs.Latitude,
                         Longitude = hs.Longitude,
@@ -922,6 +909,7 @@ public sealed class TaxiRoute
                         StopMoved = hs.StopMoved == true,
                         WindowJudged = hs.WindowJudged == true,
                         EndsNoDestinationRoute = hs.EndsNoDestinationRoute,
+                        AwaitsTaxiClearance = hs.AwaitsTaxiClearance,
                     }
                 );
             }
@@ -974,6 +962,14 @@ public sealed class HoldShortPoint
     /// <summary>Runway ID or taxiway name this hold-short protects.</summary>
     public string? TargetName { get; init; }
 
+    /// <summary>
+    /// The neighbour node the route's exit pass over this bar arrives from, or the bar's own <see cref="NodeId"/> when the route
+    /// starts on the bar and leaves the runway there. The bar does not hold the aircraft on that pass: it is leaving the runway,
+    /// and stopping there would keep its tail over it. Null when the bar binds on every pass. Set by
+    /// <see cref="TaxiRoute.StampExitPasses"/>.
+    /// </summary>
+    public int? ExemptFromNodeId { get; set; }
+
     /// <summary>Whether this hold-short has been cleared (e.g., CROSS command issued).</summary>
     public bool IsCleared { get; set; }
 
@@ -985,12 +981,6 @@ public sealed class HoldShortPoint
     /// so toggling AutoCross OFF only reverts the clearances it owns.
     /// </summary>
     public bool ClearedByAutoCross { get; set; }
-
-    /// <summary>
-    /// True at a re-crossing of the runway just landed on, on a route a TAXI stored during the landing rollout: the auto-cross
-    /// scenario toggle never clears it, at TAXI time or mid-session, so only an explicit <c>CROSS</c> does (7110.65 3-10-9.b.2).
-    /// </summary>
-    public bool RecrossesLandingRunway { get; set; }
 
     /// <summary>
     /// True when a <c>CROSS … EXP</c> released or pre-cleared this crossing "without delay" (7110.65 §3-7-2.j): the
@@ -1053,4 +1043,10 @@ public sealed class HoldShortPoint
     /// a new TAXI moves the aircraft on.
     /// </summary>
     public bool EndsNoDestinationRoute { get; set; }
+
+    /// <summary>
+    /// True at the bars of an arrival's own pull-up to a parallel runway, which no taxi clearance gave: auto-cross passes them over
+    /// and is this flag's only reader. Every other command treats them as plain crossings.
+    /// </summary>
+    public bool AwaitsTaxiClearance { get; set; }
 }

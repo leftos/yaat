@@ -17,20 +17,7 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.0" />
   </ItemGroup>
 
-  <!-- LM-Kit is referenced directly here so the lmkit-stt / lmkit-models / lmkit-gpus
-       diagnostic console modes can call into LMKit.* types (SpeechToText reflection, ModelCard
-       catalog, GpuDeviceInfo enumeration) without going through the Yaat.Client service
-       wrappers. These are durable references: the modes are part of SpeechSandbox's diagnostic
-       role and must not be removed. -->
-  <ItemGroup>
-    <PackageReference Include="LM-Kit.NET" Version="2026.7.4" />
-    <PackageReference Include="LM-Kit.NET.Backend.Cuda13.Windows" Version="2026.7.4" />
-    <!-- Transitive via LM-Kit.NET -> Microsoft.Data.Sqlite 10.0.10 -> SQLitePCLRaw.bundle_e_sqlite3 2.1.11;
-         pin the native SQLite binary to patched 3.50.3 (GHSA-2m69-gcr7-jv3q). See Yaat.Client.csproj. -->
-    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.50.3" />
-  </ItemGroup>
-
-  <!-- The TTS sandbox tab and the tts-bench mode use sherpa-onnx for synthesis (Piper VITS, Matcha, Kitten),
+  <!-- The TTS sandbox view and the tts-bench mode use sherpa-onnx for synthesis (Piper VITS, Matcha, Kitten),
        NAudio.Core for the radio-FX BiQuadFilter chain. PortAudioSharp2 is already pulled in
        transitively via Yaat.Client reference (used for STT capture today, output here). -->
   <ItemGroup>

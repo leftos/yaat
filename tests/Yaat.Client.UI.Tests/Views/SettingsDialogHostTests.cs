@@ -341,7 +341,7 @@ public class SettingsDialogHostTests
             Control section = dialog.SectionView(SettingsSectionId.Macros);
             DataGrid grid = section.FindControl<DataGrid>("MacroDataGrid")!;
             Button exportSelected = section.FindControl<Button>("ExportSelectedMacrosButton")!;
-            Assert.False(exportSelected.IsEnabled, "Export Selected is disabled while no macro is selected");
+            Assert.False(exportSelected.IsEnabled, "Export selected is disabled while no macro is selected");
 
             grid.SelectedItems.Add(dialog.ViewModel.MacroRows[3]);
             grid.SelectedItems.Add(dialog.ViewModel.MacroRows[1]);

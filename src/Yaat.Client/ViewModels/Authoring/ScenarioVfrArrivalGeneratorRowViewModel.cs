@@ -106,6 +106,9 @@ public sealed partial class ScenarioVfrArrivalGeneratorRowViewModel : ScenarioGe
     /// <inheritdoc/>
     public override bool IsYaatOnly => true;
 
+    /// <inheritdoc/>
+    protected override string Section => ScenarioSections.VfrArrivalGenerators;
+
     /// <summary>Gets the engine types offered, plus the document's when unlisted.</summary>
     public IReadOnlyList<string> EngineTypeOptions { get; }
 
@@ -173,16 +176,29 @@ public sealed partial class ScenarioVfrArrivalGeneratorRowViewModel : ScenarioGe
 
     [RelayCommand]
     private void CommitBearingFrom() =>
-        CommitField(ScenarioFieldText.Number, BearingFromText, (t, e) => (BearingFromText, BearingFromError) = (t, e), (g, v) => g.BearingFrom = v);
+        CommitField(
+            ScenarioFieldText.Number,
+            "bearingFrom",
+            BearingFromText,
+            (t, e) => (BearingFromText, BearingFromError) = (t, e),
+            (g, v) => g.BearingFrom = v
+        );
 
     [RelayCommand]
     private void CommitBearingTo() =>
-        CommitField(ScenarioFieldText.Number, BearingToText, (t, e) => (BearingToText, BearingToError) = (t, e), (g, v) => g.BearingTo = v);
+        CommitField(
+            ScenarioFieldText.Number,
+            "bearingTo",
+            BearingToText,
+            (t, e) => (BearingToText, BearingToError) = (t, e),
+            (g, v) => g.BearingTo = v
+        );
 
     [RelayCommand]
     private void CommitInitialDistance() =>
         CommitField(
             ScenarioFieldText.Number,
+            "initialDistance",
             InitialDistanceText,
             (t, e) => (InitialDistanceText, InitialDistanceError) = (t, e),
             (g, v) => g.InitialDistance = v
@@ -190,15 +206,33 @@ public sealed partial class ScenarioVfrArrivalGeneratorRowViewModel : ScenarioGe
 
     [RelayCommand]
     private void CommitMaxDistance() =>
-        CommitField(ScenarioFieldText.Number, MaxDistanceText, (t, e) => (MaxDistanceText, MaxDistanceError) = (t, e), (g, v) => g.MaxDistance = v);
+        CommitField(
+            ScenarioFieldText.Number,
+            "maxDistance",
+            MaxDistanceText,
+            (t, e) => (MaxDistanceText, MaxDistanceError) = (t, e),
+            (g, v) => g.MaxDistance = v
+        );
 
     [RelayCommand]
     private void CommitAltitudeMin() =>
-        CommitField(ScenarioFieldText.Number, AltitudeMinText, (t, e) => (AltitudeMinText, AltitudeMinError) = (t, e), (g, v) => g.AltitudeMin = v);
+        CommitField(
+            ScenarioFieldText.Number,
+            "altitudeMin",
+            AltitudeMinText,
+            (t, e) => (AltitudeMinText, AltitudeMinError) = (t, e),
+            (g, v) => g.AltitudeMin = v
+        );
 
     [RelayCommand]
     private void CommitAltitudeMax() =>
-        CommitField(ScenarioFieldText.Number, AltitudeMaxText, (t, e) => (AltitudeMaxText, AltitudeMaxError) = (t, e), (g, v) => g.AltitudeMax = v);
+        CommitField(
+            ScenarioFieldText.Number,
+            "altitudeMax",
+            AltitudeMaxText,
+            (t, e) => (AltitudeMaxText, AltitudeMaxError) = (t, e),
+            (g, v) => g.AltitudeMax = v
+        );
 
     [RelayCommand]
     private void CommitDirectTo() => CommitText(DirectTo, t => DirectTo = t, (g, v) => g.DirectTo = v);
@@ -207,6 +241,7 @@ public sealed partial class ScenarioVfrArrivalGeneratorRowViewModel : ScenarioGe
     private void CommitInitialVsFpm() =>
         CommitField(
             ScenarioFieldText.WholeNumber,
+            "initialVsFpm",
             InitialVsFpmText,
             (t, e) => (InitialVsFpmText, InitialVsFpmError) = (t, e),
             (g, v) => g.InitialVsFpm = v
@@ -216,6 +251,7 @@ public sealed partial class ScenarioVfrArrivalGeneratorRowViewModel : ScenarioGe
     private void CommitDescendToAltitude() =>
         CommitField(
             ScenarioFieldText.OptionalNumber,
+            "descendToAltitude",
             DescendToAltitudeText,
             (t, e) => (DescendToAltitudeText, DescendToAltitudeError) = (t, e),
             (g, v) => g.DescendToAltitude = v

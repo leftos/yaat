@@ -11,7 +11,7 @@ COMMANDS [disabled]
 Command…
 Note…
 Flag…
-All Commands
+All commands
   Vectors
     HEADING [disabled]
     Present heading alias:FPH
@@ -112,7 +112,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -155,7 +155,7 @@ All Commands
       Follow “Show all” setting [checked]
     Hide datablock
     Measure from AAL202
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

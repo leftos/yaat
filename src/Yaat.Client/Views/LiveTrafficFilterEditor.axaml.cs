@@ -98,7 +98,7 @@ public partial class LiveTrafficFilterEditor : UserControl
         double radius = (double)(_radiusBox.Value ?? 0);
         if ((center.Length > 0) != (radius > 0))
         {
-            error = center.Length > 0 ? "Set a radius for the centre (or clear it)" : "Name the centre for the radius (or set it to 0)";
+            error = center.Length > 0 ? "Set a radius, or clear the center" : "Name a center, or set the radius to 0";
             return false;
         }
 

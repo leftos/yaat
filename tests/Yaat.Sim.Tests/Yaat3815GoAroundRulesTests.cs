@@ -327,7 +327,7 @@ public class Yaat3815GoAroundRulesTests(ITestOutputHelper output)
             "SJC",
             File.ReadAllText(Path.Combine("TestData", "sjc.geojson")),
             "SJC",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
     /// <summary>

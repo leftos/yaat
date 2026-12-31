@@ -10,7 +10,7 @@ namespace Yaat.Sim.Tests;
 ///
 /// The nav data's declared <c>landing_distance_available</c> is a different quantity: the LDA "may be
 /// less than the physical length of the runway or the length of the runway remaining beyond a displaced
-/// threshold" (AIM 4-3-6.d.3(d)), and it is declared once per runway *end*. The runway never carries
+/// threshold" (AIM 4-3-6.d.2(a)(4)), and it is declared once per runway *end*. The runway never carries
 /// it: the navigation database answers it per end (<see cref="Data.NavigationDatabase.DeclaredLandingDistanceFt"/>,
 /// pinned by <see cref="LandableRunwayTests"/>), and it never stands in for the pavement length.
 /// </summary>

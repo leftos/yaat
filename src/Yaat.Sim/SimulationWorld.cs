@@ -262,9 +262,8 @@ public sealed partial class SimulationWorld
     /// whose layout each aircraft is on. Called by the server when the controller changes the mode mid-session, by the
     /// engine's replay applier when a recorded change is replayed, and by <c>ARWY</c> under
     /// <see cref="AutoCrossRunwayMode.InactiveOnly"/>. Under that mode an aircraft whose airport is unknown (no layout and no
-    /// stored <see cref="AircraftGroundOps.LayoutAirportId"/>) keeps its routes as they are. Aircraft currently sitting in
-    /// <see cref="Yaat.Sim.Phases.Ground.HoldingShortPhase"/> are intentionally left
-    /// alone — only future crossings on each route are updated.
+    /// stored <see cref="AircraftGroundOps.LayoutAirportId"/>) keeps its routes as they are. An aircraft already holding in
+    /// <see cref="Yaat.Sim.Phases.Ground.HoldingShortPhase"/> at a crossing bar the mode clears is released and crosses.
     /// </summary>
     public void ApplyAutoCrossToActiveTaxiRoutes(AutoCrossRunwayMode mode, ActiveRunways activeRunways)
     {
@@ -283,6 +282,7 @@ public sealed partial class SimulationWorld
                 if (ac.Ground.AssignedTaxiRoute is { } route)
                 {
                     TaxiRouteAutoCross.Apply(route, mode, activeAtAirport);
+                    (ac.Phases?.CurrentPhase as Phases.Ground.HoldingShortPhase)?.ReleaseIfAutoCrossed(ac, route, activeRunways);
                 }
 
                 if (ac.Phases?.TaxiRoute is { } stored)

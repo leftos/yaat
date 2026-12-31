@@ -99,7 +99,7 @@ public class PrecomputeKeyTests
             "md5",
             7,
             "sidecar",
-            AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None),
+            AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None, []),
             string.Empty,
             standoffInputHash: string.Empty
         );
@@ -217,11 +217,11 @@ public class PrecomputeKeyTests
 
         Assert.Equal(
             "ca4ba579105f36f4be57e228d868e15131c865b8ff280556153c190aa8d40502",
-            AirportSidecarHash.OfLayoutSidecar([leadIn], [], CornerFilletOverrides.None)
+            AirportSidecarHash.OfLayoutSidecar([leadIn], [], CornerFilletOverrides.None, [])
         );
         Assert.Equal(
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-            AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None)
+            AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None, [])
         );
     }
 
@@ -244,7 +244,8 @@ public class PrecomputeKeyTests
             AirportSidecarHash.OfLayoutSidecar(
                 [new StandLeadIn("D12", "A", new LatLon(37.619622, -122.381946), null)],
                 [],
-                CornerFilletOverrides.None
+                CornerFilletOverrides.None,
+                []
             ),
             bare
         );
@@ -261,11 +262,20 @@ public class PrecomputeKeyTests
         SpotEdgePoint spot = new(SpotEdgePointKind.Spot, "1", null, null, null, null);
         SpotEdgePoint point = new(SpotEdgePointKind.Point, null, null, null, null, new LatLon(25.79, -80.27));
         SpotEdgePoint moved = point with { Position = new LatLon(25.79, -80.2701) };
-        string chain = AirportSidecarHash.OfLayoutSidecar([], [new SpotEdgeChain("RAMP", [spot, point], null)], CornerFilletOverrides.None);
+        string chain = AirportSidecarHash.OfLayoutSidecar([], [new SpotEdgeChain("RAMP", [spot, point], null)], CornerFilletOverrides.None, []);
 
-        Assert.NotEqual(chain, AirportSidecarHash.OfLayoutSidecar([], [new SpotEdgeChain("RAMP", [spot, moved], null)], CornerFilletOverrides.None));
-        Assert.NotEqual(chain, AirportSidecarHash.OfLayoutSidecar([], [new SpotEdgeChain("N8", [spot, point], null)], CornerFilletOverrides.None));
-        Assert.NotEqual(chain, AirportSidecarHash.OfLayoutSidecar([], [new SpotEdgeChain("RAMP", [point, spot], null)], CornerFilletOverrides.None));
+        Assert.NotEqual(
+            chain,
+            AirportSidecarHash.OfLayoutSidecar([], [new SpotEdgeChain("RAMP", [spot, moved], null)], CornerFilletOverrides.None, [])
+        );
+        Assert.NotEqual(
+            chain,
+            AirportSidecarHash.OfLayoutSidecar([], [new SpotEdgeChain("N8", [spot, point], null)], CornerFilletOverrides.None, [])
+        );
+        Assert.NotEqual(
+            chain,
+            AirportSidecarHash.OfLayoutSidecar([], [new SpotEdgeChain("RAMP", [point, spot], null)], CornerFilletOverrides.None, [])
+        );
     }
 
     /// <summary>
@@ -437,7 +447,7 @@ public class PrecomputeKeyTests
     }
 
     private static string HashOf(params CornerFilletOverride[] corners) =>
-        AirportSidecarHash.OfLayoutSidecar([], [], new CornerFilletOverrides(corners));
+        AirportSidecarHash.OfLayoutSidecar([], [], new CornerFilletOverrides(corners), []);
 
     /// <summary><see cref="AirportSidecarHash.ForLayoutSidecar"/> of SFO with <paramref name="sidecarJson"/> its one sidecar.</summary>
     private static string LayoutSidecarHashOf(string sidecarJson)

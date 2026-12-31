@@ -37,7 +37,7 @@
 
           <Grid DockPanel.Dock="Top" ColumnDefinitions="32,180,*,180" Margin="0,0,0,4">
             <TextBlock Grid.Column="1" Text="Item" FontWeight="SemiBold" />
-            <TextBlock Grid.Column="2" Text="What is in it" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="2" Text="Contents" FontWeight="SemiBold" />
             <TextBlock Grid.Column="3" Text="Exported as" FontWeight="SemiBold" />
           </Grid>
 
@@ -122,9 +122,9 @@
             <StackPanel Spacing="12">
               <StackPanel IsVisible="{Binding HasImportItems}">
                 <Grid ColumnDefinitions="32,200,*,120" Margin="0,0,0,4">
-                  <TextBlock Grid.Column="1" Text="In the file" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="1" Text="Item" FontWeight="SemiBold" />
                   <TextBlock Grid.Column="2" Text="Clashes" FontWeight="SemiBold" />
-                  <TextBlock Grid.Column="3" Text="How" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="3" Text="Mode" FontWeight="SemiBold" />
                 </Grid>
                 <ItemsControl x:Name="ImportList" ItemsSource="{Binding ImportItems}">
                   <ItemsControl.ItemTemplate>
@@ -237,7 +237,7 @@
 
               <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasBackupResult}">
                 <TextBlock x:Name="BackupResultText" Text="{Binding BackupResult}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                <Button x:Name="OpenBackupsFolderButton" Content="Open Folder" Command="{Binding OpenBackupsFolderCommand}" />
+                <Button x:Name="OpenBackupsFolderButton" Content="Open folder" Command="{Binding OpenBackupsFolderCommand}" />
               </StackPanel>
             </StackPanel>
           </ScrollViewer>

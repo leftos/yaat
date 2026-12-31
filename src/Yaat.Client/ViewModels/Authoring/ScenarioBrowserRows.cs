@@ -47,7 +47,7 @@ internal static class ScenarioBrowserRows
         {
             Log.ListingTheScenariosOfFailed(ex, artccId);
 
-            return new ScenarioBrowserSnapshot(artccId, [], [], [$"{artccId}: {ex.Message}"]);
+            return new ScenarioBrowserSnapshot(artccId, [], [], [$"Could not read the scenarios of {artccId}: {ex.Message}"]);
         }
 
         MirrorListing[] mirrorList = [.. listing.Mirrors.DistinctBy(m => m.Mirror.Id, StringComparer.Ordinal)];
@@ -56,7 +56,19 @@ internal static class ScenarioBrowserRows
         ILookup<string, string> problems = listing.Problems.ToLookup(p => p.FileName, p => p.Reason, StringComparer.Ordinal);
         ScenarioBrowserRowViewModel[] server = [.. mirrorList.Select(m => ServerRow(m, copyIds.Contains(m.Mirror.Id), problems))];
         ScenarioBrowserRowViewModel[] local = [.. listing.WorkingCopies.Select(c => LocalRow(store, artccId, c, mirrors, problems))];
-        return new ScenarioBrowserSnapshot(artccId, ByName(server), ByName(local), [.. listing.Problems.Select(p => $"{p.FileName}: {p.Reason}")]);
+        Dictionary<string, string> names = NamesByFile(server, local);
+        string[] notices = [.. listing.Problems.Select(p => $"{names.GetValueOrDefault(p.FileName, p.FileName)}: {p.Reason}")];
+        return new ScenarioBrowserSnapshot(artccId, ByName(server), ByName(local), notices);
+    }
+
+    // The scenario's name behind each file of a row that has one, so a problem is headed by the name and not the file.
+    private static Dictionary<string, string> NamesByFile(ScenarioBrowserRowViewModel[] server, ScenarioBrowserRowViewModel[] local)
+    {
+        IEnumerable<(string File, ScenarioBrowserRowViewModel Row)> files = server
+            .Select(r => ($"{ServerFolder}/{r.Id}.json", r))
+            .Concat(local.Select(r => ($"{LocalFolder}/{r.Id}.json", r)))
+            .Concat(local.Select(r => ($"{LocalFolder}/{r.Id}{SidecarSuffix}", r)));
+        return files.Where(f => f.Row.Name != f.Row.Id).ToDictionary(f => f.File, f => f.Row.Name, StringComparer.Ordinal);
     }
 
     private static ScenarioBrowserRowViewModel ServerRow(MirrorListing listing, bool hasCopy, ILookup<string, string> problems)

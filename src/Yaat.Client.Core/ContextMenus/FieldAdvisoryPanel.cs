@@ -40,7 +40,7 @@ public sealed class FieldAdvisoryPanel : StackPanel, IAdvisoryFlyoutPanel
     public const string FieldCaption = "field";
 
     /// <summary>The check line: the sim records any clock and miles as the field advisory.</summary>
-    public const string NotCheckedText = "not checked: the sim does not grade the field advisory";
+    public const string NotCheckedText = "not scored";
 
     /// <summary>The send button's text.</summary>
     public const string SendText = "Enter ⏎";

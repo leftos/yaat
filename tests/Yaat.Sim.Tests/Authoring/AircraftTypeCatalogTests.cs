@@ -36,6 +36,8 @@ public class AircraftTypeCatalogTests
         Assert.True(AircraftTypeCatalog.IsKnown("b738"));
         Assert.True(AircraftTypeCatalog.IsKnown(" B738 "));
         Assert.False(AircraftTypeCatalog.IsKnown("ZZZZ"));
+        Assert.Equal("M", AircraftTypeCatalog.WakeCategoryOf("b738"));
+        Assert.Null(AircraftTypeCatalog.WakeCategoryOf("ZZZZ"));
     }
 
     [Fact]

@@ -60,10 +60,10 @@ public class TrackSubmenuTests
         };
 
     [AvaloniaFact]
-    public void Untracked_ShowsOnlyInitiateTrack() => Assert.Equal(["Initiate Track"], Shape(Track(null, null, null, null, null)));
+    public void Untracked_ShowsOnlyInitiateTrack() => Assert.Equal(["Initiate track"], Shape(Track(null, null, null, null, null)));
 
     [AvaloniaFact]
-    public void NullAircraft_ShowsOnlyInitiateTrack() => Assert.Equal(["Initiate Track"], Shape(null));
+    public void NullAircraft_ShowsOnlyInitiateTrack() => Assert.Equal(["Initiate track"], Shape(null));
 
     [AvaloniaFact]
     public void Owned_ShowsInitiateHandoffPointOutAndDrop() =>
@@ -87,7 +87,7 @@ public class TrackSubmenuTests
     public void PointoutPending_ShowsAcknowledge() => Assert.Equal(["Acknowledge pointout"], Shape(Track(null, null, null, null, "Pending")));
 
     [AvaloniaFact]
-    public void PointoutAccepted_CountsAsNone() => Assert.Equal(["Initiate Track"], Shape(Track(null, null, null, null, "Accepted")));
+    public void PointoutAccepted_CountsAsNone() => Assert.Equal(["Initiate track"], Shape(Track(null, null, null, null, "Accepted")));
 
     [AvaloniaFact]
     public void OwnedWithHandoffInProgress_ShowsBothGroupsUnderOneSeparator() =>

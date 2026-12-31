@@ -22,7 +22,7 @@
     >
       <TextBlock
         x:Name="StatusBar"
-        Text="Initializing..."
+        Text="Initializing…"
         Foreground="{DynamicResource StatusBarFg}"
         FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace"
         FontSize="11"

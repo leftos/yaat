@@ -225,7 +225,7 @@ public sealed class ProcedureLeg
     public string? AirportId { get; init; }
 
     /// <summary>
-    /// An obstacle departure leg's speed limit and what ends it, which the procedure holds the aircraft to (AIM 5-2-9.h.11); null
+    /// An obstacle departure leg's speed limit and what ends it, which the procedure holds the aircraft to (AIM 5-2-9.h.9); null
     /// on every other leg.
     /// </summary>
     public ProcedureSpeedLimit? SpeedLimit { get; init; }

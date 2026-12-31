@@ -128,7 +128,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "fll",
             MissingTypeGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundMapIssue issue = Assert.Single(issues);
@@ -146,7 +146,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "oak",
             MinimalGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         Assert.NotNull(layout.FindParkingByName("25"));
@@ -160,7 +160,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "unv",
             UnknownTypeGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundMapIssue issue = Assert.Single(issues);
@@ -179,7 +179,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "oak",
             MalformedCoordinateGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundMapIssue issue = Assert.Single(issues);
@@ -198,7 +198,13 @@ public class GeoJsonParserTests(ITestOutputHelper output)
         var overrides = new CornerFilletOverrides([new CornerFilletOverride(37.7, -122.2, "A", "B", 10, 100, true, null, false, null, null)]);
         var recorder = new RecordingFilletGenerator();
 
-        GeoJsonParser.Parse("OAK", MinimalGeoJson, null, new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: overrides), recorder);
+        GeoJsonParser.Parse(
+            "OAK",
+            MinimalGeoJson,
+            null,
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: overrides, Helipads: []),
+            recorder
+        );
 
         Assert.Same(overrides, Assert.Single(recorder.Received));
     }
@@ -226,7 +232,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "OAK",
             MinimalGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundNode? spot25 = layout.FindParkingByName("25");
@@ -248,7 +254,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "OAK",
             MinimalGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         bool foundSpot = false;
@@ -271,7 +277,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "OAK",
             MinimalGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         // Should have edges for taxiway T and TC
@@ -301,7 +307,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "OAK",
             MinimalGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         // T and TC share an endpoint at [-122.215874, 37.708816]
@@ -330,7 +336,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "OAK",
             MinimalGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundNode? spot32 = layout.FindParkingByName("32");
@@ -347,7 +353,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "OAK",
             MinimalGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundNode? spot25 = layout.FindParkingByName("25");
@@ -396,7 +402,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "TEST",
             json,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         // The taxiway B doesn't cross this runway geometrically in this test data
@@ -445,7 +451,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "TEST",
             json,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         // Should have hold-short nodes on both sides of the runway
@@ -476,7 +482,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "OAK",
             MinimalGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         // Query near parking 25's position
@@ -491,7 +497,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "OAK",
             MinimalGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         Assert.NotNull(layout.FindParkingByName("25"));
@@ -517,7 +523,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "oak",
             content,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         // Collect hold-short nodes for each runway that are connected to taxiway B
@@ -588,7 +594,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "oak",
             content,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         var nodes = new List<object>();
@@ -639,7 +645,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "OAK",
             File.ReadAllText(path),
             "OAK",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         // OAK 28L - 10R: turnoff=right (anchored to 28L's heading), holdShortDistance=250 (ignored),
@@ -668,7 +674,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "SFO",
             File.ReadAllText(path),
             "SFO",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         // SFO 10L - 28R: turnoff=right (anchored to 10L east), noTurnoff = [["Q", "T"], ["L", "P"]].
@@ -695,7 +701,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "SFO",
             File.ReadAllText(path),
             "SFO",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundRunway rwy = layout.Runways.First(r => r.Name == "10L - 28R");
@@ -746,7 +752,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "SFO",
             File.ReadAllText(path),
             "SFO",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundRunway rwy = layout.Runways.First(r => r.Name == "10L - 28R");
@@ -788,7 +794,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "SFO",
             File.ReadAllText(path),
             "SFO",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundNode centerline28R = layout.Nodes.Values.First(n => n.Edges.Any(e => e.MatchesRunway("28R")));
@@ -845,7 +851,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "SJC",
             File.ReadAllText(path),
             "SJC",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         foreach (GroundRunway rwy in layout.Runways)
@@ -868,7 +874,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "CMH",
             json,
             "CMH",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         Assert.NotNull(layout.FindParkingByName("A1"));
@@ -886,7 +892,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "LBB",
             json,
             "LBB",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         for (int stand = 1; stand <= 9; stand++)
@@ -906,7 +912,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "TTN",
             json,
             "TTN",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundRunway? runway = layout.FindRunway("6");
@@ -970,7 +976,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "TST",
             HeadingFixtureGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundNode? explicitNumber = layout.FindParkingByName("P270");
@@ -995,7 +1001,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "ROC",
             File.ReadAllText(path),
             "ROC",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         AssertDerivedFromNearestTaxiway(layout, "GAS1");
@@ -1011,7 +1017,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "ASE",
             File.ReadAllText(path),
             "ASE",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundNode? term = layout.FindParkingByName("TERM");
@@ -1050,7 +1056,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "TST",
             json,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundNode? helipad = layout.FindHelipadByName("H1");
@@ -1155,7 +1161,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "TST",
             StandOnLineGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundNode? stand = layout.FindParkingByName("ONLINE");
@@ -1172,7 +1178,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "TST",
             StandWithoutTaxiwayGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundNode? stand = layout.FindParkingByName("NOWAY");
@@ -1189,7 +1195,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "TST",
             FarStandGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundNode? stand = layout.FindParkingByName("FAR");
@@ -1210,7 +1216,8 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             [new StandLeadIn("L1", "A", new LatLon(37.713103, -122.222193), null)],
             VideoMap: null,
             SpotEdges: [],
-            CornerFillets: CornerFilletOverrides.None
+            CornerFillets: CornerFilletOverrides.None,
+            Helipads: []
         );
         AirportGroundLayout layout = GeoJsonParser.Parse("TST", LeadInStandGeoJson, null, leadIns);
 
@@ -1231,7 +1238,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
             "ROC",
             File.ReadAllText(path),
             "ROC",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             applyFillets: false
         );
 

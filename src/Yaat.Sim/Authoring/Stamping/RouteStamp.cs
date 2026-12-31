@@ -14,6 +14,9 @@ namespace Yaat.Sim.Authoring.Stamping;
 /// </summary>
 public static class RouteStamp
 {
+    /// <summary>The warning of a stamp made with no navigation data.</summary>
+    public const string NavdataMissingText = "Navdata is not loaded, so SIDs and STARs were not checked";
+
     private const string NoFreeCallsignReason = "no free callsign from the profile's pools (100 tries)";
 
     private static readonly ILogger Log = SimLog.CreateLogger("RouteStamp");
@@ -33,7 +36,7 @@ public static class RouteStamp
     public static StampResult Apply(ScenarioAircraft aircraft, StampRoute route, StampProfile profile, StampContext context) =>
         Apply(aircraft, route, profile, context, StampScope.Whole);
 
-    /// <summary>Stamps only the parts <paramref name="scope"/> names, as Refresh callsigns and routes does.</summary>
+    /// <summary>Stamps only the parts <paramref name="scope"/> names, as Update callsigns and routes does.</summary>
     /// <remarks>
     /// <see cref="StampScope.Callsigns"/> re-rolls the type and callsign from the pools; <see cref="StampScope.Routes"/> writes
     /// everything else. With <see cref="StampScope.RequireFreeCallsign"/> and callsigns in scope, no free callsign in 100 tries
@@ -122,7 +125,9 @@ public static class RouteStamp
             aircraft.AircraftType,
             AircraftCategorization.Categorize(aircraft.AircraftType)
         );
-        return (wake == WakeTurbulenceData.WakeClass.Heavy) ? null : $"{aircraft.AircraftType} is wake class {wake}; the profile stamps Heavy only";
+        return (wake == WakeTurbulenceData.WakeClass.Heavy)
+            ? null
+            : $"{aircraft.AircraftType} is wake class {wake}; this profile is for Heavy aircraft only";
     }
 
     // The route text the stamp writes, or null when the profile writes no route or an alias target is missing.
@@ -284,7 +289,7 @@ public static class RouteStamp
                 AircraftTypes = WithoutBlanks(pools.AircraftTypes, "aircraft types", warnings),
                 CallsignPrefixes = WithoutBlanks(pools.CallsignPrefixes, "callsign prefixes", warnings),
                 Runways = WithoutBlanks(pools.Runways, "runways", warnings),
-                ParkingSpots = WithoutBlanks(pools.ParkingSpots, "parking spots", warnings),
+                ParkingSpots = WithoutBlanks(pools.ParkingSpots, "stands", warnings),
             };
 
         // Re-rolls the type and callsign; false (the copy's callsign kept, no warning) when a free callsign is required and none was found.
@@ -329,7 +334,7 @@ public static class RouteStamp
                 return pool;
             }
 
-            warnings.Add($"Pool {name} has a blank entry; skipped");
+            warnings.Add($"A blank entry in the profile's {name} was skipped");
             return [.. pool.Where(entry => !string.IsNullOrWhiteSpace(entry))];
         }
 
@@ -422,7 +427,7 @@ internal static class StarAliasChecks
             return transition;
         }
 
-        warnings.Add($"STAR {parts.Head} has no {transition} transition; the route files the bare {parts.Head}");
+        warnings.Add($"STAR {parts.Head} has no {transition} transition; the route names {parts.Head} alone");
         return null;
     }
 
@@ -473,7 +478,7 @@ internal static class StampChecks
     private const int DirectionRuleFloorFt = 3000;
     private const int ClassAFloorFt = 18000;
     private const int RvsmTopFt = 41000;
-    private const string NavdataMissing = "Navdata is not loaded; SID and STAR checks skipped";
+    private const string NavdataMissing = RouteStamp.NavdataMissingText;
 
     private static readonly ILogger Log = SimLog.CreateLogger("StampChecks");
 

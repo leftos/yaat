@@ -115,7 +115,8 @@ internal sealed record AircraftDebriefRow(
         };
 
         int total = dto.SeparationFindingCount + dto.RunwayWakeFindingCount + dto.AdvisoryFindingCount + dto.ApproachFindingCount;
-        string findings = total == 0 ? "0" : $"{total} ({dto.SafetyFindingCount}S / {dto.WarningFindingCount}W / {dto.CoachFindingCount}C)";
+        string byKind = $"{dto.SafetyFindingCount} safety, {dto.WarningFindingCount} warning, {dto.CoachFindingCount} coaching";
+        string findings = total == 0 ? "0" : $"{total}: {byKind}";
 
         return new AircraftDebriefRow(
             dto.Callsign,

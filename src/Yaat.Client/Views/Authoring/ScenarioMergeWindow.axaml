@@ -424,16 +424,20 @@
         <Button x:Name="WholeScenarioButton" DockPanel.Dock="Right" Content="Whole scenario ▾">
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedRight">
-              <MenuItem x:Name="KeepMineForEveryClashItem" Header="Keep mine for every clash" Command="{Binding KeepMineForEveryClashCommand}" />
+              <MenuItem x:Name="KeepMineForEveryClashItem" Header="{Binding KeepMineText}" Command="{Binding KeepMineForEveryClashCommand}" />
+              <MenuItem x:Name="KeepTheirsForEveryClashItem" Header="{Binding KeepTheirsText}" Command="{Binding KeepTheirsForEveryClashCommand}" />
               <MenuItem
-                x:Name="KeepTheirsForEveryClashItem"
-                Header="Keep theirs for every clash"
-                Command="{Binding KeepTheirsForEveryClashCommand}"
+                x:Name="TakeMineForEverythingItem"
+                Header="Take mine for everything, auto-merged changes too"
+                Command="{Binding TakeMineForEverythingCommand}"
               />
-              <MenuItem x:Name="TakeMineForEverythingItem" Header="Take mine for everything" Command="{Binding TakeMineForEverythingCommand}" />
-              <MenuItem x:Name="TakeTheirsForEverythingItem" Header="Take theirs for everything" Command="{Binding TakeTheirsForEverythingCommand}" />
-              <MenuItem x:Name="EditEveryClashItem" Header="Edit every clash in place" Command="{Binding EditEveryClashCommand}" />
-              <MenuItem x:Name="FreshCopyItem" Header="Fresh copy beside" />
+              <MenuItem
+                x:Name="TakeTheirsForEverythingItem"
+                Header="Take theirs for everything, auto-merged changes too"
+                Command="{Binding TakeTheirsForEverythingCommand}"
+              />
+              <MenuItem x:Name="EditEveryClashItem" Header="{Binding EditEveryText}" Command="{Binding EditEveryClashCommand}" />
+              <MenuItem x:Name="FreshCopyItem" Header="Add the server version as a new copy" />
             </MenuFlyout>
           </Button.Flyout>
         </Button>

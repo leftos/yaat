@@ -263,7 +263,7 @@ public class ScenarioEditorWindowTests
         {
             await ShowAsync(window);
 
-            Assert.Equal("Couldn't open the scenario list: no UI thread", window.Browser.StatusText);
+            Assert.EndsWith(": no UI thread", window.Browser.StatusText, StringComparison.Ordinal);
         }
         finally
         {
@@ -288,7 +288,7 @@ public class ScenarioEditorWindowTests
             TabControl tabs = view.FindControl<TabControl>("BrowserTabs")!;
             Assert.Equal(2, tabs.ItemCount);
             Assert.Equal("Local 1", HeaderText(view.FindControl<TabItem>("LocalTab")!));
-            Assert.Equal("Server 1", HeaderText(view.FindControl<TabItem>("ServerTab")!));
+            Assert.EndsWith(" 1", HeaderText(view.FindControl<TabItem>("ServerTab")!), StringComparison.Ordinal);
         }
         finally
         {
@@ -2728,7 +2728,7 @@ public class ScenarioEditorWindowTests
 
             TextBlock issue = view.FindControl<TextBlock>("CallsignIssueText")!;
             Assert.True(issue.IsEffectivelyVisible);
-            Assert.Equal("2 aircraft have the callsign AAL1", issue.Text);
+            Assert.Matches("^2 .*AAL1", issue.Text!);
             Assert.False(view.FindControl<TextBlock>("ParkingIssueText")!.IsVisible);
         }
         finally

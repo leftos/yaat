@@ -264,7 +264,7 @@ public sealed class ScenarioMergeApplyTests : IDisposable
 
         Assert.Null(result);
         Assert.Empty(_written);
-        Assert.Equal("Couldn't check the merged scenario: The checks broke.", vm.ApplyError);
+        Assert.EndsWith(": The checks broke.", vm.ApplyError, StringComparison.Ordinal);
         Assert.Equal(before, vm.Choices.ToDictionary(c => c.Key, c => c.Value.Kind));
         Assert.False(vm.Completion.IsCompleted);
         Assert.True(vm.CanApply);
@@ -324,7 +324,7 @@ public sealed class ScenarioMergeApplyTests : IDisposable
 
         Assert.Null(result);
         Assert.Empty(_written);
-        Assert.Equal("Couldn't check the merged scenario: The checks broke.", vm.ApplyError);
+        Assert.EndsWith(": The checks broke.", vm.ApplyError, StringComparison.Ordinal);
         Assert.False(vm.Completion.IsCompleted);
         Assert.True(vm.CanApply);
     }

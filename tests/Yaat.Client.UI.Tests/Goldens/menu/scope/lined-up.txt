@@ -9,7 +9,7 @@ COMMANDS [disabled]
 Command…
 Note…
 Flag…
-All Commands
+All commands
   Runway
     Cleared for takeoff 30 alias:CTO
       Cleared for takeoff — CTO
@@ -31,7 +31,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -78,7 +78,7 @@ All Commands
     ---
     Blank target
     Unblank target
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

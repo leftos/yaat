@@ -343,7 +343,7 @@ public sealed partial class SimulationEngine
     /// harmless — it can only add spacing at spawn — and matches the 7110.65 §5-5-4 note that parallel runways less than
     /// 2,500 feet apart are considered a single runway.</para>
     ///
-    /// <para>The along-final datum is the <see cref="LandingThreshold"/>, not the pavement threshold: §5-5-4.h measures
+    /// <para>The along-final datum is the <see cref="LandingThreshold"/>, not the pavement threshold: §5-5-4.i measures
     /// the wake minima the spacing is built from when the leader is over the <em>landing</em> threshold, and on a
     /// displaced end the pavement datum reads every arrival short by the displacement — an aircraft 6.00 nm from SFO
     /// 28R's landing threshold measures 5.95 nm from its pavement threshold, so placement seeds the next spawn against a
@@ -1543,12 +1543,12 @@ public sealed partial class SimulationEngine
     /// The speed "reduce to final approach speed" means for this arrival: Vapp — its Vref plus the wind/gust additive
     /// <see cref="Phases.Tower.FinalApproachPhase"/> flies — never bare Vref.
     /// </summary>
-    private double TowerFinalApproachSpeedKts(AircraftState follower, RunwayInfo runway)
+    internal double TowerFinalApproachSpeedKts(AircraftState follower, RunwayInfo runway)
     {
-        double vref = AircraftPerformance.ApproachSpeed(follower.AircraftType, AircraftCategorization.Categorize(follower.AircraftType));
+        AircraftCategory category = AircraftCategorization.Categorize(follower.AircraftType);
         return SameRunwayArrivalProtection.FinalApproachSpeedKts(
-            vref,
-            AircraftPerformance.WindApproachAdditive(World.Weather, runway.TrueHeading.Degrees)
+            AircraftPerformance.ApproachSpeed(follower.AircraftType, category),
+            ApproachWindAdditive.Total(follower.AircraftType, category, LandingWind.At(World.Weather, runway), runway.TrueHeading.Degrees)
         );
     }
 

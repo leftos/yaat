@@ -123,7 +123,7 @@ The exploration against the code and vEDST's source (`vFlightDataSystems/VATSIM_
 
 - **Build order, three independent tracks:** W1 auth primitives then `/vnas` endpoints and CORS (`Auth/*`, `YaatOptions.cs`, appsettings, compose, `ServerApp.cs` services and middleware); W2 the JSON transcoder then handshake and framing (`Protocol/*`, new `Dtos/*`, `CrcClientState.cs` RunAsync/SendAsync), shipped.
 
-  W3 is direct-client hygiene and `GetSessions`, then `JoinSession`/fan-out (`Hubs/*` in a new `CrcClientState.Join.cs`, the client-list consumers in `Simulation/*` and `TrainingHub.cs`).
+  W3 is direct-client hygiene and `GetSessions`, then `JoinSession`/fan-out (`Hubs/*` in a new `CrcClientState.Join.cs`, the client-list consumers in `Simulation/*` and `TrainingHub.CrcClients.cs`).
 
   Direct WebSocket auth follows W1 and precedes the join step (both edit `CrcWebSocketHandler.cs`).
 - **Joiner rights (user):** a whitelist enforced in `DispatchInvocationAsync` for every joined connection, MessagePack or JSON: `Subscribe`, `Unsubscribe`, `GetSessions`, `JoinSession`, `LeaveSession`, `GenerateFrd`, `AmendFlightPlan`, `SetHoldAnnotations`, `DeleteHoldAnnotations`, `SendPrivateMessage`, `ProcessEramMessage`. Start/End/Activate/Deactivate, `ChangeActive*`, `Secondary*` and `KillClient` are refused.

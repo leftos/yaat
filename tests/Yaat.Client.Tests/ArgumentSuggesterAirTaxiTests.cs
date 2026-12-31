@@ -14,14 +14,13 @@ namespace Yaat.Client.Tests;
 /// the markers the air taxi takes. A bare taxiway name is never offered, because ATXI refuses one; TAXI's route slot
 /// keeps offering taxiways.
 /// </summary>
-public class ArgumentSuggesterAirTaxiTests
+public sealed class ArgumentSuggesterAirTaxiTests : IDisposable
 {
     private const string Airport = "KOAK";
 
-    public ArgumentSuggesterAirTaxiTests()
-    {
-        NavigationDatabase.SetInstance(NavigationDatabase.ForTesting(runways: [Runway()]));
-    }
+    private readonly IDisposable _navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting(runways: [Runway()]));
+
+    public void Dispose() => _navData.Dispose();
 
     private static RunwayInfo Runway() =>
         new()

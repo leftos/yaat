@@ -26,7 +26,7 @@ As used in this manual, the following abbreviations/acronyms have the meanings i
 | AGL | Above Ground Level |
 | AHRS | Attitude Heading Reference System |
 | AIM | Aeronautical Information Manual |
-| AIRMET | Airmen's Meteorological Information |
+| AIRMET | Airmen’s Meteorological Information |
 | AIS | Aeronautical Information Services |
 | ALD | Available Landing Distance |
 | ALDARS | Automated Lightning Detection and Reporting System |
@@ -46,7 +46,6 @@ As used in this manual, the following abbreviations/acronyms have the meanings i
 | ARTCC | Air Route Traffic Control Center |
 | AS | Altimeter Setting |
 | ASDE-X | Airport Surface Detection Equipment - Model X |
-| **Abbreviation/Acronym** | **Meaning** |  |
 | ASOS | Automated Surface Observing System |
 | ASR | Airport Surveillance Radar |
 | ASRS | Aviation Safety Reporting System |
@@ -72,10 +71,10 @@ As used in this manual, the following abbreviations/acronyms have the meanings i
 | CAA | Confirm Assigned Altitude |
 | CAT | Clear Air Turbulence |
 | CBO | Community-Based Organization |
+| CCF | Combined Control Facility |
 | CD | Controller Display |
 | CDI | Course Deviation Indicator |
 | CDR | Coded Departure Route |
-| CERAP | Combined Center/RAPCON |
 | CFA | Controlled Firing Area |
 | CFIT | Controlled Flight into Terrain |
 | CFR | Code of Federal Regulations |
@@ -87,7 +86,6 @@ As used in this manual, the following abbreviations/acronyms have the meanings i
 | CWA | Center Weather Advisory |
 | CWSU | Center Weather Service Unit |
 | DA | Decision Altitude |
-| **Abbreviation/Acronym** | **Meaning** |
 | DCA | Ronald Reagan Washington National Airport |
 | DCP | Data Collection Package |
 | DER | Departure End of Runway |
@@ -133,8 +131,7 @@ As used in this manual, the following abbreviations/acronyms have the meanings i
 | FMS | Flight Management System |
 | FO | Fly-over |
 | FPA | Flight Path Angle |
-| **Abbreviation/Acronym** | **Meaning** |
-| FPV | Flight Path Vector |  |
+| FPV | Flight Path Vector |
 | FPNM | Feet Per Nautical Mile |
 | FRIA | FAA-Recognized Identification Area |
 | FSDO | Flight Standards District Office |
@@ -178,7 +175,6 @@ As used in this manual, the following abbreviations/acronyms have the meanings i
 | kHz | Kilohertz |
 | LAA | Local Airport Advisory |
 | LAANC | Low Altitude Authorization and Notification Capability |
-| **Abbreviation/Acronym** | **Meaning** |
 | LAAS | Local Area Augmentation System |
 | LAHSO | Land and Hold Short Operations |
 | LAWRS | Limited Aviation Weather Reporting Station |
@@ -221,9 +217,8 @@ As used in this manual, the following abbreviations/acronyms have the meanings i
 | MVA | Minimum Vectoring Altitude |
 | MWA | Mountain Wave Activity |
 | MWO | Meteorological Watch Office |
-| **Abbreviation/Acronym** | **Meaning** |
 | NAS | National Airspace System |
-| NASA | National Aeronautics and Space Administration |  |
+| NASA | National Aeronautics and Space Administration |
 | NAVAID | Navigational Aid |
 | NAVCEN | Coast Guard Navigation Center |
 | NCWF | National Convective Weather Forecast |
@@ -249,7 +244,7 @@ As used in this manual, the following abbreviations/acronyms have the meanings i
 | OIS | Obstacle Identification Surface |
 | OM | Outer Marker |
 | OOP | Operations Over People |
-| ORD | Chicago O'Hare International Airport |
+| ORD | Chicago O’Hare International Airport |
 | P/CG | Pilot/Controller Glossary |
 | PA | Precision Approach |
 | PAO | Public Aircraft Operation |
@@ -266,7 +261,6 @@ As used in this manual, the following abbreviations/acronyms have the meanings i
 | POFZ | Precision Obstacle Free Zone |
 | POI | Principal Operations Inspector |
 | PPS | Precise Positioning Service |
-| **Abbreviation/Acronym** | **Meaning** |
 | PRM | Precision Runway Monitor |
 | PT | Procedure Turn |
 | QICP | Qualified Internet Communications Provider |
@@ -312,7 +306,6 @@ As used in this manual, the following abbreviations/acronyms have the meanings i
 | SID | Standard Instrument Departure |
 | SIGMET | Significant Meteorological Information |
 | SM | Statute Mile |
-| **Abbreviation/Acronym** | **Meaning** |  |
 | SMGCS | Surface Movement Guidance Control System |
 | SNR | Signal-to-noise Ratio |
 | SOIA | Simultaneous Offset Instrument Approaches |
@@ -356,7 +349,6 @@ As used in this manual, the following abbreviations/acronyms have the meanings i
 | UFO | Unidentified Flying Object |
 | UHF | Ultrahigh Frequency |
 | USCG | United States Coast Guard |
-| **Abbreviation/Acronym** | **Meaning** |
 | UTC | Coordinated Universal Time |
 | UTM | UAS Traffic Management |
 | UWS | Urgent Weather SIGMET |
@@ -381,9 +373,8 @@ As used in this manual, the following abbreviations/acronyms have the meanings i
 | VORTAC | VHF Omni-directional Range/Tactical Air Navigation |
 | VOT | VOR Test Facility |
 | VR | VFR Military Training Route |
-| **Abbreviation/Acronym** | **Meaning** |
 | VREF | The reference landing approach speed, usually about 1.3 times Vso plus 50 percent of the wind gust speed in excess of the mean wind speed. |
-| VSO | The stalling speed or the minimum steady flight speed in the landing configuration at maximum weight. |  |
+| VSO | The stalling speed or the minimum steady flight speed in the landing configuration at maximum weight. |
 | VTF | Vector to Final |
 | VV | Vertical Visibility |
 | VVI | Vertical Velocity Indicator |

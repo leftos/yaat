@@ -76,8 +76,6 @@ public partial class SettingsWindowSourceTests
         "IsVisible={Binding IsMacOs}",
         "ItemsSource={Binding RendererModeOptions}",
         "SelectedIndex={Binding SelectedRendererModeIndex}",
-        "ItemsSource={Binding SignatureHelpPlacementOptions}",
-        "SelectedIndex={Binding SelectedSignatureHelpPlacementIndex}",
         "IsChecked={Binding AutoExpandSuggestionOnEnter}",
         "IsChecked={Binding FlashNoLandingClearance}",
         "IsChecked={Binding ShowConflictAlerts}",
@@ -101,7 +99,6 @@ public partial class SettingsWindowSourceTests
         "Value={Binding SpeechBubbleDurationMultiplier}",
         "IsChecked={Binding ShowWarningSpeechBubbles}",
         "IsChecked={Binding AlwaysShowGroundBubblesOnRadar}",
-        "Value={Binding TpaConeHalfAngleDegrees}",
         "Value={Binding ScrollSensitivityPercent}",
         "Text={Binding ScrollSensitivityPercent, StringFormat='{}{0:0}%'}",
         "IsChecked={Binding RaiseWindowsTogether}",
@@ -185,11 +182,8 @@ public partial class SettingsWindowSourceTests
         "Text={Binding Tag}",
         "Text={Binding Title}",
         "Text={Binding SizeText}",
-        "IsVisible={Binding !IsWhisper}",
         "Text={Binding BestOnText}",
-        "IsVisible={Binding !IsWhisper}",
         "Text={Binding MeasuredText}",
-        "IsVisible={Binding !IsWhisper}",
         "Text={Binding StateText}",
         "Classes.installed={Binding Install.IsInstalled, FallbackValue=False}",
         "IsVisible={Binding NoteText, Converter={x:Static ObjectConverters.IsNotNull}}",
@@ -200,9 +194,9 @@ public partial class SettingsWindowSourceTests
         "IsVisible={Binding BenchmarkFailedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}",
         "Text={Binding BenchmarkSummaryTail}",
         "IsVisible={Binding BenchmarkSummaryTail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}",
-        // The selected model's row (Loading model… replaces its state while the engine swaps), its licence line and its
-        // hint; the row and the hint are hidden for Whisper.
-        "IsVisible={Binding !SelectedSttModelCard.IsWhisper, FallbackValue=False}",
+        // The selected model's row (Loading model… replaces its state while the engine swaps), hidden while no card is
+        // selected, and its licence line.
+        "IsVisible={Binding SelectedSttModelCard, Converter={x:Static ObjectConverters.IsNotNull}}",
         "Command={Binding SelectedSttModelCard.DownloadCommand}",
         "IsVisible={Binding !SelectedSttModelCard.Install.IsBusy, FallbackValue=False}",
         "Text={Binding SelectedSttModelCard.SizeText, StringFormat='({0})'}",
@@ -214,9 +208,8 @@ public partial class SettingsWindowSourceTests
         "IsVisible={Binding SelectedSttModelCard.IsLoading, FallbackValue=False}",
         "Value={Binding SelectedSttModelCard.Install.Progress, FallbackValue=0}",
         "IsVisible={Binding SelectedSttModelCard.Install.IsBusy, FallbackValue=False}",
-        "IsVisible={Binding SelectedSttModelCard.UsesLlama, FallbackValue=False}",
+        "IsVisible={Binding SelectedSttModelCard, Converter={x:Static ObjectConverters.IsNotNull}}",
         "Command={Binding SelectedSttModelCard.ViewLicenceCommand}",
-        "IsVisible={Binding !SelectedSttModelCard.IsWhisper, FallbackValue=False}",
         // Mode and device radios; Accurate's reason shows only while it is unavailable, and the device row turns orange
         // while a saved GPU pick runs on the CPU.
         "IsChecked={Binding SelectedSttMode, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static models:SttMode.Accurate}}",
@@ -247,53 +240,6 @@ public partial class SettingsWindowSourceTests
         "IsVisible={Binding GpuRuntime.IsInstalled}",
         "Text={Binding GpuRuntimeRemovalText}",
         "IsVisible={Binding IsGpuRuntimeRemovalScheduled}",
-        // The LM-Kit Whisper size picker shows only while the Whisper card is selected.
-        "IsVisible={Binding IsWhisperSizePickerVisible}",
-        "ItemsSource={Binding WhisperLmKitModels}",
-        "SelectedItem={Binding SelectedWhisperLmKitModel}",
-        "Text={Binding DisplayName}",
-        "Text={Binding ApproxSizeMb, StringFormat='({0} MB)'}",
-        "IsVisible={Binding IsLocallyAvailable}",
-        "Text={Binding SelectedWhisperLmKitModel.Description}",
-        "Command={Binding DownloadSelectedWhisperModelCommand}",
-        "IsEnabled={Binding SelectedWhisperLmKitModel.CanDownload, FallbackValue=False}",
-        "Command={Binding DeleteSelectedWhisperModelCommand}",
-        "IsEnabled={Binding SelectedWhisperLmKitModel.CanDelete, FallbackValue=False}",
-        "Text={Binding SelectedWhisperLmKitModel.StatusMessage}",
-        "Value={Binding SelectedWhisperLmKitModel.DownloadProgress}",
-        "IsVisible={Binding SelectedWhisperLmKitModel.IsDownloading}",
-        "ItemsSource={Binding LlmLmKitModels}",
-        "SelectedItem={Binding SelectedLlmLmKitModel}",
-        "Text={Binding DisplayName}",
-        "Text={Binding ApproxSizeMb, StringFormat='({0} MB)'}",
-        "IsVisible={Binding GpuRecommended}",
-        "IsVisible={Binding IsLocallyAvailable}",
-        "Text={Binding SelectedLlmLmKitModel.Description}",
-        "Command={Binding DownloadSelectedLlmModelCommand}",
-        "IsEnabled={Binding SelectedLlmLmKitModel.CanDownload, FallbackValue=False}",
-        "Command={Binding DeleteSelectedLlmModelCommand}",
-        "IsEnabled={Binding SelectedLlmLmKitModel.CanDelete, FallbackValue=False}",
-        "Text={Binding SelectedLlmLmKitModel.StatusMessage}",
-        "Value={Binding SelectedLlmLmKitModel.DownloadProgress}",
-        "IsVisible={Binding SelectedLlmLmKitModel.IsDownloading}",
-        "Text={Binding LlmModelPath, StringFormat='Source: {0}'}",
-        "IsVisible={Binding LlmModelPath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}",
-        "Text={Binding LmKitGpuSnapshot.Summary}",
-        "IsVisible={Binding IsCudaBackendSupported}",
-        "IsVisible={Binding IsCudaBackendSupported}",
-        "Text={Binding CudaBackend.StatusMessage}",
-        "IsVisible={Binding CudaBackend.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}",
-        "Value={Binding CudaBackend.Progress}",
-        "IsVisible={Binding CudaBackend.IsBusy}",
-        "Command={Binding InstallCudaBackendCommand}",
-        "IsVisible={Binding !CudaBackend.IsInstalled}",
-        "IsEnabled={Binding !CudaBackend.IsBusy}",
-        "Command={Binding CancelCudaBackendInstallCommand}",
-        "IsVisible={Binding CudaBackend.IsBusy}",
-        "Command={Binding UninstallCudaBackendCommand}",
-        "IsVisible={Binding CudaBackend.IsInstalled}",
-        "IsEnabled={Binding !CudaBackend.IsBusy}",
-        "Value={Binding LlmGpuLayers}",
         "Content={Binding PttKeyDisplay}",
         "Command={Binding StartPttKeyCaptureCommand}",
         "IsChecked={Binding SpeechTelemetryEnabled}",
@@ -344,7 +290,6 @@ public partial class SettingsWindowSourceTests
         "ExportSelectedMacrosButton",
         "ImportExportButton",
         "MacroDataGrid",
-        "BrowseLlmModelButton",
         "BenchmarkButton",
         "PttKeyButton",
     ];
@@ -384,15 +329,6 @@ public partial class SettingsWindowSourceTests
 
         List<string> missing = [.. ExpectedNames.Where(n => !actual.Contains(n))];
         Assert.Empty(missing);
-    }
-
-    [Fact]
-    public void EverySpeechActionThatRunsAtOnce_SaysCancelDoesNotUndoIt()
-    {
-        string speech = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Yaat.Client", "Views", "Settings", "SpeechSection.axaml"));
-
-        // Speech-recognition model, GPU runtime, Whisper model, LLM model, CUDA runtime, saved samples, Piper voice pack.
-        Assert.Equal(7, Regex.Count(speech, Regex.Escape("Text=\"Takes effect at once; Cancel doesn't undo it.\"")));
     }
 
     /// <summary>

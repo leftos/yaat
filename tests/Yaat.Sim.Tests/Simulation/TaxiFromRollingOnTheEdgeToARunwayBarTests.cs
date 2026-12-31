@@ -253,11 +253,11 @@ public class TaxiFromRollingOnTheEdgeToARunwayBarTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// JBU577's nose already past 19R's bar (#880) when given <c>TAXI H B</c>: the bar is behind the line, so the route puts
-    /// no hold on it.
+    /// JBU577's nose already past 19R's bar (#880) when given <c>TAXI H B</c>: the bar is behind the line, so the
+    /// route holds the aircraft at it no more.
     /// </summary>
     [Fact]
-    public void Jbu577_TaxiHBWithNosePast19rBar_PutsNoHoldOnTheBar()
+    public void Jbu577_TaxiHBWithNosePast19rBar_PutsNoUnclearedHoldOnTheBar()
     {
         if (Load() is not { } session)
         {
@@ -282,7 +282,7 @@ public class TaxiFromRollingOnTheEdgeToARunwayBarTests(ITestOutputHelper output)
         Assert.True(taxi.Success, taxi.Message);
         TaxiRoute route = RequireRoute(session.Aircraft);
         WriteRoute(route);
-        Assert.DoesNotContain(route.HoldShortPoints, hold => hold.NodeId == NearBar);
+        Assert.DoesNotContain(route.HoldShortPoints, hold => (hold.NodeId == NearBar) && !hold.IsCleared);
     }
 
     /// <summary>
@@ -714,7 +714,7 @@ public class TaxiFromRollingOnTheEdgeToARunwayBarTests(ITestOutputHelper output)
 
     private static TaxiRoute RequireRoute(AircraftState aircraft) => Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
 
-    private static HoldShortPoint RequireHold(TaxiRoute route, int nodeId) => Assert.IsType<HoldShortPoint>(route.GetHoldShortAt(nodeId));
+    private static HoldShortPoint RequireHold(TaxiRoute route, int nodeId) => Assert.IsType<HoldShortPoint>(route.HoldOfNode(nodeId));
 
     private static LatLon Nose(AircraftState aircraft) =>
         GeoMath.ProjectPoint(aircraft.Position, aircraft.TrueHeading, AircraftLength.ResolveFt(aircraft.AircraftType) / 2.0 / GeoMath.FeetPerNm);

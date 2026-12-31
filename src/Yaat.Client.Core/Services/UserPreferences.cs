@@ -884,9 +884,6 @@ public sealed partial class UserPreferences
     /// </summary>
     public IReadOnlyList<LayoutOverrideFile> LayoutOverrideFiles => _data.LayoutOverrideFiles;
 
-    /// <summary>The ARTCC last picked in the Scenario Editor's selector; never the room ARTCC (<see cref="ArtccId"/>).</summary>
-    public string? ScenarioEditorLastArtcc => _data.ScenarioEditorLastArtcc;
-
     /// <summary>The folder the spawn planner last loaded or saved a plan in; null until it has.</summary>
     public string? SpawnPlannerLastFolder => _data.SpawnPlannerLastFolder;
 
@@ -1025,7 +1022,6 @@ public sealed partial class UserPreferences
     public bool SyncStudentDatablockColors => _data.SyncStudentDatablockColors;
     public bool MarkStudentLimitedDatablocks => _data.MarkStudentLimitedDatablocks;
     public bool SyncStudentLeaderDirection => _data.SyncStudentLeaderDirection;
-    public double TpaConeHalfAngleDegrees => _data.TpaConeHalfAngleDegrees;
     public double ScrollSensitivity => Math.Clamp(_data.ScrollSensitivity, ScrollSensitivityMin, ScrollSensitivityMax);
     public bool AutoClearedToLandGnd => _data.AutoClearedToLandGnd;
     public bool AutoClearedToLandTwr => _data.AutoClearedToLandTwr;
@@ -1379,9 +1375,6 @@ public sealed partial class UserPreferences
     /// <summary>When true, the Rundowns window was open at last shutdown and is reopened on the next launch.</summary>
     public bool IsRundownsWindowOpen => _data.IsRundownsWindowOpen;
     public bool SpeechEnabled => _data.SpeechEnabled;
-    public string WhisperModelSize => _data.WhisperModelSize;
-    public string LlmModelPath => _data.LlmModelPath;
-    public int LlmGpuLayers => _data.LlmGpuLayers;
     public string PttKey => _data.PttKey;
     public string AudioInputDevice => _data.AudioInputDevice;
     public string AudioOutputDevice => _data.AudioOutputDevice;
@@ -1477,7 +1470,6 @@ public sealed partial class UserPreferences
     /// <summary>Raised after <see cref="SetTerminalColors"/> persists; subscribers refresh terminal styling.</summary>
     public event Action? TerminalColorsChanged;
 
-    public string SignatureHelpPlacement => _data.SignatureHelpPlacement;
     public bool AutoExpandSuggestionOnEnter => _data.AutoExpandSuggestionOnEnter;
     public int DataGridFontSize => _data.DataGridFontSize;
     public int RadarDatablockFontSize => _data.RadarDatablockFontSize;
@@ -1747,14 +1739,6 @@ public sealed partial class UserPreferences
     {
         ArgumentNullException.ThrowIfNull(files);
         _data.LayoutOverrideFiles = [.. files];
-        Save();
-    }
-
-    /// <summary>Remembers the ARTCC picked in the Scenario Editor's selector.</summary>
-    /// <param name="artccId">The ARTCC id, or null to forget it.</param>
-    public void SetScenarioEditorLastArtcc(string? artccId)
-    {
-        _data.ScenarioEditorLastArtcc = artccId;
         Save();
     }
 
@@ -2128,16 +2112,6 @@ public sealed partial class UserPreferences
         Save();
     }
 
-    /// <summary>Min/max instructor TPA Cone half-angle in degrees (CRC-exact 2° up to a legible wedge).</summary>
-    public const double TpaConeHalfAngleMin = 1.0;
-    public const double TpaConeHalfAngleMax = 30.0;
-
-    public void SetTpaConeHalfAngleDegrees(double degrees)
-    {
-        _data.TpaConeHalfAngleDegrees = Math.Clamp(degrees, TpaConeHalfAngleMin, TpaConeHalfAngleMax);
-        Save();
-    }
-
     /// <summary>Min/max scroll-wheel sensitivity (1.0 = current speed, lower = slower — tames Mac trackpad zoom).</summary>
     public const double ScrollSensitivityMin = 0.1;
     public const double ScrollSensitivityMax = 1.0;
@@ -2285,21 +2259,9 @@ public sealed partial class UserPreferences
         Save();
     }
 
-    public void SetSpeechSettings(
-        bool enabled,
-        string whisperModelSize,
-        string llmModelPath,
-        int llmGpuLayers,
-        bool autoFocusInputAfterSpeech,
-        SttEngine sttEngine,
-        SttMode sttMode,
-        SttDevice sttDevice
-    )
+    public void SetSpeechSettings(bool enabled, bool autoFocusInputAfterSpeech, SttEngine sttEngine, SttMode sttMode, SttDevice sttDevice)
     {
         _data.SpeechEnabled = enabled;
-        _data.WhisperModelSize = whisperModelSize;
-        _data.LlmModelPath = llmModelPath;
-        _data.LlmGpuLayers = llmGpuLayers;
         _data.AutoFocusInputAfterSpeech = autoFocusInputAfterSpeech;
         _data.SttEngine = sttEngine.ToString();
         _data.SttMode = sttMode.ToString();
@@ -2593,12 +2555,6 @@ public sealed partial class UserPreferences
     public void SetVfrCommandsForIfr(VfrCommandsForIfr mode)
     {
         _data.VfrCommandsForIfr = mode.ToString();
-        Save();
-    }
-
-    public void SetSignatureHelpPlacement(string placement)
-    {
-        _data.SignatureHelpPlacement = placement;
         Save();
     }
 
@@ -3367,6 +3323,7 @@ public sealed partial class UserPreferences
             LastScenarioFolder = GetFieldOr<string?>(obj, "lastScenarioFolder", null),
             LayoutOverrideFiles = GetFieldOr<List<LayoutOverrideFile>>(obj, "layoutOverrideFiles", []),
             ScenarioEditorLastArtcc = GetFieldOr<string?>(obj, "scenarioEditorLastArtcc", null),
+            LoadScenarioLastArtcc = GetFieldOr<string?>(obj, "loadScenarioLastArtcc", null),
             SpawnPlannerLastFolder = GetFieldOr<string?>(obj, "spawnPlannerLastFolder", null),
             ScenarioMetricsIntervalMinutes = Math.Clamp(
                 GetFieldOr(obj, "scenarioMetricsIntervalMinutes", ScenarioMetrics.DefaultIntervalMinutes),
@@ -3410,7 +3367,6 @@ public sealed partial class UserPreferences
             SyncStudentDatablockColors = GetFieldOr(obj, "syncStudentDatablockColors", true),
             MarkStudentLimitedDatablocks = GetFieldOr(obj, "markStudentLimitedDatablocks", true),
             SyncStudentLeaderDirection = GetFieldOr(obj, "syncStudentLeaderDirection", false),
-            TpaConeHalfAngleDegrees = GetFieldOr(obj, "tpaConeHalfAngleDegrees", 2.0),
             ScrollSensitivity = GetFieldOr(obj, "scrollSensitivity", 1.0),
             AutoClearedToLandGnd = GetFieldOr(obj, "autoClearedToLandGnd", true),
             AutoClearedToLandTwr = GetFieldOr(obj, "autoClearedToLandTwr", false),
@@ -3534,7 +3490,6 @@ public sealed partial class UserPreferences
             TerminalStripColor = GetFieldOr(obj, "terminalStripColor", TerminalColorScheme.DefaultStrip),
             TerminalControllerSayColor = GetFieldOr(obj, "terminalControllerSayColor", TerminalColorScheme.DefaultControllerSay),
             TerminalWhyColor = GetFieldOr(obj, "terminalWhyColor", TerminalColorScheme.DefaultWhy),
-            SignatureHelpPlacement = GetFieldOr(obj, "signatureHelpPlacement", "Above"),
             AutoExpandSuggestionOnEnter = GetFieldOr(obj, "autoExpandSuggestionOnEnter", true),
             DataGridFontSize = GetFieldOr(obj, "dataGridFontSize", 12),
             RadarDatablockFontSize = GetFieldOr(obj, "radarDatablockFontSize", 12),
@@ -3876,6 +3831,7 @@ public sealed partial class UserPreferences
         public string? LastScenarioFolder { get; set; }
         public List<LayoutOverrideFile> LayoutOverrideFiles { get; set; } = [];
         public string? ScenarioEditorLastArtcc { get; set; }
+        public string? LoadScenarioLastArtcc { get; set; }
         public string? SpawnPlannerLastFolder { get; set; }
         public int ScenarioMetricsIntervalMinutes { get; set; } = ScenarioMetrics.DefaultIntervalMinutes;
         public List<string> ScenarioMetricsHiddenCards { get; set; } = [];
@@ -3922,7 +3878,6 @@ public sealed partial class UserPreferences
         public bool SyncStudentDatablockColors { get; set; } = true;
         public bool MarkStudentLimitedDatablocks { get; set; } = true;
         public bool SyncStudentLeaderDirection { get; set; }
-        public double TpaConeHalfAngleDegrees { get; set; } = 2.0;
         public double ScrollSensitivity { get; set; } = 1.0;
         public bool AutoClearedToLandGnd { get; set; } = true;
         public bool AutoClearedToLandTwr { get; set; }
@@ -4081,7 +4036,6 @@ public sealed partial class UserPreferences
         public string TerminalStripColor { get; set; } = TerminalColorScheme.DefaultStrip;
         public string TerminalControllerSayColor { get; set; } = TerminalColorScheme.DefaultControllerSay;
         public string TerminalWhyColor { get; set; } = TerminalColorScheme.DefaultWhy;
-        public string SignatureHelpPlacement { get; set; } = "Above";
         public bool AutoExpandSuggestionOnEnter { get; set; } = true;
         public int DataGridFontSize { get; set; } = 12;
         public int RadarDatablockFontSize { get; set; } = 12;
@@ -4104,7 +4058,7 @@ public sealed partial class UserPreferences
         // Where speech recognition runs: "Cpu" or "Gpu". Stored as a string so enum reordering can't misassign it.
         public string SttDevice { get; set; } = nameof(Models.SttDevice.Cpu);
 
-        // Which speech-recognition model transcribes: "RasrV2Fp32", "RasrV2Int8" or "Whisper" (string for the same reason).
+        // Which speech-recognition model transcribes: "RasrV2Fp32" or "RasrV2Int8" (string for the same reason).
         public string SttEngine { get; set; } = nameof(Models.SttEngine.RasrV2Fp32);
 
         // How speech recognition trades accuracy against latency: "Accurate" or "Fast" (string for the same reason).
@@ -4138,26 +4092,7 @@ public sealed partial class UserPreferences
         // Discarded for commands typed while no scenario is active.
         public Dictionary<string, List<CommandHistoryEntry>> ScenarioCommandHistory { get; set; } = [];
 
-        // Speech recognition. With the LM-Kit engine swap, WhisperModelSize and LlmModelPath
-        // hold LM-Kit model sources — curated IDs (e.g. "whisper-medium", "gemma4:e4b"),
-        // absolute file paths, or http(s) URIs. The previous values like "base.en" (Whisper.net
-        // ggml suffix) and explicit GGUF paths still resolve correctly through the same
-        // dispatch logic in WhisperSttEngine.EnsureLoaded / LocalLlmService.EnsureLoaded.
-        // LlmGpuLayers: -1 = auto, 0 = CPU only, N = offload N layers.
-        //
-        // The model defaults must stay equal to LmKitModelCatalog.RecommendedWhisperId /
-        // RecommendedLlmId (literals here because Yaat.Client.Core cannot reference the catalog;
-        // SpeechModelDefaultsTests enforces the equality). The Whisper default is jacktol's
-        // ATC-domain medium fine-tune (ggml conversion, loaded via the engine's URI path) —
-        // it beat whisper-large-turbo3 on both accuracy and warm latency in the real-mic eval
-        // corpus. gemma4:e4b is the model the grammar-constrained fallback was validated
-        // against — qwen3.5:4b emitted end-of-generation for every input under the
-        // canonical-command grammar.
         public bool SpeechEnabled { get; set; }
-        public string WhisperModelSize { get; set; } =
-            "https://huggingface.co/borisdiakur/whisper-finetuned-for-ATC-ggml/resolve/main/whisper-medium-v3-finetuned-for-ATC-ggml.bin";
-        public string LlmModelPath { get; set; } = "gemma4:e4b";
-        public int LlmGpuLayers { get; set; } = -1;
 
         // Opt-in speech-sample capture. When true, every push-to-talk session is persisted as
         // {audio.wav + session.json} under %LOCALAPPDATA%/yaat/speech-samples/, FIFO-evicted to
@@ -4364,22 +4299,6 @@ public sealed class SavedOpenTabs
 {
     public List<string> Strips { get; set; } = [];
     public List<string> Tdls { get; set; } = [];
-}
-
-/// <summary>A live-session pick: the position to stand at, its display label, the airport to show, the ceiling and the traffic filter.</summary>
-public sealed class LiveSessionChoice
-{
-    public string PositionId { get; set; } = "";
-    public string PositionLabel { get; set; } = "";
-    public string AirportId { get; set; } = "";
-    public int CeilingFt { get; set; }
-
-    /// <summary>Traffic filter in <see cref="Yaat.Sim.LiveTraffic.LiveTrafficFilter"/> canonical form; empty = everything in scope.</summary>
-    public string Filter { get; set; } = "";
-
-    /// <summary>A past feed instant to open the session at (DVR); never remembered — a fresh session starts at now.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public DateTimeOffset? StartUtc { get; set; }
 }
 
 public sealed class RecentScenario

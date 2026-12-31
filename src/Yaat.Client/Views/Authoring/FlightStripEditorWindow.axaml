@@ -106,14 +106,14 @@
       <TextBlock x:Name="HeaderText" Classes="lbl" Text="{Binding HeaderText}" />
       <StackPanel Spacing="6" IsVisible="{Binding HasAircraft}">
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <TextBlock Classes="lbl" Text="Starts in" />
+          <TextBlock Classes="lbl" Text="Spawn bay" />
           <ComboBox
             x:Name="SpawnBayBox"
             MinWidth="280"
             ItemsSource="{Binding SpawnOptions}"
             SelectedItem="{Binding SelectedSpawn}"
             IsEnabled="{Binding CanPickSpawn}"
-            ToolTip.Tip="The bay the strip is in when the aircraft spawns (the scenario's flight strip configuration)"
+            ToolTip.Tip="The bay the strip is in when the aircraft spawns. The General tab lists it under Strip bays."
           />
           <TextBlock Classes="lbl" Text="rack" />
           <NumericUpDown
@@ -254,11 +254,31 @@
                     Command="{Binding CreateHalfCommand}"
                     IsVisible="{Binding !HasHalfStrip}"
                   />
-                  <Button x:Name="MoveHalfButton" Content="+ Move half" Command="{Binding MoveHalfCommand}" IsVisible="{Binding HasHalfStrip}" />
+                  <Button
+                    x:Name="MoveHalfButton"
+                    Content="+ Move half-strip"
+                    Command="{Binding MoveHalfCommand}"
+                    IsVisible="{Binding HasHalfStrip}"
+                  />
                 </WrapPanel>
-                <Button x:Name="OffsetHalfButton" Content="+ Offset half" Command="{Binding OffsetHalfCommand}" IsVisible="{Binding HasHalfStrip}" />
-                <Button x:Name="SlideHalfButton" Content="+ Slide half" Command="{Binding SlideHalfCommand}" IsVisible="{Binding HasHalfStrip}" />
-                <Button x:Name="DeleteHalfButton" Content="+ Delete half" Command="{Binding DeleteHalfCommand}" IsVisible="{Binding HasHalfStrip}" />
+                <Button
+                  x:Name="OffsetHalfButton"
+                  Content="+ Offset half-strip"
+                  Command="{Binding OffsetHalfCommand}"
+                  IsVisible="{Binding HasHalfStrip}"
+                />
+                <Button
+                  x:Name="SlideHalfButton"
+                  Content="+ Slide half-strip"
+                  Command="{Binding SlideHalfCommand}"
+                  IsVisible="{Binding HasHalfStrip}"
+                />
+                <Button
+                  x:Name="DeleteHalfButton"
+                  Content="+ Delete half-strip"
+                  Command="{Binding DeleteHalfCommand}"
+                  IsVisible="{Binding HasHalfStrip}"
+                />
               </WrapPanel>
               <TextBlock
                 x:Name="HalfErrorText"
@@ -329,7 +349,7 @@
                       Margin="0,2,0,0"
                       HorizontalAlignment="Left"
                       Classes="link"
-                      Content="Edit in Preset Commands"
+                      Content="Edit in Preset commands"
                       Command="{Binding EditInPresetCommandsCommand}"
                       IsVisible="{Binding IsLocked}"
                       ToolTip.Tip="Select this preset in the Scenario Editor's Aircraft tab"

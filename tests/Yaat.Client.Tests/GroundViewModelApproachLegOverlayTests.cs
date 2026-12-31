@@ -44,7 +44,7 @@ public class GroundViewModelApproachLegOverlayTests
                 "OAK",
                 File.ReadAllText(path),
                 null,
-                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
                 FilletMode.Standard
             )
             : null;
@@ -99,7 +99,7 @@ public class GroundViewModelApproachLegOverlayTests
                 "SFO",
                 File.ReadAllText(path),
                 null,
-                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
                 FilletMode.Standard
             )
             : null;
@@ -109,7 +109,7 @@ public class GroundViewModelApproachLegOverlayTests
     private static TaxiRoute ServerRoute(AirportGroundLayout layout, LatLon position, TrueHeading heading)
     {
         // The dispatch looks the field elevation up in the navigation database; the taxi route never reads it.
-        NavigationDatabase.SetInstance(NavigationDatabase.ForTesting());
+        using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
         var aircraft = new AircraftState
         {
             Callsign = "SKW5590",
@@ -159,6 +159,7 @@ public class GroundViewModelApproachLegOverlayTests
             IsScenarioScripted = false,
             IsControllerAi = false,
             FacilityHint = null,
+            AtcPositions = [],
             StudentPosition = null,
             LayoutForAirport = null,
             SpeechContextFor = _ => PilotSpeechContext.Canonical,

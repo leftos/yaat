@@ -71,7 +71,7 @@ public sealed class OakTaxiMidRunwayCrossingTests
     /// <summary>
     /// The TAXIs given later in the crossing: the first once the C56X's nose is off the 28R pavement, so its route starts off the
     /// runway; the second as it leaves on that route, nose and tail both off the pavement, its tail still short of the north 28R
-    /// bar's marking (AIM 2-3-5.a.1.a: not yet clear of the runway), the bar still ahead. The second route keeps 28R cleared, and
+    /// bar's marking (AIM 2-3-5.a.1: not yet clear of the runway), the bar still ahead. The second route keeps 28R cleared, and
     /// the aircraft parks at SIG7 without holding at that bar.
     /// </summary>
     [Fact]
@@ -113,7 +113,7 @@ public sealed class OakTaxiMidRunwayCrossingTests
     /// <summary>
     /// YAAT-1458: the second TAXI given once the C56X's centre is 5-10 ft past the north 28R bar node — the route's cursor past
     /// the segment ending at the bar, so no runway bar is left ahead — with its tail still inside the bar's holding position
-    /// marking (AIM 2-3-5.a.1.a: not yet clear of the runway). The runway is still reported as being left, and the second route
+    /// marking (AIM 2-3-5.a.1: not yet clear of the runway). The runway is still reported as being left, and the second route
     /// keeps 28R cleared: the aircraft parks at SIG7 without holding at that bar.
     /// </summary>
     [Fact]
@@ -128,7 +128,7 @@ public sealed class OakTaxiMidRunwayCrossingTests
         }
 
         // The bar's target as the route carries it: the combined centreline id (28R/10L).
-        string? underway = TaxiingPhase.CrossingUnderwayRunway(staged.Rig.Aircraft, staged.Rig.Layout);
+        string? underway = TaxiingPhase.CrossingUnderwayRunway(staged.Rig.Aircraft, staged.Rig.Layout)?.RunwayId;
         Assert.NotNull(underway);
         Assert.Contains("28R", underway);
         CommandResult second = staged.Rig.Engine.SendCommand(Callsign, TaxiToSig7);
@@ -168,7 +168,7 @@ public sealed class OakTaxiMidRunwayCrossingTests
         }
 
         Assert.Contains(staged.Route.HoldShortPoints, h => (h.TargetName == "D") && !h.IsCleared);
-        string? underway = TaxiingPhase.CrossingUnderwayRunway(staged.Rig.Aircraft, staged.Rig.Layout);
+        string? underway = TaxiingPhase.CrossingUnderwayRunway(staged.Rig.Aircraft, staged.Rig.Layout)?.RunwayId;
         Assert.NotNull(underway);
         Assert.Contains("28R", underway);
     }
@@ -208,7 +208,7 @@ public sealed class OakTaxiMidRunwayCrossingTests
         );
         Assert.True(barSegment >= 0, $"the first TAXI's route has no segment ending at a 28R bar: {route.ToSummary()}");
         GroundNode northBar = rig.Layout.Nodes[route.Segments[barSegment].ToNodeId];
-        Assert.True(route.GetHoldShortAt(northBar.Id) is { IsCleared: true }, $"the north 28R bar #{northBar.Id} is no cleared hold short");
+        Assert.True(route.HoldOfNode(northBar.Id) is { IsCleared: true }, $"the north 28R bar #{northBar.Id} is no cleared hold short");
 
         const double step = 0.05;
         bool reached = false;

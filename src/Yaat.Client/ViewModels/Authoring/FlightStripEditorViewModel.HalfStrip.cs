@@ -17,10 +17,13 @@ public sealed partial class FlightStripEditorViewModel
     public const string NoHalfStripText = "No half-strip at this time. Type lines (optional), pick a bay and create one.";
 
     /// <summary>The half-strip slot box's tooltip: HSM with no slot inserts at index 0, the visual bottom of the rack.</summary>
-    public const string HalfSlotTip = "Slot in the rack, 1 = bottom. 0 or blank also puts it at the bottom (slot 1), as YAAT's HSM does.";
+    public const string HalfSlotTip = "Slot in the rack, 1 = bottom. Blank or 0 puts it at the bottom.";
+
+    /// <summary>The half-strip panel's error for a slot that is no slot number; a blank one goes to the bottom.</summary>
+    public const string HalfSlotErrorText = "Enter a slot of 1 or more, or leave it blank for the bottom.";
 
     /// <summary>The half-strip panel's error on a Create at a view time that holds this aircraft's HSD.</summary>
-    public const string DeletedAtViewTimeText = "A half-strip is deleted at this time. Move the view time to create a new one.";
+    public const string DeletedAtViewTimeText = "The half-strip is deleted at exactly this time. Pick another time above to create a new one.";
 
     /// <summary>The Full strip tab's index.</summary>
     public const int FullStripTab = 0;
@@ -201,7 +204,7 @@ public sealed partial class FlightStripEditorViewModel
         int typed = 0;
         if ((slotText.Length > 0) && ((!int.TryParse(slotText, CultureInfo.InvariantCulture, out typed)) || (typed < 0)))
         {
-            HalfError = "Enter a slot of 1 or more, or 0 or blank for the bottom.";
+            HalfError = HalfSlotErrorText;
             return;
         }
 

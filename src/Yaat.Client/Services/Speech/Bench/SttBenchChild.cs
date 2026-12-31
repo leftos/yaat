@@ -111,7 +111,7 @@ public static class SttBenchChild
         catch (Exception ex)
         {
             log.TheBenchmarkRowOnThrew(ex, job.Engine, job.Mode, job.Device);
-            result = SttBenchResult.Failed($"bench failed: {ex.Message}", 0, null);
+            result = SttBenchResult.Failed(ex.Message, 0, null);
         }
         return WriteResult(log, job.ResultPath, result);
     }

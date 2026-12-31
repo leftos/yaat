@@ -87,7 +87,8 @@ public class AirportEditorProbeTests
             Assert.Equal(new KeyGesture(Key.S, KeyModifiers.Control), items[3].InputGesture);
             Assert.Equal("Export the map as a GeoJSON file for vNAS data-admin (Ctrl+S)", (string?)ToolTip.GetTip(items[3]));
             Assert.Equal(
-                "Write the movement-area marks, gate areas and corner fillet overrides into the airport's sidecar in the checkout set in Settings > "
+                "Write the movement-area marks, gate areas, corner fillet overrides and helipad flags into the airport's sidecar "
+                    + "in the checkout set in Settings > "
                     + "Ground > Sidecar checkout folder",
                 (string?)ToolTip.GetTip(items[4])
             );
@@ -406,7 +407,7 @@ public class AirportEditorProbeTests
             Assert.Null(viewModel.ProbeRoute);
             TextBlock notFound = window.FindControl<TextBlock>("ProbeNotFoundText")!;
             Assert.True(notFound.IsVisible);
-            Assert.Equal("No route from Stand GA1 to Stand A: no taxiway reaches it with the shipped config", notFound.Text);
+            Assert.Equal(AirportMapTaxiProbeReadout.NotFoundText("Stand GA1", "Stand A"), notFound.Text);
             AirportEditorProbeOverlay overlay = Assert.IsType<AirportEditorProbeOverlay>(canvas.SnapshotForTesting()!.ProbeOverlay);
             Assert.True(overlay.NotFound);
             Assert.Empty(overlay.Route);

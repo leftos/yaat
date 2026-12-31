@@ -83,8 +83,8 @@ public sealed class FinalApproachPhase : Phase
     private const double InterceptHeadingThresholdDeg = 15.0;
 
     /// <summary>
-    /// Lateral-established gate for starting the glideslope descent: the aircraft must be within
-    /// this many degrees of the final approach course (well inside the 7110.65 §5-9-2 intercept
+    /// Lateral-established gate for starting the glideslope descent: the aircraft's ground track must be
+    /// within this many degrees of the final approach course (well inside the 7110.65 §5-9-2 intercept
     /// ceiling) before glideslope capture, so it does not descend while still slewing onto course.
     /// </summary>
     private const double GsEstablishedHeadingDeg = 5.0;
@@ -197,7 +197,7 @@ public sealed class FinalApproachPhase : Phase
     /// lateral anchor) blends from the published FAC toward the runway centerline,
     /// completing by <see cref="MagVarRampEndAgl"/>. 300 ft AGL gives the aircraft enough
     /// time to converge laterally onto the centerline at gentle bank (≤ ~1° for a typical
-    /// 3° offset) before flare. Treated as straight-in per AIM 5-4-20.3 (offsets &lt; 30°
+    /// 3° offset) before flare. Treated as straight-in per AIM 5-4-20.c (offsets &lt; 30°
     /// from runway alignment).
     /// </summary>
     private const double MagVarRampStartAgl = 300.0;
@@ -206,8 +206,7 @@ public sealed class FinalApproachPhase : Phase
     /// AGL at which the small-offset alignment ramp completes. Anchored at 50 ft AGL —
     /// above the AGL-primary FinalApproach handoff (now <c>agl &lt; 30 || (distNm &lt;
     /// 0.05 &amp;&amp; agl &lt; 50)</c>) so the lerp finishes before LandingPhase takes
-    /// over, and close to the AIM 5-4-20.3 visual-segment guidance (transition to visual
-    /// reference around 50 ft AGL on a 3° glideslope).
+    /// over, and near the top of the usual threshold crossing heights (AIM 5-4-5.m.5(c)).
     /// </summary>
     private const double MagVarRampEndAgl = 50.0;
 
@@ -215,7 +214,7 @@ public sealed class FinalApproachPhase : Phase
     /// Buffer (ft) added above the published MAP-altitude AGL to derive the genuine-offset
     /// ramp start. For non-precision approaches the MAP altitude is the published MDA — a
     /// reasonable DA proxy. The buffer puts the ramp start ~300 ft above DA so the
-    /// alignment maneuver overlaps the visual segment per AIM 5-4-16.7.4 (stabilized BY
+    /// alignment maneuver overlaps the visual segment per AIM 5-4-16.g.4 (stabilized BY
     /// SAP). FAACIFP18 doesn't publish actual DA on procedure continuation records, so
     /// MAP-altitude + buffer is the closest we can get without commercial NavData.
     /// </summary>
@@ -231,7 +230,7 @@ public sealed class FinalApproachPhase : Phase
 
     /// <summary>
     /// AGL at which the offset-approach alignment ramp completes — the Stabilized
-    /// Approach Point (SAP) per AIM 5-4-16.7.4. Aircraft must be aligned with extended
+    /// Approach Point (SAP) per AIM 5-4-16.g.4. Aircraft must be aligned with extended
     /// runway centerline AND runway heading by this altitude, otherwise the published
     /// stabilized-approach criteria are violated.
     /// </summary>
@@ -628,10 +627,7 @@ public sealed class FinalApproachPhase : Phase
         _spacingCeilingKts ??= ctx.Targets.TargetSpeed ?? ctx.Aircraft.IndicatedAirspeed;
     }
 
-    /// <summary>
-    /// Starts the stages of the speed schedule ahead of the bleed when the aircraft starts outside the FAS trigger, and returns
-    /// its distance to the threshold.
-    /// </summary>
+    /// <summary>Starts the speed stages ahead of the bleed on a start outside the FAS trigger; returns the distance to the threshold.</summary>
     private double StartSpeedSchedule(PhaseContext ctx)
     {
         double fas = FinalApproachSpeedKts(ctx);
@@ -887,9 +883,8 @@ public sealed class FinalApproachPhase : Phase
         // controller-issued speed commands.
         if (!lateralOnly && !_fasSet && !ctx.Targets.HasExplicitSpeedCommand)
         {
-            // Vapp = Vref + half the steady headwind + the full gust increment (capped at
-            // 20 kt): standard windy-day technique, and the controller-visible reason
-            // tight in-trail spacing degrades in gusts.
+            // Vapp carries the additive of the aircraft's kind for the reported wind (ApproachWindAdditive), the
+            // controller-visible reason tight in-trail spacing degrades in gusts.
             double fas = FinalApproachSpeedKts(ctx);
             double decelRate = AircraftPerformance.DecelRate(ctx.AircraftType, ctx.Category);
             double reachGate = EffectiveFasReachGateNm(ctx);
@@ -992,8 +987,8 @@ public sealed class FinalApproachPhase : Phase
         // descends through the alignment window. The aim-point bearing then naturally
         // rotates from FAC-bearing to runway-heading-bearing, pulling the aircraft onto
         // the centerline in both heading AND lateral position simultaneously — mirroring
-        // a pilot's transition at minimums (AIM 5-4-16.7.4/5: stabilize on extended
-        // runway centerline by SAP for offset approaches; AIM 5-4-20.3: small offsets
+        // a pilot's transition at minimums (AIM 5-4-16.g.4: stabilize on extended
+        // runway centerline by SAP for offset approaches; AIM 5-4-20.c: small offsets
         // are flown straight-in with the visual segment finishing the alignment).
         //
         // Three windows depending on offset magnitude:
@@ -1002,7 +997,7 @@ public sealed class FinalApproachPhase : Phase
         //   * ≥ OffsetApproachThresholdDeg   → genuine offset approach (LDA, RNAV w/ offset
         //                                      CF, VOR offset, SOIA): 1000 → 500 ft AGL,
         //                                      ending at the FAA-published Stabilized
-        //                                      Approach Point (AIM 5-4-16.7.4).
+        //                                      Approach Point (AIM 5-4-16.g.4).
         //
         // Smoothstep easing (3t²−2t³) gives zero-derivative endpoints — bank rolls in
         // and out smoothly, matching real pilot stick inputs and avoiding the
@@ -1091,12 +1086,12 @@ public sealed class FinalApproachPhase : Phase
                 ? GeoMath.ProjectPoint(lateralAnchor, lateralCourse, aimAlongTrack)
                 : GeoMath.ProjectPoint(lateralAnchor, lateralCourse.ToReciprocal(), -aimAlongTrack);
         double bearing = GeoMath.BearingTo(ctx.Aircraft.Position, aimPoint);
-
-        ctx.Targets.TargetTrueHeading = new TrueHeading(bearing);
+        // The bearing is the track wanted: the nose is crabbed into the wind so that the wind does not push the aircraft off it.
+        ctx.Targets.TargetTrueHeading = FlightPhysics.CrabbedHeading(ctx.Aircraft, ctx.Weather, bearing, ctx.ScenarioElapsedSeconds);
 
         // JFAC/JLOC lateral intercept without CAPP: hold the assigned altitude on the final
         // approach course — no glideslope descent, no minimums/go-around/landing logic — until
-        // CAPP clears LateralInterceptOnly. AIM §5-4-7.a.6 / §5-4-14.b.1: maintain the last
+        // CAPP clears LateralInterceptOnly. AIM §5-4-7.f / §5-4-15.b.1: maintain the last
         // assigned altitude until cleared for the approach and established on the glideslope.
         if (lateralOnly)
         {
@@ -1249,7 +1244,7 @@ public sealed class FinalApproachPhase : Phase
         // Check landing clearance from PhaseList (set earlier by CTL command)
         bool hasLandingClearance = HasLandingClearance(ctx);
 
-        // Occupied runway on short final: the pilot goes around regardless of clearance (AIM 5-2-5.9).
+        // Occupied runway on short final: the pilot goes around regardless of clearance (AIM 5-2-5.i).
         if (OccupiedRunwayGoAround.TryTrigger(ctx))
         {
             _goAroundTriggered = true;
@@ -1461,10 +1456,13 @@ public sealed class FinalApproachPhase : Phase
     }
 
     /// <summary>
-    /// Vapp: Vref + half the steady headwind + the full gust increment (capped at 20 kt), on the assigned runway's heading.
+    /// Vapp on the assigned runway's heading: the approach speed plus the additive for the landing airport's reported wind.
     /// </summary>
-    private double FinalApproachSpeedKts(PhaseContext ctx) =>
-        AircraftPerformance.FinalApproachSpeedKts(ctx.AircraftType, ctx.Category, ctx.Weather, _runwayHeading.Degrees);
+    private double FinalApproachSpeedKts(PhaseContext ctx)
+    {
+        var wind = LandingWind.For(ctx, new LatLon(_thresholdLat, _thresholdLon));
+        return AircraftPerformance.FinalApproachSpeedKts(ctx.AircraftType, ctx.Category, wind, _runwayHeading.Degrees);
+    }
 
     private void TickApproachFlapStage(PhaseContext ctx, double distNm, double fas, double decelRate)
     {
@@ -1650,22 +1648,22 @@ public sealed class FinalApproachPhase : Phase
     }
 
     /// <summary>
-    /// Heading difference from the published final approach course. Keeps a runway-heading fallback
-    /// to absorb magnetic-variation noise when the FAC and runway heading are within
-    /// <see cref="IsAlignedToleranceDeg"/> of each other (Issue #101) — but never for genuine offset
-    /// approaches (LDA, RNAV with an offset CF leg, VOR offset like KCCR S19R), where tracking the
+    /// The ground track's difference from the published final approach course. The track, not the nose, says whether the aircraft
+    /// is established: in a crosswind it tracks the course with its nose crabbed off it. Keeps a runway-heading fallback to absorb
+    /// magnetic-variation noise when the FAC and runway heading are within <see cref="IsAlignedToleranceDeg"/> of each other — but
+    /// never for genuine offset approaches (LDA, RNAV with an offset CF leg, VOR offset like KCCR S19R), where tracking the
     /// runway centerline must not count as established on the offset course.
     /// </summary>
     private double ComputeFacHeadingDiff(PhaseContext ctx)
     {
-        double facDiff = ctx.Aircraft.TrueHeading.AbsAngleTo(_finalApproachCourse);
+        double facDiff = ctx.Aircraft.TrueTrack.AbsAngleTo(_finalApproachCourse);
         double facVsRwy = _finalApproachCourse.AbsAngleTo(_runwayHeading);
-        return facVsRwy < IsAlignedToleranceDeg ? Math.Min(facDiff, ctx.Aircraft.TrueHeading.AbsAngleTo(_runwayHeading)) : facDiff;
+        return facVsRwy < IsAlignedToleranceDeg ? Math.Min(facDiff, ctx.Aircraft.TrueTrack.AbsAngleTo(_runwayHeading)) : facDiff;
     }
 
     /// <summary>
     /// Whether the aircraft is laterally established on the final approach course closely enough to
-    /// begin the glideslope descent: within <see cref="GsEstablishedHeadingDeg"/> of the FAC and
+    /// begin the glideslope descent: tracking within <see cref="GsEstablishedHeadingDeg"/> of the FAC and
     /// <see cref="GsEstablishedCrossTrackNm"/> of centerline. PTACF forced intercepts (which
     /// intentionally S-turn back onto course) and visual approaches bypass the gate — the former
     /// would otherwise be stranded high, the latter have no electronic glideslope. A relaxed
@@ -1785,8 +1783,8 @@ public sealed class FinalApproachPhase : Phase
 
         // Use the capture angle (recorded at the actual intercept moment) when available.
         // At establishment time the aircraft is already aligned (< 15°), making the current
-        // heading diff meaningless for scoring.
-        double interceptAngle = ctx.Aircraft.TrueHeading.AbsAngleTo(_finalApproachCourse);
+        // difference meaningless for scoring. It is the track's, since a crab is no intercept angle.
+        double interceptAngle = ctx.Aircraft.TrueTrack.AbsAngleTo(_finalApproachCourse);
         string approachId = "";
         string airportCode = runway.AirportId;
         bool wasForced = false;

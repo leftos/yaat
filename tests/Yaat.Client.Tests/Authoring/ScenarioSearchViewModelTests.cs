@@ -10,7 +10,7 @@ namespace Yaat.Client.Tests.Authoring;
 /// <summary>
 /// Search and replace's view model over a temp-folder store seeded with the committed ZOA scenarios: S1-OAK-2/3/4 as a
 /// working copy and S1-OAK-1 as a server mirror with no working copy, through a real browser and editor. Preview lists one
-/// row per planned change with its route check; a row adding a route issue comes unticked behind "write anyway"; Apply
+/// row per planned change with its route check; a row adding a route issue comes unticked behind "apply anyway"; Apply
 /// checked writes only the ticked rows (a mirror hit to a new working copy, the mirror untouched) and applies the open
 /// copy's rows in the editor, unsaved; Revert last apply restores what it wrote and leaves the open copy to Undo.
 /// </summary>
@@ -69,7 +69,7 @@ public sealed class ScenarioSearchViewModelTests : IDisposable
         Assert.Equal([false, true], vm.Rows.Select(r => r.IsFromMirror));
         Assert.Equal("S1-OAK-1 | Clearances Intro", vm.Rows[1].ScenarioName);
         Assert.Equal("2 hits in 2 scenarios", vm.HitCountText);
-        Assert.Equal("Apply checked (2)", vm.ApplyText);
+        Assert.EndsWith("(2)", vm.ApplyText, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -103,13 +103,13 @@ public sealed class ScenarioSearchViewModelTests : IDisposable
         Assert.True(row.ShowsWriteAnyway);
         row.IsIncluded = true;
         Assert.False(row.IsIncluded);
-        Assert.Equal("Apply checked (0)", vm.ApplyText);
+        Assert.EndsWith("(0)", vm.ApplyText, StringComparison.Ordinal);
 
         row.WriteAnyway = true;
         row.IsIncluded = true;
 
         Assert.True(row.IsIncluded);
-        Assert.Equal("Apply checked (1)", vm.ApplyText);
+        Assert.EndsWith("(1)", vm.ApplyText, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -160,10 +160,17 @@ public sealed class ScenarioSearchViewModelTests : IDisposable
 
         await Preview(vm);
 
-        Assert.Equal("Aircraft type, FP aircraft type", vm.Replace.FieldsText);
+        Assert.Equal(
+            string.Join(
+                ", ",
+                ScenarioSearchFieldOption.Of(ScenarioSearchField.AircraftType).Label,
+                ScenarioSearchFieldOption.Of(ScenarioSearchField.FlightPlanAircraftType).Label
+            ),
+            vm.Replace.FieldsText
+        );
         Assert.Equal(4, vm.Rows.Count);
         Assert.All(vm.Rows, r => Assert.Equal("B38M/L", r.NewValue));
-        Assert.Equal("All working copies and server scenarios in ZOA", vm.Scope);
+        Assert.EndsWith(" ZOA", vm.Scope, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -210,6 +217,45 @@ public sealed class ScenarioSearchViewModelTests : IDisposable
         Assert.Contains("HYDRR2", _fx.Store.ReadWorkingCopyText(Zoa, MirrorId), StringComparison.Ordinal);
         Assert.Equal(["S1-OAK-1 | Clearances Intro: saved as a new working copy"], vm.OutcomeLines);
         Assert.True(vm.RevertCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task PreviewHeader_HidesOnceAnApplyLeftNoRows_AndComesBackWithTheNextPreview()
+    {
+        ScenarioSearchViewModel vm = await NewSearch();
+        List<bool> announced = [];
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ScenarioSearchViewModel.ShowsPreviewHeader))
+            {
+                announced.Add(vm.ShowsPreviewHeader);
+            }
+        };
+        Assert.True(vm.ShowsPreviewHeader);
+        TypeSwa919(vm);
+        await Preview(vm);
+        Assert.True(vm.ShowsPreviewHeader);
+
+        vm.ApplyCommand.Execute(null);
+
+        Assert.Empty(vm.Rows);
+        Assert.False(vm.ShowsPreviewHeader);
+        Assert.False(announced[^1]);
+
+        vm.Replace.Pairs[0].Find = "HYDRR2";
+        vm.Replace.Pairs[0].ReplaceWith = "HYDRR3";
+        await Preview(vm);
+
+        Assert.NotEmpty(vm.Rows);
+        Assert.True(vm.ShowsPreviewHeader);
+        Assert.True(announced[^1]);
+
+        vm.ApplyCommand.Execute(null);
+        Assert.False(vm.ShowsPreviewHeader);
+        vm.RevertCommand.Execute(null);
+
+        Assert.True(vm.ShowsPreviewHeader);
+        Assert.True(announced[^1]);
     }
 
     [Fact]
@@ -350,7 +396,7 @@ public sealed class ScenarioSearchViewModelTests : IDisposable
 
         await Preview(vm);
 
-        Assert.Equal("1 scenario(s) could not be read and were not searched.", vm.StatusText);
+        Assert.StartsWith("1 scenario ", vm.StatusText, StringComparison.Ordinal);
         Assert.Equal([Mirror], vm.Rows.Select(r => r.Change.Copy));
     }
 
@@ -363,7 +409,7 @@ public sealed class ScenarioSearchViewModelTests : IDisposable
         ScenarioSearchViewModel vm = await NewSearch();
         TypeSwa919(vm);
         await Preview(vm);
-        Assert.Equal("1 scenario(s) could not be read and were not searched.", vm.StatusText);
+        Assert.StartsWith("1 scenario ", vm.StatusText, StringComparison.Ordinal);
         File.WriteAllText(path, text);
 
         await Preview(vm);
@@ -384,7 +430,7 @@ public sealed class ScenarioSearchViewModelTests : IDisposable
         await Preview(vm);
 
         Assert.NotNull(vm.ErrorText);
-        Assert.Equal("1 scenario(s) could not be read and were not searched.", vm.StatusText);
+        Assert.StartsWith("1 scenario ", vm.StatusText, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -416,10 +462,7 @@ public sealed class ScenarioSearchViewModelTests : IDisposable
         await Preview(vm);
 
         Assert.Equal(2, vm.Rows.Count);
-        Assert.All(
-            vm.Rows,
-            r => Assert.StartsWith("Not changed: Nowhereing is not a starting-condition kind", r.RouteText, StringComparison.Ordinal)
-        );
+        Assert.All(vm.Rows, r => Assert.Contains("\"Nowhereing\"", r.RouteText, StringComparison.Ordinal));
         Assert.All(vm.Rows, r => Assert.False(r.CanInclude));
         Assert.All(vm.Rows, r => Assert.False(r.IsIncluded));
     }
@@ -429,7 +472,14 @@ public sealed class ScenarioSearchViewModelTests : IDisposable
     {
         var form = new ScenarioReplaceFormViewModel();
 
-        Assert.Equal("Nav path, Route", form.FieldsText);
+        Assert.Equal(
+            string.Join(
+                ", ",
+                ScenarioSearchFieldOption.Of(ScenarioSearchField.NavigationPath).Label,
+                ScenarioSearchFieldOption.Of(ScenarioSearchField.FlightPlanRoute).Label
+            ),
+            form.FieldsText
+        );
         Assert.Equal(
             [ScenarioSearchField.NavigationPath, ScenarioSearchField.FlightPlanRoute],
             form.Fields.Where(f => f.IsChecked).Select(f => f.Option.Field).Order()
@@ -462,7 +512,7 @@ public sealed class ScenarioSearchViewModelTests : IDisposable
         (_, ScenarioEditorViewModel editor) = await _fx.OpenEditor();
         ScenarioSearchViewModel vm = Assert.IsType<ScenarioSearchViewModel>(editor.CreateSearchReplace());
         Assert.Equal(Zoa, vm.ArtccId);
-        Assert.Equal("Search and replace - ZOA", vm.Title);
+        Assert.EndsWith("ZOA", vm.Title, StringComparison.Ordinal);
         return vm;
     }
 

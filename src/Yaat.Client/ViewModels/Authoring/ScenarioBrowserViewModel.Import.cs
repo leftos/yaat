@@ -49,7 +49,7 @@ public sealed partial class ScenarioBrowserViewModel
     public event EventHandler<ScenarioWorkingCopyReplacedEventArgs>? MergeRefused;
 
     /// <summary>The merge window's note when an import is compared with the scenario holding its id.</summary>
-    public const string ImportCompareTwoWayNote = "The file and this scenario share no saved base version, so every difference is yours to choose.";
+    public const string ImportCompareTwoWayNote = "The file and this scenario have no common starting version, so you choose every difference.";
 
     /// <summary>The merge window's note when an import compared with the scenario holding its id brings YAAT-only settings.</summary>
     public const string ImportYaatOnlyNote = "YAAT-only settings in this file are not merged; the working copy keeps its own.";
@@ -126,7 +126,7 @@ public sealed partial class ScenarioBrowserViewModel
     // The picked file read and what holds its id; null (a notice says why) when it cannot be read or checked.
     private async Task<(ImportFile File, ScenarioIdConflict? Conflict)?> ReadAndCheckAsync(string artcc, string path, ImportRun run)
     {
-        (bool read, ImportFile? file) = await TryStoreAsync(run.Notices, Path.GetFileName(path), "reading", () => ReadImportFile(path))
+        (bool read, ImportFile? file) = await TryStoreAsync(run.Notices, Path.GetFileName(path), "read", () => ReadImportFile(path))
             .ConfigureAwait(false);
         if (read && (file is null))
         {
@@ -142,7 +142,7 @@ public sealed partial class ScenarioBrowserViewModel
         (bool checkedId, ScenarioIdConflict? conflict) = await TryStoreAsync(
                 run.Notices,
                 file.Label,
-                "checking the id of",
+                "check the id of",
                 () => ConflictOf(store, artcc, file)
             )
             .ConfigureAwait(false);
@@ -159,7 +159,7 @@ public sealed partial class ScenarioBrowserViewModel
     private async Task<string?> StoredCopyIdAsync(string artcc, ImportFile file, string fileId, ImportRun run)
     {
         LocalScenarioStore store = _services.Store;
-        (bool found, string? id) = await TryStoreAsync(run.Notices, file.Label, "reading the id of", () => StoredIdOf(store, artcc, fileId))
+        (bool found, string? id) = await TryStoreAsync(run.Notices, file.Label, "read the id of", () => StoredIdOf(store, artcc, fileId))
             .ConfigureAwait(false);
         return found ? id : null;
     }
@@ -182,7 +182,7 @@ public sealed partial class ScenarioBrowserViewModel
         (_, ImportResult? result) = await TryStoreAsync(
                 run.Notices,
                 file.Label,
-                "importing",
+                "import",
                 () => store.ImportScenario(artcc, file.Text, choice, NextId, file.SidecarText)
             )
             .ConfigureAwait(false);
@@ -191,6 +191,10 @@ public sealed partial class ScenarioBrowserViewModel
             run.LastId = result.Id ?? run.LastId;
             run.ImportedId = (result.Outcome == ImportOutcome.Imported) ? result.Id : null;
             await OnUiAsync(() => NoteImport(run.Notices, artcc, file, result)).ConfigureAwait(false);
+            if (result.SidecarKept)
+            {
+                await NoteKeptSidecarAsync(run.Notices, artcc, file, result.Id!).ConfigureAwait(false);
+            }
         }
     }
 
@@ -309,7 +313,7 @@ public sealed partial class ScenarioBrowserViewModel
     }
 
     private static InvalidDataException EntryTooLarge(ZipArchiveEntry entry) =>
-        new($"The entry {entry.FullName} is larger than {MaxScenarioZipEntryBytes} bytes.");
+        new($"{entry.FullName} in the zip is too large to be a scenario (over {MaxScenarioZipEntryBytes / (1024 * 1024)} MB).");
 
     private static string NotAScenarioZipNotice(string fileName) =>
         $"{fileName} is not a scenario zip: it must hold {{id}}.json and, optionally, {{id}}.sidecar.json.";
@@ -414,7 +418,7 @@ public sealed partial class ScenarioBrowserViewModel
         (bool read, string? mine) = await TryStoreAsync(
                 run.Notices,
                 file.Label,
-                "reading the scenario to compare with",
+                "read the scenario to compare with",
                 () => hasCopy ? store.ReadWorkingCopyText(artcc, id) : store.ReadMirrorText(artcc, id)
             )
             .ConfigureAwait(false);
@@ -440,7 +444,7 @@ public sealed partial class ScenarioBrowserViewModel
     private async Task<string?> CompareIdAsync(string artcc, ImportFile file, bool hasCopy, NoticeRun notices)
     {
         LocalScenarioStore store = _services.Store;
-        (bool found, string? id) = await TryStoreAsync(notices, file.Label, "reading the id of", () => StoredIdOf(store, artcc, file.Id!))
+        (bool found, string? id) = await TryStoreAsync(notices, file.Label, "read the id of", () => StoredIdOf(store, artcc, file.Id!))
             .ConfigureAwait(false);
         if (!found || (id is null))
         {
@@ -548,7 +552,7 @@ public sealed partial class ScenarioBrowserViewModel
             {
                 if (result.ArtccMismatch)
                 {
-                    AddNotice(notices, OtherArtccNotice(file.Label, "imported into", artcc));
+                    AddNotice(notices, OtherArtccNotice(file.Label, ImportedIntoText, artcc));
                 }
 
                 NoteRepairedMerge(notices, file, result.NullsFixed);
@@ -629,29 +633,26 @@ public sealed partial class ScenarioBrowserViewModel
 
         if (result.ArtccMismatch)
         {
-            AddNotice(notices, WithFixedCount(OtherArtccNotice(file.Label, "imported into", artcc), result.NullsFixed));
+            AddNotice(notices, WithFixedCount(OtherArtccNotice(file.Label, ImportedIntoText, artcc), result.NullsFixed));
         }
         else if (result.NullsFixed > 0)
         {
             AddNotice(notices, WithFixedCount($"{file.Label}: imported", result.NullsFixed));
         }
 
-        NoteImportedSidecar(notices, file, result);
-    }
-
-    // The notices of an imported file's scenario sidecar: dropped because it did not parse, or not written because the
-    // new id already had one.
-    private void NoteImportedSidecar(NoticeRun notices, ImportFile file, ImportResult result)
-    {
         if (file.SidecarDropped)
         {
             AddNotice(notices, $"The sidecar in {Path.GetFileName(file.Path)} could not be read; the scenario was imported without it.");
         }
+    }
 
-        if (result.SidecarKept)
-        {
-            AddNotice(notices, $"A scenario sidecar already exists for {result.Id}; it was kept.");
-        }
+    // The notice that a new copy's id already had a sidecar. The store renames a new copy, so the name is read back from it.
+    private async Task NoteKeptSidecarAsync(NoticeRun notices, string artcc, ImportFile file, string id)
+    {
+        LocalScenarioStore store = _services.Store;
+        string? Read() => PeekIdAndName(store.ReadWorkingCopyText(artcc, id)).Name;
+        (_, string? name) = await TryStoreAsync(notices, file.Label, "read the copy of", Read).ConfigureAwait(false);
+        await OnUiAsync(() => AddNotice(notices, SidecarKeptText(file.Label, name ?? id))).ConfigureAwait(false);
     }
 
     // The notice with how many empty numbers the import fixed, as a clause after a semicolon; the notice alone when the
@@ -661,9 +662,12 @@ public sealed partial class ScenarioBrowserViewModel
     private static string FixedCountClause(int nullsFixed) =>
         $"fixed {nullsFixed} empty {((nullsFixed == 1) ? "number" : "numbers")} YAAT could not read.";
 
-    // The notice for a file whose artccId names another ARTCC than the shown one; the verb says what was done with it in
-    // the shown ARTCC ("imported into", "compared in").
-    private static string OtherArtccNotice(string name, string verb, string artcc) => $"{name}: its artccId names another ARTCC; {verb} {artcc}";
+    // What was done in the shown ARTCC with a file written for another one: an import, or a comparison that wrote nothing.
+    internal const string ImportedIntoText = "imported into";
+    internal const string ComparedInText = "compared in";
+
+    // The notice for a file whose artccId names another ARTCC than the shown one; the verb is one of the two above.
+    private static string OtherArtccNotice(string name, string verb, string artcc) => $"{name}: written for another ARTCC; {verb} {artcc}";
 
     // One picked file: its path, its scenario text, the id and name that text holds when it is a scenario object, and the
     // scenario sidecar a scenario zip brought (null for a plain JSON file, or when it did not parse: then SidecarDropped).

@@ -34,7 +34,7 @@ public class AirportEditorSceneTests
             "OAK",
             text,
             runwayAirportCode: null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         Assert.Equal(taxiways.Count - 1, scene.Shapes.Count(s => s.Kind == AirportEditorFeatureKind.Taxiway));

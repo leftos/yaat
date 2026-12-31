@@ -8,7 +8,9 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using AvaloniaEdit;
 using Microsoft.Extensions.Logging;
+using MsBox.Avalonia.Dto;
 using MsBox.Avalonia.Enums;
+using MsBox.Avalonia.Models;
 using Yaat.Client.Logging;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
@@ -185,18 +187,22 @@ public partial class NotesWindow : Window
         _editor.CaretOffset = caret;
     }
 
-    // Clearing notes that hold text asks first, and only Yes clears and saves; No, or closing the box, changes nothing.
+    // Clearing notes that hold text asks first, and only "Clear notes" clears and saves; Cancel, or closing the box, changes nothing.
     private async void OnClearClick(object? sender, RoutedEventArgs e)
     {
         if (_viewModel.Text.Length > 0)
         {
-            ButtonResult result = await MessageBoxPresenter.ShowStandardAsync(
+            string answer = await MessageBoxPresenter.ShowCustomAsync(
                 this,
-                "Clear notes?",
-                "Clear all notes? This cannot be undone.",
-                ButtonEnum.YesNo
+                new MessageBoxCustomParams
+                {
+                    ContentTitle = "Clear notes?",
+                    ContentMessage = "Clear all notes? This cannot be undone.",
+                    ButtonDefinitions = [new ButtonDefinition { Name = "Clear notes" }, new ButtonDefinition { Name = "Cancel", IsCancel = true }],
+                    WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                }
             );
-            if (result != ButtonResult.Yes)
+            if (answer != "Clear notes")
             {
                 return;
             }

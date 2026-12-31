@@ -81,7 +81,9 @@ A `TAXI`/`TAXIAUTO` command reaches the pathfinder through the command pipeline 
 
       Holding short of K on B, `TAXI A` → `K A`, while `TAXI B T` carries straight on along B. The X leg must join the first cleared taxiway at X's first junction with it, reached from the bar, with no runway hold-short or crossing and no reversal of 150° or more (`HeldShortLegRejection`). A rejected leg falls through to the next start.
    2. **The path as cleared.**
-   3. **The current taxiway prepended** (`aircraft.Ground.CurrentTaxiway`), as a fallback. This applies only when the start node lies on it, the path doesn't already begin with it, and it shares a direct junction with the first cleared taxiway (`SharesDirectJunction`). When the two meet only across a runway it is left to the runway-crossing bridge, so the crossing still needs an explicit clearance.
+   3. **The current taxiway prepended** (`aircraft.Ground.CurrentTaxiway`), as a fallback. This applies only when the start node lies on it, the path doesn't already begin with it, and it meets the first cleared taxiway (`Meets`): at a direct junction (`SharesDirectJunction`), or straight over a runway (`MeetsStraightOverRunway`, so OAK `TAXI F` from D reads as `TAXI D F` over 15/33).
+
+      A pair with no straight-over leg (MIA L11 and M11) is not prepended. The held-short leg of the first start takes a direct junction only.
 
    Before the three starts, `AnchorToFirstClearedTaxiway` moves a start node that is not on the first cleared taxiway to the nearest node on it within 100 ft, when that node is at least as close to the aircraft (a stopped aircraft pushed back onto a parallel taxiway, WJA1521).
 
@@ -116,7 +118,7 @@ So there are **two modes**, both reaching the same internal machinery:
 
   Empty-path runway destinations use `FindRunwayRoute`: it evaluates runway hold-shorts in the full-length lineup order (below), materializes each as a runway destination, and prefers the first route that stops at a real near-side destination hold-short without traversing the destination runway surface. This prevents the full-length target choice from crossing the departure runway to a geometrically closer opposite-side hold-short.
 
-After the route returns, `GroundCommandHandler` owns everything the pathfinder does **not**: dynamic hold-short stop positions (`HoldShortAnnotator.ComputeHoldShortPositions`), implicit first-crossing clearance (only for a directed `TAXI`: a bare `TAXI` naming just the taxiway the aircraft is on is refused before the route is built, `IsBareTaxiOnOwnTaxiway`), `TaxiRouteAutoCross`, `CROSS`-keyword pre-clearing, runway auto-detection, and phase handoff to `TaxiingPhase`.
+After the route returns, `GroundCommandHandler` owns everything the pathfinder does **not**: dynamic hold-short stop positions (`HoldShortAnnotator.ComputeHoldShortPositions`), the crossing carried over from the runway the aircraft is at (`CarryPriorRunwayCrossing`; a bare `TAXI` naming just the taxiway the aircraft is on is refused before the route is built, `IsBareTaxiOnOwnTaxiway`), `TaxiRouteAutoCross`, `CROSS`-keyword pre-clearing, runway auto-detection, and phase handoff to `TaxiingPhase`.
 
 The first-crossing clearance and `TaxiRouteAutoCross` run together as `GroundCommandHandler.SettleRunwayCrossings`. It changes the route only, never the aircraft, so a route from `ResolveTaxiRoute` can be settled the same way without installing it.
 
@@ -255,20 +257,13 @@ A **spot** target (`HoldShortTarget.IsSpot`, the `$17` command form from issue #
 
 The route is then **truncated** by `FindTruncationIndex`, discarding trailing pavement. `IsCleared`/`ClearedByAutoCross` start false (downstream owns them).
 
-**Entry/exit pairing, and the bar the aircraft is already parked on.** For each crossed runway the first
-`RunwayHoldShort` node encountered is the crossing's **entry** side and gets the point; the second
-distinct node for that runway is the **exit** side and is dropped, so the aircraft never stops on the far
-side of a runway it is cleared through. A route can also *begin* on a bar — the common case is an
-aircraft holding short of its departure runway that gets re-routed to a different one. `AnnotateStartCrossing`
-handles that: `segments[0].FromNodeId` is never any segment's `ToNodeId`, so the main loop cannot see it,
-and without this pass the *far* bar becomes the "entry" and the aircraft taxis over the runway to reach
-its own hold-short (issue #316 — SFO `TAXI F C HS 10R RWY 28R` sent a departure across 28L with another
-aircraft lined up on it). Pairing is decided by `HoldShortAnnotator.RouteCrossesRunwayAfterStart`: the
-route must actually pass over the runway between the two bars. It must **not** be decided by taxiway name
-— where a crossing point doubles as a taxiway junction the two bars carry different names (SFO 10R/28L:
-near bar on `F`, far bar on `C`), which is exactly what the old same-taxiway walk missed. That predicate is
-shared with `HoldShortAnnotator.AddImplicitRunwayHoldShorts`, the older twin that annotates appended
-parking extensions and runway-exit routes — keep them on one definition, they have drifted before.
+**Entry/exit pairing, and the bar the aircraft is already parked on.** `RouteRunwayBars.Of` says what each runway bar on a route is: an **entry**, met from outside its runway; an **exit**, where the route leaves the runway; or **both**, where the route turns back over it.
+
+It judges this from where the route's nodes lie against the runway's centreline, not from the order the bars come in; only a runway the layout has no geometry for is paired by order. Each crossing's entry gets the point and its far bar is dropped, so the aircraft never stops on the far side of a runway it is cleared through. A route that starts on a runway also holds at the bar it leaves it by (`RouteRunwayBar.IsHoldPoint`).
+
+A route can also *begin* on a bar — the common case is an aircraft holding short of its departure runway that gets re-routed to a different one. `segments[0].FromNodeId` is never any segment's `ToNodeId`, so `AnnotateStartCrossing` handles that row; without it the aircraft taxis over the runway to reach its own hold-short (issue #316 — SFO `TAXI F C HS 10R RWY 28R` sent a departure across 28L with another aircraft lined up on it).
+
+Pairing must **not** be decided by taxiway name: where a crossing point doubles as a taxiway junction the two bars carry different names (SFO 10R/28L: near bar on `F`, far bar on `C`). `HoldShortAnnotator.AddImplicitRunwayHoldShorts`, which annotates appended parking extensions and runway-exit routes, reads the same rows.
 
 Truncation keys hold-shorts on segment `ToNodeId`s **plus** `segments[0].FromNodeId`, so a start-node bar
 survives. `TaxiingPhase.TryHoldAtRouteStartNode` takes the stop, since `ArriveAtNode` never fires for a
@@ -299,7 +294,21 @@ Without the bias, `TAXI C D J HS C@J` never commits down J at all — the no-des
 
 `HS <target>` and `RES HS <target>` land on an already-resolved, possibly already-cleared route, so they take a different path: `HoldShortAnnotator.PlanExplicitHoldShort` (classify, pure) + `ApplyExplicitHoldShort` (commit). It is the **only** post-hoc writer — `GroundCommandHandler.TryHoldShort` and `TryApplyRouteCrossingsAndHoldShorts` both funnel through it, and planning every target before committing any keeps a multi-target `RES HS 28R 09L` atomic.
 
-Because `AnnotateHoldShorts` keeps exactly one `HoldShortPoint` per crossed runway, on the **entry side**, an existing point *is* the authoritative near-side bar — never re-derive it by walking segments for a `RunwayHoldShort` node, which finds the far-side bar once the aircraft is across. Rules:
+`AnnotateHoldShorts` keeps one `HoldShortPoint` per hold-short **node**: at a crossing's entry bar, not its far bar. A point may also sit on a bar the route leaves a runway by, and can serve two passes of its node, an exit and a later entry.
+
+An existing point therefore *is* the authoritative bar for its target — never re-derive it by walking segments for a `RunwayHoldShort` node, which finds the far-side bar once the aircraft is across.
+
+**Which pass binds** (`Data/Airport/TaxiRoute.HoldPasses.cs`). When a route both leaves and enters a runway over one bar, `TaxiRoute.StampExitPasses` (run by `RouteMaterialiser`, `TaxiApproachLeg.Prepend`, `JoinStoredRoute`, `ExtendedParkingRoute`, `FollowingPhase.ResumeAssignedRoute` and the client's `GroundViewModel.MergeSubRoutes` for a drawn route) sets the point's `ExemptFromNodeId` to the node the exit pass arrives from.
+
+It stays null for a `DestinationRunway` hold, an entry from that same node, or a route cut at the exit pass; the bar then always binds.
+
+The stop is placed by the mark ([hold-short-placement.md](hold-short-placement.md) § Placement is not selection). The taxi, and what judges a taxiing aircraft, read a hold through the pass-aware lookups (`HoldAtSegmentEnd`, `HoldAtStart`, `HoldAhead`, `HoldAtNextPass`, `PassesHoldFreely`).
+
+Neither `CarryPriorRunwayCrossing` nor `FindRunwayCrossingExitNode` marks an exempt hold cleared on its exit pass, so it still holds on the way back. The next hold ahead (`TaxiRoute.FirstHoldShortAhead`, so a bare `RES`, a bare `CROSS` and `HasTaxiwayHoldShortAhead`) and the readback walks (`PhraseologyVerbalizer`, `GroundCommandHandler.FirstStopSegment`) go by the pass that binds too.
+
+`CROSS` of a runway, the landing leg's clear, LAHSO, `TaxiRoute.TruncateAt` and the unable-to-stop check of `CTOC` (`DepartureClearanceHandler`) skip exit passes. The client's `HS` preview and Hold short of… ladder (`HoldShortBindIndex`) skip them too, and its crossing variants list holds in the order they bind (`HoldsInRouteOrder`).
+
+Rules:
 
 - An existing point for the target is **re-armed**: `ExplicitHoldShort`, `IsCleared = false`, `ClearedByAutoCross = false`. The clearance is revoked whatever set it (AutoCross via `TaxiRouteAutoCross.Apply`, an earlier `CROSS`, the implicit first-crossing clearance) — the controller's hold-short is the most recent instruction. Re-arming only the `Reason` and leaving `IsCleared` set is what let an aircraft taxi straight across a runway it had just been told to hold short of.
 - A bar is **behind** the aircraft only if `IsCleared && segmentIndex < CurrentSegmentIndex`. Testing `IsCleared` first is load-bearing: `TaxiingPhase.BuildResumePhases` bumps `CurrentSegmentIndex` past the bar the aircraft is *stopped at*, so the index alone would read a legitimate hold as "already passed". If every candidate bar is behind, the outcome is `AlreadyEntered` and the command is rejected.
@@ -428,7 +437,7 @@ After that the destination-aware terminus search can't reach it without a U-turn
 
 So — exactly as the runway case treats the runway hold-short as the de-facto next waypoint — the final transition into a parking/spot/helipad destination replaces the coarse penalty with a **destination-reach probe** (`ProbeParkingReachCost`).
 
-Each junction candidate is scored by the realized cost of resolving the last taxiway to the destination from it (`LocalSearchToJunction` direct-to-dest, else `SelectBestParkingStop` walk+extend, capped at `ProbeStopCandidateCap = 4` stops), returning `TailUnresolvablePenaltyNm` when the destination is not reachable staying on the taxiway from that junction.
+Each junction candidate is scored by the cost of resolving the last taxiway to the destination from it (`LocalSearchToJunction` direct-to-dest, which returns the router's accumulated cost; else `SelectBestParkingStop` walk+extend, which adds the walk's cost to the extension's distance alone, capped at `ProbeStopCandidateCap = 4` stops), returning `TailUnresolvablePenaltyNm` when the destination is not reachable staying on the taxiway from that junction.
 
 The junction from which the gate is admissibly reachable wins (SFO node 46: probe cost ~0.04 nm vs the wrong junction's ~1.4 nm). Bounded to the top level (`enableLookahead`) so it never fires inside a `ProbeTailCost` recursion, and only for the final transition (no meaningful tail) — runway, node, and end-of-taxiway destinations keep the runway anchor / geometric heuristic.
 
@@ -839,7 +848,7 @@ From the movement area a bare gate or spot TAXI routes as before, unconfined, an
 
 ### Incomplete clearances — the route-incomplete hold (issue #461)
 
-The last step of the TAXI failure ladder in `GroundCommandHandler.TryTaxiCore`, after the resolved-route cut and every other recovery, is `ApplyMissingTaxiwayFallbacks`. It handles a clearance whose taxiways do not join up, and it replaced the unconstrained extension retry. It runs two checks, start first.
+The last step of the TAXI failure ladder in `GroundCommandHandler.TryTaxiCore`, after the resolved-route cut and every other recovery, is `ApplyMissingTaxiwayFallbacks`. It handles a clearance whose taxiways do not join up, and it replaced the unconstrained extension retry. It runs two checks, start first. Both, and the turn-back rules below, are in `GroundCommandHandler.MissingTaxiwayHold.cs`.
 
 - **The start** (`CheckStartReachesFirstCleared`). Take the clearance's first taxiway the aircraft is not already on. If the start cannot reach a straight edge of it over edges carrying no uncleared movement-area name (`ReachesTaxiwayWithout`, never along a runway centreline), the missing link X is the first uncleared name on the resolved route, or else on the unconstrained route to that taxiway's nearest node.
 
@@ -854,7 +863,16 @@ The last step of the TAXI failure ladder in `GroundCommandHandler.TryTaxiCore`, 
 
   The filter is sound only while every hard-exclusion search tests just the router's resolved taxiway name (`RouteCostFunction.ResolveTaxiwayName`, which the floods use for edge names too). A new avoided-set search must keep that true, or the filter would drop a candidate the router could have used.
 
-  Each candidate is appended to the path and resolved as usual, so the resolver's destination-reach probe picks the junction. A route that reaches the destination is cut before X (`HoldShortBeforeTaxiway`). A runway destination prefers the X whose entry is nearest the threshold (beyond 100 ft), then the better route (`IsBetterRoute`); a gate or spot prefers the better route. OAK `RWY 28R TAXI F C HS 33` from OLD1 holds short of B.
+  Each candidate is appended to the path and resolved as usual, so the resolver's destination-reach probe picks the junction. A route that reaches the destination is cut before X (`HoldShortBeforeTaxiway`): where it first meets X after the last cleared taxiway, or, when it drives X on the way to that taxiway, before X is first driven. A runway destination prefers the X whose entry is nearest the threshold (beyond 100 ft), then the better route (`IsBetterRoute`).
+
+  A gate or spot prefers the better route. OAK `RWY 28R TAXI F C HS 33` from OLD1 holds short of B.
+
+**No turning back over an uncleared taxiway.** A route turns the aircraft back when it starts at a node behind it, starts off behind it (`TurnBackDeg` off the nose) or reverses on the way (`TurnsBack`). An aircraft that occupies no taxiway, such as one on a stand, is exempt.
+
+- At the start, when the first taxiway ahead is the clearance's very first token, a resolved route that turns back to reach it (`ReachesByTurningBack`) is refused, and so no hold short of X that turns back is placed. Naming the occupied taxiway first clears the turn round on it.
+- At the end, a candidate X needed before the last cleared taxiway whose hold would turn back is dropped. When no route resolved and no other candidate holds, the refusal names the first such X (`TurnBackRefusal`): `Unable, route to F from D needs K, not in clearance`, or `route to <dest> needs K` when the first cleared taxiway ahead meets one the aircraft is on. The aircraft stays where it is.
+
+Before such a refusal, or a hold that stops short of the clearance's first taxiway, a start node off the occupied taxiway is replaced by one on it and the clearance resolved again (`StartOnOccupiedTaxiway`), so a parallel taxiway close by does not change the answer. A rollout keeps its start.
 
 The cut never ends on runway pavement (`KeepOffRunwayPavement`). A taxiway can change name on the runway, so the first node on X can be a centreline or end node (SFO `TAXI A2 @B1` becomes M1 on the 01L threshold). A cut past a runway's near-side bar and short of its far-side bar moves back to that bar, which stays the route's hold, uncleared, and the note then names the runway as the hold's target while still naming X: `Holding short of runway 01L/19R: route to @B1 needs M1, not in clearance` (the runway pair on SFO data). A cut on a centreline with no bar before it leaves nothing to taxi.
 
@@ -888,7 +906,7 @@ Nothing in the route drove the aircraft to that node; the navigator's entry-alig
 
 Same machinery as the ramp-lane cut above: the navigator, `HoldShortAnnotator`, `TaxiSegmentDto` (`IsFreeSpace` + coordinates) and the client overlay need nothing new. The leg is named `RAMP` — `TaxiRouteFormatter.TaxiwayMembers` drops it, so the readback and the broadcast `TaxiRoute` string are unchanged and `CurrentTaxiway` reads `RAMP` during the drive, as a gate lead-out does today.
 
-The drive itself is apron transit at the pilot's discretion — 7110.65 §3-7-2 NOTE 2 is the authority ("movement of aircraft or vehicles on nonmovement areas is the responsibility of the pilot, the aircraft operator, or the airport management"); AIM 4-3-18.a.1 (approval is needed only to enter the movement area) supports it — over aircraft-usable pavement (AIM 2-3-4.c.2).
+The drive itself is apron transit at the pilot's discretion — 7110.65 §3-7-2 NOTE 2 is the authority ("movement of aircraft or vehicles on nonmovement areas is the responsibility of the pilot, the aircraft operator, or the airport management"); AIM 4-3-18.a (approval is needed only to enter the movement area) supports it — over aircraft-usable pavement (AIM 2-3-4.c.2).
 
 Aviation-reviewed: the leg is accepted; the reviewer's remaining objection is to the *pose* a plain `PUSH` leaves (nose toward the gate, so the leg is a ~196° minimum-radius reversal a tug would normally have spared the crew) — a plain `PUSH` ending nose-out along the lead-out is filed as a follow-up in `docs/plans/MAIN.md`, not adopted.
 
@@ -1047,6 +1065,9 @@ Both live in `src/Yaat.Sim/Data/Airport/ExplicitPathOptions.cs`.
 | `src/Yaat.Sim/Data/Airport/AirportGroundLayout.cs` | Graph types: `GroundNode`, `GroundArc`, `IGroundEdge`, `DirectionalEdge`, taxiway/runway lookup helpers. |
 | `src/Yaat.Sim/Data/Airport/TaxiStartChooser.cs` | `FirstRoutable`: the first taxi start (`AirportGroundLayout.TaxiStartCandidates`) the caller's resolution routes from, shared by `TryTaxi`, `FOLLOWG`'s planner and the client's route preview. |
 | `src/Yaat.Sim/Data/Airport/TaxiRoute.cs` | Output type: segments, hold-shorts, warnings, implied one-way lanes, destination, current index. |
+| `src/Yaat.Sim/Data/Airport/TaxiRoute.HoldPasses.cs` | Which pass of a hold-short bar binds: the exit-pass stamp and the lookups by node and by pass. |
 | `src/Yaat.Sim/Commands/GroundCommandHandler.cs` | `TryTaxi`/`TryTaxiAuto` entry point. |
+| `src/Yaat.Sim/Commands/GroundCommandHandler.CurrentTaxiway.cs` | The occupied taxiway (`OccupiedTaxiway`) and the taxiway put in front of a clearance (`CurrentTaxiwayPrepend`, `PrependTaxiwayJoiningPath`). |
+| `src/Yaat.Sim/Commands/GroundCommandHandler.MissingTaxiwayHold.cs` | `ApplyMissingTaxiwayFallbacks`: where a route needing an uncleared taxiway is held, and the turn-back refusal. |
 
 **Tooling:** `tools/Yaat.LayoutInspector` with `--fillet-mode standard` to inspect the graph. See `docs/e2e-tdd-issue-debugging.md` for detailed layout-inspector usage.

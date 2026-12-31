@@ -22,7 +22,7 @@ namespace Yaat.Client.Views.Authoring;
 /// MERGED VALUE strips, the Aircraft tab's aircraft lines with the selected aircraft's differing rows and the MERGED AIRCRAFT
 /// strip (the Scenario Editor's aircraft detail in detail-only mode), and the footer. Apply runs the view model's Apply with
 /// the given checks, any findings shown in one "Merged with problems" box; the window closes with the result once the merge
-/// is written, and with null on Cancel, the close box, or after Fresh copy beside makes its copy.
+/// is written, and with null on Cancel, the close box, or after the new-copy item makes its copy.
 /// </summary>
 public partial class ScenarioMergeWindow : Window
 {
@@ -41,7 +41,7 @@ public partial class ScenarioMergeWindow : Window
     // Set when the window closed before the view model's outcome: an Apply still running then writes after it closed.
     private bool _closedUnfinished;
 
-    // Set while a Fresh copy beside runs; a second click does nothing.
+    // Set while the new-copy item runs; a second click does nothing.
     private bool _freshCopyRunning;
 
     // Parameterless ctor for the Avalonia designer / XamlLoader: an empty merge that checks nothing.
@@ -147,19 +147,19 @@ public partial class ScenarioMergeWindow : Window
         catch (Exception ex)
         {
             Log.MergeWindowApplyFailed(ex);
-            ApplyFailureText.Text = "Couldn't apply: " + ex.Message;
+            ApplyFailureText.Text = "Could not apply: " + ex.Message;
             ApplyFailureText.IsVisible = true;
         }
     }
 
-    // Fresh copy beside is offered only while no Apply runs (Cancel is offered exactly then) and no fresh copy is being made.
+    // The new-copy item is offered only while no Apply runs (Cancel is offered exactly then) and no fresh copy is being made.
     private bool CanFreshCopy() => !_freshCopyRunning && ViewModel.CancelCommand.CanExecute(null);
 
     private void UpdateFreshCopyItem() => FreshCopyItem.IsEnabled = CanFreshCopy();
 
     private void OnCancelCanExecuteChanged(object? sender, EventArgs e) => UpdateFreshCopyItem();
 
-    // Fresh copy beside: the window closes with nothing applied once the copy is made, and stays open with the failure if not.
+    // The new-copy item: the window closes with nothing applied once the copy is made, and stays open with the failure if not.
     private async void OnFreshCopyClick(object? sender, RoutedEventArgs e)
     {
         if ((ViewModel.Request.FreshCopy is not { } freshCopy) || !CanFreshCopy())
@@ -177,7 +177,7 @@ public partial class ScenarioMergeWindow : Window
         catch (Exception ex)
         {
             Log.MergeWindowMakingAFreshCopy(ex);
-            FreshCopyErrorText.Text = "Couldn't make a fresh copy: " + ex.Message;
+            FreshCopyErrorText.Text = "Could not make a fresh copy: " + ex.Message;
             FreshCopyErrorText.IsVisible = true;
             return;
         }

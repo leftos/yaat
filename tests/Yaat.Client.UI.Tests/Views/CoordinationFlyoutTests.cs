@@ -616,7 +616,7 @@ public class CoordinationFlyoutTests
                 "Hand off to — HO 3S",
                 CoordinationFlyout.NotStaffed,
                 "---",
-                "No staffed position matches 3S. Enter sends HO 3S as typed; the sim answers after the flyout closes.",
+                CoordinationFlyout.NoMatch(CoordinationVerb.Handoff, "3S"),
             ],
             panel.Lines
         );

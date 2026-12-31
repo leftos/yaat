@@ -104,11 +104,11 @@ public partial class MainViewModel
     {
         try
         {
-            return await _airportResolver.GetAirportIdsAsync(_preferences.ArtccId);
+            return await _airportResolver.GetAirportIdsAsync(ActiveArtccId);
         }
         catch (Exception ex)
         {
-            _log.FailedToListAirportsForARTCC(ex, _preferences.ArtccId);
+            _log.FailedToListAirportsForARTCC(ex, ActiveArtccId);
             return [];
         }
     }
@@ -267,7 +267,7 @@ public partial class MainViewModel
 
         vm.StopMirroring();
         _ = vm.LoadLayoutAsync(instance.AirportId);
-        string artccId = _preferences.ArtccId;
+        string artccId = ActiveArtccId;
         if (!string.IsNullOrEmpty(artccId))
         {
             _ = vm.LoadTowerCabLayersAsync(artccId, instance.AirportId);

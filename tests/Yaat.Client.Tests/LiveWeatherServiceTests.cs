@@ -78,27 +78,18 @@ public class LiveWeatherServiceTests
             Wspd = wspd,
         };
 
-    // Declination proxy for the assembled layer: METAR text winds are TRUE and the layer
-    // stores magnetic, so expectations convert the same way the service does.
-    private static readonly LatLon Reference = new(37.7, -122.4);
-
-    private static double Mag(double trueDeg) => MagneticDeclination.TrueToMagnetic(trueDeg, Reference.Lat, Reference.Lon);
-
     [Fact]
     public void BuildSurfaceWindLayer_VrbStation_ContributesSpeedNotDirection()
     {
         // The VRB station's 6 kt joins the speed average; the direction average comes from
         // the directional stations alone.
-        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer(
-            [
-                Station("METAR KOAK 081953Z 27010KT 10SM CLR 21/12 A2999", 270, 10),
-                Station("METAR KLVK 081953Z VRB06KT 10SM CLR 24/09 A2997", null, 6),
-            ],
-            Reference
-        );
+        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer([
+            Station("METAR KOAK 081953Z 27010KT 10SM CLR 21/12 A2999", 270, 10),
+            Station("METAR KLVK 081953Z VRB06KT 10SM CLR 24/09 A2997", null, 6),
+        ]);
 
         Assert.NotNull(layer);
-        Assert.Equal(Mag(270), layer.Direction, 1);
+        Assert.Equal(270, layer.Direction, 1);
         Assert.Equal(8, layer.Speed, 1);
         Assert.Null(layer.Variable);
     }
@@ -106,13 +97,10 @@ public class LiveWeatherServiceTests
     [Fact]
     public void BuildSurfaceWindLayer_AllVrb_ProducesVariableLayer()
     {
-        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer(
-            [
-                Station("METAR KOAK 081953Z VRB04KT 10SM CLR 21/12 A2999", null, 4),
-                Station("METAR KLVK 081953Z VRB06KT 10SM CLR 24/09 A2997", null, 6),
-            ],
-            Reference
-        );
+        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer([
+            Station("METAR KOAK 081953Z VRB04KT 10SM CLR 21/12 A2999", null, 4),
+            Station("METAR KLVK 081953Z VRB06KT 10SM CLR 24/09 A2997", null, 6),
+        ]);
 
         Assert.NotNull(layer);
         Assert.True(layer.Variable);
@@ -123,13 +111,10 @@ public class LiveWeatherServiceTests
     public void BuildSurfaceWindLayer_GustsAndSpread_MinedFromRawText()
     {
         // 21015G25KT 180V240 → gusts 25, half-spread 30 on the assembled layer.
-        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer(
-            [Station("METAR KOAK 081953Z 21015G25KT 180V240 10SM CLR 21/12 A2999", 210, 15)],
-            Reference
-        );
+        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer([Station("METAR KOAK 081953Z 21015G25KT 180V240 10SM CLR 21/12 A2999", 210, 15)]);
 
         Assert.NotNull(layer);
-        Assert.Equal(Mag(210), layer.Direction, 1);
+        Assert.Equal(210, layer.Direction, 1);
         Assert.Equal(15, layer.Speed, 1);
         Assert.NotNull(layer.Gusts);
         Assert.Equal(25, layer.Gusts!.Value, 1);
@@ -140,11 +125,114 @@ public class LiveWeatherServiceTests
     [Fact]
     public void BuildSurfaceWindLayer_SteadyStations_NoSpuriousVariability()
     {
-        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer([Station("METAR KOAK 081953Z 27010KT 10SM CLR 21/12 A2999", 270, 10)], Reference);
+        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer([Station("METAR KOAK 081953Z 27010KT 10SM CLR 21/12 A2999", 270, 10)]);
 
         Assert.NotNull(layer);
         Assert.Null(layer.Gusts);
         Assert.Null(layer.DirectionVariabilityDeg);
         Assert.Null(layer.Variable);
+    }
+
+    // -------------------------------------------------------------------------
+    // The profile: true directions, and the mark that says so
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public void BuildProfile_SurfaceLayer_KeepsTheMetarsDirection_AndTheProfileIsMarked()
+    {
+        WeatherProfile profile = LiveWeatherService.BuildProfile("ZOA", [Station("METAR KSFO 081956Z 18018KT 10SM CLR 19/03 A3016", 180, 18)], null);
+
+        WindLayer layer = Assert.Single(profile.WindLayers);
+        Assert.Equal(180, layer.Direction);
+        Assert.Equal(18, layer.Speed);
+        Assert.True(profile.WindDirectionsAreTrue);
+    }
+
+    [Fact]
+    public void BuildProfile_ForecastLayer_KeepsTheStationsMeanDirection_AndTheProfileIsMarked()
+    {
+        WeatherProfile profile = LiveWeatherService.BuildProfile(
+            "ZOA",
+            null,
+            [
+                new StationWinds("SFO", [new WindAtLevel(6_000, 350, 20, IsLightVariable: false)]),
+                new StationWinds("SAC", [new WindAtLevel(6_000, 20, 30, IsLightVariable: false)]),
+            ]
+        );
+
+        WindLayer layer = Assert.Single(profile.WindLayers);
+        Assert.Equal(5, layer.Direction);
+        Assert.Equal(25, layer.Speed);
+        Assert.True(profile.WindDirectionsAreTrue);
+    }
+
+    [Fact]
+    public void BuildProfile_IsMarkedAsFlyingItsStationsWinds()
+    {
+        WeatherProfile profile = LiveWeatherService.BuildProfile("ZOA", [Station("METAR KSFO 081956Z 18018KT 10SM CLR 19/03 A3016", 180, 18)], null);
+
+        Assert.True(profile.StationSurfaceWinds);
+        Assert.True(profile.FliesStationWinds);
+    }
+
+    // -------------------------------------------------------------------------
+    // Which reports count
+    // -------------------------------------------------------------------------
+
+    private static string Report(string station, string timeGroup) => $"METAR {station} {timeGroup} 18018KT 10SM CLR 19/03 A3016";
+
+    private static List<string> Current(DateTime fetchedAtUtc, params string[] reports) =>
+        [.. LiveWeatherService.CurrentReports([.. reports.Select(r => Station(r, 180, 18))], fetchedAtUtc).Select(m => m.RawOb)];
+
+    private static DateTime Utc(int year, int month, int day, int hour, int minute) => new(year, month, day, hour, minute, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void CurrentReports_KeepsTheNewestOfAStation_InWhateverOrderTheyCome()
+    {
+        DateTime fetched = Utc(2026, 10, 8, 20, 10);
+
+        Assert.Equal(
+            [Report("KSFO", "081956Z"), Report("KOAK", "081953Z")],
+            Current(fetched, Report("KSFO", "081856Z"), Report("KOAK", "081953Z"), Report("KSFO", "081956Z"), Report("KOAK", "081853Z"))
+        );
+    }
+
+    [Theory]
+    [InlineData("081840Z", true)] // 90 minutes
+    [InlineData("081839Z", false)] // 91 minutes
+    [InlineData("082015Z", true)] // a clock ahead of this one
+    [InlineData("072010Z", false)] // a day
+    [InlineData("092010Z", false)] // last month's: tomorrow's is not written yet
+    public void CurrentReports_LeavesOutAReportOlderThanNinetyMinutes(string timeGroup, bool kept) =>
+        Assert.Equal(kept ? 1 : 0, Current(Utc(2026, 10, 8, 20, 10), Report("KSFO", timeGroup)).Count);
+
+    [Theory]
+    [InlineData(2026, 11, 1, "312356Z", true)] // October has 31 days
+    [InlineData(2026, 3, 1, "282356Z", true)] // February has 28
+    [InlineData(2028, 3, 1, "292356Z", true)] // and 29 in a leap year
+    [InlineData(2027, 1, 1, "312356Z", true)] // the turn of the year
+    [InlineData(2026, 11, 1, "302356Z", false)] // a day older
+    [InlineData(2026, 3, 1, "302356Z", false)] // February has no 30: January's
+    public void CurrentReports_ReadsTheDayAcrossTheTurnOfTheMonth(int year, int month, int day, string timeGroup, bool kept) =>
+        Assert.Equal(kept ? 1 : 0, Current(Utc(year, month, day, 0, 10), Report("KSFO", timeGroup)).Count);
+
+    [Fact]
+    public void CurrentReports_BeforeMidnightAtTheEndOfAMonth_KeepsNextMonthsFirstReport() =>
+        Assert.Single(Current(Utc(2026, 10, 31, 23, 58), Report("KSFO", "010001Z")));
+
+    [Theory]
+    [InlineData("METAR KSFO 18018KT 10SM CLR 19/03 A3016")] // no time
+    [InlineData("METAR KSFO 082560Z 18018KT 10SM CLR 19/03 A3016")] // no such time
+    [InlineData("")] // no text: its wind fields may still count in the averaged layer
+    [InlineData(null)] // a JSON null
+    public void CurrentReports_KeepsAReportWithoutAReadableTime(string? report) =>
+        Assert.Equal([report!], Current(Utc(2026, 10, 8, 20, 10), report!));
+
+    [Fact]
+    public void CurrentReports_PrefersAReportWithATimeToOneWithout()
+    {
+        const string timeless = "METAR KSFO 18018KT 10SM CLR 19/03 A3016";
+
+        Assert.Equal([Report("KSFO", "081956Z")], Current(Utc(2026, 10, 8, 20, 10), timeless, Report("KSFO", "081956Z")));
     }
 }

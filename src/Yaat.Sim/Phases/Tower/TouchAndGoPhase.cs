@@ -100,7 +100,7 @@ public sealed class TouchAndGoPhase : Phase, IGroundRollClock
         _rolloutDuration = CategoryPerformance.TouchAndGoRolloutSeconds(ctx.Category);
 
         // Start decelerating on the runway (air → ground frame flip: the field becomes wheel speed)
-        GroundFrame.EnterGround(ctx.Aircraft, ctx.Aircraft.IndicatedAirspeed);
+        GroundFrame.TouchDown(ctx.Aircraft, ctx.Aircraft.IndicatedAirspeed, _runwayHeading);
         LandingPhase.SetTouchdownField(ctx.Aircraft, ctx.Runway);
         // A touch-and-go's touchdown is its runway operation (7110.65 3-8-2): it departs from here on.
         ctx.Aircraft.RunwayOperationCount++;

@@ -65,6 +65,18 @@ public class FlightPlanEditorAmendmentRefreshTests
     }
 
     [AvaloniaFact]
+    public void Amend_WithNothingChanged_SaysWhyItIsGrayed()
+    {
+        FlightPlanEditorWindow window = Open(BuildAircraft());
+
+        Button submit = window.FindControl<Button>("SubmitButton")!;
+
+        Assert.False(submit.IsEnabled);
+        Assert.True(ToolTip.GetShowOnDisabled(submit));
+        Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(submit) as string));
+    }
+
+    [AvaloniaFact]
     public void EditedField_KeepsInstructorText_WhileOtherFieldsRefresh()
     {
         AircraftModel ac = BuildAircraft();

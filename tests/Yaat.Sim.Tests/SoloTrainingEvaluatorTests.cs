@@ -825,7 +825,7 @@ public sealed class SoloTrainingEvaluatorTests
     public void ResolveRequirement_OtpVsOtp_InClassB_UsesReducedClassBStandard()
     {
         // Class B DOES separate VFR-from-VFR (unlike Class C): two VFR-on-top aircraft in Class B
-        // still take the reduced Class B standard (0.25 NM / 500 ft light, 7110.65 §7-9-4.3). This
+        // still take the reduced Class B standard (0.25 NM / 500 ft light, 7110.65 §7-9-4.c). This
         // locks the B-vs-C asymmetry — the Class B branch must never be gated on a mixed pair.
         AircraftState a = CreateOtpAircraft("AAL1", new LatLon(37.6213, -122.3790), altitude: 2500);
         AircraftState b = CreateOtpAircraft("UAL2", GeoMath.ProjectPoint(a.Position, new TrueHeading(90), 0.2), altitude: 2500);
@@ -838,13 +838,13 @@ public sealed class SoloTrainingEvaluatorTests
         Assert.Contains("Class B", requirement.Name);
     }
 
-    // ── Class B VFR standard is keyed on the aircraft the VFR is separated FROM (7110.65 §7-9-4.2/.3),
+    // ── Class B VFR standard is keyed on the aircraft the VFR is separated FROM (7110.65 §7-9-4.b/c),
     //    not on the VFR party's own weight/type. ──────────────────────────────────────────────────
 
     [Fact]
     public void ResolveRequirement_ClassBVfrTurbojetVsLightIfr_UsesTargetResolutionNotOnePointFive()
     {
-        // §7-9-4.3: a VFR aircraft separated from a ≤19,000 lb aircraft gets target resolution. The
+        // §7-9-4.c: a VFR aircraft separated from a ≤19,000 lb aircraft gets target resolution. The
         // VFR party being a turbojet is irrelevant — the standard keys on the *other* (light IFR)
         // aircraft, so this pair is 0.25 NM, not 1.5 NM.
         AircraftState vfrJet = CreateAircraft("SWA1", "B738", flightRules: "VFR", new LatLon(37.6213, -122.3790), altitude: 3000, isOnGround: false);
@@ -871,7 +871,7 @@ public sealed class SoloTrainingEvaluatorTests
     [Fact]
     public void ResolveRequirement_ClassBVfrPairWithTurbojet_UsesOnePointFive()
     {
-        // §7-9-4.2: in a VFR-from-VFR pair each aircraft is separated from the other, so a turbojet
+        // §7-9-4.b: in a VFR-from-VFR pair each aircraft is separated from the other, so a turbojet
         // on either side binds the 1.5 NM standard (the light aircraft must be 1.5 from the jet).
         AircraftState vfrJet = CreateAircraft("SWA1", "B738", flightRules: "VFR", new LatLon(37.6213, -122.3790), altitude: 3000, isOnGround: false);
         AircraftState lightVfr = CreateAircraft(
@@ -2177,7 +2177,7 @@ public sealed class SoloTrainingEvaluatorTests
             e => e.Category == SoloTrainingEventCategory.RunwayWake
         );
         Assert.Equal(SoloTrainingEventCategory.RunwayWake, notice.Category);
-        Assert.Contains("7110.65 §5-5-4(h)", notice.RuleReference);
+        Assert.Contains("7110.65 §5-5-4(i)", notice.RuleReference);
         Assert.Contains("7 NM", notice.RequiredText);
         Assert.Contains("6.0 NM", notice.ActualText);
     }
@@ -2212,7 +2212,7 @@ public sealed class SoloTrainingEvaluatorTests
     [Fact]
     public void Evaluate_ApproachWakeDirectiveAdvisory_DedupesAcrossRepeatedTicks()
     {
-        // Spacing is satisfied (8 NM >= the 7 NM §5-5-4(h) requirement), so there is no runway/wake
+        // Spacing is satisfied (8 NM >= the 7 NM §5-5-4(i) requirement), so there is no runway/wake
         // violation. A facility directive requires the wake advisory anyway, so the only finding is the
         // directive-required "Wake turbulence advisory missing" note. That note must be one stable finding
         // for the encounter, not a fresh one every tick.

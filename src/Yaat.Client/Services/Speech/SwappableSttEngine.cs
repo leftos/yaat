@@ -44,12 +44,12 @@ public sealed class SwappableSttEngine(ISttEngine first) : ISttEngine
         }
     }
 
-    public async Task<SttHypotheses> TranscribeAsync(float[] samples16k, string? prompt, CancellationToken ct)
+    public async Task<SttHypotheses> TranscribeAsync(float[] samples16k, CancellationToken ct)
     {
         await EnterAsync(ct).ConfigureAwait(false);
         try
         {
-            return await _current.TranscribeAsync(samples16k, prompt, ct).ConfigureAwait(false);
+            return await _current.TranscribeAsync(samples16k, ct).ConfigureAwait(false);
         }
         finally
         {

@@ -241,9 +241,8 @@ public class SpawnPlannerViewModelTests
         vm.Preview();
 
         Assert.True(vm.Overrun!.CompressBreaksGap);
-        Assert.Equal(SpawnPlannerViewModel.CompressWarningText(85, 120), vm.CompressWarning);
-        Assert.Equal("Compress the intervals would bring same-origin spawns to 85 s apart, under the 120 s minimum gap.", vm.CompressWarning);
-        Assert.Contains(SpawnPlannerViewModel.CompressWarningText(85, 120), vm.Warnings);
+        AssertCompressWarning(85, 120, vm.CompressWarning);
+        Assert.Contains(vm.CompressWarning!, vm.Warnings);
         Assert.False(session.CanUndo);
     }
 
@@ -260,7 +259,7 @@ public class SpawnPlannerViewModelTests
 
         Assert.True(vm.Overrun!.CompressBreaksGap);
         Assert.Equal(45, vm.Overrun.CompressedMinGapSec);
-        Assert.Equal("Compress the intervals would bring same-origin spawns to 45 s apart, under the 60 s minimum gap.", vm.CompressWarning);
+        AssertCompressWarning(45, 60, vm.CompressWarning);
         Assert.Contains(vm.CompressWarning!, vm.Warnings);
     }
 
@@ -276,7 +275,7 @@ public class SpawnPlannerViewModelTests
 
         Assert.Null(vm.Overrun);
         Assert.True(vm.ExtendCommand.CanExecute(null));
-        Assert.Contains("The last spawn at 59:45 leaves 15 s of the 15 min working time.", vm.Warnings);
+        AssertWorkingTimeWarning(3585, 15, 15, Assert.Single(vm.Warnings));
 
         vm.ExtendCommand.Execute(null);
 
@@ -310,7 +309,7 @@ public class SpawnPlannerViewModelTests
 
         Assert.Null(vm.Overrun);
         Assert.False(vm.ExtendCommand.CanExecute(null));
-        Assert.DoesNotContain(vm.Warnings, line => line.Contains("working time", StringComparison.Ordinal));
+        Assert.DoesNotContain(vm.Warnings, line => line.Contains(SpawnPlannerViewModel.LastSpawnText(2400), StringComparison.Ordinal));
     }
 
     [Fact]
@@ -326,14 +325,27 @@ public class SpawnPlannerViewModelTests
         Assert.Equal(2700, vm.PreviewResult!.Assignments.Max(assignment => assignment.SpawnDelaySec));
         Assert.Null(vm.Overrun);
         Assert.False(vm.ExtendCommand.CanExecute(null));
-        Assert.DoesNotContain(vm.Warnings, line => line.Contains("working time", StringComparison.Ordinal));
+        Assert.DoesNotContain(vm.Warnings, line => line.Contains(SpawnPlannerViewModel.LastSpawnText(2700), StringComparison.Ordinal));
     }
 
     [Theory]
-    [InlineData(5, 55, "The last spawn at 0:05 leaves 55 s of the 10 min working time.")]
-    [InlineData(3725, 475, "The last spawn at 1:02:05 leaves 475 s of the 10 min working time.")]
-    public void WorkingTimeWarningText_FormatsTheLastSpawnLikeTheEditor(int lastSpawnSec, int freeSec, string expected) =>
-        Assert.Equal(expected, SpawnPlannerViewModel.WorkingTimeWarningText(lastSpawnSec, freeSec, 10));
+    [InlineData(5, 55, "0:05", "0:55")]
+    [InlineData(3725, 475, "1:02:05", "7:55")]
+    public void WorkingTimeWarningText_FormatsTheLastSpawnLikeTheEditor(int lastSpawnSec, int freeSec, string lastSpawn, string free)
+    {
+        AssertWorkingTimeWarning(lastSpawnSec, freeSec, 10, SpawnPlannerViewModel.WorkingTimeWarningText(lastSpawnSec, freeSec, 10));
+        Assert.Contains(lastSpawn, SpawnPlannerViewModel.LastSpawnText(lastSpawnSec), StringComparison.Ordinal);
+        Assert.Contains(free, SpawnPlannerViewModel.TimeLeftText(freeSec), StringComparison.Ordinal);
+        Assert.Contains("10", SpawnPlannerViewModel.TimeAskedText(10), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CompressWarningText_EachGapInItsOwnPart()
+    {
+        AssertCompressWarning(45, 60, SpawnPlannerViewModel.CompressWarningText(45, 60));
+        Assert.Contains("45", SpawnPlannerViewModel.GapLeftText(45), StringComparison.Ordinal);
+        Assert.Contains("60", SpawnPlannerViewModel.GapAskedText(60), StringComparison.Ordinal);
+    }
 
     [Theory]
     [InlineData(SpawnOverrunRemedy.None)]
@@ -350,7 +362,7 @@ public class SpawnPlannerViewModelTests
         vm.Preview();
 
         Assert.Null(vm.Overrun);
-        Assert.Contains("The last spawn at 59:45 leaves 15 s of the 15 min working time.", vm.Warnings);
+        AssertWorkingTimeWarning(3585, 15, 15, Assert.Single(vm.Warnings));
     }
 
     [Fact]
@@ -408,7 +420,7 @@ public class SpawnPlannerViewModelTests
     {
         var row = new SpawnBandRowViewModel("0", "60", "1:00", "0", "60");
 
-        Assert.Equal("Minus jitter is at least the interval: spawns in this band can change order.", row.Warning);
+        Assert.Equal(SpawnBandRowViewModel.ReorderWarningText, row.Warning);
         row.MinusText = "59";
         Assert.Null(row.Warning);
         Assert.Null(row.Error);
@@ -427,14 +439,6 @@ public class SpawnPlannerViewModelTests
             "Time to work the last aircraft after it spawns: about 10 min for a departure near the runway, 15-20 min for "
                 + "arrivals, en route traffic or long taxis.",
             SpawnPlannerViewModel.WorkingTimeHelp
-        );
-        Assert.Equal(
-            "The minimum gap is a time between spawns at one origin, not a separation standard. 60 s suits departures and "
-                + "terminal fixes; use 90-120 s for en route fixes, mixed speeds and starts on final (60 s at 150 kt is 2.5 NM, "
-                + "under the 3 NM radar minimum). For wake, a departure on the same runway waits 2 minutes behind a heavy and 3 "
-                + "behind a super (7110.65 3-9-6f), and arrivals need up to 6 NM behind a heavy and 8 behind a super on final "
-                + "(5-5-4, TBL 5-5-2): a gap of 120 s, or 180 s with supers, keeps the plan clear of those waits.",
-            SpawnPlannerViewModel.GapGuidance
         );
     }
 
@@ -463,6 +467,19 @@ public class SpawnPlannerViewModelTests
     }
 
     private static int[] Delays(ScenarioEditSession session) => [.. session.Document.Scenario.Aircraft.Select(a => a.SpawnDelay)];
+
+    private static void AssertCompressWarning(int gapSec, int minGapSec, string? warning)
+    {
+        Assert.Contains(SpawnPlannerViewModel.GapLeftText(gapSec), warning, StringComparison.Ordinal);
+        Assert.Contains(SpawnPlannerViewModel.GapAskedText(minGapSec), warning, StringComparison.Ordinal);
+    }
+
+    private static void AssertWorkingTimeWarning(int lastSpawnSec, int freeSec, int askedMinutes, string warning)
+    {
+        Assert.Contains(SpawnPlannerViewModel.LastSpawnText(lastSpawnSec), warning, StringComparison.Ordinal);
+        Assert.Contains(SpawnPlannerViewModel.TimeLeftText(freeSec), warning, StringComparison.Ordinal);
+        Assert.Contains(SpawnPlannerViewModel.TimeAskedText(askedMinutes), warning, StringComparison.Ordinal);
+    }
 }
 
 /// <summary>The spawn planner tests' scenarios: real airports, parking starts, and a planner over a text session.</summary>

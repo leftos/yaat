@@ -28,8 +28,8 @@ public class MenuFootTests
     {
         (List<string> items, List<string> commands) = TopLevelAndCommands(MenuView.Scope, "ifr-enroute", assumedFromLiveFeed: true);
 
-        Assert.Equal(["Favorite Commands", "---", "Delete", "---", "Give control", "Unassign", "---", "Settings for this view…"], items[^8..]);
-        Assert.Equal(["---", "Warp…", "Release to live feed", "---", "Display", "Draw route"], commands[^6..]);
+        Assert.Equal(["Favorite commands", "---", "Delete", "---", "Assign RPO", "Unassign RPO", "---", "Settings for this view…"], items[^8..]);
+        Assert.Equal(["---", "Warp…", "Release to live feed", "---", "Display", "Draw route…"], commands[^6..]);
     }
 
     [AvaloniaFact]
@@ -50,7 +50,7 @@ public class MenuFootTests
         (List<string> items, List<string> commands) = TopLevelAndCommands(MenuView.Scope, "live-traffic-surface", assumedFromLiveFeed: false);
 
         Assert.Equal(
-            ["---", "Favorite Commands", "All Commands", "---", "Delete", "---", "Give control", "Unassign", "---", "Settings for this view…"],
+            ["---", "Favorite commands", "All commands", "---", "Delete", "---", "Assign RPO", "Unassign RPO", "---", "Settings for this view…"],
             items[^10..]
         );
         Assert.DoesNotContain("Warp…", commands);
@@ -63,7 +63,7 @@ public class MenuFootTests
     {
         (List<string> items, List<string> commands) = TopLevelAndCommands(MenuView.Ground, "taxiing", assumedFromLiveFeed: true);
 
-        Assert.Equal(["Note…", "Flag…", "All Commands", "Favorite Commands", "---", "Delete", "---", "Give control", "Unassign"], items[^9..]);
+        Assert.Equal(["Note…", "Flag…", "All commands", "Favorite commands", "---", "Delete", "---", "Assign RPO", "Unassign RPO"], items[^9..]);
         Assert.Equal(["Track and coordination", "---", "Release to live feed", "---", "Display"], commands[^5..]);
     }
 
@@ -74,7 +74,7 @@ public class MenuFootTests
     {
         (List<string> items, List<string> commands) = TopLevelAndCommands(MenuView.List, "taxiing", assumedFromLiveFeed: true);
 
-        Assert.Equal(["Note…", "Flag…", "All Commands", "Favorite Commands", "---", "Delete", "---", "Give control", "Unassign"], items[^9..]);
+        Assert.Equal(["Note…", "Flag…", "All commands", "Favorite commands", "---", "Delete", "---", "Assign RPO", "Unassign RPO"], items[^9..]);
         Assert.Equal(["Track and coordination", "---", "Release to live feed"], commands[^3..]);
     }
 

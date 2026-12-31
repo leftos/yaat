@@ -193,6 +193,14 @@ public partial class AircraftState
     public (double N, double E) WindComponents { get; internal set; }
 
     /// <summary>
+    /// True when <see cref="WindComponents"/> came from weather whose wind directions are true
+    /// (<see cref="WeatherProfile.WindDirectionsAreTrue"/>), so a readout turns them magnetic with <see cref="Declination"/>.
+    /// Set with the components each tick and carried through a snapshot; left out of this type's own JSON.
+    /// </summary>
+    [JsonIgnore]
+    public bool WindComponentsAreTrue { get; internal set; }
+
+    /// <summary>
     /// Headwind component along the current heading, in knots (negative = tailwind).
     /// Derived from the cached <see cref="WindComponents"/>, so it round-trips through
     /// snapshots and replays with no extra state.
@@ -349,7 +357,7 @@ public partial class AircraftState
     /// <summary>
     /// The AI-side counterpart of <see cref="HasMadeInitialContact"/>, keyed per answering position: the vNAS position
     /// ids of every AI-staffed position this pilot has already made an initial call to. Per position because AIM
-    /// 4-2-3.a.1.1 makes each new facility or controller a fresh initial contact — an aircraft that called AI Oakland
+    /// 4-2-3.a.1 makes each new facility or controller a fresh initial contact — an aircraft that called AI Oakland
     /// Ground still checks in with AI San Francisco Local on final at SFO. Kept apart from the student flag so a
     /// departure handled by AI Ground and AI Local still checks in with a human student radar position later (the rule
     /// scripted clearances follow). Snapshot-serialized in sorted order so snapshots stay byte-stable.
@@ -1096,6 +1104,7 @@ public partial class AircraftState
             Phases = dto.Phases is not null ? PhaseList.FromSnapshot(dto.Phases, groundLayout) : null,
             ActiveApproachScore = dto.ActiveApproachScore is not null ? ApproachScore.FromSnapshot(dto.ActiveApproachScore) : null,
             WindComponents = (dto.WindN, dto.WindE),
+            WindComponentsAreTrue = dto.WindComponentsAreTrue ?? false,
         };
         ControlTargets.RestoreFrom(dto.Targets, ac.Targets);
 
@@ -1109,7 +1118,7 @@ public partial class AircraftState
             {
                 if (
                     phase is Phases.Ground.HoldingShortPhase holdingShort
-                    && taxiRoute.GetHoldShortAt(holdingShort.HoldShort.NodeId) is { } routeHoldShort
+                    && taxiRoute.HoldOfNode(holdingShort.HoldShort.NodeId) is { } routeHoldShort
                 )
                 {
                     holdingShort.RebindHoldShort(routeHoldShort);
@@ -1170,6 +1179,7 @@ public partial class AircraftState
             AppliedTurnRateDegPerSec = AppliedTurnRateDegPerSec,
             WindN = WindComponents.N,
             WindE = WindComponents.E,
+            WindComponentsAreTrue = WindComponentsAreTrue ? true : null,
             FlightPlan = FlightPlan.ToSnapshot(),
             Ground = Ground.ToSnapshot(),
             Transponder = Transponder.ToSnapshot(),

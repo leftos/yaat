@@ -31,7 +31,7 @@
       <TextBox
         Text="{Binding CommandText}"
         CaretIndex="{Binding CommandCaretIndex, Mode=TwoWay}"
-        PlaceholderText="Enter command (FH 270, CM 240...)"
+        PlaceholderText="Enter command (FH 270, CM 240…)"
         FontSize="{Binding TerminalFontSize}"
         x:Name="CommandInput"
       >
@@ -39,7 +39,7 @@
           <MenuFlyout>
             <MenuItem
               x:Name="SaveAsFavoriteMenuItem"
-              Header="Save as favorite..."
+              Header="Save as favorite…"
               IsEnabled="{Binding CommandText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
             />
           </MenuFlyout>
@@ -164,6 +164,7 @@
               SelectedIndex="{Binding CommandInput.SelectedSuggestionIndex}"
               Focusable="False"
               x:Name="SuggestionList"
+              Grid.IsSharedSizeScope="True"
               Background="Transparent"
               Padding="2"
             >
@@ -174,9 +175,56 @@
                 <Style Selector="ListBoxItem:selected TextBlock.tabHint">
                   <Setter Property="IsVisible" Value="True" />
                 </Style>
+                <Style Selector="ListBoxItem TextBlock.pickNumber">
+                  <Setter Property="Foreground" Value="{DynamicResource YaatAccentBrush}" />
+                </Style>
+                <Style Selector="ListBoxItem TextBlock.pickDetail">
+                  <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+                </Style>
+                <Style Selector="ListBoxItem:selected TextBlock.pickNumber, ListBoxItem:selected TextBlock.pickDetail">
+                  <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
+                </Style>
               </ListBox.Styles>
-              <ListBox.ItemTemplate>
-                <DataTemplate>
+              <ListBox.DataTemplates>
+                <DataTemplate DataType="svc:CallsignPickItem" x:DataType="svc:CallsignPickItem">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="PickNumber" />
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="PickCallsign" />
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="PickFlight" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                      Grid.Column="0"
+                      Text="{Binding Number}"
+                      Classes="pickNumber"
+                      FontFamily="{StaticResource MonoFont}"
+                      MinWidth="10"
+                      Margin="4,2"
+                    />
+                    <TextBlock
+                      Grid.Column="1"
+                      Text="{Binding Text}"
+                      Foreground="{Binding Kind, Converter={x:Static vm:SuggestionKindColorConverter.Instance}}"
+                      FontWeight="Bold"
+                      FontFamily="{StaticResource MonoFont}"
+                      MinWidth="56"
+                      Margin="4,2"
+                    />
+                    <TextBlock Grid.Column="2" Text="{Binding Description}" Classes="pickDetail" Margin="8,2,4,2" />
+                    <TextBlock Grid.Column="3" Text="{Binding Whereabouts}" Classes="pickDetail" TextTrimming="CharacterEllipsis" Margin="8,2,4,2" />
+                    <TextBlock
+                      Grid.Column="4"
+                      Text="Enter sends"
+                      FontSize="{DynamicResource UiFontSizeSmall}"
+                      VerticalAlignment="Center"
+                      Margin="4,0,4,0"
+                      Classes="tabHint pickDetail"
+                    />
+                  </Grid>
+                </DataTemplate>
+                <DataTemplate DataType="svc:SuggestionItem" x:DataType="svc:SuggestionItem">
                   <Grid ColumnDefinitions="Auto,*,Auto">
                     <TextBlock
                       Grid.Column="0"
@@ -198,7 +246,7 @@
                     />
                   </Grid>
                 </DataTemplate>
-              </ListBox.ItemTemplate>
+              </ListBox.DataTemplates>
             </ListBox>
           </Border>
         </StackPanel>
@@ -224,6 +272,7 @@
       SelectedIndex="{Binding SelectedSimRateIndex}"
       IsEnabled="{Binding !SessionLiveTrafficEnabled}"
       ToolTip.Tip="{Binding SimRateToolTip}"
+      ToolTip.ShowOnDisabled="True"
       MinWidth="70"
     >
       <ComboBox.ItemTemplate>
@@ -247,9 +296,9 @@
       <Button.Flyout>
         <Flyout Placement="TopEdgeAlignedRight" ShowMode="TransientWithDismissOnPointerMoveAway">
           <StackPanel Spacing="8" MinWidth="240">
-            <TextBlock Text="Session Settings" FontWeight="Bold" FontSize="{DynamicResource UiFontSizeHeader}" Margin="0,0,0,4" />
+            <TextBlock Text="Session settings" FontWeight="Bold" FontSize="{DynamicResource UiFontSizeHeader}" Margin="0,0,0,4" />
 
-            <CheckBox Content="Solo Training Mode" IsChecked="{Binding SessionSoloTrainingMode}" />
+            <CheckBox Content="Solo training mode" IsChecked="{Binding SessionSoloTrainingMode}" />
 
             <StackPanel Spacing="2" IsVisible="{Binding ShowSessionWorkedPositions}">
               <TextBlock Text="Positions you work" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
@@ -283,7 +332,7 @@
 
             <StackPanel Spacing="2" IsVisible="{Binding ShowSessionSoloParkingInitialCallupRate}">
               <TextBlock
-                Text="Parking call-up interval:"
+                Text="Parking call-up interval"
                 Foreground="{DynamicResource SubtleTextBrush}"
                 FontSize="{DynamicResource UiFontSizeSmall}"
               />
@@ -308,7 +357,7 @@
             </StackPanel>
 
             <StackPanel Spacing="2" IsVisible="{Binding ShowSessionSoloArrivalGeneratorRate}">
-              <TextBlock Text="Arrival generator rate:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
+              <TextBlock Text="Arrival generator rate" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Slider
                   Grid.Column="0"
@@ -331,7 +380,7 @@
 
             <StackPanel Spacing="2" IsVisible="{Binding ShowSessionSoloGoAroundProbability}">
               <TextBlock
-                Text="Pilot go-around probability:"
+                Text="Pilot go-around probability"
                 Foreground="{DynamicResource SubtleTextBrush}"
                 FontSize="{DynamicResource UiFontSizeSmall}"
               />
@@ -356,7 +405,7 @@
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="Auto-Delete:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
+              <TextBlock Text="Auto-delete" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
               <ComboBox
                 ItemsSource="{Binding SessionAutoDeleteOptions}"
                 SelectedIndex="{Binding SessionAutoDeleteIndex}"
@@ -366,7 +415,7 @@
 
             <StackPanel Spacing="2">
               <TextBlock
-                Text="Delete departures beyond (nm)"
+                Text="Auto-delete departures beyond (nm)"
                 Foreground="{DynamicResource SubtleTextBrush}"
                 FontSize="{DynamicResource UiFontSizeSmall}"
               />
@@ -384,7 +433,11 @@
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" Spacing="4">
-              <CheckBox Content="Auto-accept outgoing handoffs after" IsChecked="{Binding SessionAutoAcceptEnabled}" VerticalAlignment="Center" />
+              <CheckBox
+                Content="Auto-accept the student's outgoing handoffs after"
+                IsChecked="{Binding SessionAutoAcceptEnabled}"
+                VerticalAlignment="Center"
+              />
               <NumericUpDown
                 x:Name="SessionAutoAcceptDelayBox"
                 Value="{Binding SessionAutoAcceptDelaySeconds}"
@@ -405,7 +458,11 @@
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="Command Run Delay:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
+              <TextBlock
+                Text="Command run delay (seconds)"
+                Foreground="{DynamicResource SubtleTextBrush}"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+              />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <NumericUpDown
                   x:Name="SessionCommandRunDelayMinBox"
@@ -434,7 +491,7 @@
                   Foreground="{DynamicResource TextControlForeground}"
                 />
                 <TextBlock
-                  Text="sec (max 0 = off)"
+                  Text="(max 0 = off)"
                   Foreground="{DynamicResource SubtleTextBrush}"
                   FontSize="{DynamicResource UiFontSizeSmall}"
                   VerticalAlignment="Center"
@@ -445,7 +502,11 @@
             <CheckBox Content="{Binding SessionAutoClearedToLandLabel}" IsChecked="{Binding SessionAutoClearedToLand}" />
 
             <StackPanel Spacing="2">
-              <TextBlock Text="Auto Cross-Runway:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
+              <TextBlock
+                Text="Aircraft cross runways automatically"
+                Foreground="{DynamicResource SubtleTextBrush}"
+                FontSize="{DynamicResource UiFontSizeSmall}"
+              />
               <ComboBox
                 ItemsSource="{x:Static vm:SettingsViewModel.AutoCrossRunwayModeOptions}"
                 SelectedIndex="{Binding SessionAutoCrossRunwayModeIndex}"
@@ -453,18 +514,18 @@
               />
             </StackPanel>
 
-            <CheckBox Content="Auto Pull-Up to Parallel" IsChecked="{Binding SessionAutoPullUpToParallel}" />
+            <CheckBox Content="Taxi up to the parallel runway after landing" IsChecked="{Binding SessionAutoPullUpToParallel}" />
 
             <StackPanel Spacing="2">
-              <TextBlock Text="Auto Go-Arounds:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
-              <CheckBox Content="Runway Occupied" IsChecked="{Binding SessionAutoGoAroundRunwayOccupied}" />
-              <CheckBox Content="Traffic Spacing" IsChecked="{Binding SessionAutoGoAroundTrafficSpacing}" />
-              <CheckBox Content="Approach Quality" IsChecked="{Binding SessionAutoGoAroundApproachQuality}" />
+              <TextBlock Text="Automatic go-arounds" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
+              <CheckBox Content="Runway occupied" IsChecked="{Binding SessionAutoGoAroundRunwayOccupied}" />
+              <CheckBox Content="Traffic spacing" IsChecked="{Binding SessionAutoGoAroundTrafficSpacing}" />
+              <CheckBox Content="Approach quality" IsChecked="{Binding SessionAutoGoAroundApproachQuality}" />
             </StackPanel>
 
-            <CheckBox Content="Run Scenario Strip Moves" IsChecked="{Binding SessionRunScenarioStripMoves}" />
+            <CheckBox Content="Run scenario strip moves" IsChecked="{Binding SessionRunScenarioStripMoves}" />
 
-            <CheckBox Content="Auto Rejected Takeoff on Occupied Runway" IsChecked="{Binding SessionAutoRejectTakeoffOnOccupiedRunway}" />
+            <CheckBox Content="Reject takeoffs when the runway is blocked ahead" IsChecked="{Binding SessionAutoRejectTakeoffOnOccupiedRunway}" />
 
             <CheckBox
               Content="{Binding SessionAutoArrivalSpacingLabel}"
@@ -474,14 +535,14 @@
 
             <CheckBox
               x:Name="SessionLiveTrafficCheckBox"
-              Content="Live Traffic (SWIM)"
+              Content="Live traffic (SWIM)"
               IsVisible="{Binding LiveTrafficAvailable}"
               IsChecked="{Binding SessionLiveTrafficEnabled}"
-              ToolTip.Tip="Mirror real aircraft from the server's live-traffic feed as shadow targets. Not available while warped."
+              ToolTip.Tip="Shows real aircraft from the server's live-traffic feed in this room. Needs sim rate 1x."
             />
 
             <StackPanel Spacing="2" IsVisible="{Binding LiveTrafficAvailable}">
-              <TextBlock Text="Live Traffic Ceiling:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
+              <TextBlock Text="Live traffic ceiling" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <NumericUpDown
                   x:Name="SessionLiveTrafficCeilingBox"
@@ -505,7 +566,7 @@
             <StackPanel Spacing="2" IsVisible="{Binding LiveTrafficAvailable}">
               <Button
                 x:Name="LiveTrafficFiltersButton"
-                Content="Live Traffic Filters…"
+                Content="Live traffic filters…"
                 ToolTip.Tip="Which real aircraft the room shadows: flight rules, flight-plan airports, a radius."
               />
               <TextBlock
@@ -518,7 +579,7 @@
 
             <Button
               x:Name="AssumeLiveTrafficButton"
-              Content="Assume Live Traffic…"
+              Content="Assume live traffic…"
               ToolTip.Tip="Hand real aircraft to the room as simulated aircraft: every airborne shadow, or those within a radius of an airport or fix."
             >
               <Button.IsVisible>
@@ -529,9 +590,9 @@
               </Button.IsVisible>
             </Button>
 
-            <CheckBox Content="Validate DCT Fixes" IsChecked="{Binding SessionValidateDctFixes}" />
+            <CheckBox Content="Refuse DCT to fixes off the route" IsChecked="{Binding SessionValidateDctFixes}" />
 
-            <CheckBox Content="Show Pilot Speech (RPO)" IsChecked="{Binding SessionRpoShowPilotSpeech}" />
+            <CheckBox Content="Show automatic pilot reports as pilot speech (RPO mode)" IsChecked="{Binding SessionRpoShowPilotSpeech}" />
 
             <TextBlock
               Text="Changes apply to all RPOs in this session."

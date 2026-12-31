@@ -129,7 +129,7 @@ public static partial class CommandDispatcher
     /// <summary>
     /// The refusal of a lead on the ground: "has landed" for a lead in its landing, touched down on a landing terminal
     /// (rollout, a touch-and-go's or stop-and-go's roll included) or leaving the runway on the <see cref="RunwayExitPhase"/>
-    /// that follows a landing, since its sequence is complete (AIM §4-4-14.a.2 NOTE); "is on the ground" for any other ground
+    /// that follows a landing, since its sequence is complete (AIM §4-4-14.a.2 NOTE 2); "is on the ground" for any other ground
     /// lead (parked, taxiing, holding short, on a takeoff roll).
     /// </summary>
     private static CommandResult GroundLeadRefusal(AircraftState lead, string target) =>
@@ -301,7 +301,7 @@ public static partial class CommandDispatcher
     /// published missed approach's fixes (<see cref="AirborneFollowHelper.IsGoingAround"/>), a repeat FOLLOW of that lead
     /// included; from a follower on a pattern leg or a climb that counts as the upwind (<see cref="IsSequencedLeg"/>), or on
     /// its own missed approach (<see cref="IsOnOwnMissedApproach"/>), a lead leaving the sequence
-    /// (<see cref="IsLeavingSequence"/>), since a re-entering go-around keeps the upwind's place in it (AIM §4-4-14.a.2 NOTE,
+    /// (<see cref="IsLeavingSequence"/>), since a re-entering go-around keeps the upwind's place in it (AIM §4-4-14.a.2 NOTE 2,
     /// §5-5-12.a.1). Null otherwise.
     /// </summary>
     private static CommandResult? LeadGoingAroundRefusal(AircraftState aircraft, Phase? current, AircraftState? lead, string target) =>
@@ -688,11 +688,9 @@ public static partial class CommandDispatcher
     /// then the FAA default Left (AIM §4-3-3). The runway's established circuit must win:
     /// joining on whatever side the follower momentarily occupies can build an opposing
     /// circuit for the same runway, and on close parallels it descends a base leg across
-    /// the neighboring runway's final approach course (AIM §4-3-3 FIG 4-3-3 note 7). A
-    /// follower left on the wrong side for the chosen circuit takes the published
-    /// midfield-crossing entry at pattern altitude (AIM §4-3-3.a.2) via
-    /// <see cref="PatternCommandHandler.TryEnterPattern"/>'s wrong-side path — crossing
-    /// the field at TPA is the maneuver the AIM prescribes for exactly this geometry.
+    /// the neighboring runway's final approach course (AIM §4-3-3 FIG 4-3-3 note 7). A follower left on the wrong side for
+    /// the chosen circuit takes the alternate midfield entry at pattern altitude (AC 90-66C Appendix A; Airplane Flying
+    /// Handbook ch. 8, Figure 8-3B) via <see cref="PatternCommandHandler.TryEnterPattern"/>'s wrong-side path.
     /// </summary>
     internal static PatternDirection ChooseFollowJoinDirection(AircraftState follower, PatternDirection? leadDirection, RunwayInfo runway)
     {

@@ -152,7 +152,6 @@ public class SpeechDebugSessionRowTests
             AudioDurationSeconds: 1.0,
             Transcript: "southwest twenty four ninety five cleared to land",
             CanonicalCommand: "CLAND RWY 28R",
-            UsedLlmFallback: false,
             TranscribeElapsedMs: 200,
             MapElapsedMs: 5,
             TotalElapsedMs: 210,
@@ -174,12 +173,10 @@ public class SpeechDebugSessionRowTests
     )
     {
         return new SpeechSessionTrace(
-            WhisperBiasingPrompt: "callsigns: SWA2495",
             RawTranscript: "southwest twenty four ninety five cleared to land",
             CallsignStrippedTranscript: "cleared to land",
             CallsignExtracted: "SWA2495",
             Rule: new RuleMapperTrace("cleared to land", null, ["cleared to land {rwy}"], "CLAND RWY 28R", null),
-            Llm: null,
             ActiveCallsigns: ["SWA2495"],
             ProgrammedFixes: ["KOAK"],
             AvailableRunwaysByAirport: new Dictionary<string, IReadOnlyList<string>> { ["KOAK"] = ["28R", "28L"] },

@@ -1,4 +1,4 @@
-# 7110.65 - Chapter 8: Offshore and Oceanic Procedures
+# 7110.65 - Chapter 8: Offshore/Oceanic Procedures
 
 ## Section 1. General
 
@@ -10,9 +10,9 @@
 
 Provide air traffic control service in oceanic controlled airspace in accordance with the procedures in this chapter except when other procedures/minima are prescribed in a directive or a letter of agreement.
 
-REFERENCE-
-
-FAA Order JO 7110.65, Para [1-1-10](./chap1_section_1.html#zN6XQ1271Tawa), Procedural Letters of Agreement (LOAs).
+> REFERENCE-
+>
+> FAA Order JO 7110.65, Para [1-1-10](chap01_sec01.md), Procedural Letters of Agreement (LOAs).
 
 #### 8-1-2. OPERATIONS IN OFFSHORE AIRSPACE AREAS
 
@@ -22,19 +22,19 @@ Provide air traffic control service in offshore airspace areas in accordance wit
 
 VFR flights in Oceanic FIRs may be conducted in meteorological conditions equal to or greater than those specified in 14 CFR section 91.155, Basic VFR weather minimums. Operations on a VFR flight plan are permitted only between sunrise and sunset and only within:
 
-1. Miami, Houston, and San Juan Oceanic Control Areas (CTAs) below FL 180.
-2. Within the Oakland FIR when operating less than 100 NM seaward from the shoreline within controlled airspace.
-3. All Oceanic FIR airspace below the Oceanic CTAs.
+- a. Miami, Houston, and San Juan Oceanic Control Areas (CTAs) below FL 180.
+- b. Within the Oakland FIR when operating less than 100 NM seaward from the shoreline within controlled airspace.
+- c. All Oceanic FIR airspace below the Oceanic CTAs.
 
 #### 8-1-4. TYPES OF SEPARATION
 
 Separation must consist of at least one of the following:
 
-1. Vertical separation;
-2. Horizontal separation, either;
-   1. Longitudinal; or
-   2. Lateral;
-3. Radar separation, as specified in [Chapter 5](./chap5_section_1.html#?uit613e5Mary), Radar, where radar coverage is adequate.
+- a. Vertical separation;
+- b. Horizontal separation, either;
+  - 1. Longitudinal; or
+  - 2. Lateral;
+- c. Radar separation, as specified in [Chapter 5](chap05_sec01.md), Radar, where radar coverage is adequate.
 
 #### 8-1-5. ALTIMETER SETTING
 
@@ -56,33 +56,33 @@ Control estimates are the estimated position of aircraft, with reference to time
 
 Controller responsibilities for non-RVSM aircraft operating in RVSM airspace must include but not be limited to the following:
 
-1. Ensure non-RVSM aircraft are not permitted in RVSM airspace unless they meet the criteria of excepted aircraft and are previously approved by the operations supervisor/CIC.
-2. In addition to those aircraft listed in [Chapter 2](./chap2_section_1.html#oa?t612e9Mary), [Section 1](./chap2_section_1.html#HNwiR1160Tawa), paragraph [2-1-29](./chap2_section_1.html#bVtOR1189Tawa), RVSM Operations, in this order, the following aircraft operating within oceanic airspace or transiting to/from oceanic airspace are excepted:
-   1. Aircraft being initially delivered to the State of Registry or Operator;
-   2. Aircraft that was formerly RVSM approved but has experienced an equipment failure and is being flown to a maintenance facility for repair in order to meet RVSM requirements and/or obtain approval;
-   3. Aircraft being utilized for mercy or humanitarian purposes;
-   4. Within the Oakland, Anchorage, and Arctic FIR's, an aircraft transporting a spare engine mounted under the wing.
-      1. These exceptions are accommodated on a workload or traffic-permitting basis.
-      2. All other requirements contained in paragraph [2-1-29](./chap2_section_1.html#bVtOR1189Tawa), RVSM Operations are applicable to this section.
+- a. Ensure non-RVSM aircraft are not permitted in RVSM airspace unless they meet the criteria of excepted aircraft and are previously approved by the operations supervisor/CIC.
+- b. In addition to those aircraft listed in [Chapter 2](chap02_sec01.md), [Section 1](chap02_sec01.md), paragraph [2-1-29](chap02_sec01.md), RVSM Operations, in this order, the following aircraft operating within oceanic airspace or transiting to/from oceanic airspace are excepted:
+  - 1. Aircraft being initially delivered to the State of Registry or Operator;
+  - 2. Aircraft that was formerly RVSM approved but has experienced an equipment failure and is being flown to a maintenance facility for repair in order to meet RVSM requirements and/or obtain approval;
+  - 3. Aircraft being utilized for mercy or humanitarian purposes;
+  - 4. Within the Oakland, Anchorage, and Arctic FIR's, an aircraft transporting a spare engine mounted under the wing.
+    - (a) These exceptions are accommodated on a workload or traffic-permitting basis.
+    - (b) All other requirements contained in paragraph [2-1-29](chap02_sec01.md), RVSM Operations are applicable to this section.
 
-         REFERENCE-
-
-         FAA Order JO 7110.65, Para [2-1-29](./chap2_section_1.html#bVtOR1189Tawa), RVSM Operations.
+      > REFERENCE-
+      >
+      > FAA Order JO 7110.65, Para [2-1-29](chap02_sec01.md), RVSM Operations.
 
 #### 8-1-10. PROCEDURES FOR WEATHER DEVIATIONS AND OTHER CONTINGENCIES IN OCEANIC CONTROLLED AIRSPACE
 
 Aircraft must request an ATC clearance to deviate. Since aircraft will not fly into adverse meteorological conditions, weather deviation requests should take priority over routine requests. If there is no traffic in the horizontal dimension, ATC must issue clearance to deviate from track; or if there is conflicting traffic in the horizontal dimension, ATC must separate aircraft by establishing vertical separation, then issue clearance to deviate from track. If there is conflicting traffic and ATC is unable to establish required separation, ATC must:
 
-1. Advise the pilot unable to issue clearance for requested deviation;
-2. Advise the pilot of conflicting traffic; and
-3. Request pilot's intentions.
+- a. Advise the pilot unable to issue clearance for requested deviation;
+- b. Advise the pilot of conflicting traffic; and
+- c. Request pilot's intentions.
 
-   PHRASEOLOGY-
+  > PHRASEOLOGY-
+  >
+  > UNABLE (requested deviation), TRAFFIC IS (call sign, position, altitude, direction), SAY INTENTIONS.
 
-   UNABLE (requested deviation), TRAFFIC IS (call sign, position, altitude, direction), SAY INTENTIONS.
 
-
-   NOTE-
-
-   1. The pilot will advise ATC of intentions by the most expeditious means available.
-   2. In the event that pilot/controller communications cannot be established or a revised ATC clearance is not available, pilots will follow the procedures outlined in the Aeronautical Information Publication (AIP), Section ENR 7.3, Special Procedures for In‐flight Contingencies in Oceanic Airspace; and AC 91-70, Oceanic and Remote Continental Airspace Operations.
+  > NOTE-
+  >
+  > - 1. The pilot will advise ATC of intentions by the most expeditious means available.
+  > - 2. In the event that pilot/controller communications cannot be established or a revised ATC clearance is not available, pilots will follow the procedures outlined in the Aeronautical Information Publication (AIP), Section ENR 7.3, Special Procedures for In‐flight Contingencies in Oceanic Airspace; and AC 91-70, Oceanic and Remote Continental Airspace Operations.

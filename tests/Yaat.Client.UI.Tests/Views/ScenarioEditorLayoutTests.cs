@@ -138,8 +138,8 @@ public class ScenarioEditorLayoutTests
             ShowGeneratorsOnly(window);
             CheckBox box = ArrivalRow(window).Box;
             Assert.True(box.IsChecked);
-            Assert.Equal("On from the start, ignoring its start and stop times (an older setting). Untick to turn it off.", ToolTip.GetTip(box));
-            Assert.Contains(window.Editor.YaatOnly!.Rows, r => r.Setting == "Arrival generator Enabled");
+            Assert.Equal(ScenarioArrivalGeneratorRowViewModel.EnabledAlwaysOnTip, ToolTip.GetTip(box));
+            Assert.Contains(window.Editor.YaatOnly!.Rows, r => r.Setting == "Arrival generator on/off");
         }
         finally
         {

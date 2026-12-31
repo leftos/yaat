@@ -32,7 +32,7 @@ public class PrecomputeBuilderParallelTests
                         "sfo",
                         SfoGeoJson.Value,
                         "SFO",
-                        new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+                        new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
                     ),
                     "D2",
                     3

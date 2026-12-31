@@ -12,21 +12,21 @@
       Foreground="{DynamicResource SubtleTextBrush}"
       FontSize="{DynamicResource UiFontSizeSmall}"
       Margin="0,0,0,8"
-      Text="Define reusable command shortcuts. Use !NAME to invoke a macro. Inferred params: Name=HC, Expansion=FH &amp;1, CM &amp;2. Explicit params: Name=HC &amp;hdg &amp;alt, Expansion=FH &amp;hdg, CM &amp;alt. Explicit params control argument order."
+      Text="Type !NAME to run a macro. With numbered values: name HC, expansion FH &amp;1, CM &amp;2. With named values: name HC &amp;hdg &amp;alt, expansion FH &amp;hdg, CM &amp;alt; you type the values in the order the name lists them."
     />
 
     <!-- CRC aliases: read from the installed CRC, invoked with .NAME in the terminal -->
     <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
-      <TextBlock Text="CRC Aliases" FontWeight="SemiBold" />
+      <TextBlock Text="CRC aliases" FontWeight="SemiBold" />
       <TextBlock
         TextWrapping="Wrap"
         Foreground="{DynamicResource SubtleTextBrush}"
         FontSize="{DynamicResource UiFontSizeSmall}"
-        Text="YAAT reads your CRC alias files and runs .NAME the way CRC does. Same two files CRC uses: your ARTCC's file plus MyAliases.txt. Supported verbs: .echo, .openurl, and the .ff/.marker/.markers/.nomarkers scope markers. Prefix with CRC to reach an alias a YAAT command shadows, e.g. CRC .FF. Type .reloadaliases to re-read the files."
+        Text="YAAT runs .NAME aliases as CRC does, from the same two files: your ARTCC's and MyAliases.txt. .echo, .openurl, .ff, .marker, .markers and .nomarkers work too. Where a YAAT command has the same name, type CRC first: CRC .FF. After editing the files, type .reloadaliases."
       />
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <TextBox Text="{Binding CrcAliasDirectory}" PlaceholderText="Auto-detect the installed CRC" Width="380" />
-        <Button Content="Browse..." x:Name="BrowseCrcAliasDirectoryButton" />
+        <TextBox Text="{Binding CrcAliasDirectory}" PlaceholderText="Blank finds the installed CRC" Width="380" />
+        <Button Content="Browse…" x:Name="BrowseCrcAliasDirectoryButton" />
       </StackPanel>
       <TextBlock
         Text="{Binding CrcAliasDirectoryHint}"
@@ -38,10 +38,10 @@
 
     <!-- Bottom buttons for macros -->
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-      <Button Content="Add Macro" Command="{Binding AddMacroCommand}" />
-      <Button Content="Import..." x:Name="ImportMacrosButton" />
-      <Button Content="Export..." x:Name="ExportMacrosButton" />
-      <Button Content="Export Selected..." x:Name="ExportSelectedMacrosButton" IsEnabled="False" />
+      <Button Content="Add macro" Command="{Binding AddMacroCommand}" />
+      <Button Content="Import…" x:Name="ImportMacrosButton" />
+      <Button Content="Export…" x:Name="ExportMacrosButton" />
+      <Button Content="Export selected…" x:Name="ExportSelectedMacrosButton" ToolTip.ShowOnDisabled="True" />
     </StackPanel>
 
     <!-- Macro table -->

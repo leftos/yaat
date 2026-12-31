@@ -10,7 +10,7 @@ COMMANDS [disabled]
 Command…
 Note…
 Flag…
-All Commands
+All commands
   Runway
     Cleared to land 28R alias:CLAND
     Force landing 28R alias:CLANDF
@@ -148,12 +148,12 @@ All Commands
       Reaching an altitude — ···
       Leaving an altitude — ···
       Reporting points · nearest first [disabled]
-      VPCSH · 2.0 NM · 062° — REPORT VPCSH
-      VPXES · 2.5 NM · 354° — REPORT VPXES
-      VPBCR · 4.5 NM · 269° — REPORT VPBCR
-      VPBCS · 4.5 NM · 146° — REPORT VPBCS
-      VPCBT · 4.7 NM · 338° — REPORT VPCBT
-      SLMARINA · 5.1 NM · 289° — REPORT SLMARINA
+      VPCSH · 2.0 nm · 062° — REPORT VPCSH
+      VPXES · 2.5 nm · 354° — REPORT VPXES
+      VPBCR · 4.5 nm · 269° — REPORT VPBCR
+      VPBCS · 4.5 nm · 146° — REPORT VPBCS
+      VPCBT · 4.7 nm · 338° — REPORT VPCBT
+      SLMARINA · 5.1 nm · 289° — REPORT SLMARINA
     ---
     Ask pilot to say…
       Altitude
@@ -166,7 +166,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -209,7 +209,7 @@ All Commands
       Follow “Show all” setting [checked]
     Hide datablock
     Measure from N305AB
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

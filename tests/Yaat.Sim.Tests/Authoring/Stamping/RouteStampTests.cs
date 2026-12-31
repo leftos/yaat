@@ -171,7 +171,7 @@ public class RouteStampTests
             StampResult result = RouteStamp.Apply(Golden("B738"), Route("SFO MOD"), profile, Context(seed));
 
             Assert.Equal("A320", result.Aircraft.AircraftType);
-            Assert.Contains("Pool aircraft types has a blank entry; skipped", result.Warnings);
+            Assert.Contains(result.Warnings, warning => warning.Contains("aircraft types", StringComparison.Ordinal));
         }
     }
 
@@ -361,7 +361,7 @@ public class RouteStampTests
 
         StampResult result = RouteStamp.Apply(Golden("B738"), Route($"{sid} MOD"), profile, Context(1), navDb: null);
 
-        Assert.Contains("Navdata is not loaded; SID and STAR checks skipped", result.Warnings);
+        Assert.Contains(RouteStamp.NavdataMissingText, result.Warnings);
         Assert.DoesNotContain(result.Warnings, w => w.StartsWith("SID", StringComparison.Ordinal));
     }
 
@@ -374,7 +374,7 @@ public class RouteStampTests
         StampResult result = RouteStamp.Apply(Golden("B738"), Route($"SFO {from}"), profile, Context(1), navDb: null);
 
         string line = Assert.Single(result.Warnings, w => w.StartsWith("Navdata", StringComparison.Ordinal));
-        Assert.Equal("Navdata is not loaded; SID and STAR checks skipped", line);
+        Assert.Equal(RouteStamp.NavdataMissingText, line);
         Assert.Equal($"SFO {to}", result.Aircraft.FlightPlan!.Route);
     }
 

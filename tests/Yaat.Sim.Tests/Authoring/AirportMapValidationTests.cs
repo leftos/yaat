@@ -108,6 +108,7 @@ public class AirportMapValidationTests
         AirportMapIssue issue = Assert.Single(result.Issues);
         Assert.Equal("malformed-feature", issue.Code);
         Assert.Equal(0, issue.FeatureIndex);
+        Assert.Contains("(feature 1)", issue.Message, StringComparison.Ordinal);
         Assert.NotNull(result.Layout);
     }
 
@@ -123,6 +124,7 @@ public class AirportMapValidationTests
         Assert.Equal("parse-failure", issue.Code);
         Assert.Equal(0, issue.FeatureIndex);
         Assert.Contains("geometry", issue.Message, StringComparison.Ordinal);
+        Assert.Contains("Feature 1 ", issue.Message, StringComparison.Ordinal);
         Assert.Null(result.Layout);
     }
 
@@ -138,6 +140,7 @@ public class AirportMapValidationTests
         Assert.Equal("parse-failure", issue.Code);
         Assert.Equal(0, issue.FeatureIndex);
         Assert.Contains("properties", issue.Message, StringComparison.Ordinal);
+        Assert.Contains("Feature 1 ", issue.Message, StringComparison.Ordinal);
         Assert.Null(result.Layout);
     }
 
@@ -156,7 +159,6 @@ public class AirportMapValidationTests
 
         AirportMapIssue issue = Assert.Single(result.Issues);
         Assert.Equal("parse-failure", issue.Code);
-        Assert.Contains("the airport map could not be parsed", issue.Message, StringComparison.Ordinal);
         Assert.Null(result.Layout);
     }
 
@@ -173,7 +175,6 @@ public class AirportMapValidationTests
 
         AirportMapIssue issue = Assert.Single(result.Issues);
         Assert.Equal("parse-failure", issue.Code);
-        Assert.Contains("the airport map could not be parsed", issue.Message, StringComparison.Ordinal);
         Assert.Null(result.Layout);
     }
 

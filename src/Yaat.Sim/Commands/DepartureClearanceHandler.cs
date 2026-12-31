@@ -2988,8 +2988,7 @@ internal static partial class DepartureClearanceHandler
         }
 
         HoldShortPoint? bar = route
-            .Segments.Skip(Math.Max(0, route.CurrentSegmentIndex))
-            .Select(segment => route.GetHoldShortAt(segment.ToNodeId))
+            .Segments.Select((_, i) => (i >= route.CurrentSegmentIndex) ? route.HoldAtSegmentEnd(i) : null)
             .FirstOrDefault(hs => (hs is { IsCleared: false, Latitude: not null, Longitude: not null }) && reArmedNodeIds.Contains(hs.NodeId));
         double subTickSeconds = 1.0 / SimulationEngine.PhysicsSubTickRate;
         if ((bar is null) || !TaxiingPhase.IsHoldShortUnmakeable(layout, route, aircraft, bar, subTickSeconds))

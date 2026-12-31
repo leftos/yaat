@@ -199,8 +199,8 @@ Every entry uses these four fields in this order. No prose. Keep entries scannab
   **Canonical:** `HoldPosition`
   **Notes:** `PhraseologyRules.cs:540`. The reason is captured via `{reason...}` variadic and dropped in canonical (sim's HoldPosition doesn't carry a reason). Also at §3-9, §3-11.
 - **Phrasing:** "BEHIND (traffic)" — taxi-behind-traffic form
-  **Canonical:** `FollowGround`
-  **Notes:** `PhraseologyRules.cs:557`. Single-token callsign capture only; multi-token spoken-form callsigns fall through to the LLM fallback because mid-utterance callsign normalization isn't supported. Test: `TaxiAndGroundSynonyms_BehindCallsign_Pattern`.
+  **Canonical:** `GiveWay`
+  **Notes:** `GiveWay` rule `behind {callsign}`; a spoken callsign of several words is collapsed to one token by `TrafficCallsignNormalizer`, and "behind (traffic), taxi ..." is one conditional clause (`PhraseologyMapper.MatchTaxiBehindTraffic`). Tests: `TaxiAndGroundSynonyms_BehindCallsign_Pattern`, `ContactPhraseRulesTests.BehindTrafficThenTaxi`.
 
 ##### MissingRule
 - **Phrasing:** "ON (runway number or taxiways)" / "TO (location)" / "(direction)" — sub-forms enumerated in §3-7-2
@@ -1420,8 +1420,8 @@ Every entry uses these four fields in this order. No prose. Keep entries scannab
   **Canonical:** `??`
   **Notes:** controller advisory of FAF crossing.
 - **Phrasing:** "Monitor (tower) (frequency)." / "Monitor local control frequency, reporting to the tower when over the approach fix."
-  **Canonical:** `??`
-  **Notes:** "Monitor" distinct from "contact" (listen-only); no `MonitorFrequency` canonical.
+  **Canonical:** `Monitor`
+  **Notes:** Covered: "monitor (facility) (frequency)" by the `Monitor` rules in `PhraseologyRules.ContactRules`; no rule for the "reporting to the tower when over the approach fix" form.
 - **Phrasing:** "I show you (left/right) of the final approach course."
   **Canonical:** `??`
   **Notes:** PRM monitor controller advisory.
@@ -1986,8 +1986,8 @@ Every entry uses these four fields in this order. No prose. Keep entries scannab
   **Canonical:** `??`
   **Notes:** existing canonicals handle the controller verbs; formation as a single-track construct is unmodeled.
 - **Phrasing:** "MONITOR TOWER" / "MONITOR GROUND" / "MONITOR GROUND POINT SEVEN"
-  **Canonical:** `??`
-  **Notes:** listen-only frequency transfer; distinct from `Contact`. Also at §5-9.
+  **Canonical:** `Monitor`
+  **Notes:** Covered by the `Monitor` rules in `PhraseologyRules.ContactRules`; "point seven" alone is read for ground only. Also at §5-9.
 - **Phrasing:** "REMAIN THIS FREQUENCY"
   **Canonical:** `??`
   **Notes:** explicit instruction not to change frequency; pairs with `FrequencyChangeApproved` as its negation. Also at §7-7, §7-9.
@@ -2809,8 +2809,8 @@ Every entry uses these four fields in this order. No prose. Keep entries scannab
   **Canonical:** `??` (related to `SayAltitude` semantics)
   **Notes:** verification query.
 - **Phrasing:** §5-3-1 §1 UM117/120 "Monitor (facility) (frequency)" CPDLC analog
-  **Canonical:** `??` (`MonitorFrequency`)
-  **Notes:** distinct from `Contact`. Also at 7110.65 §2-1, §5-9.
+  **Canonical:** `Monitor`
+  **Notes:** Covered by the `Monitor` rules in `PhraseologyRules.ContactRules`; distinct from `Contact`. Also at 7110.65 §2-1, §5-9.
 - **Phrasing:** §5-3-1 §1 UM107 "Maintain present speed"
   **Canonical:** `??` (`MaintainPresentSpeed`)
   **Notes:** no "present speed" canonical; analogous to `FlyPresentHeading`. Also at 7110.65 §5-7.
@@ -3055,14 +3055,13 @@ Implementation sessions should pull these first — one rule addition per cluste
 - **`JoinAirway`** / **`JoinRadialInbound`** / **`JoinRadialOutbound`** — 7110.65 §4-4, §5-6, AIM §4-5. Add `via (airway)` / `join (airway)` / `via (NAVAID) radial` etc.
 - **`HoldingPattern`** — 7110.65 §4-6, AIM §5-3. Extend beyond bare `hold at {fix}` to full charted-hold form.
 - **`ClearedApproach`** Localizer/VOR/LDA + LOC BC variants — Stage 4 shipped (the `ClearedApproach` rules). GLS variant of §4-8 remains MissingRule pending a `TryStripTypePrefix` "GLS"→'J' addition.
-- **`Contact`** / **`FrequencyChangeApproved`** — referenced everywhere; canonicals exist, no rules. Out-of-pilot-scope per current index but ubiquitous in FAA docs — may want product decision.
+- **`FrequencyChangeApproved`** — referenced everywhere; canonical exists, no rules. Out-of-pilot-scope per current index but ubiquitous in FAA docs — may want product decision.
 - **`SafetyAlert`** — 7110.65 §2-1, §5-9, AIM §4-1, §5-4. Add `low altitude alert` / `traffic alert advise you turn...`.
 - **`WakeAdvisory`** — Stage 9 shipped (the `WakeAdvisory` rules). Trailing traffic info is captured and dropped.
 
 ### High-leverage MissingCanonical proposals (need product review)
 
 - **`MaintainPresentSpeed`** — analog to `FlyPresentHeading`. Multiple sections.
-- **`MonitorFrequency`** — listen-only frequency transfer, distinct from `Contact`. Multiple sections.
 - **`RemainOutsideAirspace`** — Class B/C entry-denial; `ClearedBravoAirspace` is the affirmative. The Bravo half shipped as `RemainOutsideBravo` (`RMOB [minutes]`); the Charlie half (AIM §7-8) has no canonical command yet.
 - **`RadarServiceTerminated`** — recurring across §7-6, §7-7, §7-9, AIM §5-3.
 - **`ResumeOwnNavigation`** / **`ResumeAppropriateVfrAltitudes`** / **`ResumePublishedSpeed`** — vector/altitude/speed release family. Multiple sections.

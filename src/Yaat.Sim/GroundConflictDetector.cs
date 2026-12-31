@@ -110,7 +110,7 @@ public static partial class GroundConflictDetector
     /// </summary>
     private const double DetectorIntervalSeconds = 1.0 / SimulationEngine.PhysicsSubTickRate;
     private const double OppositeStopDistanceFt = 300.0;
-    private const double PushbackBufferFt = 200.0;
+    internal const double PushbackBufferFt = 200.0;
     internal const double SlowTaxiSpeedKts = 5.0;
 
     /// <summary>How far past the current separation <see cref="RouteLateralClearanceFt"/> looks along the route.</summary>
@@ -2426,7 +2426,7 @@ public static partial class GroundConflictDetector
             return;
         }
 
-        if (!HasWingspanLateralClearance(pusher, pushDir, other.Aircraft))
+        if (BlocksTow(other.Aircraft, pusher, pushDir))
         {
             ApplyMinLimit(pusher, 0, new LimitCause("pushback yield", other.Aircraft, distFt, RoomFt: null, StopClosure.None), yieldKind);
             NoteTugTrafficStop(pusher, 0);

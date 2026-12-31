@@ -106,7 +106,7 @@ public static class StripCommandText
             StripStepKind.HalfCreate => FormatHalfCreate(step),
             StripStepKind.HalfAmend => FormatHalfAmend(step),
             StripStepKind.HalfMove => FormatBayCommand("HSM ", step, allowSlot: true),
-            _ => (null, $"{step.Kind} strip steps are read-only"),
+            _ => (null, "This kind of strip step can't be edited here"),
         };
     }
 
@@ -114,7 +114,7 @@ public static class StripCommandText
     {
         if (step.Box is null)
         {
-            return (null, "an annotation step needs a box");
+            return (null, "Pick a box for the annotation");
         }
 
         string text = CleanText(step.Text);
@@ -126,7 +126,7 @@ public static class StripCommandText
     {
         if (BaySpec(step, allowSlot) is not { } spec)
         {
-            return (null, BayError(step, allowSlot));
+            return (null, BayErrorText);
         }
 
         return (verbAndId + spec, null);
@@ -136,12 +136,12 @@ public static class StripCommandText
     {
         if (BaySpec(step, allowSlot: false) is not { } spec)
         {
-            return (null, BayError(step, allowSlot: false));
+            return (null, BayErrorText);
         }
 
         if (FormatLines(step.Lines) is not { } lines)
         {
-            return (null, $"a half-strip carries at most {MaxHalfStripUserLines} lines");
+            return (null, $"A half-strip holds at most {MaxHalfStripUserLines} lines below the callsign");
         }
 
         return (lines.Length == 0 ? $"HSC {spec}" : $"HSC {spec} {lines}", null);
@@ -151,7 +151,7 @@ public static class StripCommandText
     {
         if (FormatLines(step.Lines) is not { } lines)
         {
-            return (null, $"a half-strip carries at most {MaxHalfStripUserLines} lines");
+            return (null, $"A half-strip holds at most {MaxHalfStripUserLines} lines below the callsign");
         }
 
         string head = lines.Split(' ', 2)[0];
@@ -159,7 +159,7 @@ public static class StripCommandText
         bool readsAsId = head.StartsWith(StripMutations.HalfStripIdPrefix, StringComparison.OrdinalIgnoreCase);
         if (readsAsBay || readsAsId)
         {
-            return (null, $"the first line's first word '{head}' would read as a bay or a half-strip id");
+            return (null, $"The first line can't start with \"{head}\": the command would take it for a bay or a half-strip id");
         }
 
         return (lines.Length == 0 ? "HSA" : $"HSA {lines}", null);
@@ -184,8 +184,8 @@ public static class StripCommandText
 
     private static bool SlotValid(int? slot, bool allowSlot) => (slot is null) || (allowSlot && (slot >= 1));
 
-    private static string BayError(StripStep step, bool allowSlot) =>
-        $"{step.Kind} needs a facility, a bay, a rack of 1 or more{(allowSlot ? " and an optional slot of 1 or more" : " and no slot")}";
+    /// <summary>The refusal of a bay command with no usable bay, rack or slot.</summary>
+    public const string BayErrorText = "Pick a bay and a rack of 1 or more (and a slot of 1 or more, or none, where a slot is allowed)";
 
     /// <summary>The lines joined by <c>\</c>, each cleaned; null when there are too many; empty when all are empty.</summary>
     private static string? FormatLines(IReadOnlyList<string>? lines)

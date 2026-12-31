@@ -195,7 +195,8 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
 
         await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
 
-        Assert.StartsWith("Couldn't save:", editor.SaveMessage, StringComparison.Ordinal);
+        Assert.StartsWith(ScenarioEditorViewModel.SaveFailedLead, editor.SaveMessage, StringComparison.Ordinal);
+        Assert.Contains("L1", editor.SaveMessage, StringComparison.Ordinal);
         Assert.True(editor.IsDirty);
         Assert.True(File.Exists(SidecarPath("L1")));
         File.Delete(blocker);
@@ -512,7 +513,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
         await _fx.Ui.Run(leave);
 
         Assert.False(await leave);
-        Assert.Equal("Couldn't save: The disk is full.", editor.SaveMessage);
+        Assert.EndsWith(": The disk is full.", editor.SaveMessage, StringComparison.Ordinal);
         Assert.True(editor.IsDirty);
         Assert.NotEmpty(canSave);
         Assert.True(canSave[^1], "Save stays disabled after the failed save ended.");
@@ -655,9 +656,9 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
 
         general.LowestPositionSelection = general.LowestPositionOptions[0];
 
-        Assert.Equal("(none)", general.LowestPositionOptions[0].Label);
+        Assert.Empty(general.LowestPositionOptions[0].Value);
         Assert.Null(editor.Session!.SidecarOnly.StudentLowestPosition);
-        Assert.Equal("Edit student lowest position", editor.Session.UndoDescription);
+        Assert.Equal("Edit " + ScenarioGeneralViewModel.LowestPositionLabel, editor.Session.UndoDescription, ignoreCase: true);
         Assert.False((await SaveAndReadSidecar(editor)).ContainsKey("studentLowestPosition"));
     }
 
@@ -672,7 +673,7 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
         ScenarioYaatOnlyViewModel chip = editor.YaatOnly!;
 
         Assert.Equal(
-            [("Live session", ""), ("Active runways", "OAK"), ("Active runways", "SFO"), ("Student lowest position", "TWR")],
+            [("Live session", ""), ("Active runways", "OAK"), ("Active runways", "SFO"), (ScenarioGeneralViewModel.LowestPositionLabel, "TWR")],
             chip.Rows.Select(r => (r.Setting, r.Detail))
         );
         Assert.All(chip.Rows, r => Assert.True(r.HasLink));
@@ -833,7 +834,10 @@ public sealed class ScenarioEditorSidecarTests : IDisposable
 
         ScenarioYaatOnlyViewModel chip = editor.YaatOnly!;
 
-        Assert.Equal([("Active runways", "OAK"), ("Student lowest position", "TWR")], chip.Rows.Select(r => (r.Setting, r.Detail)));
+        Assert.Equal(
+            [("Active runways", "OAK"), (ScenarioGeneralViewModel.LowestPositionLabel, "TWR")],
+            chip.Rows.Select(r => (r.Setting, r.Detail))
+        );
         Assert.False(chip.IsCompatible);
         Assert.Equal("YAAT-only: 2 settings", chip.ChipText);
     }

@@ -139,18 +139,14 @@ public sealed class ScopeDatablockSettingTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task ScopeUsage_ListsThreeProfiles_AndTheDatablockCommand()
+    public async Task ScopeUsage_ListsTheProfileAndDatablockWords_AndEachListsItsValues()
     {
         (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
         using (scope)
         {
             main.RunScopeCommand(".scope");
 
-            Assert.Contains(
-                " | .scope profile <stars|eram|mixed> | .scope datablock <default|euroscope> | ",
-                main.StatusText,
-                StringComparison.Ordinal
-            );
+            Assert.Contains("|profile|datablock|", main.StatusText, StringComparison.Ordinal);
 
             main.RunScopeCommand(".scope profile");
 

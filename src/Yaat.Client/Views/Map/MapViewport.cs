@@ -18,7 +18,7 @@ public sealed class MapViewport
 
     /// <summary>
     /// Clockwise rotation in degrees applied to the display.
-    /// Set to magnetic declination (east positive) to show magnetic north up.
+    /// Set to magnetic declination (east positive) to show magnetic north up; 0 shows true north up.
     /// </summary>
     public double RotationDeg { get; set; }
 

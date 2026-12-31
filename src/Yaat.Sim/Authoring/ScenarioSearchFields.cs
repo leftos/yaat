@@ -74,14 +74,44 @@ public static class ScenarioSearchFields
             ScenarioSearchField.AutoTrackPosition or ScenarioSearchField.AutoTrackScratchPad when aircraft.AutoTrackConditions is null =>
                 NoAutoTrackText,
             ScenarioSearchField.StartDetail when !HasDetail(aircraft.StartingConditions.Type) =>
-                $"The {aircraft.StartingConditions.Type} start has no parking spot, runway or fix to replace.",
-            ScenarioSearchField.SpawnTime when ScenarioTime.Parse(value) is null => $"{value} is not a time.",
+                $"Start kind {KindLabelOf(aircraft)} has no stand, runway or fix to replace.",
+            ScenarioSearchField.SpawnTime when ScenarioTime.Parse(value) is null =>
+                $"\"{value}\" is not a time. Enter one like 1:30, 1:02:30 or 130.",
             ScenarioSearchField.StartKind when !StartingConditionKinds.Kinds.Contains(value) =>
-                $"{value} is not a starting-condition kind; expected one of {string.Join(", ", StartingConditionKinds.Kinds)}.",
+                $"\"{value}\" is not a start kind. Use one of {string.Join(", ", StartingConditionKinds.Kinds)}.",
             ScenarioSearchField.NavigationPath when !HasNavigationPath(aircraft.StartingConditions.Type) =>
-                $"The {aircraft.StartingConditions.Type} start has no navigation path.",
+                $"Start kind {KindLabelOf(aircraft)} has no navigation path.",
             _ => null,
         };
+
+    /// <summary>The name a search field's picker shows.</summary>
+    /// <param name="field">The field.</param>
+    /// <returns>The label.</returns>
+    public static string LabelOf(ScenarioSearchField field) =>
+        field switch
+        {
+            ScenarioSearchField.Callsign => "Callsign",
+            ScenarioSearchField.AircraftType => "Aircraft type",
+            ScenarioSearchField.Transponder => "Transponder",
+            ScenarioSearchField.Difficulty => "Difficulty",
+            ScenarioSearchField.Airport => "Airport",
+            ScenarioSearchField.StartKind => "Start kind",
+            ScenarioSearchField.StartDetail => "Parking, runway or fix",
+            ScenarioSearchField.NavigationPath => "Navigation path",
+            ScenarioSearchField.FlightPlanDeparture => "Departure",
+            ScenarioSearchField.FlightPlanDestination => "Destination",
+            ScenarioSearchField.FlightPlanAircraftType => "Filed type",
+            ScenarioSearchField.FlightPlanRoute => "Route",
+            ScenarioSearchField.FlightPlanRules => "Flight rules",
+            ScenarioSearchField.PresetCommands => "Preset commands",
+            ScenarioSearchField.AutoTrackPosition => "Auto-track position",
+            ScenarioSearchField.AutoTrackScratchPad => "Auto-track scratchpad",
+            ScenarioSearchField.SpawnTime => "Spawn delay",
+            ScenarioSearchField.ScenarioName => "Scenario name",
+            _ => throw new ArgumentOutOfRangeException(nameof(field), field, "Not a search field."),
+        };
+
+    private static string KindLabelOf(ScenarioAircraft aircraft) => StartingConditionKinds.LabelOf(aircraft.StartingConditions.Type);
 
     /// <summary>Writes a value to a field; the caller has checked <see cref="SkipReason"/> first. An empty value clears a nullable member.</summary>
     /// <param name="aircraft">The aircraft changed in place.</param>

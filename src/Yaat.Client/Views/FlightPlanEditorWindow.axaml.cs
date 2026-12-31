@@ -51,6 +51,13 @@ public partial class FlightPlanEditorWindow : Window
         LoadAircraft(aircraft);
 
         SubmitButton.Click += OnAmendClick;
+        SubmitButton.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsEnabledProperty)
+            {
+                UpdateAmendTip();
+            }
+        };
         RecycleBcnButton.Click += OnRecycleBeaconClick;
 
         TypBox.TextChanged += OnFieldChanged;
@@ -113,6 +120,7 @@ public partial class FlightPlanEditorWindow : Window
         SubmitButton.Content = aircraft.HasFlightPlan ? "Amend" : "Create";
         SubmitButton.IsEnabled = false;
         RecycleBcnButton.IsEnabled = true;
+        UpdateAmendTip();
     }
 
     /// <summary>
@@ -154,7 +162,12 @@ public partial class FlightPlanEditorWindow : Window
         SubmitButton.Content = "Amend";
         SubmitButton.IsEnabled = false;
         RecycleBcnButton.IsEnabled = false;
+        UpdateAmendTip();
     }
+
+    // Set here as well as on the enabled change: a load or a clear can leave the button grayed as it was,
+    // and a deleted aircraft grays it with nothing to change.
+    private void UpdateAmendTip() => ToolTip.SetTip(SubmitButton, (SubmitButton.IsEnabled || _aircraft is null) ? null : "Nothing changed yet.");
 
     private void UnsubscribeAircraft()
     {
@@ -355,7 +368,7 @@ public partial class FlightPlanEditorWindow : Window
     {
         if (ReferenceEquals(_aircraft, aircraft))
         {
-            Title = $"{aircraft.Callsign} - Flight Plan (recycle failed: {message})";
+            Title = $"{aircraft.Callsign} - Flight Plan (no new beacon code: {message})";
         }
     }
 

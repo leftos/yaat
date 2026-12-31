@@ -574,6 +574,9 @@ public static class StripPresets
         return slotMalformed ? (null, null) : (rack, slot);
     }
 
+    /// <summary>The condition text of a step that waits on an earlier part of its preset.</summary>
+    public const string EarlierBlockText = "after an earlier part of the preset";
+
     /// <summary>A 1-based rack or slot number, or null for anything else.</summary>
     private static int? ParseIndex(string text) =>
         (int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int value) && (value >= 1)) ? value : null;
@@ -582,11 +585,11 @@ public static class StripPresets
         condition switch
         {
             null => null,
-            LevelCondition level => string.Create(CultureInfo.InvariantCulture, $"at {level.Altitude}ft"),
+            LevelCondition level => string.Create(CultureInfo.InvariantCulture, $"at {level.Altitude} ft"),
             AtFixCondition fix => $"at {fix.FixName}",
             AtGroundEntityCondition ground => $"at {ground.Token}",
-            GiveWayCondition giveWay => $"giveway {giveWay.TargetCallsign}",
-            DistanceFinalCondition final => string.Create(CultureInfo.InvariantCulture, $"at {final.DistanceNm}nm final"),
+            GiveWayCondition giveWay => $"after giving way to {giveWay.TargetCallsign}",
+            DistanceFinalCondition final => string.Create(CultureInfo.InvariantCulture, $"at {final.DistanceNm} nm final"),
             _ => DescribeEventCondition(condition),
         };
 
@@ -635,8 +638,6 @@ public static class StripPresets
     /// </summary>
     private sealed class ExternalTiming
     {
-        private const string EarlierBlockText = "after an earlier block";
-
         private readonly List<string> _gates = [];
         private double _seconds;
         private double _secondsAfterGate;
@@ -663,7 +664,7 @@ public static class StripPresets
                     _secondsAfterGate += wait.Seconds;
                     break;
                 case WaitDistanceCommand distance:
-                    AddGate(string.Create(CultureInfo.InvariantCulture, $"after {distance.DistanceNm:0.##}nm"));
+                    AddGate(string.Create(CultureInfo.InvariantCulture, $"after {distance.DistanceNm:0.##} nm"));
                     break;
                 default:
                     _blockGates = true;

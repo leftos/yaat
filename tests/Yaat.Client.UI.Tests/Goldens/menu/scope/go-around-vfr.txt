@@ -10,7 +10,7 @@ COMMANDS [disabled]
 Command…
 Note…
 Flag…
-All Commands
+All commands
   Runway
     Cleared to land 28R alias:CLAND
     Force landing 28R alias:CLANDF
@@ -100,12 +100,12 @@ All Commands
       Reaching an altitude — ···
       Leaving an altitude — ···
       Reporting points · nearest first [disabled]
-      OAK30NUM · 1.1 NM · 155° — REPORT OAK30NUM
-      VPBCQ · 1.5 NM · 114° — REPORT VPBCQ
-      SLMARINA · 2.1 NM · 124° — REPORT SLMARINA
-      VPBCN · 2.2 NM · 300° — REPORT VPBCN
-      VPCOL · 2.2 NM · 016° — REPORT VPCOL
-      VPBDS · 2.6 NM · 321° — REPORT VPBDS
+      OAK30NUM · 1.1 nm · 155° — REPORT OAK30NUM
+      VPBCQ · 1.5 nm · 114° — REPORT VPBCQ
+      SLMARINA · 2.1 nm · 124° — REPORT SLMARINA
+      VPBCN · 2.2 nm · 300° — REPORT VPBCN
+      VPCOL · 2.2 nm · 016° — REPORT VPCOL
+      VPBDS · 2.6 nm · 321° — REPORT VPBDS
     ---
     Ask pilot to say…
       Altitude
@@ -118,7 +118,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -174,8 +174,8 @@ All Commands
     ---
     Blank target
     Unblank target
-  Draw route
-Favorite Commands
+  Draw route…
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

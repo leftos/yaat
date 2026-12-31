@@ -93,6 +93,7 @@ public partial class MainViewModel
         if (prefixLength > 0)
         {
             line.ForceOverride = true;
+            line.OverridePrefix = line.Text[..prefixLength];
             line.Text = line.Text[prefixLength..];
         }
     }
@@ -118,7 +119,7 @@ public partial class MainViewModel
             catch (Exception ex)
             {
                 _log.ChatSendFailed(ex);
-                line.Sink.ReportError($"Chat error: {ex.Message}");
+                line.Sink.ReportError(FailureText.CouldNot("send the chat message", ex));
             }
         }
 
@@ -337,10 +338,12 @@ public partial class MainViewModel
     /// </summary>
     private bool TryResolveCallsigns(TypedLine line)
     {
-        CallsignPrefixResolver.Result prefixResult = CallsignPrefixResolver.Resolve(line.Command, line.Scheme, Aircraft);
+        string expanded = line.Command;
+        int commandStart = 0;
+        CallsignPrefixResolver.Result prefixResult = CallsignPrefixResolver.Resolve(expanded, line.Scheme, Aircraft);
         if (prefixResult is CallsignPrefixResolver.Ambiguous ambiguousPrefix)
         {
-            line.Sink.ReportError(ambiguousPrefix.Message);
+            RefuseAmbiguousCallsign(line, expanded, ambiguousPrefix.Match, isForSelection: false);
             return false;
         }
 
@@ -348,13 +351,15 @@ public partial class MainViewModel
         {
             line.Target = resolvedPrefix.Aircraft;
             line.Command = resolvedPrefix.Remainder;
+            commandStart = expanded.TrimEnd().Length - resolvedPrefix.Remainder.Length;
             line.ResolvedCallsign = resolvedPrefix.Aircraft.Callsign;
         }
 
         CallsignArgumentResolver.Result rewrite = CallsignArgumentResolver.TryRewrite(line.Command, line.Scheme, Aircraft);
-        if (rewrite.Error is not null)
+        if (rewrite.Ambiguity is { } ambiguousArgument)
         {
-            line.Sink.ReportError(rewrite.Error);
+            bool isForSelection = line.ResolvedCallsign is null;
+            RefuseAmbiguousCallsign(line, expanded, ambiguousArgument.ShiftedBy(commandStart), isForSelection);
             return false;
         }
 
@@ -605,12 +610,12 @@ public partial class MainViewModel
             line.Sink.AddHistory("", line.OriginalInput);
             line.Sink.ClearInput();
 
-            ReportResult(line.Sink, result, "(half-strip)");
+            ReportResult(line.Sink, result, "the half strip");
         }
         catch (Exception ex)
         {
             _log.HalfStripCommandFailed(ex);
-            line.Sink.ReportError($"Command error: {ex.Message}");
+            line.Sink.ReportError(FailureText.CommandNotSent(ex));
         }
     }
 
@@ -665,7 +670,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.CommandFailed(ex);
-            line.Sink.ReportError($"Command error: {ex.Message}");
+            line.Sink.ReportError(FailureText.CommandNotSent(ex));
         }
     }
 
@@ -751,22 +756,12 @@ public partial class MainViewModel
             return false;
         }
 
-        await SendSoloMappedCommandAsync(line, target, mappedCompound, historyCallsign, normalization.UsedLlmFallback);
+        await SendSoloMappedCommandAsync(line, target, mappedCompound, historyCallsign);
         return true;
     }
 
-    private Task<NaturalCommandNormalization?> NormalizeSoloNaturalCommandAsync(string input, SpeechContext context)
-    {
-        bool allowLlmFallback = _preferences.SpeechEnabled && _llmService.IsConfigured;
-        return NaturalCommandNormalizer.TryNormalizeAsync(
-            input,
-            context,
-            _ruleMapper,
-            allowLlmFallback ? _llmMapper : null,
-            allowLlmFallback ? _llmCallsignResolver : null,
-            CancellationToken.None
-        );
-    }
+    private Task<NaturalCommandNormalization?> NormalizeSoloNaturalCommandAsync(string input, SpeechContext context) =>
+        NaturalCommandNormalizer.TryNormalizeAsync(input, context, _ruleMapper, CancellationToken.None);
 
     /// <summary>The aircraft the mapped command goes to: the one it names, else the line's own target; null when neither resolves.</summary>
     private AircraftModel? ResolveSoloTarget(TypedLine line, NaturalCommandNormalization normalization, out string? historyCallsign)
@@ -781,13 +776,7 @@ public partial class MainViewModel
         return ResolveAircraft(normalization.Callsign, line.Sink);
     }
 
-    private async Task SendSoloMappedCommandAsync(
-        TypedLine line,
-        AircraftModel target,
-        CompoundParseResult mappedCompound,
-        string? historyCallsign,
-        bool usedLlmFallback
-    )
+    private async Task SendSoloMappedCommandAsync(TypedLine line, AircraftModel target, CompoundParseResult mappedCompound, string? historyCallsign)
     {
         SelectedAircraft = target;
 
@@ -804,7 +793,7 @@ public partial class MainViewModel
             string canonical = line.ForceOverride ? $"** {mappedCompound.CanonicalString}" : mappedCompound.CanonicalString;
             if (_log.IsEnabled(LogLevel.Information))
             {
-                _log.SoloNaturalCommandMappedLLMFallback(line.OriginalInput, target.Callsign, canonical, usedLlmFallback);
+                _log.SoloNaturalCommandMapped(line.OriginalInput, target.Callsign, canonical);
             }
 
             CommandResultDto result = await SubmitCommandAsync(target.Callsign, canonical);
@@ -826,7 +815,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.SoloNaturalCommandFailed(ex);
-            line.Sink.ReportError($"Command error: {ex.Message}");
+            line.Sink.ReportError(FailureText.CommandNotSent(ex));
         }
     }
 
@@ -834,7 +823,7 @@ public partial class MainViewModel
     /// The main command line as an <see cref="ICommandTextSink"/>: its status line, its text box, the history and terminal. Two
     /// for the same <see cref="Owner"/> are equal, as they write to the same place.
     /// </summary>
-    private sealed record CommandLineSink(MainViewModel Owner) : ICommandTextSink
+    private sealed record CommandLineSink(MainViewModel Owner) : ICommandTextSink, ICallsignPickSink
     {
         public void ReportStatus(string status) => Owner.StatusText = status;
 
@@ -850,6 +839,9 @@ public partial class MainViewModel
         public void AddHistory(string callsign, string command) => Owner.AddHistory(callsign, command);
 
         public void AddWarning(string message) => Owner.AddWarningEntry(message);
+
+        public void OfferCallsigns(string line, AmbiguousCallsign ambiguity, AircraftModel? ownAircraft, bool isForSelection) =>
+            Owner.OfferCallsigns(line, ambiguity, ownAircraft, isForSelection);
     }
 
     /// <summary>One typed line as the send steps narrow it down from the text to a command for an aircraft.</summary>
@@ -861,6 +853,9 @@ public partial class MainViewModel
         public string Text { get; set; } = text;
 
         public bool ForceOverride { get; set; }
+
+        /// <summary>The <c>** </c> prefix as typed, empty without one.</summary>
+        public string OverridePrefix { get; set; } = "";
 
         public CommandScheme Scheme { get; } = scheme;
 
@@ -915,17 +910,8 @@ internal static partial class MainViewModelTextSendLog
     )]
     internal static partial void SoloNaturalMappingDidNotProduce(this ILogger logger, string input, string mapped, string reason);
 
-    [LoggerMessage(
-        Level = LogLevel.Information,
-        Message = "Solo natural command mapped: {Input} -> {Callsign} {Canonical} (LLM fallback: {UsedLlmFallback})"
-    )]
-    internal static partial void SoloNaturalCommandMappedLLMFallback(
-        this ILogger logger,
-        string input,
-        string callsign,
-        string canonical,
-        bool usedLlmFallback
-    );
+    [LoggerMessage(Level = LogLevel.Information, Message = "Solo natural command mapped: {Input} -> {Callsign} {Canonical}")]
+    internal static partial void SoloNaturalCommandMapped(this ILogger logger, string input, string callsign, string canonical);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Solo natural command failed")]
     internal static partial void SoloNaturalCommandFailed(this ILogger logger, Exception ex);

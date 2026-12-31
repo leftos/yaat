@@ -1,6 +1,8 @@
 using Xunit;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
+using Yaat.Client.ViewModels;
+using Yaat.Client.Views.Settings;
 using Yaat.Sim.Commands;
 
 namespace Yaat.Client.Tests;
@@ -78,7 +80,8 @@ public class VfrCommandGateTests
     {
         string? message = VfrCommandGate.Evaluate(Ifr(), "FH E", VfrCommandsForIfr.None).RejectionMessage;
 
-        Assert.Equal("FH E is VFR only; use FH 090 on UAL123 — or change Settings > Scenarios > VFR commands for IFR aircraft.", message);
+        string page = SettingsNavigation.ItemFor(SettingsSectionId.ScenarioDefaults).Title;
+        Assert.All(["FH E", "FH 090", "UAL123", $"Settings › {page} › "], part => Assert.Contains(part, message, StringComparison.Ordinal));
     }
 
     [Theory]

@@ -92,6 +92,8 @@ FlightPhysics*.cs              # Static partial class FlightPhysics, one file pe
                                # part FlightPhysics.HeadingAltitude.cs: UpdateHeading (airborne and ground) and UpdateAltitude
                                # part FlightPhysics.SpeedLimits.cs: the regulatory, terminal-area, envelope, SMAX and Mach hand-over speed limits
                                # part FlightPhysics.SpeedAndPosition.cs: UpdateSpeed and UpdatePosition
+                               # part FlightPhysics.SmoothedWind.cs: the wind correction angle for the wind of the last seconds, flown on final and in the landing
+                               # part FlightPhysics.CrabRemoval.cs: swings the nose out of the crab after a crabbed touchdown while the aircraft rolls along its steering target
                                # part FlightPhysics.CommandQueue.cs: UpdateCommandQueue: scans the chains, applies blocks, fires event-triggered blocks
                                # part FlightPhysics.GroundGiveWay.cs: ground give-way holds and their release, and altitude completion on the ground
                                # part FlightPhysics.Triggers.cs: command-completion judgements and the triggers that release queued blocks
@@ -122,7 +124,7 @@ HeadingTurnPreview.cs          # Static: the turn onto the assigned heading as t
 GeoMath.cs                     # Static: DistanceNm (haversine), BearingTo, TurnHeadingToward, GenerateArcPoints (RF/AF), PointInRing (even-odd ray-cast)
                                # Each primary function has scalar (double, double, double, double) and LatLon (LatLon, LatLon) overloads
                                # FootOfPerpendicular returns (LatLon Foot, double AlongNm, bool Clamped)
-ClientKind.cs                  # Static constants: Main / VStrips / VTdls identify which YAAT app a SignalR client is running; TowerCab marks a Tower Cab 3D viewer listed in Room Members from the CRC hub. DisplayName() labels one on its own (Room Members badge); DisplaySuffix() appends to a sentence.
+ClientKind.cs                  # Static constants: Main / VStrips / VTdls identify which YAAT app a SignalR client is running; TowerCab marks a Tower Cab 3D viewer listed in Room members from the CRC hub. DisplayName() labels one on its own (Room members badge); DisplaySuffix() appends to a sentence.
 ClientVersions.cs              # Compares client version strings for the server's version gate. Numeric major.minor.patch only — the -beta suffix carries no ordering. Fails open on anything unparseable.
                                # Sent on CreateRoom/JoinRoom; stored in RoomMember.Kind; DisplaySuffix appends e.g.
                                # " (Flight Strips)" / " (vTDLS)" to terminal-broadcast verbs ("joined the room (vTDLS)").
@@ -161,7 +163,7 @@ Situation/ExpectedFinalGeometry.cs # IsEstablished(…): whether an airborne air
 Situation/SituationFlagCalculator.cs # Compute(ac, situation, previous, …) → SituationFlags and NextCrossingRunway(ac, situation, groundLayout, activeRunways) → the runway, by its active end, whose bar is the next uncleared one on the taxi route (null while a previous runway is not yet crossed, §3-7-2.c), once a second in the Situation step; the latches and bands read the previous flags
 Situation/TowerTrafficRole.cs # The tower plan (TowerPlan, AfterRunway, TransferAt, with its ToSnapshot/FromSnapshot) and TowerTrafficRoles.RoleOf(plan, runway operation count, on ground, tuned to the tower) → Departure / Pattern / Arrival / None, a pure function; an (aircraft, student position) overload, IsTunedToTheTower and IsTunedToRadar read the pilot's tuned position
 Situation/TowerPlanWriter.cs # Writes AircraftState.TowerPlan: from every applied command (an exhaustive switch over CanonicalCommandType) and from approach clearances, go-arounds, full-stop touchdowns and pattern-exit completions
-AircraftStatusDescriber.cs     # Pure AircraftState→text projection for the Aircraft List "Info" column.
+AircraftStatusDescriber.cs     # Pure AircraftState→text projection for the aircraft list "Info" column.
                                # Describe(AircraftState) / Describe(AircraftStatusView); server computes once
                                # per broadcast → AircraftDto.SmartStatus (client just displays it), TickRecorder
                                # calls it too. One implementation so all surfaces agree. AircraftStatusView carries DepartureIntent and CircuitEnd (enum)
@@ -291,7 +293,8 @@ Asdex/SurfaceMembership.cs         # ASDE-X / SAID hysteresis membership, pure: 
                                     # yaat-server's DtoConverter projects it to and from the CRC wire DTO
 Training/SameRunwaySeparation.cs   # SrsCategory + 7110.65 §3-9-6/§3-10-3 landmark distances and the satisfied-predicates, delegating to the controller core's SameRunwayMinima (crossed end / airborne /
                                    # landed-and-past-landmark) + landing/departure-family occupant tests, shared by the evaluator and OccupiedRunwayGoAround
-Training/SoloTrainingEvaluator.cs  # Solo-training scorecard: FAA separation, wake, runway-operation separation, runway-user scoring (an aircraft on, crossing or past the hold line of a runway at another's takeoff or landing), structured traffic-advisory/safety-alert/wake-advisory/field-proof events, ARTCC WakeDirectives, Class C outer-area/no-minima advisory scoring, active timeline, report buckets
+Training/SoloTrainingEvaluator.cs  # Solo-training scorecard: FAA separation, wake, runway-operation separation, runway-user scoring, structured traffic-advisory/safety-alert/wake-advisory/field-proof events, ARTCC WakeDirectives, Class C outer-area/no-minima advisory scoring, active timeline, report buckets
+Training/SessionGradability.cs     # Whether a solo session is graded; IsStudentTraffic
 Training/AircraftCompletion.cs     # Per-aircraft lifecycle stamps: spawn time, completion time, completion reason (Landed / Handed off / Dropped / Transited — overflight past its exit radius / Departed — departure past the session's auto-delete distance), filed route + operation classification used by the Session Report Aircraft tab.
 Training/AircraftDebriefCoachingTemplates.cs  # Pure templates: one-line coaching note per completion reason + severity profile, consumed when aggregating per-aircraft debrief blocks from existing findings.
 MagneticDeclination.cs         # Static: NOAA World Magnetic Model (WMM) declination via the Geo library, memoized on a 0.02° grid (cell-centre eval) per evaluation day; TrueToMagnetic/MagneticToTrue conversion.

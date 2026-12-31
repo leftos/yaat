@@ -467,7 +467,10 @@ public class TaxiRunwayChangeTests(ITestOutputHelper output)
             ResultReachesController: true,
             ListAircraft: null,
             GroundCommandHandler.DepartureRunwayClearance.Takeoff
-        );
+        )
+        {
+            ClearsHeldCrossing = false,
+        };
 
         CommandResult result = GroundCommandHandler.TryTaxi(
             ac,

@@ -11,7 +11,7 @@ COMMANDS [disabled]
 Command…
 Note…
 Flag…
-All Commands
+All commands
   Vectors
     HEADING [disabled]
     Present heading alias:FPH
@@ -141,12 +141,12 @@ All Commands
       Reaching an altitude — ···
       Leaving an altitude — ···
       Reporting points · nearest first [disabled]
-      VPGGF · 3.1 NM · 240° — REPORT VPGGF
-      VPBCD · 4.4 NM · 088° — REPORT VPBCD
-      VPBCL · 5.2 NM · 222° — REPORT VPBCL
-      VPMOR · 6.0 NM · 144° — REPORT VPMOR
-      MORMONTEMPLE · 6.1 NM · 143° — REPORT MORMONTEMPLE
-      VPBCM · 6.2 NM · 153° — REPORT VPBCM
+      VPGGF · 3.1 nm · 240° — REPORT VPGGF
+      VPBCD · 4.4 nm · 088° — REPORT VPBCD
+      VPBCL · 5.2 nm · 222° — REPORT VPBCL
+      VPMOR · 6.0 nm · 144° — REPORT VPMOR
+      MORMONTEMPLE · 6.1 nm · 143° — REPORT MORMONTEMPLE
+      VPBCM · 6.2 nm · 153° — REPORT VPBCM
     ---
     Ask pilot to say…
       Altitude
@@ -159,7 +159,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -215,8 +215,8 @@ All Commands
     ---
     Blank target
     Unblank target
-  Draw route
-Favorite Commands
+  Draw route…
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

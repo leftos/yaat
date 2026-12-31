@@ -85,8 +85,8 @@ public class NatoPhoneticAlphabetTests
     [Fact]
     public void Alfa_IsAcceptedAsAnInputAlias()
     {
-        // ICAO spells A "Alfa" and Whisper often writes it that way; the canonical (spoken and
-        // biasing-prompt) word stays "alpha", like "juliet" beside "juliett".
+        // ICAO spells A "Alfa" and Whisper often writes it that way; the canonical spoken
+        // word stays "alpha", like "juliet" beside "juliett".
         Assert.True(NatoPhoneticAlphabet.TryGetLetter("alfa", out char letter));
         Assert.Equal('A', letter);
         Assert.True(NatoPhoneticAlphabet.TryGetLetter("ALFA", out _));

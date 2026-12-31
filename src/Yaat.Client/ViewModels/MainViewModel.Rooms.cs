@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Models;
@@ -16,10 +15,10 @@ namespace Yaat.Client.ViewModels;
 public partial class MainViewModel
 {
     /// <summary>
-    /// Attempts to connect to the given server URL.
-    /// Returns null on success, or an error message string on failure.
+    /// Attempts to connect to the given server URL, once.
+    /// Its answer says what to tell the user and whether the same attempt may succeed later.
     /// </summary>
-    internal async Task<string?> AttemptConnectAsync(string url, CancellationToken ct)
+    internal async Task<ConnectAttempt> AttemptConnectAsync(string url, CancellationToken ct)
     {
         try
         {
@@ -28,23 +27,23 @@ public partial class MainViewModel
             // Ahead of sign-in: a client the server won't accept shouldn't spend an OAuth round
             // trip to find out, and the answer has to come from plain HTTP because the hub payloads
             // are exactly what an outdated client fails to read.
-            StatusText = "Checking server requirements...";
+            StatusText = "Checking server requirements…";
             ClientVersionVerdict verdict = await _versionGate.EvaluateAsync(url, Yaat.Client.Services.BuildInfo.Version, ct);
             if (verdict.IsBlocked)
             {
                 IsConnecting = false;
                 StatusText = verdict.Message!;
-                return verdict.Message;
+                return ConnectAttempt.Refused(verdict.Message!);
             }
 
             ServerUpdateNotice = verdict.IsUpdateRecommended ? verdict.Message : null;
 
-            StatusText = "Signing in with VATSIM...";
+            StatusText = "Signing in with VATSIM…";
             VatsimIdentity? identity = await _auth.EnsureSignedInAsync(url, _preferences.ArtccId, ct);
             if (identity is null)
             {
                 IsConnecting = false;
-                return "VATSIM sign-in was cancelled or failed";
+                return ConnectAttempt.Refused("Could not sign in with VATSIM: the sign-in was cancelled or failed.");
             }
 
             _identity = identity;
@@ -54,8 +53,8 @@ public partial class MainViewModel
             IsNonMentor = !(identity.IsTrainingStaff || Yaat.Sim.Scenarios.ScenarioRatingClassifier.IsInstructorOrAbove(identity.Rating));
 
             // ARTCC is resolved authoritatively from VATUSA (home facility) with a VATSIM-subdivision
-            // fallback, so the apps no longer prompt for it. It becomes the ARTCC in effect each sign-in.
-            SetActiveArtcc(identity.Artcc);
+            // fallback, so the apps no longer prompt for it.
+            SetOwnArtcc(identity.Artcc);
 
             if (_preferences.UserInitials.Length != 2)
             {
@@ -69,26 +68,23 @@ public partial class MainViewModel
             if (_preferences.UserInitials.Length != 2)
             {
                 IsConnecting = false;
-                return "Set your 2-letter initials in Settings before connecting";
+                return ConnectAttempt.Refused("Set your 2-letter initials in Settings before connecting");
             }
 
-            StatusText = "Connecting...";
+            StatusText = "Connecting…";
             await _connection.ConnectAsync(url, () => _auth.GetValidAccessTokenAsync(url), ct);
 
             // The ARTCCs this controller may work are only known server-side (home from the token plus
             // operator grants), so a controller with no resolvable home ARTCC is refused here, after
             // connecting, rather than before — a grant alone is enough to get in.
             await RefreshPermittedArtccsAsync();
-            if (string.IsNullOrWhiteSpace(_preferences.ArtccId))
-            {
-                SetActiveArtcc(PermittedArtccs.FirstOrDefault());
-            }
+            KeepOwnArtccPermitted();
 
             if (string.IsNullOrWhiteSpace(_preferences.ArtccId))
             {
                 await _connection.DisconnectAsync();
                 IsConnecting = false;
-                return "Your ARTCC couldn't be determined from VATSIM/VATUSA and no ARTCC grant is on file for your CID. Make sure your VATSIM profile lists a subdivision.";
+                return ConnectAttempt.Refused(ConnectAttempt.NoArtccError);
             }
 
             ConnectedServerUrl = url;
@@ -110,108 +106,22 @@ public partial class MainViewModel
                 ShowRoomList = true;
             }
 
-            return null;
+            return ConnectAttempt.Connected;
         }
         catch (OperationCanceledException)
         {
             IsConnecting = false;
             StatusText = "Connection cancelled";
-            return "Connection cancelled";
+            return ConnectAttempt.Refused(StatusText);
         }
         catch (Exception ex)
         {
             _log.ConnectionFailed(ex);
             IsConnecting = false;
-            StatusText = $"Error: {ex.Message}";
             IsConnected = false;
-            return $"Error: {ex.Message}";
+            StatusText = FailureText.CouldNot("connect", ex);
+            return ConnectAttempt.Failed(StatusText);
         }
-    }
-
-    /// <summary>
-    /// The ARTCCs whose scenario catalogs this controller may open a room for — the token's home ARTCC
-    /// first, then any operator grants — as the server reports them on connect. Session state, not a
-    /// preference: the home ARTCC can change on a token refresh and grants change per deployment.
-    /// </summary>
-    public ObservableCollection<string> PermittedArtccs { get; } = [];
-
-    /// <summary>
-    /// The ARTCC the next Create Room uses, chosen from <see cref="PermittedArtccs"/>: the last-used one when
-    /// it is permitted, else home.
-    /// </summary>
-    [ObservableProperty]
-    private string? _selectedCreateArtccId;
-
-    /// <summary>Whether the room list shows the Create Room ARTCC picker (more than one permitted ARTCC).</summary>
-    public bool HasMultiplePermittedArtccs => PermittedArtccs.Count > 1;
-
-    private string? HomeArtccId => _identity?.Artcc;
-
-    /// <summary>
-    /// Makes <paramref name="artccId"/> the ARTCC in effect — the value every ARTCC-scoped consumer reads
-    /// (scenario picker, live-session picker, weather, CRC alias pairing, web-client URLs). Home at sign-in,
-    /// the room's ARTCC while in a room. Blank is ignored; a change re-pairs the CRC alias file.
-    /// </summary>
-    private void SetActiveArtcc(string? artccId)
-    {
-        if (string.IsNullOrWhiteSpace(artccId) || string.Equals(_preferences.ArtccId, artccId, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        _preferences.SetArtccId(artccId);
-        // The ARTCC picks which CRC alias file pairs with the personal one, so reload them.
-        CrcAliasLoad = LoadCrcAliasesAsync();
-    }
-
-    /// <summary>
-    /// The ARTCC the Create Room box shows: <paramref name="saved"/> when the controller may work it, else
-    /// <paramref name="home"/>, else the first permitted one; null when nothing is permitted. Returns the
-    /// permitted list's own spelling, so the bound combo box finds its selected item.
-    /// </summary>
-    internal static string? PickCreateArtcc(IReadOnlyList<string> permitted, string? saved, string? home) =>
-        PermittedOrNull(permitted, saved) ?? PermittedOrNull(permitted, home) ?? (permitted.Count > 0 ? permitted[0] : null);
-
-    /// <summary>The permitted list's spelling of <paramref name="artccId"/>, or null when it is not permitted.</summary>
-    private static string? PermittedOrNull(IReadOnlyList<string> permitted, string? artccId)
-    {
-        if (string.IsNullOrWhiteSpace(artccId))
-        {
-            return null;
-        }
-
-        foreach (string candidate in permitted)
-        {
-            if (string.Equals(candidate, artccId, StringComparison.OrdinalIgnoreCase))
-            {
-                return candidate;
-            }
-        }
-
-        return null;
-    }
-
-    private async Task RefreshPermittedArtccsAsync()
-    {
-        List<string> permitted;
-        try
-        {
-            permitted = await _connection.GetMyPermittedArtccsAsync();
-        }
-        catch (Exception ex)
-        {
-            _log.FailedToFetchThePermittedARTCCs(ex);
-            permitted = string.IsNullOrWhiteSpace(_preferences.ArtccId) ? [] : [_preferences.ArtccId];
-        }
-
-        PermittedArtccs.Clear();
-        foreach (string artcc in permitted)
-        {
-            PermittedArtccs.Add(artcc);
-        }
-
-        OnPropertyChanged(nameof(HasMultiplePermittedArtccs));
-        SelectedCreateArtccId = PickCreateArtcc(PermittedArtccs, _preferences.ArtccId, HomeArtccId);
     }
 
     private static string DeriveInitials(string name)
@@ -262,8 +172,6 @@ public partial class MainViewModel
 
         // The permitted ARTCCs were this server's answer; the next connect asks again.
         PermittedArtccs.Clear();
-        OnPropertyChanged(nameof(HasMultiplePermittedArtccs));
-        SelectedCreateArtccId = null;
     }
 
     private bool CanDisconnect() => IsConnected || IsConnecting;
@@ -309,7 +217,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.OpenStripsInBrowserFailedFor(ex, url);
-            StatusText = "Failed to open browser";
+            StatusText = FailureText.CouldNot("open the browser", ex);
         }
         return Task.CompletedTask;
     }
@@ -352,7 +260,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.OpenTdlsInBrowserFailedFor(ex, url);
-            StatusText = "Failed to open browser";
+            StatusText = FailureText.CouldNot("open the browser", ex);
         }
         return Task.CompletedTask;
     }
@@ -393,7 +301,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.CopyTrafficFeedUrlFailedFor(ex, url);
-            StatusText = "Failed to copy the traffic feed URL";
+            StatusText = FailureText.CouldNot("copy the traffic feed URL", ex);
         }
     }
 
@@ -402,20 +310,15 @@ public partial class MainViewModel
     [RelayCommand(CanExecute = nameof(CanCreateRoom))]
     private async Task CreateRoomAsync()
     {
-        // The room's ARTCC selects its scenario catalog (the server validates it against the home ARTCC plus
-        // operator grants); the member row keeps the home ARTCC so Room Members shows where a visiting
-        // mentor is from.
-        string roomArtccId = SelectedCreateArtccId ?? _preferences.ArtccId;
-        string memberArtccId = HomeArtccId ?? roomArtccId;
         try
         {
-            string roomId = await _connection.CreateRoomAsync(_preferences.UserInitials, roomArtccId, Yaat.Sim.ClientKind.Main);
+            string roomId = await _connection.CreateRoomAsync(_preferences.UserInitials, Yaat.Sim.ClientKind.Main);
 
-            RoomStateDto? state = await JoinCreatedRoomAsync(roomId, memberArtccId);
+            RoomStateDto? state = await JoinCreatedRoomAsync(roomId);
 
             if (state is null)
             {
-                StatusText = "Failed to join newly created room";
+                StatusText = "Could not join the new room: it closed first. Create it again.";
                 return;
             }
 
@@ -427,9 +330,9 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.CreateRoomFailed(ex);
-            StatusText = $"Create room error: {ex.Message}";
-            // A server refusal (e.g. an ARTCC the caller may not work) must not be only gray status-bar text.
-            AddWarningEntry($"[WARN] Create room failed: {ex.Message}");
+            StatusText = FailureText.CouldNot("create the room", ex);
+            // A server refusal (e.g. a caller with no known ARTCC) must not be only gray status-bar text.
+            AddWarningEntry(StatusText);
         }
     }
 
@@ -438,11 +341,11 @@ public partial class MainViewModel
     /// using it, so it is closed first; the join's own failure still reaches the caller. A null join means the room is
     /// already gone, so there is nothing to close.
     /// </summary>
-    private async Task<RoomStateDto?> JoinCreatedRoomAsync(string roomId, string memberArtccId)
+    private async Task<RoomStateDto?> JoinCreatedRoomAsync(string roomId)
     {
         try
         {
-            return await _connection.JoinRoomAsync(roomId, _preferences.UserInitials, memberArtccId, Yaat.Sim.ClientKind.Main);
+            return await _connection.JoinRoomAsync(roomId, _preferences.UserInitials, _preferences.ArtccId, Yaat.Sim.ClientKind.Main);
         }
         catch (Exception)
         {
@@ -461,7 +364,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.CloseRoomFailedAfterJoiningItFailed(ex, roomId);
-            AddWarningEntry($"[WARN] Could not close room {roomId} after joining it failed: {ex.Message}");
+            AddWarningEntry(FailureText.CouldNot($"close the empty room {roomId}", ex));
         }
     }
 
@@ -488,7 +391,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.JoinRoomFailed(ex);
-            StatusText = $"Join room error: {ex.Message}";
+            StatusText = FailureText.CouldNot("join the room", ex);
         }
     }
 
@@ -586,13 +489,13 @@ public partial class MainViewModel
             bool ok = await _connection.KickMemberAsync(cid);
             if (!ok)
             {
-                StatusText = "Failed to kick member";
+                StatusText = "Could not kick this person: they left, they created the room, or they are you.";
             }
         }
         catch (Exception ex)
         {
             _log.KickMemberFailed(ex);
-            StatusText = $"Kick error: {ex.Message}";
+            StatusText = FailureText.CouldNot("kick this person", ex);
         }
     }
 
@@ -636,13 +539,13 @@ public partial class MainViewModel
             bool ok = await _connection.PullCrcClientAsync(clientId);
             if (!ok)
             {
-                StatusText = "Failed to pull CRC client — may already be in a room";
+                StatusText = "Could not pull the CRC client: it may already be in a room.";
             }
         }
         catch (Exception ex)
         {
             _log.PullCrcClientFailed(ex);
-            StatusText = $"Pull error: {ex.Message}";
+            StatusText = FailureText.CouldNot("pull the CRC client", ex);
         }
     }
 
@@ -686,7 +589,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.PullRpoFailed(ex);
-            StatusText = $"Pull error: {ex.Message}";
+            StatusText = FailureText.CouldNot("pull this person into the room", ex);
         }
     }
 
@@ -710,13 +613,13 @@ public partial class MainViewModel
             bool ok = await _connection.KickCrcClientAsync(clientId);
             if (!ok)
             {
-                StatusText = "Failed to kick CRC client";
+                StatusText = "Could not kick the CRC client: it left, or it belongs to you or to the person who created the room.";
             }
         }
         catch (Exception ex)
         {
             _log.KickCrcClientFailed(ex);
-            StatusText = $"Kick error: {ex.Message}";
+            StatusText = FailureText.CouldNot("kick the CRC client", ex);
         }
     }
 
@@ -726,7 +629,7 @@ public partial class MainViewModel
     {
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            StatusText = IsServerRestarting ? "Server restarting — reconnecting when back online..." : "Connection lost — reconnecting...";
+            StatusText = IsServerRestarting ? "Server restarting — reconnecting when it is back…" : "Connection lost — reconnecting…";
             if (!IsServerRestarting)
             {
                 AddSystemEntry($"Connection lost to {_connectedServerUrl}, attempting to reconnect");
@@ -784,7 +687,7 @@ public partial class MainViewModel
                     int elapsed = (int)Math.Round(state.ElapsedSeconds);
                     ShowRestartBannerThenAutoDismiss(
                         RestartBanner.Restored,
-                        $"Reconnected to your room — session resumed at T+{elapsed}s",
+                        $"Reconnected to your room — session resumed at {elapsed / 60}:{elapsed % 60:00}",
                         TimeSpan.FromSeconds(5)
                     );
                 }
@@ -851,7 +754,7 @@ public partial class MainViewModel
     {
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            StatusText = "Server restart ready — reconnecting shortly...";
+            StatusText = "Server restart ready — reconnecting…";
             // Drain finished; switch the banner to "waiting for server".
             ShowRestartBanner(
                 RestartBanner.Disconnected,
@@ -937,9 +840,8 @@ public partial class MainViewModel
 
     public void ApplyRoomState(RoomStateDto state)
     {
-        // The room's ARTCC is the one in effect for the session — before the scenario bootstrap below,
-        // which reads it for the radar/ground views.
-        SetActiveArtcc(state.CreatorArtccId);
+        // Before the scenario bootstrap below, which reads it for the radar/ground views.
+        SetScenarioArtcc(state.ScenarioId is null ? null : state.ArtccId);
 
         StartRunForRoomState(state);
         ActiveRoomId = state.RoomId;
@@ -1047,10 +949,6 @@ public partial class MainViewModel
 
     internal void ClearRoomState()
     {
-        // Out of a room the last-used ARTCC stays in effect — joining the room made it so — and the next
-        // Create Room keeps it while it is permitted. Leaving never rewrites the preference.
-        SelectedCreateArtccId = PickCreateArtcc(PermittedArtccs, _preferences.ArtccId, HomeArtccId);
-
         StartRun(TerminalEntry.LastSequence);
         ActiveRoomId = null;
         ActiveRoomName = null;
@@ -1252,7 +1150,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.AssignAircraftFailed(ex);
-            sink.ReportError($"Assign error: {ex.Message}");
+            sink.ReportError(FailureText.CouldNot("assign the RPO", ex));
         }
     }
 
@@ -1267,7 +1165,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.UnassignAircraftFailed(ex);
-            sink.ReportError($"Unassign error: {ex.Message}");
+            sink.ReportError(FailureText.CouldNot("unassign the RPO", ex));
         }
     }
 
@@ -1287,7 +1185,7 @@ public partial class MainViewModel
         }
     }
 
-    // --- RPO control ---
+    internal const string NoRoomForRpo = "Could not assign you as RPO: you are not in a room.";
 
     public string? SelfConnectionId => AssignableMembers.FirstOrDefault(m => m.Initials == _preferences.UserInitials)?.ConnectionId;
 
@@ -1295,10 +1193,9 @@ public partial class MainViewModel
 
     private async Task TakeControlAsync(string callsign, ICommandTextSink sink)
     {
-        string? selfId = SelfConnectionId;
-        if (selfId is null)
+        if (SelfConnectionId is not { } selfId)
         {
-            sink.ReportError("Cannot take control — not in a multi-user room");
+            sink.ReportError(NoRoomForRpo);
             return;
         }
 
@@ -1314,7 +1211,7 @@ public partial class MainViewModel
         );
         if (member is null)
         {
-            sink.ReportError($"No room member with initials '{targetInitials}'");
+            sink.ReportError($"Could not assign the RPO: nobody in the room has the initials {targetInitials}.");
             return;
         }
 
@@ -1341,27 +1238,27 @@ public partial class MainViewModel
         bool assignedToSelf = singleCallsign is not null && GetAssignedInitials(singleCallsign) == selfInitials;
         string? selfId = SelfConnectionId;
 
-        // "Take control" — assign to self (shown unless already assigned to self)
+        // Assign to self (shown unless already assigned to self)
         if (!assignedToSelf && selfId is not null)
         {
-            var takeItem = new MenuItem { Header = callsigns.Count > 1 ? $"Take control ({callsigns.Count})" : "Take control" };
+            var takeItem = new MenuItem { Header = callsigns.Count > 1 ? $"Assign self as RPO ({callsigns.Count})" : "Assign self as RPO" };
             takeItem.Click += async (_, _) => await AssignAircraftAsync(callsigns, selfId);
             menu.Items.Add(takeItem);
         }
 
-        // "Give up control" — unassign (shown when assigned to self)
+        // Shown when assigned to self
         if (assignedToSelf)
         {
-            var releaseItem = new MenuItem { Header = "Give up control" };
+            var releaseItem = new MenuItem { Header = "Unassign self as RPO" };
             releaseItem.Click += async (_, _) => await UnassignAircraftAsync(callsigns);
             menu.Items.Add(releaseItem);
         }
 
-        // "Give control" submenu — lists other members (not self)
+        // Lists the other members (not self)
         var otherMembers = AssignableMembers.Where(m => m.Initials != selfInitials).ToList();
         if (otherMembers.Count > 0)
         {
-            var giveSubmenu = new MenuItem { Header = callsigns.Count > 1 ? $"Give control ({callsigns.Count})" : "Give control" };
+            var giveSubmenu = new MenuItem { Header = callsigns.Count > 1 ? $"Assign RPO ({callsigns.Count})" : "Assign RPO" };
             foreach (AssignableMemberDto? member in otherMembers)
             {
                 var memberItem = new MenuItem { Header = member.Initials };
@@ -1372,10 +1269,10 @@ public partial class MainViewModel
             menu.Items.Add(giveSubmenu);
         }
 
-        // "Unassign" — always available for multi-select or when assigned to someone else
+        // Always available for multi-select or when assigned to someone else
         if (!assignedToSelf)
         {
-            var unassignItem = new MenuItem { Header = callsigns.Count > 1 ? $"Unassign ({callsigns.Count})" : "Unassign" };
+            var unassignItem = new MenuItem { Header = callsigns.Count > 1 ? $"Unassign RPO ({callsigns.Count})" : "Unassign RPO" };
             unassignItem.Click += async (_, _) => await UnassignAircraftAsync(callsigns);
             menu.Items.Add(unassignItem);
         }
@@ -1386,7 +1283,7 @@ public partial class MainViewModel
     // Operator deploys (deploy-to-droplet.ps1) take ~7-10 minutes end to end while the server
     // container rebuilds. Surface that realistic window so users don't read the short connection-
     // drain timer as the whole outage.
-    private const string RestartDowntimeEstimate = "~10 minutes";
+    private const string RestartDowntimeEstimate = "10 minutes";
 
     private void StartRestartBannerCountdown(DateTime restartAtUtc, int drainSeconds)
     {

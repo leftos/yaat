@@ -163,7 +163,7 @@ public class ScopeMinSepTests
             ScopeMinSep pair = Assert.IsType<ScopeMinSep>(scope.MinSep);
             Assert.Equal(("UAL1", "DAL2"), (pair.CallsignA, pair.CallsignB));
             Assert.IsType<MinSepConverging>(pair.Result);
-            Assert.Matches(@"^\d+\.\d\d NM$", Assert.Single(MinSepRenderer.LabelLines(pair.Result)));
+            Assert.Matches(@"^\d+\.\d\d nm$", Assert.Single(MinSepRenderer.LabelLines(pair.Result)));
             Assert.NotEqual(ScopeResponseKind.Error, scope.EntryResponse?.Kind);
         }
         finally

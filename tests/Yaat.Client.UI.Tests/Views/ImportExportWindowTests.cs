@@ -101,7 +101,7 @@ public sealed class ImportExportWindowTests : IDisposable
 
             ImportItemRow skipped = vm.ImportItems.Single(r => r.ItemType is null);
             Assert.Equal(0.5, skipped.RowOpacity);
-            Assert.Contains("does not know the item type 'hotkeys'", skipped.ClashSummary, StringComparison.Ordinal);
+            Assert.Contains("'hotkeys'", skipped.ClashSummary, StringComparison.Ordinal);
         }
         finally
         {
@@ -178,7 +178,7 @@ public sealed class ImportExportWindowTests : IDisposable
             Dispatcher.UIThread.RunJobs();
 
             Assert.Empty(vm.ImportResults);
-            Assert.StartsWith("Import failed: ", vm.ImportError, StringComparison.Ordinal);
+            Assert.Contains("read-only", vm.ImportError, StringComparison.Ordinal);
             TextBlock backupLine = window.FindControl<TextBlock>("BackupResultText")!;
             Assert.True(backupLine.IsEffectivelyVisible);
             Assert.StartsWith("Backed up all settings to settings-backup-", backupLine.Text, StringComparison.Ordinal);

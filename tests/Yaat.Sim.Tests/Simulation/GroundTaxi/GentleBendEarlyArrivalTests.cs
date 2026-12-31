@@ -209,7 +209,7 @@ public class GentleBendEarlyArrivalTests(ITestOutputHelper output)
         Assert.All(bends, b => Assert.True(LoneBendArc.IsLoneBendTurn(b.TurnDeg), $"node {b.Bend.Id} turns {b.TurnDeg:F1} deg"));
         (SimulationEngine engine, AircraftState aircraft) = StartTaxi(groundData, layout, (start, first, second, taxiway), "SFO");
         TaxiRoute route = Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
-        if (route.GetHoldShortAt(next.Id) is { Reason: HoldShortReason.RunwayCrossing } bar)
+        if (route.HoldOfNode(next.Id) is { Reason: HoldShortReason.RunwayCrossing } bar)
         {
             Send(engine, aircraft, $"CROSS {bar.TargetName}");
         }

@@ -22,7 +22,7 @@ public sealed record CorpusSegment(string Id, CorpusRole Role, float[] Samples16
 /// <summary>Role, feed and audio conversion shared by the corpus loaders.</summary>
 public static partial class CorpusRoles
 {
-    private const int WhisperSampleRate = 16000;
+    private const int SttSampleRate = 16000;
 
     /// <summary>
     /// The role an id's ending names: <c>PIAT</c> mixed, <c>_PI</c> pilot, <c>_AT</c> controller,
@@ -65,18 +65,18 @@ public static partial class CorpusRoles
     private static partial Regex FeedId();
 
     /// <summary>
-    /// Resamples decoded audio to the 16 kHz Whisper expects; 16 kHz audio comes back unchanged. The
+    /// Resamples decoded audio to the 16 kHz the engines take; 16 kHz audio comes back unchanged. The
     /// resampler only interpolates, so a rate above 16 kHz (which would alias) or a non-positive one
     /// throws <see cref="InvalidDataException"/> naming <paramref name="id"/>.
     /// </summary>
     public static float[] To16k(Pcm16Audio audio, string id)
     {
-        if ((audio.SampleRate <= 0) || (audio.SampleRate > WhisperSampleRate))
+        if ((audio.SampleRate <= 0) || (audio.SampleRate > SttSampleRate))
         {
             string problem = $"{id}: sample rate {audio.SampleRate} Hz is not supported";
             throw new InvalidDataException($"{problem}; resample to 16 kHz or less first; anti-aliased resampling is YAAT-1559.");
         }
-        return PiperSynthesizer.Resample(audio.Samples, audio.SampleRate, WhisperSampleRate);
+        return PiperSynthesizer.Resample(audio.Samples, audio.SampleRate, SttSampleRate);
     }
 }
 

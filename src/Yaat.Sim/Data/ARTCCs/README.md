@@ -120,11 +120,11 @@ When matched, the spoken phrase is replaced with the canonical alias as a single
 
 ## FixPronunciations
 
-Phonetic pronunciation hints for fixes whose spelling invites mispronunciation. With the Whisper engine, at PTT time any hint whose fix name matches a programmed fix on the selected aircraft is injected into Whisper's `initial_prompt` alongside the canonical spelling, giving the decoder bias tokens for both forms. `PhoneticFixMatcher` already normalizes either spelling back to the canonical fix, so downstream code sees the same `MapResult` regardless of which form Whisper produced.
+Phonetic pronunciation hints for fixes whose spelling invites mispronunciation. A hint's forms are heard as the fix: a transcript that holds one collapses to the fix name, which `PhoneticFixMatcher` also normalizes, so downstream code sees the same `MapResult`.
 
-The same forms feed the default speech model's context layer, which hears a fix by every pronunciation, and solo pilot speech, which says a fix by its first pronunciation (`PhraseologyVerbalizer.SpellFix`).
+The same forms feed the speech-to-text context layer, which hears a fix by every pronunciation, and solo pilot speech, which says a fix by its first pronunciation (`PhraseologyVerbalizer.SpellFix`).
 
-Each file is a JSON array of pronunciation entries. Use lowercase space-separated phonetic spellings — Whisper's decoder biases on sub-word tokens, so "see rah" is more effective than "SEE-RAH" or "seerah".
+Each file is a JSON array of pronunciation entries. Use lowercase space-separated phonetic spellings: "see rah", not "SEE-RAH" or "seerah".
 
 ```json
 [
@@ -146,13 +146,13 @@ Each file is a JSON array of pronunciation entries. Use lowercase space-separate
 
 ### When to add a hint
 
-Add a hint only when the recognizer (the default speech model's context layer, or Whisper) is likely to misrecognize the fix name:
+Add a hint only when the recognizer is likely to misrecognize the fix name:
 
 - The spelling is non-obvious (`SYRAH` → "sigh-rah" vs "see-rah").
 - The canonical spelling looks like an unrelated common word (`NIKLZ` → "nickels").
-- The fix is made-up letters that Whisper tokenizes character-by-character.
+- The fix is made-up letters with no natural reading.
 
-Don't add hints for fixes whose spelling already decodes naturally — with Whisper, unnecessary prompt tokens dilute its bias.
+Don't add hints for fixes whose spelling already decodes naturally.
 
 ---
 
@@ -344,7 +344,7 @@ Arrival/Departure Windows — one of the facility-directive aids 7110.65 §3-9-9
 the §3-9-8 intersecting-runway provisions, where converging centerlines cross within 1 NM of a departure
 end. The window protects the arrival's missed approach from the converging departure; it does **not**
 change IFR separation standards. Each entry is one published window for one arrival/departure runway pair.
-YAAT draws the two ends of the window as reference marks in Ground View and does nothing else with them:
+YAAT draws the two ends of the window as reference marks in ground view and does nothing else with them:
 no separation logic, no pilot behavior, no scoring.
 
 ```json
@@ -468,6 +468,18 @@ Patterns are trimmed, upper-cased and de-duplicated and match stand names case-i
 
 `PushbackDiscretion.AppliesTo` answers true only for an aircraft still on a marked parking stand of its layout. No command or pilot call asks it, so the list changes nothing a user hears. OAK and SFO carry lists.
 
+### `helipads`
+
+Map `parking` points YAAT builds as helipads, for a map that ATCTrainer also loads and so cannot use the `helipad` type.
+
+```json
+"helipads": [ "H1", "H2" ]
+```
+
+Names are trimmed, upper-cased and de-duplicated; a blank entry warns (`helipads[<i>] is blank, skipping`) and is skipped. A listed name matches `parking` features case-insensitively, and the layout build makes each a helipad exactly as a `helipad` feature: larger connection radius, `PUSH` reads back "helipad", and it is never arrival parking. A name that matches no parking feature logs `Sidecar helipad {Name} at {AirportId} names no parking feature; ignored`.
+
+The Airport Editor writes the list: tick **Helipad (YAAT sidecar)** on a selected parking and press Write sidecar (the checkout and file rules are those of `movementAreaTaxiways` below). A newly listed name joins the end, an unticked one leaves, and a changed list is rewritten on one line. A `helipads` value that is not a list leaves the file untouched. The layout build reads the list, so a change stales the airport's precompute-cache entry.
+
 ### `parkingAreas`
 
 Parking areas a flight-plan remark may name instead of a stand (`/V/ PARKING SIGNATURE, 28R`), each with the layout stands it covers.
@@ -483,7 +495,7 @@ Parking areas a flight-plan remark may name instead of a stand (`/V/ PARKING SIG
 |-------|------|----------|-------------|
 | `parkingAreas[].area` | string | Yes | The area as remarks name it; case and spaces are ignored. `{n}` stands for a number the remark gives (`Plot {n}` matches `PLOT 9`) |
 | `parkingAreas[].stands` | string[] | Yes | Layout stand names the area covers: exact names, or a prefix ending in `*`. `{n}` carries the remark's number into the pattern |
-| `parkingAreas[].maxAdg` | string | No | The largest Airplane Design Group the area's stands take, `"I"` to `"VI"`. Replaces YAAT's estimate from the layout's stand spacing for those stands, above or below it. The Airport Editor's Gate area section sets it (`Estimate (no maxAdg)` writes no key) |
+| `parkingAreas[].maxAdg` | string | No | The largest Airplane Design Group the area's stands take, `"I"` to `"VI"`. Replaces YAAT's estimate from the layout's stand spacing for those stands, above or below it. The Airport Editor's Gate area section sets it (`Not set: YAAT estimates it from the stand spacing` writes no key) |
 | `parkingAreas[].airlines` | string[] | No | Three-letter ICAO operator codes that park in the area, trimmed, upper-cased and de-duplicated, in file order. The scenario editor's gate ranking (`GateRanking.Rank`) prefers the area for these airlines and leaves it out for others; a regional carrier flying for a mainline airline (SKW, ENY, RPA) needs its own code in the list, since the match is on the callsign's own operator. An untagged area takes any airline. The Airport Editor's Gate area section edits the list, checking each code (three ASCII letters; IATA codes refused; an unknown code warned about) |
 | `parkingAreas[].notes` | string | No | Informational only |
 
@@ -540,7 +552,7 @@ An entry that fails any of the checks above, or repeats a runway or the default 
 
 ### `blockedTurns`
 
-Corners where no aircraft may turn through, whichever way it comes. Each entry is an ordered `path` of at least three waypoints tracing an L through the corner's apex; the middle point is the apex. Unlike `oneWayEdges` there is no `block` field and no wake-class exemption: the block is always both ways and always hard. Neither auto-routing nor an explicit `TAXI` clearance may turn through the corner, and Ground View hides the corner's fillet arc.
+Corners where no aircraft may turn through, whichever way it comes. Each entry is an ordered `path` of at least three waypoints tracing an L through the corner's apex; the middle point is the apex. Unlike `oneWayEdges` there is no `block` field and no wake-class exemption: the block is always both ways and always hard. Neither auto-routing nor an explicit `TAXI` clearance may turn through the corner, and ground view hides the corner's fillet arc.
 
 ```json
 "blockedTurns": [
@@ -569,7 +581,7 @@ An entry with fewer than three points, or with a point that is not a two-number 
 
 Overrides for the movement-area verdict YAAT infers from taxiway names and the airport map. A name in `movementAreaTaxiways` is treated as movement area; a name in `nonMovementTaxilanes` is treated as a ramp taxilane (non-movement). The verdict drives pilot discretion on ramps, tug moves and the router.
 
-Use these only for a one-off exception checked against the real airport: anything the layout can show belongs in the inference rules ([`docs/ground/pathfinder.md`](../../../../docs/ground/pathfinder.md)). No shipped airport carries entries. The Airport Editor can write both lists (and `parkingAreas` and `cornerFillets`, see below): pick a taxiway, mark it Movement area or Non-movement in its Properties panel and press Write sidecar (it needs the YAAT source checkout chosen in Settings › Ground › Sidecar checkout folder). It edits only these two keys (and the two above) in `{ARTCC}/Airports/{faa id, lower case}.json`, or in the airport's last-loading sidecar when several files hold it, and creates the file with `airportId` and the key when the airport has none. Every other key keeps its text and its order, as does the file's line end, a new key goes at the end, and a name moved to one list is removed from the other. The `notes` the editor shows are not written. Run the precompute check before committing the file; it stales the push-target cache entry.
+Use these only for a one-off exception checked against the real airport: anything the layout can show belongs in the inference rules ([`docs/ground/pathfinder.md`](../../../../docs/ground/pathfinder.md)). No shipped airport carries entries. The Airport Editor can write both lists (and `parkingAreas`, `cornerFillets` and `helipads`): pick a taxiway, mark it Movement area or Non-movement in its Properties panel and press Write sidecar (it needs the YAAT source checkout chosen in Settings › Ground › Sidecar checkout folder). It edits only these two keys (and the three named above) in `{ARTCC}/Airports/{faa id, lower case}.json`, or in the airport's last-loading sidecar when several files hold it, and creates the file with `airportId` and the key when the airport has none. Every other key keeps its text and its order, as does the file's line end, a new key goes at the end, and a name moved to one list is removed from the other. The `notes` the editor shows are not written. Run the precompute check before committing the file; it stales the push-target cache entry.
 
 ```json
 "movementAreaTaxiways": [ { "name": "B7", "notes": "Controlled by ground, not the ramp tower." } ],
@@ -608,7 +620,7 @@ Whether a stand is left by a push back, by taxiing out, or either way, overridin
 | `standDepartureAreas[].departure` | string | Yes | `"PushBack"`, `"TaxiOut"` or `"Either"` |
 | `standDepartureAreas[].notes` | string | No | Facility rationale. Informational only |
 
-Precedence is the per-name `standDeparture`, then the first matching area rule (files concatenate in load order), then the layout's geometry. A rule is applied when the answer is read, never at layout build; the sidecar sections the layout build does read are [`standLeadIns`](#standleadins), whose vertex is the foot the geometry answer is classified from, and [`spotEdges`](#spotedges).
+Precedence is the per-name `standDeparture`, then the first matching area rule (files concatenate in load order), then the layout's geometry. A rule is applied when the answer is read, never at layout build; the sidecar sections the layout build does read are [`standLeadIns`](#standleadins), whose vertex is the foot the geometry answer is classified from, [`spotEdges`](#spotedges), [`cornerFillets`](#cornerfillets) and [`helipads`](#helipads).
 
 Files load in the ordinal order of each file's path relative to `Data/ARTCCs`, written with forward slashes, so `ZOA/Airports/B.json` loads before `ZOA/Airports/a.json` — an upper-case name or folder sorts before a lower-case one. This is the same order on every OS, never the filesystem's own listing order. Where two files disagree, the last file wins for a per-name `standDeparture` entry, and the first file's rule comes first among `standDepartureAreas`.
 
@@ -1095,7 +1107,7 @@ facility's display. Anything controllers draw afterwards is kept in the server's
 store and layered on top; deleting a seeded object records a tombstone there rather than editing this
 file. Committing a change here therefore updates the baseline for rooms that have not overridden it.
 
-To produce a file, draw the geometry in CRC and use **Tools → Export ASDE-X / SAID Temp Data...**
+To produce a file, draw the geometry in CRC and use **Tools → Export ASDE-X / SAID temp data...**
 in the YAAT client, which writes exactly this schema, one file per facility.
 
 ```json

@@ -24,17 +24,17 @@ public sealed record SpeechTraceHypothesis(string Text, double? Score);
 /// that reached the transcription stage — cost is microseconds of string assembly — and surfaces
 /// in the UI only when the user has opted in to sample capture.
 /// </summary>
-/// <param name="WhisperBiasingPrompt">The free-text prompt fed to Whisper (active callsigns + vocabulary).</param>
-/// <param name="RawTranscript">Whisper's verbatim output before any normalization.</param>
-/// <param name="CallsignStrippedTranscript">Transcript after digit normalization and callsign extraction — the exact string handed to the rule and LLM mappers.</param>
+/// <param name="RawTranscript">The recognizer's verbatim output before any normalization.</param>
+/// <param name="CallsignStrippedTranscript">
+/// Transcript after digit normalization and callsign extraction — the exact string handed to the rule mapper.
+/// </param>
 /// <param name="CallsignExtracted">ICAO callsign recovered from the transcript at the orchestrator layer, or null when none matched.</param>
 /// <param name="Rule">Rule-mapper trace — always present. <see cref="RuleMapperTrace.OutputCanonical"/> is null on miss.</param>
-/// <param name="Llm">LLM-fallback trace — present only when the rule mapper missed and the LLM mapper ran.</param>
 /// <param name="ActiveCallsigns">Callsigns visible to the pipeline at PTT press.</param>
 /// <param name="ProgrammedFixes">Fix names known to the relevant aircraft at PTT press.</param>
-/// <param name="AvailableRunwaysByAirport">Per-airport runway lists fed to the mappers for {rwy} validation and LLM recovery.</param>
+/// <param name="AvailableRunwaysByAirport">Per-airport runway lists fed to the rule mapper for {rwy} validation and recovery.</param>
 /// <param name="TaxiwayNames">Taxiway-name set fed to <c>NatoLetterNormalizer</c>.</param>
-/// <param name="AircraftDestinations">Callsign→destination map fed to the LLM fallback.</param>
+/// <param name="AircraftDestinations">Callsign→destination map of the active aircraft at PTT press.</param>
 /// <param name="Mode">Which transcription path produced the transcript, or null when the trace does not record it.</param>
 /// <param name="NBest">The accurate mode's beam n-best list, or null when no beam decode ran.</param>
 /// <param name="DecodeState">How the context decoder settled the callsign, or null when the decoder did not run.</param>
@@ -42,12 +42,10 @@ public sealed record SpeechTraceHypothesis(string Text, double? Score);
 /// <param name="DecodeMs">Wall-clock milliseconds the context decode took, or null when it did not run.</param>
 /// <param name="DecodeError">The exception message when the decode failed and the press fell back to the fast path, or null.</param>
 public sealed record SpeechSessionTrace(
-    string WhisperBiasingPrompt,
     string RawTranscript,
     string CallsignStrippedTranscript,
     string? CallsignExtracted,
     RuleMapperTrace Rule,
-    LlmMapperTrace? Llm,
     IReadOnlyList<string> ActiveCallsigns,
     IReadOnlyList<string> ProgrammedFixes,
     IReadOnlyDictionary<string, IReadOnlyList<string>> AvailableRunwaysByAirport,
@@ -81,14 +79,3 @@ public sealed record RuleMapperTrace(
     /// <summary>An empty trace, useful for tests and as a starting point when no rule mapper ran.</summary>
     public static RuleMapperTrace Empty { get; } = new(string.Empty, null, [], null, null);
 }
-
-/// <summary>
-/// LLM-fallback outcome for a single transcript. Present only when the rule mapper missed and the
-/// LLM mapper actually ran (so a session with a rule hit has <c>SpeechSessionTrace.Llm == null</c>).
-/// </summary>
-/// <param name="SystemPrompt">The static instruction prompt — derived from <c>PhraseologyRules</c>.</param>
-/// <param name="UserPrompt">The per-call prompt including the transcript and scenario context.</param>
-/// <param name="RawOutput">The model's verbatim output before normalization (empty when the LLM produced nothing).</param>
-/// <param name="NormalizedOutput">Canonical command string after grammar-validated post-processing, or null when the raw output failed validation.</param>
-/// <param name="FailureReason">Short human-readable hint describing the miss. Null on success.</param>
-public sealed record LlmMapperTrace(string SystemPrompt, string UserPrompt, string RawOutput, string? NormalizedOutput, string? FailureReason);

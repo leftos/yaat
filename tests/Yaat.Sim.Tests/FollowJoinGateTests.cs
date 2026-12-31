@@ -588,7 +588,7 @@ public class FollowJoinGateTests
     {
         RunwayInfo rwy = Runway28R();
         // Follower on the LEFT (south) side — the lead's right circuit still wins; the
-        // follower crosses midfield per AIM §4-3-3.1.b rather than flying an opposing circuit.
+        // follower crosses midfield (AC 90-66C Appendix A) rather than flying an opposing circuit.
         AircraftState follower = MakeVfr(Follower, OffFinal(rwy, 1.0, -1.0), new TrueHeading(100), 1000, 90);
 
         Assert.Equal(PatternDirection.Right, CommandDispatcher.ChooseFollowJoinDirection(follower, PatternDirection.Right, rwy));

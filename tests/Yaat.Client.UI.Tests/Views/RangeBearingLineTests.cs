@@ -80,7 +80,7 @@ public class RangeBearingLineFormatterTests
     {
         string label = RangeBearingLineFormatter.Format(1.35, 87.0, null, 1, RblUnits.FeetThenNauticalMiles);
 
-        Assert.Equal("087/1.35 NM-1", label);
+        Assert.Equal("087/1.35 nm-1", label);
     }
 
     [Fact]

@@ -22,7 +22,7 @@ namespace Yaat.Sim.Tests.ControllerAi;
 /// The Ground brain's decision rules, each driven by hand over a real engine: the rule sees the world through a
 /// recording sink, the test dispatches what the rule issued itself.
 /// </summary>
-public class GroundRulesTests
+public partial class GroundRulesTests
 {
     /// <summary>Explicit distance (nm) past a crossing point, clear of every test aircraft's own length (about 300 ft).</summary>
     private const double PastPointNm = 0.05;
@@ -3160,40 +3160,6 @@ public class GroundRulesTests
         return Assert.Single(probe.Sink.Issued);
     }
 
-    /// <summary>
-    /// A B738 under a tug push, not in the engine, at <paramref name="at"/> on <paramref name="airportId"/>'s ground: pushed
-    /// off <paramref name="pushedBackFrom"/> (null for a tow from a non-stand origin), its push leg running 300 ft south.
-    /// </summary>
-    private static AircraftState Pusher(AirportGroundLayout layout, string airportId, LatLon at, string? pushedBackFrom)
-    {
-        LatLon legEnd = GeoMath.ProjectPoint(at, new TrueHeading(180), 300.0 / GeoMath.FeetPerNm);
-        var pusher = new AircraftState
-        {
-            Callsign = "N8PSH",
-            AircraftType = "B738",
-            Position = at,
-            TrueHeading = new TrueHeading(0),
-            IsOnGround = true,
-            AirportId = airportId,
-            IndicatedAirspeed = 3,
-            Phases = new PhaseList(),
-        };
-        pusher.Phases.Add(
-            new PushbackPhase
-            {
-                Move = TugMove.ToPoint(PushbackLegKind.Push, legEnd),
-                PlannedEnd = legEnd,
-                StartsAtStand = pushedBackFrom is not null,
-                ContinuesIntoNextMove = false,
-                ContinuesStandPushOff = false,
-            }
-        );
-        pusher.Phases.Start(CommandDispatcher.BuildMinimalContext(pusher, ActiveRunways.Empty, layout));
-        pusher.Ground.PushedBackFrom = pushedBackFrom;
-        pusher.Ground.PushbackTrueHeading = new TrueHeading(180);
-        return pusher;
-    }
-
     /// <summary>Ticks the stand call, the aircraft's open pushback request: 5 s after spawn, later when another call holds the pacing slot.</summary>
     private static AircraftState PushbackRequested(SimulationEngine engine, string callsign, int budgetSeconds) =>
         TickUntilHeard(engine, callsign, PilotPendingRequestKind.Pushback, budgetSeconds);
@@ -3398,7 +3364,7 @@ public class GroundRulesTests
         Assert.Equal(crossings[0].NodeId, issuedAt[0].PendingNode);
         Assert.Equal(crossings[1].NodeId, issuedAt[1].PendingNode);
         Assert.False(issuedAt[0].FirstBarCleared);
-        // One crossing at a time (7110.65 §3-7-2.a.3): the second is cleared only after the first bar was.
+        // One crossing at a time (7110.65 §3-7-2.c): the second is cleared only after the first bar was.
         Assert.True(issuedAt[1].FirstBarCleared);
         Assert.IsType<HoldingShortPhase>(aircraft.Phases?.CurrentPhase);
         Assert.Equal(GroundIntent.None, probe.Memos[AiTestFixture.Callsign].Intent);
@@ -3879,6 +3845,7 @@ public class GroundRulesTests
             AircraftType = "C172",
             Position = GeoMath.FootOfPerpendicular(bar, new LatLon(runway.Lat1, runway.Lon1), new LatLon(runway.Lat2, runway.Lon2)).Foot,
             TrueHeading = runway.TrueHeading,
+            TrueTrack = runway.TrueHeading,
             Altitude = runway.ElevationFt,
             IsOnGround = true,
             AirportId = "OAK",
@@ -4014,7 +3981,7 @@ public class GroundRulesTests
         RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
         AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
 
-        // Climbing down the runway: invisible to the on-final test, a runway user all the same (7110.65 §3-7-2.a.7.1).
+        // Climbing down the runway: invisible to the on-final test, a runway user all the same (7110.65 §3-7-2.g.1).
         AircraftState goingAround = AiTestFixture.TickUntil(engine, "N2FL", ac => RunwayOccupancy.IsWithinPavement(ac.Position, pavement), 240);
         Assert.False(goingAround.IsOnGround);
         Assert.InRange(goingAround.Altitude - pavement.AirportElevationFt, 0, RunwayCrossingGate.OverRunwayMaxAglFt);

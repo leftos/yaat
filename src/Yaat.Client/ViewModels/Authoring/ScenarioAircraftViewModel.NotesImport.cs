@@ -34,7 +34,7 @@ public sealed partial class ScenarioAircraftViewModel
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.ImportNotesCouldNotRead(ex, path);
-            report = $"Couldn't read {Path.GetFileName(path)}: {ex.Message}";
+            report = $"Could not read {Path.GetFileName(path)}: {ex.Message}";
         }
 
         await _services.Prompts.ShowNotesImportReportAsync(report);

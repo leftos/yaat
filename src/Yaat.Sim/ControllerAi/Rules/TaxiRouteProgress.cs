@@ -48,7 +48,7 @@ public static class TaxiRouteProgress
             return stoppedAt;
         }
 
-        return aircraft.Ground.AssignedTaxiRoute?.GetHoldShortAt(bar.Node)
+        return aircraft.Ground.AssignedTaxiRoute?.HoldOfNode(bar.Node)
             ?? throw new InvalidOperationException($"{aircraft.Callsign} has no bar at node {bar.Node} on its taxi route");
     }
 }

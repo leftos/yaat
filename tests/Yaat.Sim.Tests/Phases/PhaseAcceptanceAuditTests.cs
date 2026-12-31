@@ -664,7 +664,7 @@ public class PhaseAcceptanceAuditTests
 
     /// <summary>
     /// A push past a point (<c>PUSHP</c>) is judged where <c>PUSH</c> is: it clears a stopped ground phase it can start
-    /// from (or, holding in position, clears it for the handler's "not at parking" refusal), and is let through a
+    /// from (holding in position on a runway, the handler refuses it), and is let through a
     /// running tow or its release so the handler refuses it in its own words.
     /// </summary>
     [Theory]
@@ -707,21 +707,24 @@ public class PhaseAcceptanceAuditTests
         );
 
     [Fact]
-    public void PushbackPast_HoldingShort_Rejected() =>
-        Assert.True(HoldingShortAt("A", HoldShortReason.ExplicitHoldShort).CanAcceptCommand(CanonicalCommandType.PushbackPast).IsRejected);
+    public void PushbackPast_HoldingShortOfATaxiway_ClearsTheHold() =>
+        Assert.Equal(
+            CommandAcceptance.ClearsPhase,
+            HoldingShortAt("A", HoldShortReason.ExplicitHoldShort).CanAcceptCommand(CanonicalCommandType.PushbackPast)
+        );
+
+    [Fact]
+    public void PushbackPast_HoldingShortOfARunway_Rejected() =>
+        Assert.True(HoldingShortAt("28R", HoldShortReason.RunwayCrossing).CanAcceptCommand(CanonicalCommandType.PushbackPast).IsRejected);
 
     /// <summary>
-    /// A push past a point is a pushback clearance, and a taxiing aircraft has none to give its tug: the taxiing phase
-    /// rejects it in its catch-all words, which name what does apply.
+    /// A taxiing aircraft at rest is pushed back past a point: the taxiing phase lets the command through for its handler to
+    /// judge, which refuses a rolling one in its own words. The dispatcher asks the handler before the phase, so a phase
+    /// that rejected it would never be heard.
     /// </summary>
     [Fact]
-    public void PushbackPast_Taxiing_Rejected()
-    {
-        CommandAcceptance acceptance = new TaxiingPhase().CanAcceptCommand(CanonicalCommandType.PushbackPast);
-
-        Assert.True(acceptance.IsRejected, acceptance.Reason);
-        Assert.Contains("aircraft is taxiing", acceptance.Reason);
-    }
+    public void PushbackPast_Taxiing_AllowedForTheHandlerToJudge() =>
+        Assert.Equal(CommandAcceptance.Allowed, new TaxiingPhase().CanAcceptCommand(CanonicalCommandType.PushbackPast));
 
     public static TheoryData<Phase> TugMoveStartPhases => [new AtParkingPhase(), new HoldingAfterPushbackPhase()];
 

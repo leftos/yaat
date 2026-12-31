@@ -428,14 +428,25 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
                 (bar.NodeId != _hold?.HoldShort.NodeId) && CrossingRows.IsCrossingBar(bar) && IsBarOf(bar, runway) && IsAhead(route, bar)
             )
             .Where(bar => bar.NodeId != leavesBy)
-            .OrderBy(bar => route.SegmentIndexAhead(bar.NodeId));
+            .OrderBy(route.BindingSegmentIndexAhead);
     }
 
-    /// <summary>The bar at which a route that starts on the runway leaves it; null for a route that starts anywhere else.</summary>
-    private int? LeavesTheRunwayBy(TaxiRoute route) =>
-        (route.Segments.Count > 0) && IsOnThePavement(route.Segments[0].Edge.FromNode.Position)
-            ? route.Segments.Find(segment => route.GetHoldShortAt(segment.ToNodeId) is { } bar && IsBarOf(bar, runway))?.ToNodeId
-            : null;
+    /// <summary>
+    /// The bar at which a route that starts on the runway leaves it for good; null for a route that starts anywhere else, and for one
+    /// that comes back over that bar, where it is a crossing's.
+    /// </summary>
+    private int? LeavesTheRunwayBy(TaxiRoute route)
+    {
+        if ((route.Segments.Count == 0) || !IsOnThePavement(route.Segments[0].Edge.FromNode.Position))
+        {
+            return null;
+        }
+
+        HoldShortPoint? first = route
+            .Segments.Select(segment => route.HoldOfNode(segment.ToNodeId))
+            .FirstOrDefault(bar => (bar is not null) && IsBarOf(bar, runway));
+        return first is { ExemptFromNodeId: null } ? first.NodeId : null;
+    }
 
     private bool IsOnThePavement(LatLon at)
     {
@@ -530,7 +541,7 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
 
     private static bool IsBarOf(HoldShortPoint bar, RunwayInfo runway) => (bar.TargetName is { } target) && ClearedRunwayEntry.IsOf(target, runway);
 
-    private static bool IsAhead(TaxiRoute route, HoldShortPoint bar) => route.SegmentIndexAhead(bar.NodeId) != int.MaxValue;
+    private static bool IsAhead(TaxiRoute route, HoldShortPoint bar) => route.BindingSegmentIndexAhead(bar) != int.MaxValue;
 
     private IEnumerable<ClearedRunwayEntry> AtBar(int nodeId, bool crosses, bool canBeCancelled) =>
         layout.Nodes.TryGetValue(nodeId, out GroundNode? bar)

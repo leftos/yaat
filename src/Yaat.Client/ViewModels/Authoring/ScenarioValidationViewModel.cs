@@ -30,7 +30,7 @@ public sealed record ScenarioFieldIssue(ScenarioEditIssueSeverity Severity, stri
     public static ScenarioFieldIssue? Of(IEnumerable<ScenarioEditIssue> issues)
     {
         ScenarioEditIssue[] all = [.. issues];
-        return (all.Length == 0) ? null : new ScenarioFieldIssue(all.Min(i => i.Severity), string.Join("; ", all.Select(i => i.Message)));
+        return (all.Length == 0) ? null : new ScenarioFieldIssue(all.Min(i => i.Severity), string.Join("\n", all.Select(i => i.Message)));
     }
 }
 
@@ -90,7 +90,7 @@ public sealed record ScenarioFindingRow(ScenarioEditIssueSeverity Severity, stri
             ScenarioEditFields.MinimumRating => "Settings › Minimum rating",
             ScenarioEditFields.PrimaryAirport => "Settings › Primary airport",
             ScenarioEditFields.StudentPosition => "Settings › Student position",
-            ScenarioEditFields.StudentLowestPosition => "Settings › Student lowest position",
+            ScenarioEditFields.StudentLowestPosition => $"Settings › {ScenarioGeneralViewModel.LowestPositionLabel}",
             ScenarioEditFields.Triggers => "Initialization triggers",
             ScenarioEditFields.Aircraft => "Aircraft tab",
             _ => "Scenario",
@@ -303,7 +303,7 @@ public sealed partial class ScenarioValidationViewModel(
                     null,
                     ScenarioEditFields.Scenario,
                     null,
-                    $"The live checks failed: {ex.Message}"
+                    $"The checks stopped with an error, so this scenario is not checked: {ex.Message}"
                 ),
             ];
             runIssue = issues[0].Message;

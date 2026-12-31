@@ -18,7 +18,7 @@ public enum ProcedureSpeedLimitEnd
 
 /// <summary>
 /// An obstacle departure leg's speed limit: the highest indicated airspeed in knots the leg is flown at, and what ends it. The
-/// limit is part of the procedure, which ATC cannot cancel (AIM 5-2-9.h.11).
+/// limit is part of the procedure, which ATC cannot cancel (AIM 5-2-9.h.9).
 /// </summary>
 /// <param name="MaxKias">The highest indicated airspeed, knots.</param>
 /// <param name="End">What ends the limit.</param>

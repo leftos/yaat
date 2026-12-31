@@ -24,15 +24,13 @@ public sealed class SttEngineSeamTests
                 false
             )
         );
-        var ctx = new SpeechContext(["N346G"], [], string.Empty);
+        var ctx = new SpeechContext(["N346G"], []);
 
-        SttHypotheses hyps = await engine.TranscribeAsync([0.1f, 0.2f], ctx.WhisperInitialPrompt, CancellationToken.None);
-        (TranscriptMapResult result, _, _) = await SpeechRecognitionService.MapTranscriptWithTraceAsync(
+        SttHypotheses hyps = await engine.TranscribeAsync([0.1f, 0.2f], CancellationToken.None);
+        (TranscriptMapResult result, _) = await SpeechRecognitionService.MapTranscriptWithTraceAsync(
             hyps.Text!,
             ctx,
             new PhraseologyCommandMapper(),
-            null,
-            null,
             CancellationToken.None
         );
 
@@ -46,7 +44,7 @@ public sealed class SttEngineSeamTests
 
         public Task WarmUpAsync(CancellationToken ct) => Task.CompletedTask;
 
-        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, string? prompt, CancellationToken ct) => Task.FromResult(hypotheses);
+        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, CancellationToken ct) => Task.FromResult(hypotheses);
 
         public void Dispose() { }
     }

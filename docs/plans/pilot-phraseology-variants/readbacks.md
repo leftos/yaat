@@ -32,7 +32,7 @@ The floor rows these touch, restated as they now read for this catalogue (the de
 | # | Rule as it now reads | Cite |
 |---|---|---|
 | F3 | Every assigned altitude or restriction keeps its keyword ("thousand" / "hundred" or "flight level") and its qualifier ("at", "at or above", "at or below", "until established", "except maintain"). Q and N speak altitudes below FL180 in separate digits ("one one thousand"). B may speak them in group form ("eleven thousand", "seventeen thousand niner hundred"; the hundreds stay a single digit plus "hundred"). Below 10,000 ft the two forms are the same words ("four thousand five hundred"). Flight levels are always "flight level" plus separate digits in every band ("flight level one niner zero", never "flight level one ninety"). No decimal shorthand, no bare FL digits, in any band. | AIM 4-4-7.b, 4-2-9.a/b; 7110.65 2-4-17.b.1 and its NOTE (group form), 2-4-17.b.2 (flight levels); owner ruling 2 |
-| F5 | Every runway assignment keeps the runway number and L/R/C in every band: taxi, line-up, takeoff, landing, option / T&G / S&G / low approach, approach clearance, pattern entry with a runway. Q and N also keep the word "runway" wherever the canonical says it. B may drop the word "runway" on a runway clearance: cleared for takeoff, cleared to land, line up and wait, cleared touch and go / stop and go / low approach / option, and an approach clearance ("cleared ILS two eight right"). B keeps "runway" on everything else: the taxi destination, an "expect" approach, a pattern entry or pattern-runway clause, and the airport-level visual's "landing runway". | AIM 4-4-7.b.4, 4-3-18.a.9.a; 7110.65 2-4-3 NOTE 1.c; owner ruling 1 |
+| F5 | Every runway assignment keeps the runway number and L/R/C in every band: taxi, line-up, takeoff, landing, option / T&G / S&G / low approach, approach clearance, pattern entry with a runway. Q and N also keep the word "runway" wherever the canonical says it. B may drop the word "runway" on a runway clearance: cleared for takeoff, cleared to land, line up and wait, cleared touch and go / stop and go / low approach / option, and an approach clearance ("cleared ILS two eight right"). B keeps "runway" on everything else: the taxi destination, an "expect" approach, a pattern entry or pattern-runway clause, and the airport-level visual's "landing runway". | AIM 4-4-7.b.4, 4-3-18.a.9.a; 7110.65 2-4-3 NOTE 1.3; owner ruling 1 |
 | F6, F7 | Unchanged: "hold short (of) runway {rwy}" and "cross runway {rwy}" keep "runway" in every band. Ruling 1 names clearances; a hold-short or crossing is the incursion item itself. | AIM 4-3-18.a.9.b/c, 4-3-18.b.1 |
 
 My judgement on scope, for the owner to overrule:
@@ -198,7 +198,7 @@ C8 and C9 Q rows are not built.
 | C3 | B | point seven eight | No: F9 | |
 | C4 | Q | resuming normal speed | OK | US |
 | C4 | N | resume normal speed (and the other two as written) | OK | = C |
-| C4 | B | wilco (resume normal speed, reduce to final approach speed only) | OK | no number (7110.65 2-4-3 NOTE 1.a); delete speed restrictions keeps its words (J: 5-7-4.a NOTE vs 5-7-4.d); built, and spoken only when the command is the whole readback (single, unconditioned), never in a compound or an "until" form |
+| C4 | B | wilco (resume normal speed, reduce to final approach speed only) | OK | no number (7110.65 2-4-3 NOTE 1.1); delete speed restrictions keeps its words (J: 5-7-4.a NOTE vs 5-7-4.d); built, and spoken only when the command is the whole readback (single, unconditioned), never in a compound or an "until" form |
 
 ## 4. Direct-to and navigation
 
@@ -499,7 +499,7 @@ Frequency words are shown as {freq} (part F decides "one two five point three fi
 | C1 | N | NorCal Approach, {freq} | OK | owner's "Taipei Control 124.6" |
 | C1 | B | {freq} | OK | AIM 4-2-3.d.2 example ("one three four point five, United Two Twenty-Two") |
 | C1 | B | approach, {freq} | OK | owner's "Control 124.6" |
-| C1 | any | NorCal Approach / approach (frequency dropped) | No: F9 | read back the numbers (7110.65 2-4-3 NOTE 1.a) |
+| C1 | any | NorCal Approach / approach (frequency dropped) | No: F9 | read back the numbers (7110.65 2-4-3 NOTE 1.1) |
 | C1 | any | …, see ya | No: F14 | |
 | C2 | Q | over to NorCal Approach, {cs}, good day | OK | US |
 | C2 | N | NorCal Approach, {cs}, so long | OK | = C |

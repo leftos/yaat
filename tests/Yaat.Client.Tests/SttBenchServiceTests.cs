@@ -204,7 +204,7 @@ public sealed class SttBenchServiceTests : IDisposable
         await suspender.SuspendAsync(CancellationToken.None);
 
         InvalidOperationException refused = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            holder.TranscribeAsync([0f], null, CancellationToken.None)
+            holder.TranscribeAsync([0f], CancellationToken.None)
         );
         Assert.Equal("Push-to-talk is off while the speech benchmark runs", refused.Message);
     }
@@ -254,7 +254,7 @@ public sealed class SttBenchServiceTests : IDisposable
         );
         await suspender.SuspendAsync(CancellationToken.None);
 
-        await suspender.ResumeAsync(CancellationToken.None);
+        await suspender.ResumeAsync();
 
         Assert.Same(rebuilt, holder.Current);
         Assert.False(suspender.IsSuspended);
@@ -389,7 +389,7 @@ public sealed class SttBenchServiceTests : IDisposable
         SttEngineSuspender suspender = Suspender(holder, () => throw new InvalidOperationException("no native"), fallback);
         await suspender.SuspendAsync(CancellationToken.None);
 
-        await suspender.ResumeAsync(CancellationToken.None);
+        await suspender.ResumeAsync();
 
         Assert.Same(fallback, holder.Current);
     }
@@ -402,7 +402,7 @@ public sealed class SttBenchServiceTests : IDisposable
         SttEngineSuspender suspender = Suspender(holder, () => Task.CompletedTask, fallback);
         await suspender.SuspendAsync(CancellationToken.None);
 
-        await suspender.ResumeAsync(CancellationToken.None);
+        await suspender.ResumeAsync();
 
         Assert.Same(fallback, holder.Current);
     }
@@ -411,51 +411,12 @@ public sealed class SttBenchServiceTests : IDisposable
     public async Task A_Failed_Fallback_Is_Logged_And_Does_Not_Throw()
     {
         using var holder = new SwappableSttEngine(new FakeEngine());
-        var suspender = new SttEngineSuspender(
-            holder,
-            () => Task.CompletedTask,
-            () => throw new InvalidOperationException("no engine"),
-            new ModelHooks().Models,
-            () => false
-        );
+        var suspender = new SttEngineSuspender(holder, () => Task.CompletedTask, () => throw new InvalidOperationException("no engine"), () => false);
         await suspender.SuspendAsync(CancellationToken.None);
 
-        await suspender.ResumeAsync(CancellationToken.None);
+        await suspender.ResumeAsync();
 
         Assert.IsType<SttBenchStandInEngine>(holder.Current);
-    }
-
-    [Fact]
-    public async Task The_Models_Unload_Once_On_Suspend_And_Reload_Once_On_Resume()
-    {
-        using var holder = new SwappableSttEngine(new FakeEngine());
-        var hooks = new ModelHooks();
-        var suspender = new SttEngineSuspender(holder, () => Task.CompletedTask, () => new FakeEngine(), hooks.Models, () => false);
-
-        await suspender.SuspendAsync(CancellationToken.None);
-        Assert.Equal(["unload whisper", "unload llm"], hooks.Calls);
-        await suspender.ResumeAsync(CancellationToken.None);
-
-        Assert.Equal(["unload whisper", "unload llm", "reload whisper", "reload llm"], hooks.Calls);
-    }
-
-    [Fact]
-    public async Task A_Rebuild_That_Throws_Still_Reloads_The_Models()
-    {
-        using var holder = new SwappableSttEngine(new FakeEngine());
-        var hooks = new ModelHooks();
-        var suspender = new SttEngineSuspender(
-            holder,
-            () => throw new InvalidOperationException("no native"),
-            () => new FakeEngine(),
-            hooks.Models,
-            () => false
-        );
-        await suspender.SuspendAsync(CancellationToken.None);
-
-        await suspender.ResumeAsync(CancellationToken.None);
-
-        Assert.Equal(["unload whisper", "unload llm", "reload whisper", "reload llm"], hooks.Calls);
     }
 
     [Fact]
@@ -463,7 +424,6 @@ public sealed class SttBenchServiceTests : IDisposable
     {
         var live = new FakeEngine();
         using var holder = new SwappableSttEngine(live);
-        var hooks = new ModelHooks();
         bool rebuilt = false;
         var suspender = new SttEngineSuspender(
             holder,
@@ -473,49 +433,17 @@ public sealed class SttBenchServiceTests : IDisposable
                 return Task.CompletedTask;
             },
             () => new FakeEngine(),
-            hooks.Models,
             () => false
         );
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => suspender.SuspendAsync(cancelled.Token));
-        await suspender.ResumeAsync(CancellationToken.None);
+        await suspender.ResumeAsync();
 
         Assert.False(rebuilt);
-        Assert.Empty(hooks.Calls);
         Assert.Same(live, holder.Current);
         Assert.False(live.Disposed);
-        Assert.False(suspender.IsSuspended);
-    }
-
-    [Fact]
-    public async Task Resume_AfterACancelDuringTheWhisperUnload_ReloadsWhisperAndNotTheLlm()
-    {
-        using var holder = new SwappableSttEngine(new FakeEngine());
-        var hooks = new ModelHooks { HoldWhisperUnload = true };
-        bool rebuilt = false;
-        var suspender = new SttEngineSuspender(
-            holder,
-            () =>
-            {
-                rebuilt = true;
-                return Task.CompletedTask;
-            },
-            () => new FakeEngine(),
-            hooks.Models,
-            () => false
-        );
-        using var cts = new CancellationTokenSource();
-
-        Task suspend = suspender.SuspendAsync(cts.Token);
-        await hooks.WhisperUnloadStarted.Task.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
-        await cts.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => suspend.WaitAsync(HangGuard, TestContext.Current.CancellationToken));
-        await suspender.ResumeAsync(CancellationToken.None);
-
-        Assert.True(rebuilt);
-        Assert.Equal(["unload whisper", "reload whisper"], hooks.Calls);
         Assert.False(suspender.IsSuspended);
     }
 
@@ -523,7 +451,6 @@ public sealed class SttBenchServiceTests : IDisposable
     public async Task While_The_App_Shuts_Down_Resume_Loads_Nothing()
     {
         using var holder = new SwappableSttEngine(new FakeEngine());
-        var hooks = new ModelHooks();
         bool rebuilt = false;
         var suspender = new SttEngineSuspender(
             holder,
@@ -533,15 +460,13 @@ public sealed class SttBenchServiceTests : IDisposable
                 return Task.CompletedTask;
             },
             () => new FakeEngine(),
-            hooks.Models,
             () => true
         );
         await suspender.SuspendAsync(CancellationToken.None);
 
-        await suspender.ResumeAsync(CancellationToken.None);
+        await suspender.ResumeAsync();
 
         Assert.False(rebuilt);
-        Assert.Equal(["unload whisper", "unload llm"], hooks.Calls);
         Assert.IsType<SttBenchStandInEngine>(holder.Current);
     }
 
@@ -551,30 +476,19 @@ public sealed class SttBenchServiceTests : IDisposable
         using var holder = new SwappableSttEngine(new FakeEngine());
         var build = new TaskCompletionSource<ISttEngine>(TaskCreationOptions.RunContinuationsAsynchronously);
         var real = new FakeEngine();
-        bool? realDisposedAtUnload = null;
-        var models = new SttBenchSuspendedModels(
-            _ =>
-            {
-                realDisposedAtUnload = real.Disposed;
-                return Task.CompletedTask;
-            },
-            _ => Task.CompletedTask,
-            _ => Task.CompletedTask,
-            _ => Task.CompletedTask
-        );
-        var suspender = new SttEngineSuspender(holder, () => Task.CompletedTask, () => new FakeEngine(), models, () => false);
+        var suspender = new SttEngineSuspender(holder, () => Task.CompletedTask, () => new FakeEngine(), () => false);
 
         Task<bool> inFlight = holder.SwapToLatestAsync(() => suspender.StandInWhileSuspended(() => build.Task), CancellationToken.None);
         Task suspend = suspender.SuspendAsync(CancellationToken.None);
         Assert.False(suspend.IsCompleted);
         build.SetResult(real);
         await suspend.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
+        bool realDisposedOnceSuspended = real.Disposed;
         bool swapped = await inFlight.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
 
         Assert.False(swapped);
         Assert.IsType<SttBenchStandInEngine>(holder.Current);
-        Assert.True(real.Disposed);
-        Assert.True(realDisposedAtUnload);
+        Assert.True(realDisposedOnceSuspended);
     }
 
     [Fact]
@@ -595,7 +509,6 @@ public sealed class SttBenchServiceTests : IDisposable
                 );
             },
             () => new FakeEngine(),
-            new ModelHooks().Models,
             () => false
         );
         using var cancelled = new CancellationTokenSource();
@@ -615,7 +528,7 @@ public sealed class SttBenchServiceTests : IDisposable
         Assert.True(await late.WaitAsync(HangGuard, TestContext.Current.CancellationToken));
         Assert.IsType<SttBenchStandInEngine>(holder.Current);
 
-        await suspender.ResumeAsync(CancellationToken.None).WaitAsync(HangGuard, TestContext.Current.CancellationToken);
+        await suspender.ResumeAsync().WaitAsync(HangGuard, TestContext.Current.CancellationToken);
 
         Assert.True(rebuilt);
         Assert.Same(rebuiltEngine, holder.Current);
@@ -660,14 +573,13 @@ public sealed class SttBenchServiceTests : IDisposable
                 fallbackBuilt = true;
                 return new FakeEngine();
             },
-            new ModelHooks().Models,
             () => false
         );
         await suspender.SuspendAsync(CancellationToken.None);
         var real = new FakeEngine();
         var realBuild = new TaskCompletionSource<ISttEngine>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        Task resume = suspender.ResumeAsync(CancellationToken.None);
+        Task resume = suspender.ResumeAsync();
         await rebuildStarted.Task.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
         Task<bool> newer = holder.SwapToLatestAsync(() => realBuild.Task, CancellationToken.None);
         rebuildBuild.SetResult(new FakeEngine());
@@ -696,7 +608,7 @@ public sealed class SttBenchServiceTests : IDisposable
     private static SttEngineSuspender Suspender(SwappableSttEngine holder, Func<Task> rebuild) => Suspender(holder, rebuild, new FakeEngine());
 
     private static SttEngineSuspender Suspender(SwappableSttEngine holder, Func<Task> rebuild, ISttEngine fallback) =>
-        new(holder, rebuild, () => fallback, new ModelHooks().Models, () => false);
+        new(holder, rebuild, () => fallback, () => false);
 
     private static SttBenchRowOutcome Ran(SttBenchPlanRow row) => SttBenchRowOutcome.Ran(SttBenchResult.Failed($"ran {row.Engine}", 0, null));
 
@@ -761,47 +673,14 @@ public sealed class SttBenchServiceTests : IDisposable
             }
         }
 
-        public async Task ResumeAsync(CancellationToken ct)
+        public async Task ResumeAsync()
         {
             events.Add("resume");
             if (HoldResume is not null)
             {
-                await HoldResume.Task.WaitAsync(ct);
+                await HoldResume.Task;
             }
         }
-    }
-
-    private sealed class ModelHooks
-    {
-        public List<string> Calls { get; } = [];
-
-        /// <summary>Whether the Whisper unload waits for its token's cancel instead of returning.</summary>
-        public bool HoldWhisperUnload { get; init; }
-
-        public TaskCompletionSource WhisperUnloadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public SttBenchSuspendedModels Models => new(WhisperUnload, Hook("reload whisper"), Hook("unload llm"), Hook("reload llm"));
-
-        private Task WhisperUnload(CancellationToken ct)
-        {
-            Task done = Hook("unload whisper")(ct);
-            if (!HoldWhisperUnload)
-            {
-                return done;
-            }
-            WhisperUnloadStarted.TrySetResult();
-            return Task.Delay(Timeout.InfiniteTimeSpan, ct);
-        }
-
-        private Func<CancellationToken, Task> Hook(string name) =>
-            _ =>
-            {
-                lock (Calls)
-                {
-                    Calls.Add(name);
-                }
-                return Task.CompletedTask;
-            };
     }
 
     private sealed class HangingLauncher : ISttBenchLauncher
@@ -840,7 +719,7 @@ public sealed class SttBenchServiceTests : IDisposable
 
         public Task WarmUpAsync(CancellationToken ct) => Task.CompletedTask;
 
-        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, string? prompt, CancellationToken ct) =>
+        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, CancellationToken ct) =>
             throw new InvalidOperationException("The fake engine transcribes nothing");
 
         public void Dispose() => Disposed = true;

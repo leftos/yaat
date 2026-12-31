@@ -48,7 +48,7 @@
         FontSize="{DynamicResource UiFontSizeSmall}"
         Foreground="{DynamicResource SubtleTextBrush}"
         Margin="0,12,0,0"
-        Text="Instructor / RPO desktop client for ATC training. Connects to a yaat-server instance and feeds CRC clients via the standard CRC protocol."
+        Text="Desktop client for instructors and RPOs. It connects to a YAAT server, which runs the simulation and feeds CRC."
       />
 
       <TextBlock

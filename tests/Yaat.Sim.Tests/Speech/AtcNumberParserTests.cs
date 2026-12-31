@@ -61,9 +61,8 @@ public class AtcNumberParserTests
     [InlineData("descend and maintain 12,000", "descend and maintain 12000")]
     [InlineData("descend and maintain 1,234,567", "descend and maintain 1234567")]
     // Runway designator collapse: split-token pairs from Whisper ("28 right") canonicalize to
-    // single tokens ("28R") so both the rule engine's {rwy} capture and the LLM mapper see the
-    // same form. Lowercases happen because NormalizeDigits emits lowercase tokens; the runway
-    // direction characters are uppercased by CollapseRunwayDesignators.
+    // single tokens ("28R") so the rule engine's {rwy} capture sees one form. Lowercases happen because
+    // NormalizeDigits emits lowercase tokens; the runway direction characters are uppercased by CollapseRunwayDesignators.
     [InlineData("cleared for takeoff runway 28 right", "cleared for takeoff runway 28R")]
     [InlineData("enter right downwind for runway 28 left", "enter right downwind for runway 28L")]
     [InlineData("hold short of runway 27 center", "hold short of runway 27C")]

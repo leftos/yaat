@@ -21,11 +21,8 @@ public sealed class SttEngineSwapSpeechOffTests
             File.WriteAllText(Path.Combine(modelDir, file), "not a model: opening this fails");
         }
         var previous = new UserPreferences();
-        (bool speech, string whisper, string llm, int layers, bool focus, SttEngine engine, SttMode mode, SttDevice device) = (
+        (bool speech, bool focus, SttEngine engine, SttMode mode, SttDevice device) = (
             previous.SpeechEnabled,
-            previous.WhisperModelSize,
-            previous.LlmModelPath,
-            previous.LlmGpuLayers,
             previous.AutoFocusInputAfterSpeech,
             previous.SttEngine,
             previous.SttMode,
@@ -33,7 +30,7 @@ public sealed class SttEngineSwapSpeechOffTests
         );
         try
         {
-            previous.SetSpeechSettings(false, "", "", layers, focus, SttEngine.RasrV2Fp32, SttMode.Accurate, SttDevice.Cpu);
+            previous.SetSpeechSettings(false, focus, SttEngine.RasrV2Fp32, SttMode.Accurate, SttDevice.Cpu);
             var vm = new MainViewModel(new FakeFilePickerService());
 
             Exception? thrown = await Record.ExceptionAsync(vm.SwapSttEngineAsync);
@@ -42,7 +39,7 @@ public sealed class SttEngineSwapSpeechOffTests
         }
         finally
         {
-            new UserPreferences().SetSpeechSettings(speech, whisper, llm, layers, focus, engine, mode, device);
+            new UserPreferences().SetSpeechSettings(speech, focus, engine, mode, device);
             Directory.Delete(modelDir, recursive: true);
         }
     }

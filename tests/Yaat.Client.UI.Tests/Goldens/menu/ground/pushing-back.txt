@@ -9,7 +9,7 @@ COMMANDS [disabled]
 Command…
 Note…
 Flag…
-All Commands
+All commands
   Taxi
     Hold position alias:HOLD
     Taxi to runway alias:TAXI
@@ -29,7 +29,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -63,7 +63,7 @@ All Commands
       Follow “Show all” setting [checked]
     Hide datablock
     Measure from SWA102
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

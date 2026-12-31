@@ -40,7 +40,7 @@ public sealed record ScenarioSearchContext
     public required Random Random { get; init; }
 
     /// <summary>
-    /// Gets what runs once Apply checked or Revert last apply wrote working copies to the store, so the editor reads again a
+    /// Gets what runs once Apply ticked or Revert last apply wrote working copies to the store, so the editor reads again a
     /// copy whose open read was in flight.
     /// </summary>
     public required Action CopiesWritten { get; init; }
@@ -49,36 +49,36 @@ public sealed record ScenarioSearchContext
 /// <summary>
 /// Search and replace over one ARTCC's working copies and server mirror: a filter of conditions and a replace row build a
 /// preview list of every planned change with its route check, worked out off the UI thread; nothing is written until
-/// Apply checked, which writes the ticked rows (a mirror's on a new working copy) and makes the open copy's an unsaved
+/// Apply ticked, which writes the ticked rows (a mirror's on a new working copy) and makes the open copy's an unsaved
 /// undo step in the editor; Revert last apply undoes the last apply's writes for the window's life.
 /// </summary>
 public sealed partial class ScenarioSearchViewModel : ObservableObject, IDisposable
 {
     /// <summary>The preview list's heading.</summary>
-    public const string PreviewHeaderText = "Preview — nothing written yet";
+    public const string PreviewHeaderText = "Preview: nothing is written until you apply";
 
-    /// <summary>The hint beside Apply checked and Revert last apply.</summary>
+    /// <summary>The hint beside Apply ticked and Revert last apply.</summary>
     public const string RouteCheckHintText = "Route check runs each new route against current navdata";
 
     /// <summary>The badge of a row of the copy open in the editor.</summary>
-    public const string OpenCopyBadgeText = "open in editor (undo step, unsaved)";
+    public const string OpenCopyBadgeText = "open in the editor: changed there, not saved";
 
     /// <summary>The badge of a row of a server mirror.</summary>
-    public const string MirrorBadgeText = "mirror → new working copy";
+    public const string MirrorBadgeText = "server version → new working copy";
 
     /// <summary>The route check of a row that adds no finding.</summary>
     public const string NoNewFindingsText = "No new findings";
 
     /// <summary>The tick a row adding a route issue needs before it can be included.</summary>
-    public const string WriteAnywayText = "write anyway";
+    public const string WriteAnywayText = "apply anyway";
 
-    /// <summary>The outcome of the open copy's changes on Apply checked.</summary>
+    /// <summary>The outcome of the open copy's changes on Apply ticked.</summary>
     public const string AppliedInEditorText = "applied in the editor, unsaved";
 
     /// <summary>The plan error with no pair to find or no field ticked.</summary>
     public const string NothingToReplaceText = "Enter something to find and tick at least one field.";
 
-    /// <summary>The outcome of the open copy's changes on Apply checked when the open copy is not as the preview read it.</summary>
+    /// <summary>The outcome of the open copy's changes on Apply ticked when the open copy is not as the preview read it.</summary>
     public const string OpenCopyChangedText = "The open copy changed since the preview; preview again.";
 
     /// <summary>The outcome of the open copy's changes on Revert last apply, which leaves them to the editor's Undo.</summary>
@@ -125,7 +125,7 @@ public sealed partial class ScenarioSearchViewModel : ObservableObject, IDisposa
     public string ArtccId => _context.ArtccId;
 
     /// <summary>Gets the window title.</summary>
-    public string Title => $"Search and replace - {ArtccId}";
+    public string Title => $"Search and replace — {ArtccId}";
 
     /// <summary>Gets the filter's conditions.</summary>
     public ObservableCollection<ScenarioSearchConditionViewModel> Conditions { get; } = [];
@@ -137,7 +137,7 @@ public sealed partial class ScenarioSearchViewModel : ObservableObject, IDisposa
     public IReadOnlyList<string> ScopeOptions => [ScopeText];
 
     /// <summary>Gets the whole-ARTCC scope's text.</summary>
-    public string ScopeText => $"All working copies and server scenarios in {ArtccId}";
+    public string ScopeText => $"All working copies and server versions in {ArtccId}";
 
     /// <summary>Gets or sets whether an aircraft must match any condition rather than all.</summary>
     public bool MatchAny
@@ -148,6 +148,9 @@ public sealed partial class ScenarioSearchViewModel : ObservableObject, IDisposa
 
     /// <summary>Gets the preview list's rows, one per planned change.</summary>
     public ObservableCollection<ScenarioSearchRowViewModel> Rows { get; } = [];
+
+    /// <summary>Gets whether the preview header is shown: not once an Apply has run and left no rows.</summary>
+    public bool ShowsPreviewHeader => (_lastApply is null) || (Rows.Count > 0);
 
     /// <summary>Gets the count beside the preview heading.</summary>
     public string HitCountText
@@ -162,8 +165,8 @@ public sealed partial class ScenarioSearchViewModel : ObservableObject, IDisposa
     /// <summary>Gets the number of ticked rows.</summary>
     public int CheckedCount => Rows.Count(r => r.IsIncluded);
 
-    /// <summary>Gets the Apply checked button's text.</summary>
-    public string ApplyText => $"Apply checked ({CheckedCount})";
+    /// <summary>Gets the Apply ticked button's text.</summary>
+    public string ApplyText => $"Apply ticked ({CheckedCount})";
 
     /// <summary>Gets the last apply's or revert's result, one line per copy.</summary>
     public ObservableCollection<string> OutcomeLines { get; } = [];
@@ -232,7 +235,7 @@ public sealed partial class ScenarioSearchViewModel : ObservableObject, IDisposa
         }
 
         var read = ScenarioSearchSources.Read(_context.Store, ArtccId, request.OpenCopySource);
-        string? unreadable = (read.Unreadable > 0) ? $"{read.Unreadable} scenario(s) could not be read and were not searched." : null;
+        string? unreadable = (read.Unreadable > 0) ? UnreadableText(read.Unreadable) : null;
         ScenarioReplacePlan plan = ScenarioReplaceChain.Plan(read.Sources, request.Filter, request.Specs, request.Now, _context.Random);
         if (plan.Error is not null)
         {
@@ -270,6 +273,9 @@ public sealed partial class ScenarioSearchViewModel : ObservableObject, IDisposa
         }
     }
 
+    private static string UnreadableText(int count) =>
+        (count == 1) ? "1 scenario could not be read and was not searched." : $"{count} scenarios could not be read and were not searched.";
+
     private static bool IsOpenCopy(ScenarioCopyRef copy, string? openCopyId) =>
         (copy.Kind == ScenarioSourceKind.WorkingCopy) && string.Equals(copy.Id, openCopyId, StringComparison.Ordinal);
 
@@ -293,6 +299,7 @@ public sealed partial class ScenarioSearchViewModel : ObservableObject, IDisposa
 
     private void OnRowsChanged()
     {
+        OnPropertyChanged(nameof(ShowsPreviewHeader));
         OnPropertyChanged(nameof(HitCountText));
         OnCheckedChanged();
     }

@@ -409,7 +409,8 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
         ArtccConfigLoad load = await configs.LoadAsync(artccId, ct).ConfigureAwait(false);
         if (load.Config is null)
         {
-            return new PickerData(null, null, null, load.Problem ?? $"the ARTCC config for {artccId} could not be read", false, null);
+            string problem = load.Problem ?? $"Could not read the ARTCC config for {artccId}; type position ids by hand";
+            return new PickerData(null, null, null, problem, false, null);
         }
 
         ArtccPositionCatalog catalog = await ArtccNeighbourLoader.LoadCatalogAsync(configs, load.Config, ct).ConfigureAwait(false);
@@ -427,7 +428,7 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
     // The load's own problem and, when some neighbouring centers' configs could not be read, which ones; null for neither.
     private static string? JoinProblems(string? loadProblem, IReadOnlyList<string> unreadNeighbours)
     {
-        string? neighbours = (unreadNeighbours.Count == 0) ? null : $"positions of {string.Join(", ", unreadNeighbours)} could not be read";
+        string? neighbours = (unreadNeighbours.Count == 0) ? null : $"could not read the positions of {string.Join(", ", unreadNeighbours)}";
         string[] parts = [.. new[] { loadProblem, neighbours }.OfType<string>()];
         return (parts.Length == 0) ? null : string.Join("; ", parts);
     }

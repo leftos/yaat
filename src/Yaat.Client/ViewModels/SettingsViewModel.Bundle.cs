@@ -153,23 +153,14 @@ public partial class SettingsViewModel
     }
 
     /// <summary>
-    /// The bundled preferences as the section fields hold them, as a bundle's <c>preferences.json</c>; a model source
-    /// that names a local file is left out, as in an export of the saved preferences.
+    /// The bundled preferences as the section fields hold them, as a bundle's <c>preferences.json</c>.
     /// </summary>
     public SettingsBundleEntry ExportStagedPreferences()
     {
         var staged = new JsonObject();
         foreach (string key in UserPreferences.BundledPreferenceKeys)
         {
-            JsonNode? value = JsonSerializer.SerializeToNode(
-                FieldFor(key).Read(this),
-                UserPreferences.PreferenceType(key),
-                UserPreferences.JsonOptions
-            );
-            if (UserPreferences.IsExportable(key, value))
-            {
-                staged[key] = value;
-            }
+            staged[key] = JsonSerializer.SerializeToNode(FieldFor(key).Read(this), UserPreferences.PreferenceType(key), UserPreferences.JsonOptions);
         }
 
         return new SettingsBundleEntry(
@@ -333,7 +324,6 @@ public partial class SettingsViewModel
             Field("showConflictAlerts", vm => vm.ShowConflictAlerts, (vm, v) => vm.ShowConflictAlerts = v),
             Field("showTypeMismatchHints", vm => vm.ShowTypeMismatchHints, (vm, v) => vm.ShowTypeMismatchHints = v),
             Field("showAtpa", vm => vm.ShowAtpa, (vm, v) => vm.ShowAtpa = v),
-            Field("tpaConeHalfAngleDegrees", vm => vm.TpaConeHalfAngleDegrees, (vm, v) => vm.TpaConeHalfAngleDegrees = v),
             Field("scrollSensitivity", vm => vm.ScrollSensitivityPercent / 100.0, (vm, v) => vm.ScrollSensitivityPercent = v * 100.0),
             Field("mvaHintDefaultGnd", vm => vm.MvaHintDefaultGnd, (vm, v) => vm.MvaHintDefaultGnd = v),
             Field("mvaHintDefaultTwr", vm => vm.MvaHintDefaultTwr, (vm, v) => vm.MvaHintDefaultTwr = v),
@@ -401,11 +391,6 @@ public partial class SettingsViewModel
             Field("airportEditorSnapParking", vm => vm.AirportEditorSnapParking, (vm, v) => vm.AirportEditorSnapParking = v),
             Field("airportEditorSnapSpot", vm => vm.AirportEditorSnapSpot, (vm, v) => vm.AirportEditorSnapSpot = v),
             Field("airportEditorSnapHelipad", vm => vm.AirportEditorSnapHelipad, (vm, v) => vm.AirportEditorSnapHelipad = v),
-            Field(
-                "signatureHelpPlacement",
-                vm => vm.SelectedSignatureHelpPlacementIndex == 1 ? "Below" : "Above",
-                (vm, v) => vm.SelectedSignatureHelpPlacementIndex = v == "Below" ? 1 : 0
-            ),
             Field("autoExpandSuggestionOnEnter", vm => vm.AutoExpandSuggestionOnEnter, (vm, v) => vm.AutoExpandSuggestionOnEnter = v),
             Field("stripsZoomPercent", vm => vm.StripsZoomPercent, (vm, v) => vm.StripsZoomPercent = v),
             Field("tdlsZoomPercent", vm => vm.TdlsZoomPercent, (vm, v) => vm.TdlsZoomPercent = v),
@@ -413,24 +398,6 @@ public partial class SettingsViewModel
             Field("eramToolbarScalePercent", vm => vm.EramToolbarScalePercent, (vm, v) => vm.EramToolbarScalePercent = v),
             Field("scopeBarScalePercent", vm => vm.ScopeBarScalePercent, (vm, v) => vm.ScopeBarScalePercent = v),
             Field("speechEnabled", vm => vm.SpeechEnabled, (vm, v) => vm.SpeechEnabled = v),
-            Field(
-                "whisperModelSize",
-                vm => vm.WhisperModelSize,
-                (vm, v) =>
-                {
-                    vm.WhisperModelSize = v;
-                    vm.SelectedWhisperLmKitModel = LmKitModelCatalog.FindById(vm.WhisperLmKitModels, v);
-                }
-            ),
-            Field(
-                "llmModelPath",
-                vm => vm.LlmModelPath,
-                (vm, v) =>
-                {
-                    vm.LlmModelPath = v;
-                    vm.SelectedLlmLmKitModel = LmKitModelCatalog.FindById(vm.LlmLmKitModels, v);
-                }
-            ),
             Field("autoFocusInputAfterSpeech", vm => vm.AutoFocusInputAfterSpeech, (vm, v) => vm.AutoFocusInputAfterSpeech = v),
             Field("speechSampleCacheMaxMb", vm => vm.SpeechSampleCacheMaxMb, (vm, v) => vm.SpeechSampleCacheMaxMb = v),
         ];

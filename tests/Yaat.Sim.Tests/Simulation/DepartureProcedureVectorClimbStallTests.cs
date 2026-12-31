@@ -415,7 +415,7 @@ public class DepartureProcedureVectorClimbStallTests
     }
 
     /// <summary>
-    /// A forced altitude (FA / <c>CMN</c>, AIM 5-2-9.h.3 / h.10) supersedes the SID's vertical path the way a
+    /// A forced altitude (FA / <c>CMN</c>, AIM 5-2-9.h.3 / h.8) supersedes the SID's vertical path the way a
     /// "maintain" does: the departure-procedure phase keeps flying the coded legs laterally and holds the forced
     /// altitude through the crossing window instead of clearing.
     /// </summary>

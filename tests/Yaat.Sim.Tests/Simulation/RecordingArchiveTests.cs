@@ -651,7 +651,7 @@ public sealed class RecordingArchiveTests : IDisposable
             airportId,
             File.ReadAllText(Path.Combine("TestData", geoJsonFile)),
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
         AirportGroundLayout restored = WriteAndReadLayout(parsed);
 

@@ -6,9 +6,9 @@ using Yaat.Sim.Speech;
 namespace Yaat.Sim.Tests;
 
 /// <summary>
-/// Tests for fix pronunciation loading and Whisper initial_prompt composition. These verify that
+/// Tests for fix pronunciation loading. These verify that
 /// non-obviously-spelled fix names like SYRAH ship with phonetic hints and that the NavigationDatabase
-/// exposes those hints in a form the speech pipeline can inject into Whisper's bias prompt.
+/// returns them whatever the casing of the fix name.
 /// </summary>
 public class FixPronunciationTests
 {
@@ -91,96 +91,14 @@ public class FixPronunciationTests
     [Fact]
     public void NavigationDatabase_GetFixPronunciations_CaseInsensitive()
     {
-        string tempDir = Path.Combine(Path.GetTempPath(), $"yaat-fp-nav-{Guid.NewGuid():N}");
-        string categoryDir = Path.Combine(tempDir, "ZTEST", "FixPronunciations");
-        Directory.CreateDirectory(categoryDir);
-        try
-        {
-            File.WriteAllText(Path.Combine(categoryDir, "test.json"), """[{"fix": "SYRAH", "pronunciations": ["see rah"]}]""");
+        TestVnasData.EnsureInitialized();
+        NavigationDatabase db = NavigationDatabase.Instance;
 
-            var db = NavigationDatabase.ForTesting();
-            // Reflection-free path: use the real constructor via a synthetic empty navdata set.
-            // We can't easily build a NavDataSet here, so instead we drive LoadFixPronunciations
-            // indirectly by calling the loader and asserting its output. The NavigationDatabase
-            // behavior is covered by Test 5 below with real data.
-            FixPronunciationLoadResult result = FixPronunciationLoader.LoadAll(tempDir);
-            Assert.Single(result.Definitions);
+        IReadOnlyList<string> lower = db.GetFixPronunciations("syrah");
+        IReadOnlyList<string> upper = db.GetFixPronunciations("SYRAH");
 
-            // Sanity-check case-insensitive key behavior at the dictionary level
-            var dict = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase) { ["SYRAH"] = ["see rah"] };
-            Assert.True(dict.ContainsKey("syrah"));
-            Assert.True(dict.ContainsKey("SYRAH"));
-        }
-        finally
-        {
-            Directory.Delete(tempDir, recursive: true);
-        }
-    }
-
-    // --- Test 5: BuildWhisperPronunciationHint emits only programmed fixes ---
-
-    [Fact]
-    public void BuildWhisperPronunciationHint_OnlyIncludesProgrammedFixes()
-    {
-        // Use a real NavigationDatabase via the default constructor path. If test data isn't
-        // available, skip — this test depends on the shipped ZOA/ambiguous.json actually being
-        // loaded, and that only happens through the full constructor.
-        string navDbPath = Path.Combine("TestData", "NavData.dat");
-        if (!File.Exists(navDbPath))
-        {
-            return;
-        }
-
-        string? cifpPath = TestVnasData.GetCifpPath();
-        if (cifpPath is null)
-        {
-            return;
-        }
-
-        byte[] bytes = File.ReadAllBytes(navDbPath);
-        NavDataSet navData = Yaat.Sim.Proto.NavDataSet.Parser.ParseFrom(bytes);
-
-        var db = new NavigationDatabase(navData, cifpPath);
-
-        // SYRAH is programmed → its phonetic should appear in the hint
-        string hint = db.BuildWhisperPronunciationHint(["SYRAH", "WXYZZ_NOT_REAL"]);
-        Assert.Contains("see rah", hint);
-
-        // SYRAH NOT programmed → hint is empty regardless of whether it exists in the DB
-        string emptyHint = db.BuildWhisperPronunciationHint(["WXYZZ_NOT_REAL"]);
-        Assert.Equal(string.Empty, emptyHint);
-
-        // Empty input → empty hint
-        Assert.Equal(string.Empty, db.BuildWhisperPronunciationHint([]));
-    }
-
-    // --- Test 6: BuildWhisperPronunciationHint on a fresh-loaded DB includes every matched fix ---
-
-    [Fact]
-    public void BuildWhisperPronunciationHint_MultipleMatchedFixes_JoinedBySpaces()
-    {
-        string navDbPath = Path.Combine("TestData", "NavData.dat");
-        if (!File.Exists(navDbPath))
-        {
-            return;
-        }
-
-        string? cifpPath = TestVnasData.GetCifpPath();
-        if (cifpPath is null)
-        {
-            return;
-        }
-
-        byte[] bytes = File.ReadAllBytes(navDbPath);
-        NavDataSet navData = Yaat.Sim.Proto.NavDataSet.Parser.ParseFrom(bytes);
-
-        var db = new NavigationDatabase(navData, cifpPath);
-
-        // Both SYRAH and CEPIN have hints in the shipped ZOA file
-        string hint = db.BuildWhisperPronunciationHint(["SYRAH", "CEPIN"]);
-
-        Assert.Contains("see rah", hint);
-        Assert.Contains("seppin", hint);
+        Assert.NotEmpty(upper);
+        Assert.Equal(upper, lower);
     }
 
     // --- Tests 7-9: a generated one-word form stays a TTS/STT-context form and never collapses a transcript ---

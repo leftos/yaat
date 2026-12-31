@@ -26,7 +26,7 @@
   <DockPanel Margin="12">
     <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
       <TextBlock x:Name="SummaryText" Text="{Binding SummaryText}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource YaatTextBrush}" />
-      <StackPanel Orientation="Horizontal" Spacing="10">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="10">
         <TextBlock
           Text="Interval (minutes):"
           FontSize="{DynamicResource UiFontSizeSmall}"
@@ -34,15 +34,27 @@
           VerticalAlignment="Center"
         />
         <!-- Bounds are ScenarioMetrics.MinimumIntervalMinutes (1) and MaximumIntervalMinutes (120); an x:Static int cannot set NumericUpDown's decimal Minimum. -->
-        <NumericUpDown x:Name="IntervalBox" Value="{Binding IntervalMinutes}" Minimum="1" Maximum="120" Increment="1" FormatString="0" Width="120" />
-        <Button x:Name="CategoriesButton" Content="Categories…" Padding="8,3" />
+        <NumericUpDown
+          Grid.Column="1"
+          x:Name="IntervalBox"
+          Value="{Binding IntervalMinutes}"
+          Minimum="1"
+          Maximum="120"
+          Increment="1"
+          FormatString="0"
+          Width="120"
+        />
+        <Button Grid.Column="2" x:Name="CategoriesButton" Content="Categories…" Padding="8,3" />
         <TextBlock
-          Text="(departures by taxi time when set)"
+          Grid.Column="3"
+          Text="Departures count from their taxi time when one is set"
+          ToolTip.Tip="Departures count from their taxi time when one is set"
+          TextWrapping="Wrap"
           FontSize="{DynamicResource UiFontSizeSmall}"
           Foreground="{DynamicResource SubtleTextBrush}"
           VerticalAlignment="Center"
         />
-      </StackPanel>
+      </Grid>
     </StackPanel>
     <ScrollViewer>
       <ItemsControl x:Name="CardList" ItemsSource="{Binding VisibleCards}">

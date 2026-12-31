@@ -19,7 +19,7 @@ namespace Yaat.Client.Views.Ground;
 /// <summary>
 /// SkiaSharp canvas that renders airport ground layout with aircraft positions.
 /// </summary>
-public sealed class GroundCanvas : MapCanvasBase, IDisposable
+public sealed partial class GroundCanvas : MapCanvasBase, IDisposable
 {
     public static readonly StyledProperty<GroundLayoutDto?> LayoutProperty = AvaloniaProperty.Register<GroundCanvas, GroundLayoutDto?>(
         nameof(Layout)
@@ -598,6 +598,30 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
     {
         get => GetValue(ShowYaatLayoutProperty);
         set => SetValue(ShowYaatLayoutProperty, value);
+    }
+
+    /// <summary>
+    /// Whether this canvas draws <paramref name="route"/>'s preview under one of <paramref name="screenAreas"/>, rectangles in
+    /// screen pixels: a stroke that touches one counts, a stretch off the canvas does not. False while the canvas is hidden or
+    /// its layout layer, which draws the preview, is off.
+    /// </summary>
+    public bool IsRouteUnder(TaxiRoute route, IReadOnlyList<PixelRect> screenAreas)
+    {
+        if ((Layout is not { } layout) || (!ShowYaatLayout) || (!IsEffectivelyVisible) || (TopLevel.GetTopLevel(this) is null))
+        {
+            return false;
+        }
+
+        var shown = new Rect(Bounds.Size);
+        List<Rect> areas =
+        [
+            .. screenAreas
+                .Select(area => new Rect(this.PointToClient(area.TopLeft), this.PointToClient(area.BottomRight)).Intersect(shown))
+                .Where(area => (area.Width > 0) && (area.Height > 0))
+                .Select(area => area.Inflate(GroundRenderer.PreviewRouteWidthPx / 2)),
+        ];
+        return (areas.Count > 0)
+            && GroundRenderer.RoutePolylines(Viewport, layout, route).Any(line => areas.Any(area => GroundRenderer.RunsThrough(line, area)));
     }
 
     public int YaatLayoutBrightness

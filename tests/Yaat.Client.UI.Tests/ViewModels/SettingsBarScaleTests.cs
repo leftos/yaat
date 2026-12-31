@@ -13,7 +13,7 @@ using Yaat.Client.Views.Settings;
 namespace Yaat.Client.UI.Tests.ViewModels;
 
 /// <summary>
-/// The Settings window's three Scope bar scales (Settings › Radar › Toolbar Scale): loaded from the preferences, committed
+/// The Settings window's three Scope bar scales (Settings › Radar › Toolbar scale): loaded from the preferences, committed
 /// by Apply, previewed live on the preferences while the window is open and rolled back when it closes unapplied, reset with
 /// the Radar section, and found by the search. Each test runs on its own empty preferences file.
 /// </summary>
@@ -167,7 +167,7 @@ public class SettingsBarScaleTests
         {
             SettingsWindow dialog = OpenRadarSettings(main, vm);
             MainWindowHost.Pump();
-            // The Toolbar Scale card opens the Radar section, its STARS DCB field first of the three.
+            // The Toolbar scale card opens the Radar section, its STARS DCB field first of the three.
             NumericUpDown stars = dialog
                 .GetVisualDescendants()
                 .OfType<RadarSection>()

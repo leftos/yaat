@@ -40,7 +40,7 @@ public class GroundViewModelTaxiRouteDirectionTests
                 "OAK",
                 File.ReadAllText(path),
                 null,
-                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
                 FilletMode.Standard
             )
             : null;
@@ -50,7 +50,7 @@ public class GroundViewModelTaxiRouteDirectionTests
     private static TaxiRoute ServerRoute(AirportGroundLayout layout)
     {
         // The dispatch looks the field elevation up in the navigation database; the taxi route never reads it.
-        NavigationDatabase.SetInstance(NavigationDatabase.ForTesting());
+        using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
         var aircraft = new AircraftState
         {
             Callsign = "UPS2951",
@@ -100,6 +100,7 @@ public class GroundViewModelTaxiRouteDirectionTests
             IsScenarioScripted = false,
             IsControllerAi = false,
             FacilityHint = null,
+            AtcPositions = [],
             StudentPosition = null,
             LayoutForAirport = null,
             SpeechContextFor = _ => PilotSpeechContext.Canonical,

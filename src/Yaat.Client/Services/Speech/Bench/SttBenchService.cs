@@ -58,21 +58,8 @@ public interface ISttEngineSuspender
     Task SuspendAsync(CancellationToken ct);
 
     /// <summary>Loads the engine the preferences name.</summary>
-    /// <param name="ct">Cancels the Whisper and LLM reloads; the engine rebuild, when one is due, ignores it.</param>
-    Task ResumeAsync(CancellationToken ct);
+    Task ResumeAsync();
 }
-
-/// <summary>What frees and reloads the speech models that are not the push-to-talk engine itself.</summary>
-/// <param name="UnloadWhisper">Frees the Whisper model.</param>
-/// <param name="ReloadWhisper">Loads the Whisper model again, when it was loaded; completes when it has.</param>
-/// <param name="UnloadLlm">Frees the LLM fallback model and keeps it out until it is reloaded.</param>
-/// <param name="ReloadLlm">Loads the LLM fallback model again, when it was loaded; completes when it has.</param>
-public sealed record SttBenchSuspendedModels(
-    Func<CancellationToken, Task> UnloadWhisper,
-    Func<CancellationToken, Task> ReloadWhisper,
-    Func<CancellationToken, Task> UnloadLlm,
-    Func<CancellationToken, Task> ReloadLlm
-);
 
 /// <summary>Stands in for the speech-recognition engine during a benchmark run: it holds no model and refuses every transcription.</summary>
 public sealed class SttBenchStandInEngine : ISttEngine
@@ -84,7 +71,7 @@ public sealed class SttBenchStandInEngine : ISttEngine
 
     public Task WarmUpAsync(CancellationToken ct) => Task.CompletedTask;
 
-    public Task<SttHypotheses> TranscribeAsync(float[] samples16k, string? prompt, CancellationToken ct) =>
+    public Task<SttHypotheses> TranscribeAsync(float[] samples16k, CancellationToken ct) =>
         Task.FromException<SttHypotheses>(new InvalidOperationException(RefusalMessage));
 
     public void Dispose() { }
@@ -101,56 +88,39 @@ public sealed class SttBenchStandInEngine : ISttEngine
 /// Builds an unchecked engine, for when <paramref name="rebuild"/> fails or leaves a stand-in in place, so push-to-talk does
 /// not stay refused after the run.
 /// </param>
-/// <param name="models">Frees and reloads the other speech models.</param>
 /// <param name="isShuttingDown">Whether the app is closing, when nothing is worth loading again.</param>
-public sealed class SttEngineSuspender(
-    SwappableSttEngine engine,
-    Func<Task> rebuild,
-    Func<ISttEngine> fallback,
-    SttBenchSuspendedModels models,
-    Func<bool> isShuttingDown
-) : ISttEngineSuspender
+public sealed class SttEngineSuspender(SwappableSttEngine engine, Func<Task> rebuild, Func<ISttEngine> fallback, Func<bool> isShuttingDown)
+    : ISttEngineSuspender
 {
     private static readonly ILogger Log = AppLog.CreateLogger<SttEngineSuspender>();
 
     private volatile bool _suspended;
 
-    // What the last SuspendAsync got as far as, so ResumeAsync restores only that. An unload counts once it was asked for,
-    // since a cancelled or failed one may already hold its model out.
+    // Whether the last SuspendAsync took the engine out, so ResumeAsync restores it only then.
     private volatile bool _engineSwapped;
-    private volatile bool _whisperUnloadAsked;
-    private volatile bool _llmUnloadAsked;
 
     /// <summary>Whether engine builds give a stand-in.</summary>
     public bool IsSuspended => _suspended;
 
     // The flag goes up before the swap's request number is taken: a build that started earlier is superseded by this swap,
     // and one that starts later sees the flag and builds a stand-in. The superseded build may still be loading its model, so
-    // no model is unloaded until every swap in progress has settled.
+    // the suspend ends only when every swap in progress has settled.
     public async Task SuspendAsync(CancellationToken ct)
     {
         _suspended = true;
         await engine.SwapToLatestAsync(() => Task.FromResult<ISttEngine>(new SttBenchStandInEngine()), ct).ConfigureAwait(false);
         _engineSwapped = true;
         await engine.WhenSwapsSettledAsync(ct).ConfigureAwait(false);
-        _whisperUnloadAsked = true;
-        await Task.Run(() => models.UnloadWhisper(ct), ct).ConfigureAwait(false);
-        _llmUnloadAsked = true;
-        await Task.Run(() => models.UnloadLlm(ct), ct).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Loads back what <see cref="SuspendAsync"/> took out, and only that, and returns when it is all loaded. A failure is
+    /// Loads the engine back when <see cref="SuspendAsync"/> took it out, and returns when it is loaded. A failure is
     /// logged, never thrown: this runs on the run's way out, where it must not replace a row's exception or a cancel.
     /// </summary>
-    public async Task ResumeAsync(CancellationToken ct)
+    public async Task ResumeAsync()
     {
         bool engineSwapped = _engineSwapped;
-        bool whisperUnloadAsked = _whisperUnloadAsked;
-        bool llmUnloadAsked = _llmUnloadAsked;
         _engineSwapped = false;
-        _whisperUnloadAsked = false;
-        _llmUnloadAsked = false;
         _suspended = false;
         if (isShuttingDown())
         {
@@ -162,26 +132,6 @@ public sealed class SttEngineSuspender(
         if (engineSwapped || (engine.Current is SttBenchStandInEngine))
         {
             await RestoreEngineAsync().ConfigureAwait(false);
-        }
-        if (whisperUnloadAsked)
-        {
-            await ReloadAsync("Whisper", models.ReloadWhisper, ct).ConfigureAwait(false);
-        }
-        if (llmUnloadAsked)
-        {
-            await ReloadAsync("LLM", models.ReloadLlm, ct).ConfigureAwait(false);
-        }
-    }
-
-    private static async Task ReloadAsync(string model, Func<CancellationToken, Task> reload, CancellationToken ct)
-    {
-        try
-        {
-            await Task.Run(() => reload(ct), CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            Log.ReloadingTheModelAfterTheSpeech(ex, model);
         }
     }
 
@@ -369,7 +319,7 @@ public sealed class SttBenchService(
         finally
         {
             SetState(SttBenchState.Reloading);
-            await suspender.ResumeAsync(CancellationToken.None).ConfigureAwait(false);
+            await suspender.ResumeAsync().ConfigureAwait(false);
         }
     }
 
@@ -398,7 +348,7 @@ public sealed class SttBenchService(
 
     private SttBenchJob JobFor(SttBenchPlanRow row)
     {
-        string modelId = row.Engine.ManifestModelId() ?? throw new InvalidOperationException($"{row.Engine} cannot be benchmarked");
+        string modelId = row.Engine.ManifestModelId();
         string resultPath = Path.Combine(folders.RunRoot, Guid.NewGuid().ToString("N"), "result.json");
         return new SttBenchJob(
             row.Engine,
@@ -431,9 +381,6 @@ public sealed class SttBenchService(
 
 internal static partial class SttBenchServiceLog
 {
-    [LoggerMessage(Level = LogLevel.Error, Message = "Reloading the {Model} model after the speech benchmark failed")]
-    internal static partial void ReloadingTheModelAfterTheSpeech(this ILogger logger, Exception ex, string model);
-
     [LoggerMessage(Level = LogLevel.Error, Message = "Rebuilding the speech-recognition engine after the speech benchmark failed")]
     internal static partial void RebuildingTheSpeechRecognitionEngineAfter(this ILogger logger, Exception ex);
 

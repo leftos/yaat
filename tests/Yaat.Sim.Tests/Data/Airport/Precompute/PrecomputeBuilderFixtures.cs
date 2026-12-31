@@ -25,7 +25,7 @@ internal static class PrecomputeBuilderFixtures
             "oak",
             OakGeoJson.Value,
             "OAK",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         )
     );
 

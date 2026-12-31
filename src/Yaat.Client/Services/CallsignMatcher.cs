@@ -73,6 +73,15 @@ internal static class CallsignMatcher
     }
 
     /// <summary>
+    /// The aircraft a suggestion list offers for <paramref name="word"/>: every one whose callsign contains it, in their
+    /// own order, but with the one it names exactly first, so that Enter cannot take a longer callsign over it.
+    /// </summary>
+    internal static IEnumerable<AircraftModel> Suggested(string word, IReadOnlyCollection<AircraftModel> aircraft) =>
+        aircraft
+            .Where(a => a.Callsign.Contains(word, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(a => string.Equals(a.Callsign, word, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
     /// Builds the user-facing ambiguity message for <paramref name="token"/> matching
     /// multiple aircraft. Matches the format used by MainViewModel.ResolveAircraft.
     /// </summary>

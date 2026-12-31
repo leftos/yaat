@@ -52,7 +52,7 @@ public sealed class LiveTrafficDvrFlyout
         };
         _pickText = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
         _goTo = new Button { Content = "Go to", IsEnabled = false };
-        var goLive = new Button { Content = "Go Live", IsEnabled = vm.ShowGoLive };
+        var goLive = new Button { Content = "Go live", IsEnabled = vm.ShowGoLive };
 
         if (available && vm.LiveFeedTimeUtc is { } feedTime)
         {

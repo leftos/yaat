@@ -11,7 +11,7 @@ using Yaat.Sim.Testing;
 namespace Yaat.Client.Tests.Authoring;
 
 /// <summary>
-/// The Aircraft tab's Assign Gate over the committed SFO ground scenario and SFO map, with the committed sidecars: a draw
+/// The Aircraft tab's Assign gate over the committed SFO ground scenario and SFO map, with the committed sidecars: a draw
 /// writes a free, fitting stand as one "Edit parking" step; a draw within a parking area keeps to it; it is offered only
 /// for a Parking start; with nothing free that fits it writes nothing and lists each stand's reason; and with navdata
 /// still loading it ranks without the sidecars' areas.
@@ -29,7 +29,7 @@ public sealed class ScenarioAircraftGateAssignTests : IDisposable
             "sfo",
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "sfo.geojson")),
             "SFO",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         )
     );
 
@@ -182,7 +182,7 @@ public sealed class ScenarioAircraftGateAssignTests : IDisposable
         return new GateAssignContext(new Scenario { Aircraft = [aircraft] }, aircraft, sidecars, false, new Random(1));
     }
 
-    // What the Assign Gate button ships: the context's draw, written through Pick on map's commit when a stand is drawn.
+    // What the Assign gate button ships: the context's draw, written through Pick on map's commit when a stand is drawn.
     private static GateAssignment? Assign(ScenarioAircraftViewModel vm, GateAssignContext? context, GateScope scope)
     {
         if (context is null)

@@ -137,7 +137,12 @@ public sealed class FinalApproachStartInsideFasTests
 
     /// <summary>Vapp on <paramref name="rwy"/>, the value both a start inside the trigger and a crossing into it must reach.</summary>
     private static double ExpectedVapp(RunwayInfo rwy, WeatherProfile? weather) =>
-        AircraftPerformance.FinalApproachSpeedKts(B738, AircraftCategorization.Categorize(B738), weather, rwy.TrueHeading.Degrees);
+        AircraftPerformance.FinalApproachSpeedKts(
+            B738,
+            AircraftCategorization.Categorize(B738),
+            LandingWind.At(weather, rwy),
+            rwy.TrueHeading.Degrees
+        );
 
     private static SimulationEngine BuildEngine(WeatherProfile? weather)
     {

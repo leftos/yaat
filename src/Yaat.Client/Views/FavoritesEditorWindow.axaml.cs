@@ -1,7 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
-using MsBox.Avalonia.Enums;
+using MsBox.Avalonia.Dto;
+using MsBox.Avalonia.Models;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 
@@ -263,7 +264,7 @@ public partial class FavoritesEditorWindow : Window
         FavoriteSet? set = _store.CreateNamedSet(dlg.SetName);
         if (set is null)
         {
-            SetStatus($"Could not create set \"{dlg.SetName}\".");
+            SetStatus($"Could not create set \"{dlg.SetName}\": another set has that name.");
             return;
         }
 
@@ -291,7 +292,7 @@ public partial class FavoritesEditorWindow : Window
         FavoriteSet? copy = _store.DuplicateSet(set.Id, dlg.SetName);
         if (copy is null)
         {
-            SetStatus($"Could not create set \"{dlg.SetName}\".");
+            SetStatus($"Could not create set \"{dlg.SetName}\": another set has that name.");
             return;
         }
 
@@ -319,7 +320,7 @@ public partial class FavoritesEditorWindow : Window
 
         if (!_store.RenameNamedSet(set.Id, dlg.SetName))
         {
-            SetStatus($"Could not rename to \"{dlg.SetName}\".");
+            SetStatus($"Could not rename: another set is called \"{dlg.SetName}\".");
             return;
         }
 
@@ -341,13 +342,17 @@ public partial class FavoritesEditorWindow : Window
             return;
         }
 
-        ButtonResult result = await MessageBoxPresenter.ShowStandardAsync(
+        string answer = await MessageBoxPresenter.ShowCustomAsync(
             this,
-            "Delete set?",
-            $"Delete \"{set.DisplayName}\"? Its favorites are kept — any not in another set move to \"Not in any set\".",
-            ButtonEnum.YesNo
+            new MessageBoxCustomParams
+            {
+                ContentTitle = "Delete set?",
+                ContentMessage = $"Delete \"{set.DisplayName}\"? Its favorites are kept — any not in another set move to \"Not in any set\".",
+                ButtonDefinitions = [new ButtonDefinition { Name = "Delete set" }, new ButtonDefinition { Name = "Cancel", IsCancel = true }],
+                WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            }
         );
-        if (result != ButtonResult.Yes)
+        if (answer != "Delete set")
         {
             return;
         }
@@ -437,7 +442,7 @@ public partial class FavoritesEditorWindow : Window
         FavoriteSet? set = _store.CreateNamedSet(dlg.SetName);
         if (set is null)
         {
-            SetStatus($"Could not create set \"{dlg.SetName}\".");
+            SetStatus($"Could not create set \"{dlg.SetName}\": another set has that name.");
             return;
         }
 
@@ -479,7 +484,7 @@ public partial class FavoritesEditorWindow : Window
     {
         if (SelectedSet is not { } set)
         {
-            SetStatus("Favorites in \"Not in any set\" belong to no set to remove them from.");
+            SetStatus("These favorites are in no set. Use Delete to get rid of them.");
             return;
         }
 
@@ -509,13 +514,17 @@ public partial class FavoritesEditorWindow : Window
             return;
         }
 
-        ButtonResult result = await MessageBoxPresenter.ShowStandardAsync(
+        string answer = await MessageBoxPresenter.ShowCustomAsync(
             this,
-            "Delete favorites?",
-            $"Delete {selected.Count} favorite(s) everywhere, from every set?",
-            ButtonEnum.YesNo
+            new MessageBoxCustomParams
+            {
+                ContentTitle = "Delete favorites?",
+                ContentMessage = $"Delete {CountText.Of(selected.Count, "favorite", "favorites")} from every set?",
+                ButtonDefinitions = [new ButtonDefinition { Name = "Delete favorites" }, new ButtonDefinition { Name = "Cancel", IsCancel = true }],
+                WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            }
         );
-        if (result != ButtonResult.Yes)
+        if (answer != "Delete favorites")
         {
             return;
         }

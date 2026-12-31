@@ -351,7 +351,7 @@ public class SpotEdgeBuildTests
             "TST",
             GeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: chains, CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: chains, CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.None
         );
 
@@ -360,7 +360,7 @@ public class SpotEdgeBuildTests
             "SFO",
             geoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: chains, CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: chains, CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.None
         );
 

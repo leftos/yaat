@@ -10,8 +10,7 @@ using Yaat.Client.Services.Speech;
 namespace Yaat.Client.ViewModels;
 
 /// <summary>
-/// One card of the Settings > Speech model picker: a model of the download manifest, with its download state and commands, or
-/// the legacy Whisper engine, which downloads its sizes from LM-Kit elsewhere.
+/// One card of the Settings > Speech model picker: a model of the download manifest, with its download state and commands.
 /// </summary>
 public sealed partial class SttModelCardViewModel : ObservableObject, IDisposable
 {
@@ -33,8 +32,8 @@ public sealed partial class SttModelCardViewModel : ObservableObject, IDisposabl
         ["rasr-parakeet-v2-int8"] = "https://huggingface.co/twangodev/rasr-parakeet-v2",
     };
 
-    private readonly SttModelDownload? _model;
-    private readonly SttModelInstaller? _installer;
+    private readonly SttModelDownload _model;
+    private readonly SttModelInstaller _installer;
     private readonly string _modelRoot;
 
     [ObservableProperty]
@@ -44,26 +43,16 @@ public sealed partial class SttModelCardViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     private string _measuredText = NotMeasuredText;
 
-    private SttModelCardViewModel(
-        SttEngine engine,
-        string title,
-        string tag,
-        string sizeText,
-        SttModelDownload? model,
-        SttModelInstaller? installer,
-        string modelRoot,
-        UiThreadMirror? install
-    )
+    private SttModelCardViewModel(SttEngine engine, SttModelDownload model, SttModelInstaller installer, string modelRoot, UiThreadMirror install)
     {
         Engine = engine;
-        Title = title;
-        Tag = tag;
-        SizeText = sizeText;
+        Title = TitleOf(engine);
+        SizeText = SttSizeText.Total(model.TotalBytes);
         _model = model;
         _installer = installer;
         _modelRoot = modelRoot;
         Install = install;
-        install?.PropertyChanged += OnInstallChanged;
+        install.PropertyChanged += OnInstallChanged;
     }
 
     /// <summary>The engine this card selects.</summary>
@@ -72,46 +61,33 @@ public sealed partial class SttModelCardViewModel : ObservableObject, IDisposabl
     /// <summary>The card's name: <c>rasr-parakeet v2 · fp32</c>.</summary>
     public string Title { get; }
 
-    /// <summary>The subtle tag beside the name: <c>Default</c>, <c>Legacy</c>, or empty.</summary>
-    public string Tag { get; }
+    /// <summary>The subtle tag beside the name: <c>Default</c>, or empty.</summary>
+    public required string Tag { get; init; }
 
     /// <summary>The download size: <c>2.55 GB</c>.</summary>
     public string SizeText { get; }
 
-    /// <summary>Where the model runs best: <c>GPU, or a fast CPU</c>; empty for Whisper.</summary>
+    /// <summary>Where the model runs best: <c>GPU, or a fast CPU</c>.</summary>
     public string BestOnText =>
         Engine switch
         {
             SttEngine.RasrV2Fp32 => "GPU, or a fast CPU",
             SttEngine.RasrV2Int8 => "CPU with little memory",
-            _ => "",
+            _ => throw new InvalidOperationException($"No card says where {Engine} runs best"),
         };
 
-    /// <summary>The card's note: the legacy Whisper card's and the int8 card's; null for fp32.</summary>
-    public string? NoteText =>
-        Engine switch
-        {
-            SttEngine.Whisper => "One hypothesis only, so accurate mode is unavailable. Removed in a later release.",
-            SttEngine.RasrV2Int8 => Int8NoteText,
-            _ => null,
-        };
+    /// <summary>The card's note: the int8 card's; null for fp32.</summary>
+    public string? NoteText => (Engine == SttEngine.RasrV2Int8) ? Int8NoteText : null;
 
-    /// <summary>Whether this is the legacy Whisper card, which has no Accurate mode and no download here.</summary>
-    public bool IsWhisper => Engine == SttEngine.Whisper;
-
-    /// <summary>Whether the card carries "Built with Llama": the rasr models, released under the Llama 3.2 Community License.</summary>
-    public bool UsesLlama => !IsWhisper;
-
-    /// <summary>The model installer's state on the UI thread; null for Whisper.</summary>
-    public UiThreadMirror? Install { get; }
+    /// <summary>The model installer's state on the UI thread.</summary>
+    public UiThreadMirror Install { get; }
 
     /// <summary>
     /// The state line: <c>Ready (2.55 GB on disk)</c>, <c>1.1 of 2.55 GB</c> while downloading, why a download was refused, else
-    /// the size; empty for Whisper.
+    /// the size.
     /// </summary>
     public string StateText =>
-        ((Install is null) || (_model is null)) ? ""
-        : Install.IsInstalled ? SttSizeText.Ready(_model.TotalBytes)
+        Install.IsInstalled ? SttSizeText.Ready(_model.TotalBytes)
         : Install.IsBusy ? SttSizeText.Progress(Install.Progress, _model.TotalBytes)
         : SttModelInstaller.IsRefusal(Install.StatusMessage) ? Install.StatusMessage
         : SizeText;
@@ -130,42 +106,21 @@ public sealed partial class SttModelCardViewModel : ObservableObject, IDisposabl
         string modelRoot,
         bool isDefault,
         Action<Action> post
-    ) =>
-        new(
-            engine,
-            TitleOf(engine),
-            isDefault ? "Default" : "",
-            SttSizeText.Total(model.TotalBytes),
-            model,
-            installer,
-            modelRoot,
-            UiThreadMirror.Of(installer, post)
-        );
-
-    /// <summary>The legacy Whisper card.</summary>
-    public static SttModelCardViewModel ForWhisper() =>
-        new(SttEngine.Whisper, TitleOf(SttEngine.Whisper), "Legacy", "Per Whisper size, from LM-Kit", null, null, "", null);
+    ) => new(engine, model, installer, modelRoot, UiThreadMirror.Of(installer, post)) { Tag = isDefault ? "Default" : "" };
 
     /// <summary>Stops mirroring the installer, which keeps running after Settings closes.</summary>
     public void Dispose()
     {
-        if (Install is not null)
-        {
-            Install.PropertyChanged -= OnInstallChanged;
-            Install.Dispose();
-        }
+        Install.PropertyChanged -= OnInstallChanged;
+        Install.Dispose();
     }
 
     /// <summary>
-    /// Why Accurate mode cannot run for <paramref name="engine"/>, or null when it can. The one copy of the rule: Settings
+    /// Why Accurate mode cannot run, or null when it can. The one copy of the rule: Settings
     /// shows it beside the Accurate radio, and Speech Debug reads it to name the mode speech recognition runs in.
     /// </summary>
-    /// <param name="engine">The model the preferences save.</param>
     /// <param name="nbest">Whether the sherpa-onnx native can run Accurate mode, and why not when it cannot.</param>
-    internal static string? AccurateUnavailableReason(SttEngine engine, (bool Available, string? Reason) nbest) =>
-        (engine == SttEngine.Whisper) ? SherpaNativeLoader.WhisperAccurateReason
-        : nbest.Available ? null
-        : nbest.Reason;
+    internal static string? AccurateUnavailableReason((bool Available, string? Reason) nbest) => nbest.Available ? null : nbest.Reason;
 
     /// <summary>
     /// The mode speech recognition runs in: the saved mode, or Fast when Accurate cannot run for
@@ -181,7 +136,6 @@ public sealed partial class SttModelCardViewModel : ObservableObject, IDisposabl
         {
             SttEngine.RasrV2Fp32 => "rasr-parakeet v2 · fp32",
             SttEngine.RasrV2Int8 => "rasr-parakeet v2 · int8",
-            SttEngine.Whisper => "Whisper (LM-Kit)",
             _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, "Unknown speech-recognition engine"),
         };
 
@@ -191,15 +145,11 @@ public sealed partial class SttModelCardViewModel : ObservableObject, IDisposabl
 
     private bool CanDelete() => Install is { IsBusy: false, IsInstalled: true };
 
-    private bool CanViewLicence() => (_model is not null) && ((Install?.IsInstalled == true) || UpstreamPages.ContainsKey(_model.Id));
+    private bool CanViewLicence() => Install.IsInstalled || UpstreamPages.ContainsKey(_model.Id);
 
     [RelayCommand(CanExecute = nameof(CanDownload))]
     private async Task DownloadAsync()
     {
-        if (_installer is null)
-        {
-            return;
-        }
         // No token of this card's: the installer's own Cancel stops the download from any later Settings window too.
         try
         {
@@ -217,15 +167,11 @@ public sealed partial class SttModelCardViewModel : ObservableObject, IDisposabl
     }
 
     [RelayCommand(CanExecute = nameof(CanCancelDownload))]
-    private void CancelDownload() => _installer?.Cancel();
+    private void CancelDownload() => _installer.Cancel();
 
     [RelayCommand(CanExecute = nameof(CanDelete))]
     private async Task DeleteAsync()
     {
-        if (_installer is null)
-        {
-            return;
-        }
         try
         {
             await _installer.DeleteAsync().ConfigureAwait(false);
@@ -239,12 +185,8 @@ public sealed partial class SttModelCardViewModel : ObservableObject, IDisposabl
     [RelayCommand(CanExecute = nameof(CanViewLicence))]
     private void ViewLicence()
     {
-        if (_model is null)
-        {
-            return;
-        }
         string? page = UpstreamPages.GetValueOrDefault(_model.Id);
-        if (Install?.IsInstalled == true)
+        if (Install.IsInstalled)
         {
             string licence = Path.Combine(SttModelInstaller.ModelDir(_modelRoot, _model.Id), LicenceFileName);
             try

@@ -26,7 +26,7 @@ public sealed class ScenarioBrowserCompareTests : IDisposable
 
         await Compare(browser);
 
-        Assert.Contains("Compare needs a working copy on the Mine side: start one first.", browser.Notices);
+        Assert.Contains(ScenarioBrowserViewModel.CompareNeedsCopyNotice, browser.Notices);
         Assert.Empty(_fx.Prompts.ComparePickers);
         Assert.Empty(_fx.Prompts.MergeRequests);
     }
@@ -134,7 +134,12 @@ public sealed class ScenarioBrowserCompareTests : IDisposable
 
         await Compare(browser);
 
-        Assert.Contains("elsewhere.json: its artccId names another ARTCC; compared in ZOA", browser.Notices);
+        Assert.Contains(
+            browser.Notices,
+            n =>
+                n.StartsWith("elsewhere.json: ", StringComparison.Ordinal)
+                && n.EndsWith($" {ScenarioBrowserViewModel.ComparedInText} ZOA", StringComparison.Ordinal)
+        );
         Assert.Equal(fileText, Assert.Single(_fx.Prompts.MergeRequests).Texts.Theirs);
     }
 

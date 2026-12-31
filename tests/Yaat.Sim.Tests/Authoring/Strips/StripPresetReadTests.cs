@@ -549,7 +549,7 @@ public class StripPresetReadTests
     [InlineData("WAIT 2NM AN 10 X")]
     [InlineData("WAITD 2 AN 10 X")]
     public void Case06_DistanceWait_IsAtOrAfterThePresetTime(string command) =>
-        Assert.Equal([Earliest(StripStepKind.Annotate, 42, "after 2nm")], Externals(command).Select(Shape));
+        Assert.Equal([Earliest(StripStepKind.Annotate, 42, "after 2 nm")], Externals(command).Select(Shape));
 
     [Fact]
     public void Case07_AtFix_IsAtOrAfterThePresetTime() =>
@@ -565,15 +565,15 @@ public class StripPresetReadTests
 
     [Fact]
     public void Case09_Level_IsAtOrAfterThePresetTime() =>
-        Assert.Equal([Earliest(StripStepKind.Move, 42, "at 10000ft")], Externals("LV 100 STRIP OAK/Ground 1/2").Select(Shape));
+        Assert.Equal([Earliest(StripStepKind.Move, 42, "at 10000 ft")], Externals("LV 100 STRIP OAK/Ground 1/2").Select(Shape));
 
     [Fact]
     public void Case12_SpeedUntil_GatesTheNextBlock() =>
-        Assert.Equal([Earliest(StripStepKind.Annotate, 42, "after an earlier block")], Externals("SPD 210 UNTIL SUNOL; AN 10 X").Select(Shape));
+        Assert.Equal([Earliest(StripStepKind.Annotate, 42, StripPresets.EarlierBlockText)], Externals("SPD 210 UNTIL SUNOL; AN 10 X").Select(Shape));
 
     [Fact]
     public void Case13_HeadingBlock_GatesTheNextBlock() =>
-        Assert.Equal([Earliest(StripStepKind.Annotate, 42, "after an earlier block")], Externals("FH 270; AN 10 X").Select(Shape));
+        Assert.Equal([Earliest(StripStepKind.Annotate, 42, StripPresets.EarlierBlockText)], Externals("FH 270; AN 10 X").Select(Shape));
 
     [Fact]
     public void Case14_StripBlockFirst_IsExact() => Assert.Equal([Exact(StripStepKind.Annotate, 42)], Externals("AN 10 X; FH 270").Select(Shape));

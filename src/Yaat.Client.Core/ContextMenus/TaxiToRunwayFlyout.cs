@@ -190,6 +190,7 @@ public static class TaxiToRunwayFlyout
         private readonly MenuContext _context;
         private readonly IMenuHost _host;
         private readonly TaxiToRunwayPanel _panel = new();
+        private readonly RoutePreviewFade _fade;
 
         /// <summary>The runways whose search this flyout started: an end of one still not searched once it lands read <c>none</c>.</summary>
         private readonly HashSet<RunwayIdentifier> _asked = [];
@@ -209,6 +210,7 @@ public static class TaxiToRunwayFlyout
             _entry = entry;
             _context = context;
             _host = host;
+            _fade = new RoutePreviewFade(host.IsRouteUnder);
             _panel.Strip.SelectionChanged += (_, _) => OnTabChosen();
             // A tab marks its left press handled; a press on the tab already selected changes no selection, so it is seen here.
             _panel.Strip.AddHandler(
@@ -260,6 +262,7 @@ public static class TaxiToRunwayFlyout
         {
             _open = false;
             _closeFlyout = null;
+            _fade.Reset();
             _host.SetRoutePreview(null);
         }
 
@@ -392,6 +395,7 @@ public static class TaxiToRunwayFlyout
 
         private void Render(TaxiToRunwayEnd end)
         {
+            _fade.Reset();
             if (end.State == TaxiToRunwayEndState.Searching)
             {
                 _panel.Show([StatusLine(SearchingText)], [], [SearchingText]);
@@ -466,6 +470,7 @@ public static class TaxiToRunwayFlyout
                 await ChooseAsync(row.Command);
             };
             button.PointerEntered += (_, _) => _host.SetRoutePreview(preview);
+            _fade.Follow(button, () => preview);
             // The flyout's own focus handling may mark focus events handled before handlers added the plain way see them.
             button.AddHandler(InputElement.GotFocusEvent, (_, _) => _host.SetRoutePreview(preview), handledEventsToo: true);
             shown.Add(button, row.ToString());

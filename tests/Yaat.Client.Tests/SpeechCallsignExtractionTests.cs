@@ -6,7 +6,7 @@ namespace Yaat.Client.Tests;
 /// <summary>
 /// Tests for <see cref="SpeechRecognitionService.ExtractAndStripCallsign"/> — the pipeline
 /// step that pulls the callsign out of a Whisper transcript before the transcript is handed to
-/// the rule or LLM command mappers. Both the returned ICAO and the stripped-down command text
+/// the rule mapper. Both the returned ICAO and the stripped-down command text
 /// are validated.
 /// </summary>
 public class SpeechCallsignExtractionTests

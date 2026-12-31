@@ -19,7 +19,12 @@ public static class FacilityRunwayPreference
         FacilityRunwayQuery query
     )
     {
-        SurfaceWind? wind = RunwayInUseResolver.SampleWind(query.Weather);
+        SurfaceWind? wind = RunwayInUseResolver.SampleWind(
+            query.Weather,
+            query.AirportId,
+            RunwayInUseResolver.WindPosition(query.Runways),
+            query.MagneticModelDateUtc
+        );
         SurfaceWind? judged = wind is { Variable: false } ? wind : null;
         bool wet = FacilityRunwayKnowledge.IsWet(query.Weather);
         List<Candidate> candidates = CandidatesAt(ops, preference, query.AirportId);

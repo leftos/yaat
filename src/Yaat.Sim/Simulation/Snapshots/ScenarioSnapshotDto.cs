@@ -150,6 +150,11 @@ public sealed class ScenarioSnapshotDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public AtcPositionLevel? StudentLowestWorkedLevel { get; init; }
 
+    // The evaluator's, not the scenario's, so the engine sets it after the scenario is captured. Left out of the JSON when
+    // null; a solo snapshot that predates it restores as a session with a command issued, so it is graded.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SessionGradabilityDto? Gradability { get; set; }
+
     /// <summary>
     /// The resolved ATC roster (<c>SimScenarioState.AtcPositions</c>). Optional: absent in snapshots that predate it.
     /// A null restores nothing and <b>leaves the loader's roster in place</b> — unlike the other nullable server-side

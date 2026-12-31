@@ -54,7 +54,10 @@ internal static class TaxiInstruction
             ResultReachesController: false,
             () => world.GetSnapshot(),
             GroundCommandHandler.DepartureRunwayClearance.Taxi
-        );
+        )
+        {
+            ClearsHeldCrossing = false,
+        };
 
     /// <summary>
     /// The router's own route to <paramref name="to"/> from where the aircraft stands, a route to put into words (<see cref="For"/>)

@@ -34,7 +34,7 @@ namespace Yaat.Sim.Pilot;
 /// verbs (WARP, PAUSE, TRACK, strip ops) intentionally have no PhraseologyRule and therefore
 /// produce no readback.
 /// </summary>
-public static class PhraseologyVerbalizer
+public static partial class PhraseologyVerbalizer
 {
     private static readonly ILogger Log = SimLog.CreateLogger("PhraseologyVerbalizer");
 
@@ -244,7 +244,7 @@ public static class PhraseologyVerbalizer
         // express. A TAXI carrying hold-shorts is direct-rendered for a different reason: the rule
         // template's "runway?" literal is spoken unconditionally, so a taxiway HS target would be
         // read back as a runway ("hold short of runway charlie") — the direct clause picks the
-        // "runway" word per target type (AIM 2-3-5.a.3 vs 7110.65 §3-7-2.b). A parking / spot
+        // "runway" word per target type (AIM 2-3-5.c vs 7110.65 §3-7-2.b). A parking / spot
         // destination is direct-rendered for two reasons: the clause leads the readback, directly after
         // "taxi" (AIM 4-3-18.d.3), which a rule template would need a variant of per {destination} ×
         // {cross} × {hold-short} shape to keep the mandatory crossing / hold-short readback; and the
@@ -274,7 +274,7 @@ public static class PhraseologyVerbalizer
 
         // CROSS with multiple runways, an HS modifier, or any TAXIWAY target composes clauses the
         // single-{rwy} rule template can't express — a taxiway target must never be read back as
-        // "cross runway bravo" (crossing clearances are a runway construct, 7110.65 §3-7-2.a.3).
+        // "cross runway bravo" (crossing clearances are a runway construct, 7110.65 §3-7-2.c).
         // A single-runway, no-HS CROSS falls through to the rule-driven path so its readback and
         // STT stay unchanged.
         if (
@@ -1027,44 +1027,6 @@ public static class PhraseologyVerbalizer
     }
 
     /// <summary>
-    /// What a route readback reads off a resolved route: the route from <see cref="StartSegment"/>, the taxiway names it
-    /// may say (<see cref="TaxiwayNamed"/>: a leg the clearance left out is driven silently), each named taxiway's turn
-    /// hint, the runway designators the clearance named, which pick the end a two-ended runway is read as, the runways
-    /// crossed "without delay" (<see cref="ExpeditedRunways"/>), the cleared bars read as uncleared
-    /// (<see cref="UnclearedBars"/>, matched by reference): a bar another command's own clause crosses, which ends the walk
-    /// silently, read neither as a crossing nor as a hold short, with nothing past it, and what picks the end of a runway the
-    /// clearance did not name (<see cref="UnnamedEnd"/>).
-    /// </summary>
-    public sealed record TaxiRouteReadbackInputs(
-        TaxiRoute Route,
-        int StartSegment,
-        Func<string, bool> TaxiwayNamed,
-        IReadOnlyDictionary<string, TurnDirection>? TurnHints,
-        IReadOnlyCollection<string> NamedRunways,
-        IReadOnlyCollection<string> ExpeditedRunways,
-        IReadOnlyCollection<HoldShortPoint> UnclearedBars,
-        RunwayEndChooser UnnamedEnd
-    )
-    {
-        /// <summary>
-        /// Cleared bars the walk passes without reading a crossing: the bar of the runway the aircraft stands on and leaves.
-        /// </summary>
-        public IReadOnlyCollection<HoldShortPoint> SilentBars { get; init; } = [];
-
-        /// <summary>
-        /// The runway an approved back-taxi already names ("back-taxi on runway 28R, …"), so the route's leading leg on it is
-        /// not said again and the next leg leads the route ("taxi via L"). Null when the readback approves no back-taxi.
-        /// </summary>
-        public string? BackTaxiRunway { get; init; }
-
-        /// <summary>
-        /// The runway the aircraft stands on, whose leading roll the readback leaves out when the clearance does not name it
-        /// (<see cref="TaxiRouteFormatter.IsUnsaidStandingRunwayLead"/>). Null off every runway.
-        /// </summary>
-        public string? StandingRunway { get; init; }
-    }
-
-    /// <summary>
     /// What picks the end of a runway a readback names that the clearance did not: the aircraft reading back, the airport's
     /// ground layout and the room's active runways (<see cref="RunwayEndNamed"/>).
     /// </summary>
@@ -1136,6 +1098,7 @@ public static class PhraseologyVerbalizer
         int startCrossings = crossings.Count;
         (HoldShortPoint? stop, int lastSegment, bool endsAtUnclearedBar) = WalkFromStart(inputs, start, released, stopAtDestinationRunway, crossings);
         int legsEnd = ReadbackLegsEnd(inputs, lastSegment, stop, stopAtDestinationRunway, crossings);
+        AddUnderwayCrossing(crossings, startCrossings, inputs);
         return new TaxiRouteClauses(
             RenderRouteLegs(inputs, legsEnd, fmt),
             [.. crossings.Take(startCrossings).Select(c => c with { Runway = $"runway {fmt.Runway(c.Runway)}" })],
@@ -1189,13 +1152,14 @@ public static class PhraseologyVerbalizer
 
     /// <summary>
     /// The runways cleared at the bar the walk starts on (the aircraft holding short there), which is behind no segment and is
-    /// read only as a crossing; <paramref name="released"/> counts as cleared.
+    /// read only as a crossing; <paramref name="released"/> counts as cleared. None when the walk starts by leaving the runway over the
+    /// bar (<see cref="TaxiRoute.IsExitPass"/>): the crossing is made on a later pass.
     /// </summary>
     private static List<RunwayCrossing> StartNodeCrossings(TaxiRouteReadbackInputs inputs, int start, HoldShortPoint? released)
     {
         var crossings = new List<RunwayCrossing>();
         TaxiRoute route = inputs.Route;
-        if (start >= route.Segments.Count)
+        if ((start >= route.Segments.Count) || route.IsExitPass(start - 1))
         {
             return crossings;
         }
@@ -1217,10 +1181,10 @@ public static class PhraseologyVerbalizer
     /// The bar segment <paramref name="start"/> of <paramref name="route"/> leaves from when it ends the no-destination route
     /// there (<see cref="HoldShortPoint.EndsNoDestinationRoute"/>), is a runway crossing, or is the controller's explicit hold short of a runway, and
     /// <paramref name="readCleared"/> does not read it as cleared: the aircraft holds short at it, so a readback stops before
-    /// anything past it. Null otherwise.
+    /// anything past it. Null otherwise, and when the route leaves the runway over the bar there (<see cref="TaxiRoute.IsExitPass"/>).
     /// </summary>
     internal static HoldShortPoint? HeldStartBar(TaxiRoute route, int start, Func<HoldShortPoint, bool> readCleared) =>
-        start >= route.Segments.Count
+        (start >= route.Segments.Count) || route.IsExitPass(start - 1)
             ? null
             : route.HoldShortPoints.Find(h =>
                 (h.NodeId == route.Segments[start].FromNodeId) && StopsAtStart(h) && (h.TargetName is { Length: > 0 }) && !readCleared(h)
@@ -1258,7 +1222,8 @@ public static class PhraseologyVerbalizer
     /// Walks the route from <paramref name="start"/>, adding each cleared runway bar to <paramref name="crossings"/>, to the first
     /// uncleared hold short that stops the aircraft: the stop and the index of the segment ending at it, or no stop and the
     /// route's last segment. A stopping bar of <see cref="TaxiRouteReadbackInputs.UnclearedBars"/> ends the walk with no stop,
-    /// at the segment ending at it, and <c>EndsAtUnclearedBar</c> set.
+    /// at the segment ending at it, and <c>EndsAtUnclearedBar</c> set. A bar the route leaves a runway over
+    /// (<see cref="TaxiRoute.IsExitPass"/>) is neither a crossing nor a stop on that pass.
     /// </summary>
     private static (HoldShortPoint? Stop, int LastSegment, bool EndsAtUnclearedBar) WalkToFirstStop(
         TaxiRouteReadbackInputs inputs,
@@ -1270,8 +1235,7 @@ public static class PhraseologyVerbalizer
         TaxiRoute route = inputs.Route;
         for (int i = start; i < route.Segments.Count; i++)
         {
-            int node = route.Segments[i].ToNodeId;
-            foreach (HoldShortPoint hs in route.HoldShortPoints.Where(h => (h.NodeId == node) && (h.TargetName is { Length: > 0 })))
+            foreach (HoldShortPoint hs in NamedHoldsAtSegmentEnd(route, i))
             {
                 if (IsReadCleared(inputs, hs))
                 {
@@ -1286,6 +1250,12 @@ public static class PhraseologyVerbalizer
 
         return (null, route.Segments.Count - 1, false);
     }
+
+    /// <summary>The named hold shorts at the end of segment <paramref name="segment"/>; none when that pass leaves the runway over the bar.</summary>
+    private static IEnumerable<HoldShortPoint> NamedHoldsAtSegmentEnd(TaxiRoute route, int segment) =>
+        route.IsExitPass(segment)
+            ? []
+            : route.HoldShortPoints.Where(h => (h.NodeId == route.Segments[segment].ToNodeId) && (h.TargetName is { Length: > 0 }));
 
     /// <summary>
     /// The readback of a <c>CROSS</c> or <c>RES</c> that releases <paramref name="released"/> on a route that goes on past
@@ -1684,7 +1654,7 @@ public static class PhraseologyVerbalizer
     /// of tango, stopping</c>. "Unable" is the P/CG word for exactly this — "indicates inability to comply
     /// with a specific instruction, request, or clearance" — and AIM 4-4-7.c leaves the choice with the crew:
     /// "it is the responsibility of the pilot to accept or refuse the clearance issued". The clearance being
-    /// refused is the one AIM 2-3-5.b.3 defines: told to hold short of a taxiway, "the pilot MUST STOP so that
+    /// refused is the one AIM 2-3-5.c defines: told to hold short of a taxiway, "the pilot MUST STOP so that
     /// no part of the aircraft extends beyond the holding position marking", which is what an aircraft inside
     /// its braking distance cannot do. The shape — the word, then what the aircraft will do instead — follows
     /// the 7110.65 §2-1-18.c template for the same exchange the other way round ("state the word 'UNABLE'
@@ -2111,7 +2081,7 @@ public static class PhraseologyVerbalizer
     /// procedure pronunciation of the base name when there is one ("NIMI5" → "nimitz five", from
     /// <c>ProcedurePronunciations/*.json</c>), else the base name spelled like a fix. An id with no
     /// name/version split is spelled whole like a fix. Used for descend-via / climb-via initial
-    /// check-ins (AIM 5-4-1.a.2.(b) / 5-2-9.h.9).
+    /// check-ins (AIM 5-4-1.a.2.(b) / 5-2-9.h.7).
     /// </summary>
     public static (string Terminal, string Tts) ProcedureName(string procedureId)
     {

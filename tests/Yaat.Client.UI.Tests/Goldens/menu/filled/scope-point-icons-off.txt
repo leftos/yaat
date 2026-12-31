@@ -5,8 +5,8 @@ OAK106035 · 8 nm, bearing 129 from the aircraft [disabled]
 Fly heading 130 alias:FH
 FH 130 · right turn, 23° [disabled]
 Direct to OAK106035 alias:DCT
-Hold at OAK106035 (left) alias:HFIXL
-Hold at OAK106035 (right) alias:HFIXR
+Left 360s at OAK106035 alias:HFIXL
+Right 360s at OAK106035 alias:HFIXR
 ---
 Warp here (OAK106035) alias:WARP
   Warp · AAL202 · now 107° · 33,000 ft · 280 kt [disabled]

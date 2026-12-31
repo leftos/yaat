@@ -32,13 +32,17 @@ internal static class CallsignArgumentResolver
 
     /// <summary>
     /// Rewrite result. On success <see cref="Error"/> is null and <see cref="Text"/> is
-    /// the possibly-rewritten input. On ambiguity <see cref="Text"/> is null and
-    /// <see cref="Error"/> carries the user-facing message. Tokens that match zero
+    /// the possibly-rewritten input. On ambiguity <see cref="Text"/> is null,
+    /// <see cref="Ambiguity"/> has the first ambiguous token's span in the input and its
+    /// aircraft, and <see cref="Error"/> the user-facing message. Tokens that match zero
     /// aircraft are left untouched — the server will reject at execution time,
     /// matching current typo behavior and allowing intentional references to
     /// aircraft not yet on frequency.
     /// </summary>
-    internal readonly record struct Result(string? Text, string? Error);
+    internal readonly record struct Result(string? Text, AmbiguousCallsign? Ambiguity)
+    {
+        internal string? Error => Ambiguity?.Message;
+    }
 
     internal static Result TryRewrite(string input, CommandScheme scheme, IReadOnlyCollection<AircraftModel> aircraft)
     {
@@ -52,22 +56,25 @@ internal static class CallsignArgumentResolver
         // separators in the ORIGINAL string and rebuild with rewritten block content.
         List<Block> blocks = SplitBlocks(input);
         var rebuilt = new System.Text.StringBuilder(input.Length);
+        int blockStart = 0;
 
         foreach (Block block in blocks)
         {
             if (block.IsSeparator)
             {
                 rebuilt.Append(block.Text);
+                blockStart += block.Text.Length;
                 continue;
             }
 
             Result rewrite = TryRewriteBlock(block.Text, scheme, aircraft);
-            if (rewrite.Error is not null)
+            if (rewrite.Ambiguity is { } ambiguity)
             {
-                return new Result(null, rewrite.Error);
+                return new Result(null, ambiguity.ShiftedBy(blockStart));
             }
 
             rebuilt.Append(rewrite.Text ?? block.Text);
+            blockStart += block.Text.Length;
         }
 
         return new Result(rebuilt.ToString(), null);
@@ -131,9 +138,9 @@ internal static class CallsignArgumentResolver
         if (conditionVerb is "GIVEWAY" or "BEHIND")
         {
             Result prefixRewrite = TryRewriteConditionCallsign(prefixText, aircraft);
-            if (prefixRewrite.Error is not null)
+            if (prefixRewrite.Ambiguity is { } ambiguity)
             {
-                return new Result(null, prefixRewrite.Error);
+                return new Result(null, ambiguity.ShiftedBy(leadingWs));
             }
 
             if (prefixRewrite.Text is not null)
@@ -237,7 +244,8 @@ internal static class CallsignArgumentResolver
 
             if (outcome == CallsignMatcher.Outcome.Ambiguous)
             {
-                return new Result(null, CallsignMatcher.FormatAmbiguityMessage(tokenText, candidates));
+                int bodyStart = leadingWs + prefixLength;
+                return new Result(null, new AmbiguousCallsign(tokenText, bodyStart + tokenStart, bodyStart + tokenEnd, candidates));
             }
 
             if (outcome == CallsignMatcher.Outcome.None || match is null)
@@ -347,7 +355,8 @@ internal static class CallsignArgumentResolver
 
         if (outcome == CallsignMatcher.Outcome.Ambiguous)
         {
-            return new Result(null, CallsignMatcher.FormatAmbiguityMessage(callsignToken, candidates));
+            int start = verbLen + leadingWs;
+            return new Result(null, new AmbiguousCallsign(callsignToken, start, start + callsignEnd, candidates));
         }
 
         if (outcome != CallsignMatcher.Outcome.UniqueSubstring || match is null)

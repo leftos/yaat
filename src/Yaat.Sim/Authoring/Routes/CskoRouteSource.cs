@@ -17,6 +17,21 @@ namespace Yaat.Sim.Authoring.Routes;
 /// <param name="cacheDir">Where replies are cached, or null for <c>cache/csko</c> under the YAAT app-data folder.</param>
 public sealed partial class CskoRouteSource(HttpClient? http, string? cacheDir) : IRouteSource, IDisposable
 {
+    /// <summary>The failure of a reply that does not read.</summary>
+    public const string UnreadableReplyText = "YAAT could not read the reply";
+
+    /// <summary>The failure of a search with no answer and no saved reply.</summary>
+    public const string NoAnswerText = "no answer to the route search";
+
+    /// <summary>The failure of a search with no answer that shows its saved reply.</summary>
+    public const string NoAnswerStaleText = "no answer to the route search; showing its last saved reply";
+
+    /// <summary>The failure of a search answered HTTP 404 with no saved reply.</summary>
+    public const string NotFoundReplyText = "route search not found (HTTP 404)";
+
+    /// <summary>The failure of a search answered HTTP 404 that shows its saved reply.</summary>
+    public const string NotFoundStaleText = "route search not found (HTTP 404); showing its last saved reply";
+
     private const string SearchUrl = "https://flight-plans.csko.hu/v1/flight_plan/search";
 
     private static readonly TimeSpan CacheTtl = TimeSpan.FromHours(24);
@@ -58,7 +73,7 @@ public sealed partial class CskoRouteSource(HttpClient? http, string? cacheDir) 
             Log.CskoReplyForIsNotReadable(ex, url);
 
             File.Delete(cachePath);
-            return new RouteSourceResult([], "csko returned an unreadable reply");
+            return new RouteSourceResult([], UnreadableReplyText);
         }
     }
 
@@ -105,14 +120,12 @@ public sealed partial class CskoRouteSource(HttpClient? http, string? cacheDir) 
     {
         if (reply.RefreshFailed)
         {
-            return reply.Content is null
-                ? "csko did not answer the route search"
-                : "csko did not answer the route search; showing its last cached reply";
+            return reply.Content is null ? NoAnswerText : NoAnswerStaleText;
         }
 
         if (reply.NotFound)
         {
-            return reply.Content is null ? "csko answered HTTP 404 for the route search" : "csko answered HTTP 404; showing its last cached reply";
+            return reply.Content is null ? NotFoundReplyText : NotFoundStaleText;
         }
 
         return null;

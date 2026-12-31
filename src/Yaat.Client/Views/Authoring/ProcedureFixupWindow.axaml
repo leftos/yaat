@@ -88,7 +88,7 @@
           Padding="9,3"
         />
         <TextBlock
-          Text="Nothing changes until Fix selected"
+          Text="Nothing changes until you press Fix selected"
           FontSize="{DynamicResource UiFontSizeSmall}"
           Foreground="{DynamicResource SubtleTextBrush}"
           VerticalAlignment="Center"
@@ -108,7 +108,7 @@
       <TextBlock Grid.Column="1" Classes="th" Text="Action" />
       <TextBlock Grid.Column="2" Classes="th" Text="Field" />
       <TextBlock Grid.Column="3" Classes="th" Text="Change" />
-      <TextBlock Grid.Column="4" Classes="th" Text="Why" />
+      <TextBlock Grid.Column="4" Classes="th" Text="Reason" />
     </Grid>
     <ScrollViewer Margin="10,0">
       <ItemsControl x:Name="ScenarioList" ItemsSource="{Binding Scenarios}">

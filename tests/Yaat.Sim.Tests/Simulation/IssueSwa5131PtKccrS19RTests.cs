@@ -212,7 +212,7 @@ public class IssueSwa5131PtKccrS19RTests(ITestOutputHelper output)
     [Fact]
     public void Capp_X19R_NaturalArrivalAtKtlin_InsertsProcedureTurn_EvenWhenAligned()
     {
-        // Trigger #3 from AIM 5-4-9.1: aircraft has KTLIN in its NavigationRoute (e.g. arrived
+        // Trigger #3 from AIM 5-4-9: aircraft has KTLIN in its NavigationRoute (e.g. arrived
         // via a STAR or earlier DCT) and is now roughly aligned with the FAC. SelectBestTransition
         // picks the KTLIN transition (KTLIN is its PI fix). Even though the geometry would technically
         // permit straight-in, the published transition requires the course reversal — the chart
@@ -253,7 +253,7 @@ public class IssueSwa5131PtKccrS19RTests(ITestOutputHelper output)
     [Fact]
     public void Capp_X19R_OnNoPtFeederViaRejoy_DoesNotInsertProcedureTurn()
     {
-        // AIM 5-4-9.1 NoPT exclusion: aircraft entering via REJOY (a NoPT transition that
+        // AIM 5-4-9 NoPT exclusion: aircraft entering via REJOY (a NoPT transition that
         // delivers the aircraft to JOANS on the inbound side without requiring a course
         // reversal) must NOT trigger the PT, even if the aircraft's instantaneous heading
         // would otherwise look like a steep intercept.

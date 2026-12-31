@@ -235,7 +235,7 @@ public class TrackedCommand
 /// <summary>How a queued block reads: its two descriptions, condition label included, and the text it is built again from.</summary>
 internal readonly record struct CommandBlockText(string Description, string NaturalDescription, string? Source);
 
-public class CommandBlock
+public partial class CommandBlock
 {
     /// <summary>
     /// Trigger that gates when this block's commands apply. Normally set by the
@@ -330,6 +330,7 @@ public class CommandBlock
             IsNavigationFollowUp = IsNavigationFollowUp,
             CrossingsClearedInTransmission = CrossingsClearedInTransmission,
             CrossFeedsFollowingClearance = CrossFeedsFollowingClearance,
+            RunwaysCrossedInTransmission = RunwaysCrossedInTransmission,
         };
 
     /// <summary>The condition label at the head of each of the block's descriptions, read from the text when a restore lost it.</summary>
@@ -632,6 +633,7 @@ public class CommandBlock
             FollowsFinishedDirect = FollowsFinishedDirect,
             CrossingsClearedInTransmission = CrossingsClearedInTransmission is { } crossings ? [.. crossings] : null,
             CrossFeedsFollowingClearance = CrossFeedsFollowingClearance,
+            RunwaysCrossedInTransmission = RunwaysCrossedInTransmission is { } crossed ? [.. crossed] : null,
         };
 
     public static CommandBlock FromSnapshot(CommandBlockDto dto) =>
@@ -673,10 +675,9 @@ public class CommandBlock
             FollowsFinishedDirect = dto.FollowsFinishedDirect,
             CrossingsClearedInTransmission = dto.CrossingsClearedInTransmission is { Count: > 0 } crossings ? [.. crossings] : null,
             CrossFeedsFollowingClearance = dto.CrossFeedsFollowingClearance,
-            // ApplyAction is NOT restored here — this is a static context with no DispatchContext.
-            // SimulationEngine.RehydrateRestoredQueueBlocks rebuilds it (and ParsedCommands) from
-            // SourceCommandText on the next physics tick, before the queue can fire; track commands are
-            // additionally re-dispatched by SimulationEngine.ProcessTriggeredTrackBlocks.
+            RunwaysCrossedInTransmission = dto.RunwaysCrossedInTransmission is { Count: > 0 } crossed ? [.. crossed] : null,
+            // ApplyAction is NOT restored here (no DispatchContext): SimulationEngine.RehydrateRestoredQueueBlocks rebuilds it and
+            // ParsedCommands before the queue can fire, and ProcessTriggeredTrackBlocks re-dispatches track commands.
         };
 }
 

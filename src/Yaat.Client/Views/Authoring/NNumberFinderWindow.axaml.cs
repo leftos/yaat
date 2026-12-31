@@ -39,7 +39,7 @@ public partial class NNumberFinderWindow : Window
         _viewModel = viewModel;
         _geometry = new WindowGeometryHelper(this, preferences, GeometryKey, 900, 600);
         _geometry.Restore();
-        Title = $"N-number finder - {scenarioName}";
+        Title = $"N-number finder — {scenarioName}";
         DataContext = viewModel;
         Closed += OnClosed;
     }

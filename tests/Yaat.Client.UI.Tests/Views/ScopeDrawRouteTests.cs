@@ -130,7 +130,7 @@ public class ScopeDrawRouteTests
 
     private static void PickDrawRoute(Shown s)
     {
-        MenuItem item = Assert.Single(MenuItems(AircraftMenu(s)), m => m.Header is "Draw route");
+        MenuItem item = Assert.Single(MenuItems(AircraftMenu(s)), m => m.Header is "Draw route…");
         item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Dispatcher.UIThread.RunJobs();
     }
@@ -155,7 +155,7 @@ public class ScopeDrawRouteTests
         {
             List<MenuItem> items = MenuItems(AircraftMenu(s));
             int display = items.FindIndex(m => m.Header is "Display");
-            Assert.True(items.FindIndex(m => m.Header is "Draw route") > display);
+            Assert.True(items.FindIndex(m => m.Header is "Draw route…") > display);
 
             PickDrawRoute(s);
 
@@ -176,7 +176,7 @@ public class ScopeDrawRouteTests
         Shown s = await ShowScopeAsync(setUp: ac => ac.IsOnGround = true);
         try
         {
-            Assert.DoesNotContain(MenuItems(AircraftMenu(s)), m => m.Header is "Draw route");
+            Assert.DoesNotContain(MenuItems(AircraftMenu(s)), m => m.Header is "Draw route…");
         }
         finally
         {
@@ -196,7 +196,7 @@ public class ScopeDrawRouteTests
         });
         try
         {
-            Assert.DoesNotContain(MenuItems(AircraftMenu(s)), m => m.Header is "Draw route");
+            Assert.DoesNotContain(MenuItems(AircraftMenu(s)), m => m.Header is "Draw route…");
         }
         finally
         {
@@ -385,7 +385,7 @@ public class ScopeDrawRouteTests
 
             ContextMenu menu = Assert.IsType<ContextMenu>(s.View.ActiveContextMenu);
             Assert.Equal(
-                [name, "Confirm route", "Delete waypoint", "Delete waypoints after", "Cancel route"],
+                [name, "Send route", "Delete waypoint", "Delete waypoints after", "Cancel route"],
                 menu.Items.OfType<MenuItem>().Select(m => m.Header as string)
             );
         }
@@ -425,7 +425,7 @@ public class ScopeDrawRouteTests
             Click(s, SymbolOf(s), MouseButton.Right);
 
             ContextMenu menu = Assert.IsType<ContextMenu>(s.View.ActiveContextMenu);
-            Assert.Contains(MenuItems(menu), m => m.Header is "Draw route");
+            Assert.Contains(MenuItems(menu), m => m.Header is "Draw route…");
             Assert.True(s.Scope.DrawRoute.IsDrawing);
         }
         finally
@@ -602,7 +602,7 @@ public class ScopeDrawRouteTests
 
             Assert.Equal([0], raised);
             ContextMenu menu = Assert.IsType<ContextMenu>(s.View.ActiveContextMenu);
-            Assert.Equal("Confirm route", menu.Items.OfType<MenuItem>().Select(m => m.Header as string).ElementAt(1));
+            Assert.Equal("Send route", menu.Items.OfType<MenuItem>().Select(m => m.Header as string).ElementAt(1));
             Assert.Equal(RblView.Ground, s.Main.Measure.Anchor?.View);
         }
         finally

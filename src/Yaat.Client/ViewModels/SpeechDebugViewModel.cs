@@ -107,12 +107,12 @@ public sealed partial class SpeechDebugViewModel : ObservableObject, IDisposable
         {
             if (!CaptureEnabled)
             {
-                return "Capture: OFF — enable in Settings to save samples";
+                return "Saving audio: off — turn it on in Settings › Speech";
             }
             double usedMb = _sampleStore.TotalBytes / (1024.0 * 1024.0);
             int maxMb = _preferences.SpeechSampleCacheMaxMb;
             int count = _sampleStore.Entries.Count;
-            return $"Capture: ON · {usedMb:F1} / {maxMb} MB · {count} saved";
+            return $"Saving audio: on · {usedMb:F1} / {maxMb} MB · {count} saved";
         }
     }
 
@@ -121,6 +121,12 @@ public sealed partial class SpeechDebugViewModel : ObservableObject, IDisposable
 
     /// <summary>True when at least one exportable row is checked — backs the bundle Export button's IsEnabled.</summary>
     public bool HasSelectedForExport => SelectedForExportCount > 0;
+
+    /// <summary>The bundle Export button's tooltip: what it saves, or what it needs while it is grayed.</summary>
+    public string ExportSelectedTooltip =>
+        HasSelectedForExport
+            ? "Save the checked recordings as one .yaat-speech-sample.zip you can attach to a GitHub issue."
+            : "Tick a recording first.";
 
     /// <summary>Label for the multi-select Export button — shows the count when non-zero.</summary>
     public string ExportSelectedButtonLabel => SelectedForExportCount == 0 ? "Export selected…" : $"Export selected ({SelectedForExportCount})…";
@@ -227,15 +233,11 @@ public sealed partial class SpeechDebugViewModel : ObservableObject, IDisposable
         SherpaNativeSet loadedSet
     )
     {
-        SttMode mode = SttModelCardViewModel.EffectiveMode(savedMode, SttModelCardViewModel.AccurateUnavailableReason(engine, nbest));
+        SttMode mode = SttModelCardViewModel.EffectiveMode(savedMode, SttModelCardViewModel.AccurateUnavailableReason(nbest));
         string modeText = (mode == SttMode.Accurate) ? "Accurate" : "Fast";
-        return $"Running: {SttModelCardViewModel.TitleOf(engine)} · {modeText} · {DeviceTextOf(engine, loadedSet)}";
+        string deviceText = (loadedSet == SherpaNativeSet.Cuda) ? "GPU" : "CPU";
+        return $"Running: {SttModelCardViewModel.TitleOf(engine)} · {modeText} · {deviceText}";
     }
-
-    // Whisper transcribes through LM-Kit, not the sherpa-onnx native set this process loads, so the set says nothing about
-    // where it runs.
-    private static string DeviceTextOf(SttEngine engine, SherpaNativeSet loadedSet) =>
-        ((engine != SttEngine.Whisper) && (loadedSet == SherpaNativeSet.Cuda)) ? "GPU" : "CPU";
 
     private void OnSampleStoreChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
@@ -286,6 +288,7 @@ public sealed partial class SpeechDebugViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(SelectedForExportCount));
         OnPropertyChanged(nameof(HasSelectedForExport));
+        OnPropertyChanged(nameof(ExportSelectedTooltip));
         OnPropertyChanged(nameof(ExportSelectedButtonLabel));
     }
 
@@ -352,7 +355,7 @@ public sealed class SpeechDebugSessionRow(SpeechSession session) : INotifyProper
     public string OutcomeBrushKey =>
         Session.Outcome switch
         {
-            SpeechSessionOutcome.CommandAccepted => Session.UsedLlmFallback ? ThemeKeys.Accent : ThemeKeys.Success,
+            SpeechSessionOutcome.CommandAccepted => ThemeKeys.Success,
             SpeechSessionOutcome.NoMappingFound => ThemeKeys.Warning,
             SpeechSessionOutcome.Error => ThemeKeys.Danger,
             _ => ThemeKeys.TextSubtle,
@@ -361,7 +364,7 @@ public sealed class SpeechDebugSessionRow(SpeechSession session) : INotifyProper
     public string OutcomeLabel =>
         Session.Outcome switch
         {
-            SpeechSessionOutcome.CommandAccepted => Session.UsedLlmFallback ? "command (LLM)" : "command",
+            SpeechSessionOutcome.CommandAccepted => "command",
             SpeechSessionOutcome.NoMappingFound => "no mapping",
             SpeechSessionOutcome.EmptyTranscript => "empty",
             SpeechSessionOutcome.Error => "error",

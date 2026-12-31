@@ -11,7 +11,7 @@ COMMANDS [disabled]
 Command…
 Note…
 Flag…
-All Commands
+All commands
   Vectors
     HEADING [disabled]
     Present heading alias:FPH
@@ -141,12 +141,12 @@ All Commands
       Reaching an altitude — ···
       Leaving an altitude — ···
       Reporting points · nearest first [disabled]
-      VPGGF · 4.3 NM · 142° — REPORT VPGGF
-      VPBCL · 6.0 NM · 163° — REPORT VPBCL
-      VPBCK · 8.6 NM · 218° — REPORT VPBCK
-      VPSSR · 8.8 NM · 267° — REPORT VPSSR
-      VPCQZ · 8.9 NM · 029° — REPORT VPCQZ
-      BAYBRIDGE · 9.2 NM · 175° — REPORT BAYBRIDGE
+      VPGGF · 4.3 nm · 142° — REPORT VPGGF
+      VPBCL · 6.0 nm · 163° — REPORT VPBCL
+      VPBCK · 8.6 nm · 218° — REPORT VPBCK
+      VPSSR · 8.8 nm · 267° — REPORT VPSSR
+      VPCQZ · 8.9 nm · 029° — REPORT VPCQZ
+      BAYBRIDGE · 9.2 nm · 175° — REPORT BAYBRIDGE
     ---
     Ask pilot to say…
       Altitude
@@ -159,7 +159,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -215,8 +215,8 @@ All Commands
     ---
     Blank target
     Unblank target
-  Draw route
-Favorite Commands
+  Draw route…
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

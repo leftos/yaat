@@ -21,18 +21,6 @@ public sealed class FactorySttBenchEngineSourceTests : IDisposable
     public void Dispose() => Directory.Delete(_installRoot, recursive: true);
 
     [Fact]
-    public async Task A_Whisper_Job_Fails_The_Row_As_Not_Benchmarked()
-    {
-        var source = new FactorySttBenchEngineSource(_ => null);
-        SttBenchJob job = Job(SttEngine.Whisper, SttMode.Fast, Path.Combine(_installRoot, "whisper"));
-
-        SttBenchResult result = await SttBenchRunner.RunAsync(job, source, NullMeters(), CancellationToken.None);
-
-        Assert.False(result.Succeeded);
-        Assert.Equal("load failed: Whisper is not benchmarked", result.Failure);
-    }
-
-    [Fact]
     public async Task An_Accurate_Job_With_A_Native_Problem_Returns_The_Reason_And_A_Fast_Engine()
     {
         var source = new FactorySttBenchEngineSource(_ => "this native has no n-best");
@@ -101,7 +89,7 @@ public sealed class FactorySttBenchEngineSourceTests : IDisposable
 
         SttBenchResult result = await SttBenchRunner.RunAsync(Job(Rasr, SttMode.Fast, relative), source, NullMeters(), CancellationToken.None);
 
-        Assert.Equal($"load failed: the model folder {relative} is not an absolute path", result.Failure);
+        Assert.Equal($"the model folder {relative} is not an absolute path", result.Failure);
     }
 
     [Fact]

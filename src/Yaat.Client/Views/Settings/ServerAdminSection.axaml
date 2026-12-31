@@ -9,9 +9,9 @@
     <StackPanel Margin="16,8,16,16" Spacing="12">
       <Border Classes="card">
         <StackPanel Spacing="12">
-          <CheckBox Content="Server Admin Mode" IsChecked="{Binding IsAdminMode}" />
+          <CheckBox Content="Server admin mode" IsChecked="{Binding IsAdminMode}" />
           <StackPanel Spacing="4" IsVisible="{Binding IsAdminMode}">
-            <TextBlock Text="Admin Password:" Foreground="{DynamicResource SubtleTextBrush}" />
+            <TextBlock Text="Admin password" Foreground="{DynamicResource SubtleTextBrush}" />
             <TextBox
               Text="{Binding AdminPassword}"
               PasswordChar="*"
@@ -24,7 +24,7 @@
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
             FontSize="{DynamicResource UiFontSizeSmall}"
-            Text="Admin mode allows you to see all scenarios running on the server, filter the aircraft list by scenario, and manage aircraft across all scenarios."
+            Text="See and manage every scenario running on the server, and filter the aircraft list by scenario."
           />
         </StackPanel>
       </Border>

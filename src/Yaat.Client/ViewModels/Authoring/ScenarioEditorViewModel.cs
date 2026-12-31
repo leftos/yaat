@@ -202,10 +202,6 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
     /// <summary>Gets a value indicating whether the status bar shows the Checks badge: whenever a copy is open.</summary>
     public bool ChecksBadgeVisible => Validation is not null;
 
-    /// <summary>Gets the Checks list's header: "{n} checks for {scenario name}".</summary>
-    public string ChecksHeaderText =>
-        $"{Findings.Count} {((Findings.Count == 1) ? "check" : "checks")} for {((Session is { } session) ? DisplayName(session) : "")}";
-
     /// <summary>Raised when a Checks row was clicked: the view goes to the row's field (the aircraft is already selected).</summary>
     public event EventHandler<ScenarioFindingRow>? GoToFindingRequested;
 
@@ -250,7 +246,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         catch (Exception ex)
         {
             LogFailure(ex, "opening " + id);
-            OpenError = $"Couldn't open {id}: {ex.Message}";
+            OpenError = $"Could not open {_browser.LocalNameOf(id)}: {ex.Message}";
         }
     }
 
@@ -836,7 +832,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         catch (Exception ex)
         {
             LogFailure(ex, "reloading " + id);
-            OpenError = $"Couldn't open {id}: {ex.Message}";
+            OpenError = $"Could not open {_browser.LocalNameOf(id)}: {ex.Message}";
         }
     }
 
@@ -869,7 +865,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         if (session is null)
         {
             LogFailure(failure ?? new InvalidOperationException("The reload's read gave no session."), "reloading " + id);
-            OpenError = $"Couldn't open {id}: {failure?.Message}";
+            OpenError = $"Could not open {_browser.LocalNameOf(id)}: {failure?.Message}";
             return false;
         }
 
@@ -960,6 +956,7 @@ public sealed partial class ScenarioEditorViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(ChecksErrorCount));
         OnPropertyChanged(nameof(ChecksWarningCount));
         OnPropertyChanged(nameof(ChecksInfoCount));
+        OnPropertyChanged(nameof(ChecksTip));
         OnPropertyChanged(nameof(ChecksHasFindings));
         OnPropertyChanged(nameof(ChecksBadgeVisible));
         OnPropertyChanged(nameof(ChecksHeaderText));

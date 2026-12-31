@@ -246,19 +246,19 @@ public static class SettingsBundleFile
         entry = null;
         if (SettingsBundleFormats.ParseItemType(listed.ItemType) is not { } itemType)
         {
-            reason = $"this version does not know the item type '{listed.ItemType}'";
+            reason = $"this version of YAAT cannot read '{listed.ItemType}' items";
         }
         else if ((listed.Format is not { } format) || !SettingsBundleFormats.IsKnownFormat(itemType, format))
         {
-            reason = $"this version does not know the format '{listed.Format}'";
+            reason = $"this version of YAAT cannot read the format '{listed.Format}'";
         }
         else if (accepted.Any(e => e.ItemType == itemType))
         {
-            reason = "the bundle lists this item type twice; the first entry is imported";
+            reason = "it is in the file twice; only the first is imported";
         }
         else if (string.IsNullOrEmpty(listed.FileName) || (zip.GetEntry(listed.FileName) is not { } zipEntry))
         {
-            reason = $"the file '{listed.FileName}' is missing from the bundle";
+            reason = $"'{listed.FileName}' is missing from the settings file";
         }
         else
         {

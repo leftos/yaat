@@ -159,7 +159,7 @@ public sealed partial class LocalScenarioStore
         ArgumentNullException.ThrowIfNull(body);
         if (!StoreFiles.IsValidId(id))
         {
-            return Rejected("invalid id");
+            return Rejected(UnusableIdText);
         }
 
         string? reason = CheckScenario(body, out JsonObject? scenario);
@@ -171,7 +171,7 @@ public sealed partial class LocalScenarioStore
         string bodyId = TextOf(scenario!, "id");
         if (!string.Equals(bodyId, id, StringComparison.Ordinal))
         {
-            return Rejected($"not a scenario: its id is {bodyId}, not {id}");
+            return Rejected($"vNAS sent another scenario for this one (its id is {bodyId})");
         }
 
         LogArtccMismatch(artccId, id, scenario!);
@@ -412,10 +412,10 @@ public sealed partial class LocalScenarioStore
             string? reason = CheckScenario(source.CopyText, out JsonObject? scenario);
             if (reason is not null)
             {
-                throw new InvalidOperationException($"No export was recorded: the working copy is corrupt, {reason} ({path}).");
+                throw new InvalidOperationException($"{ExportUnmarkedText}: the working copy is damaged, {reason} ({path}).");
             }
 
-            WorkingCopySidecar sidecar = ReadSidecarForUpdate(dir, id, "No export was recorded");
+            WorkingCopySidecar sidecar = ReadSidecarForUpdate(dir, id, ExportUnmarkedText);
             string hash = ComputeExportHash(ComputeContentHash(scenario!), source.SidecarText);
             WriteSidecar(dir, id, sidecar with { LastExport = at, LastExportHash = hash });
             Log.RecordedAnExportOfWorkingCopy(id, artccId);
@@ -509,7 +509,7 @@ public sealed partial class LocalScenarioStore
         string? reason = CheckScenario(File.ReadAllText(path), out _);
         if (reason is not null)
         {
-            throw new InvalidOperationException($"Nothing was written: the working copy is corrupt, {reason} ({path}).");
+            throw new InvalidOperationException($"Nothing was written: the working copy is damaged, {reason} ({path}).");
         }
 
         WorkingCopySidecar sidecar = ReadSidecarForUpdate(dir, id, "Nothing was written");
@@ -590,7 +590,7 @@ public sealed partial class LocalScenarioStore
         version = null;
         if (!File.Exists(path))
         {
-            return "missing: the index lists it but the file is gone";
+            return "the downloaded file is missing; press Refresh to download it again";
         }
 
         if (!TryReadMirror(path, id, out string? text, out _, out string? reason))
@@ -633,7 +633,7 @@ public sealed partial class LocalScenarioStore
         string bodyId = TextOf(mirror, "id");
         if (!string.Equals(bodyId, id, StringComparison.Ordinal))
         {
-            reason = $"holds scenario {bodyId}, not {id}";
+            reason = $"the file holds another scenario (its id is {bodyId})";
             return false;
         }
 
@@ -700,7 +700,7 @@ public sealed partial class LocalScenarioStore
         string? reason = CheckScenario(text, out JsonObject? scenario);
         if (reason is not null)
         {
-            problems.Add(new StoreProblem($"{ServerFolder}/{id}.json", reason + "; replaced by the fetched body"));
+            problems.Add(new StoreProblem($"{ServerFolder}/{id}.json", reason + "; downloaded again"));
         }
 
         return (true, text, scenario);
@@ -761,9 +761,7 @@ public sealed partial class LocalScenarioStore
             }
             else
             {
-                problems.Add(
-                    new StoreProblem($"{LocalFolder}/{id}{SidecarSuffix}", $"its working copy {LocalFolder}/{id}.json is missing; not a working copy")
-                );
+                problems.Add(new StoreProblem($"{LocalFolder}/{id}{SidecarSuffix}", "its working copy is missing, so YAAT ignores this file"));
             }
         }
 
@@ -839,7 +837,7 @@ public sealed partial class LocalScenarioStore
         string fileName = $"{LocalFolder}/{id}{SidecarSuffix}";
         if (!File.Exists(path))
         {
-            problems.Add(new StoreProblem(fileName, "missing; the working copy is treated as local-only"));
+            problems.Add(new StoreProblem(fileName, "missing; the link to the server version is lost and the copy counts as local-only"));
             return LocalOnlySidecar;
         }
 
@@ -849,7 +847,9 @@ public sealed partial class LocalScenarioStore
         }
         catch (JsonException ex)
         {
-            problems.Add(new StoreProblem(fileName, "corrupt (" + ex.Message + "); the working copy is treated as local-only"));
+            problems.Add(
+                new StoreProblem(fileName, "damaged (" + ex.Message + "); the link to the server version is lost and the copy counts as local-only")
+            );
             return LocalOnlySidecar;
         }
     }
@@ -890,7 +890,7 @@ public sealed partial class LocalScenarioStore
             if (HasAnyScenarioFile(dir))
             {
                 rebuilt = true;
-                problems.Add(new StoreProblem(IndexFileName, "missing; rebuilt from the server mirror and the working-copy sidecars"));
+                problems.Add(new StoreProblem(IndexFileName, "missing; YAAT rebuilt the scenario list from the files on disk"));
                 SaveIndex(dir, fresh);
             }
 
@@ -905,7 +905,7 @@ public sealed partial class LocalScenarioStore
 
         string kept = KeepCorruptIndex(dir, path);
         StoreIndexFile index = Rebuild(dir, problems);
-        problems.Add(new StoreProblem(IndexFileName, $"corrupt ({reason}); kept as {kept} and rebuilt"));
+        problems.Add(new StoreProblem(IndexFileName, $"damaged ({reason}); YAAT rebuilt the scenario list and kept the old file as {kept}"));
         SaveIndex(dir, index);
         rebuilt = true;
         return index;
@@ -919,7 +919,7 @@ public sealed partial class LocalScenarioStore
             StoreIndexFile? read = JsonSerializer.Deserialize<StoreIndexFile>(File.ReadAllText(path), JsonOptions);
             if (read?.Mirrors is null)
             {
-                return "it holds no mirror list";
+                return "it lists no server versions";
             }
 
             if (!read.Mirrors.All(IsUsableEntry))
@@ -978,7 +978,7 @@ public sealed partial class LocalScenarioStore
     {
         string fileName = $"{ServerFolder}/{Path.GetFileName(path)}";
         string id = Path.GetFileNameWithoutExtension(path);
-        string note = reportAdded ? "not in the index; " : "";
+        string note = reportAdded ? UnlistedNote : "";
         if (!StoreFiles.IsValidId(id))
         {
             problems.Add(new StoreProblem(fileName, note + "the file name is not a valid scenario id"));

@@ -106,7 +106,7 @@ public static partial class CommandDispatcher
 
     /// <summary>
     /// Visual separation — and therefore FOLLOW — is not authorized behind a super (7110.65 §7-2-1;
-    /// AIM §5-5-11.2.5). The refusal when the lead resolves to a super, otherwise null.
+    /// AIM §5-5-11.b.5). The refusal when the lead resolves to a super, otherwise null.
     /// </summary>
     private static CommandResult? SuperLeadRefusal(AircraftState? lead, string target)
     {

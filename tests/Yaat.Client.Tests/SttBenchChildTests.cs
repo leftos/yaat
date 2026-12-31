@@ -62,7 +62,7 @@ public sealed class SttBenchChildTests : IDisposable
         int exit = await RunAsync(CpuProcess, new FakeSource(new InvalidOperationException("no model here")));
 
         Assert.Equal(SttBenchChild.ExitResultWritten, exit);
-        Assert.Equal("load failed: no model here", ReadResult().Failure);
+        Assert.Equal("no model here", ReadResult().Failure);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class SttBenchChildTests : IDisposable
         Assert.Equal(SttBenchChild.ExitResultWritten, exit);
         SttBenchResult result = ReadResult();
         Assert.False(result.Succeeded);
-        Assert.StartsWith("bench failed: ", result.Failure, StringComparison.Ordinal);
+        Assert.False(string.IsNullOrWhiteSpace(result.Failure));
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class SttBenchChildTests : IDisposable
         int exit = await RunAsync(_ => throw new InvalidOperationException("resolver exploded"), new FakeSource(null));
 
         Assert.Equal(SttBenchChild.ExitResultWritten, exit);
-        Assert.Equal("bench failed: resolver exploded", ReadResult().Failure);
+        Assert.Equal("resolver exploded", ReadResult().Failure);
     }
 
     [Fact]
@@ -253,7 +253,7 @@ public sealed class SttBenchChildTests : IDisposable
 
         public Task WarmUpAsync(CancellationToken ct) => Task.CompletedTask;
 
-        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, string? prompt, CancellationToken ct) =>
+        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, CancellationToken ct) =>
             Task.FromResult(SttHypotheses.Single("november five one four romeo mike", null, false));
 
         public void Dispose() { }

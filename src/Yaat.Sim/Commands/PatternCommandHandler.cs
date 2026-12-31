@@ -1391,7 +1391,7 @@ internal static class PatternCommandHandler
             }
         }
 
-        // Set explicit altitude override if provided. The most recent assignment (AIM 4-4-10.a) also replaces
+        // Set explicit altitude override if provided. The most recent assignment (AIM 4-4-10.g) also replaces
         // an altitude an option clearance deferred to an armed transition; without an altitude the deferral is
         // left alone, and a named runway disarmed it above.
         if (altitudeOverride is not null)
@@ -3168,7 +3168,7 @@ internal static class PatternCommandHandler
         }
         else if (pending.PatternAltitudeFt is { } pendingPatternAltitude)
         {
-            // The most recent assignment (AIM 4-4-10.a): it also replaces an altitude deferred to a transition.
+            // The most recent assignment (AIM 4-4-10.g): it also replaces an altitude deferred to a transition.
             // The clear guards a list this consume did not rebuild — the consume runs on the fresh list
             // TryEnterPattern built, so an armed deferral stands on the list that entry replaced, never here.
             aircraft.Pattern.SetAltitudeOverride(
@@ -3786,7 +3786,7 @@ internal static class PatternCommandHandler
     /// the standing override when it names none. That belongs to the pattern after this approach, so it is
     /// deferred to the runway-transition circuit (<see cref="PhaseList.TransitionPatternAltitude"/>) and
     /// this circuit keeps its altitude. A modifier on the runway being flown, or naming no runway, takes
-    /// effect at once; with an altitude it is the most recent assignment (AIM 4-4-10.a), so it also
+    /// effect at once; with an altitude it is the most recent assignment (AIM 4-4-10.g), so it also
     /// replaces an altitude deferred to an armed transition, which then carries into that circuit.
     /// </summary>
     private static string ApplyOptionClearancePattern(
@@ -5617,7 +5617,7 @@ internal static class PatternCommandHandler
     }
 
     // --- Low approach on runway A, then cleared to land on a diverging runway B (issue #292) ---
-    // 7110.65 §3-10-5 subpara 3 "change to runway"; AIM §4-3-12.1 authorizes the low-approach turn
+    // 7110.65 §3-10-5.c "change to runway"; AIM §4-3-12.a authorizes the low-approach turn
     // ("Unless otherwise authorized by ATC, the low approach should be made straight ahead...").
 
     // Divergence band for the low-approach runway change. Below the minimum the runways are near-parallel — a side-step,

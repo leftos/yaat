@@ -2,9 +2,12 @@
 # Runtime state written under the user's app-data folder or a run's output folder.
 auth-sessions.json
 appsettings.Local.json
+artcc-ZOA.json
 bookmarks.json
 decisions.json
+euroscope.json
 job.json
+library.json
 manifest.json
 meta.json
 preferences.json
@@ -12,9 +15,11 @@ remote.json
 result.json
 room-state.json
 rooms.json
+scenarios/artccs.json
 server.json
 session.json
 slots.json
+spacing.json
 weather.json
 *.yaat-quickcommands.json
 bin/xunit.runner.json
@@ -25,6 +30,8 @@ assets.osx.json
 DevEnvironments.json
 # Files in the vSTARS web front end the vEDST sign-in doc describes.
 package-lock.json
+src/login/Login.tsx
+src/utils/constants.ts
 vite.config.ts
 # Files in CRC's decompiled source and the vNAS repositories.
 Vatsim.Nas.Crc.Ui.Displays.Stars.Elements/DisplayElementTracks.cs
@@ -36,6 +43,13 @@ PlistWriter.cs
 MapBrightnessMenu.cs
 IncDecButton.cs
 BcgExtensions.cs
+Eram.Tracks/TrackManager.cs
+FdbRenderObject.cs
+InputManager.cs
+vatsim-vnas/common/GeoRegion.cs
+# Files of another project's Rust server and of user-level tools.
+crates/server/src/clientstate/util.rs
+local/cursor_overlay.py
 # Throwaway scripts that were never committed.
 scratchpad/speedscope_agg.py
 scratchpad/loop_audit2.py

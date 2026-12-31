@@ -28,18 +28,17 @@ public static class TaxiRouteAutoCross
     ///     <c>GroundCommandHandler.TryTaxi</c>, explicit CROSS keyword, CTO commands) keep their clearance.</description></item>
     /// </list>
     /// Hold-shorts with a non-RunwayCrossing reason (ExplicitHoldShort, DestinationRunway)
-    /// are never touched, nor is a re-crossing of the runway just landed on, on a route stored
-    /// during the landing rollout (<see cref="HoldShortPoint.RecrossesLandingRunway"/>): only an
-    /// explicit CROSS clears that one (7110.65 3-10-9.b.2). Nor is the runway bar a route without a
+    /// are never touched. Nor is the runway bar a route without a
     /// destination ends at (<see cref="HoldShortPoint.EndsNoDestinationRoute"/>): a route issued up
     /// to a runway's hold-short point is the hold-short instruction (7110.65 §3-7-2.a.1), so the
-    /// aircraft holds there until a CROSS clears it.
+    /// aircraft holds there until a CROSS clears it. Nor are the bars of an arrival's pull-up to a parallel runway
+    /// (<see cref="HoldShortPoint.AwaitsTaxiClearance"/>): it waits there for a taxi clearance or a CROSS.
     /// </summary>
     public static void Apply(TaxiRoute route, AutoCrossRunwayMode mode, IReadOnlyList<ActiveRunway> activeAtAirport)
     {
         foreach (HoldShortPoint hs in route.HoldShortPoints)
         {
-            if ((hs.Reason != HoldShortReason.RunwayCrossing) || hs.RecrossesLandingRunway || hs.EndsNoDestinationRoute)
+            if ((hs.Reason != HoldShortReason.RunwayCrossing) || hs.EndsNoDestinationRoute || hs.AwaitsTaxiClearance)
             {
                 continue;
             }

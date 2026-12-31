@@ -63,7 +63,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <TextBlock
-          Text="Arm with HFR &lt;airport&gt;; release here or with REL."
+          Text="HFR &lt;airport&gt; holds departures there for release. Release them here or with REL."
           Foreground="{DynamicResource SubtleTextBrush}"
           FontSize="{DynamicResource UiFontSizeSmall}"
           TextWrapping="Wrap"

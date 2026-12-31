@@ -237,7 +237,7 @@ public class SettingsWindowNavigationTests
             Dispatcher.UIThread.RunJobs();
             Assert.IsType<SpeechSection>(host.Content);
             CheckBox hit = Assert.IsType<CheckBox>(Assert.Single(Highlighted(host)));
-            Assert.Equal("Auto-focus command input after PTT", hit.Content);
+            AssertIsTheLabelOf(SettingsSectionId.Speech, "AutoFocusInputAfterSpeech", hit.Content);
             Assert.All(hit.GetLogicalAncestors().OfType<Expander>(), group => Assert.True(group.IsExpanded));
 
             Search(window, "ptt key");
@@ -317,7 +317,7 @@ public class SettingsWindowNavigationTests
 
             Assert.False(closed);
             CheckBox adminMode = Assert.IsType<CheckBox>(window.FocusManager!.GetFocusedElement());
-            Assert.Equal("Server Admin Mode", adminMode.Content);
+            AssertIsTheLabelOf(SettingsSectionId.ServerAdmin, "IsAdminMode", adminMode.Content);
             Assert.Contains("search-hit", adminMode.Classes);
         }
         finally
@@ -423,7 +423,7 @@ public class SettingsWindowNavigationTests
             window.SelectSection(SettingsSectionId.Keys);
             Dispatcher.UIThread.RunJobs();
             TextBlock hit = Assert.IsType<TextBlock>(Assert.Single(Highlighted(host)));
-            Assert.Equal("Pop out aircraft list key:", hit.Text);
+            AssertIsTheLabelOf(SettingsSectionId.Keys, "Keybind.PopOutAircraftList", hit.Text);
             box.Focus();
             Dispatcher.UIThread.RunJobs();
             window.DispatchKey(Avalonia.Input.Key.Enter);
@@ -440,7 +440,11 @@ public class SettingsWindowNavigationTests
 
             window.SelectSection(SettingsSectionId.Speech);
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("PTT key:", Assert.IsType<TextBlock>(Assert.Single(Highlighted(host))).Text);
+            AssertIsTheLabelOf(
+                SettingsSectionId.Speech,
+                "StartPttKeyCaptureCommand",
+                Assert.IsType<TextBlock>(Assert.Single(Highlighted(host))).Text
+            );
 
             Search(window, "");
             window.SelectSection(SettingsSectionId.General);
@@ -517,4 +521,8 @@ public class SettingsWindowNavigationTests
         Dispatcher.UIThread.RunJobs();
         return nav.ContainerFromIndex(index) ?? throw new InvalidOperationException($"Sidebar row {index} was not realized");
     }
+
+    // The label the search catalog gives the control, which is what lights up on its page.
+    private static void AssertIsTheLabelOf(SettingsSectionId section, string key, object? shown) =>
+        Assert.Equal(SettingsSearchCatalog.Entries.Single(e => (e.Section == section) && (e.Key == key)).Label, shown);
 }

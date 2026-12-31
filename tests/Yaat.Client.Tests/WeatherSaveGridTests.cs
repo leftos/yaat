@@ -231,7 +231,6 @@ public class WeatherSaveGridTests
         WeatherSaveContents saved = await PrepareAsync(json, null, _ => Task.FromResult(FirstMessageOf(sample)));
 
         Assert.Equal(WeatherSaveGrid.HashMismatch, saved.StrippedReason);
-        Assert.Equal("the server's grid did not match its hash", saved.StrippedReason);
         AssertStripped(json, saved);
     }
 
@@ -244,7 +243,6 @@ public class WeatherSaveGridTests
         WeatherSaveContents saved = await PrepareAsync(json, null, _ => Task.FromResult(junk));
 
         Assert.Equal(WeatherSaveGrid.Undecodable, saved.StrippedReason);
-        Assert.Equal("the server's grid could not be decoded", saved.StrippedReason);
         AssertStripped(json, saved);
     }
 

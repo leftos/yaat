@@ -740,12 +740,11 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
     }
 
     /// <summary>
-    /// Scenario auto-cross on a route stored on the rollout clears every runway but the landing runway's re-crossing
-    /// (7110.65 3-10-9.b.2): OAK 28R, a TAXI joining C north of 28R to runway 30, auto-cross on. The aircraft holds at the
-    /// 28R bar, <c>CROSS 28R</c> releases it, and 28L, auto-crossed, is crossed without a stop.
+    /// Scenario auto-cross on a route stored on the rollout clears every crossing, the landing runway's re-crossing included: OAK
+    /// 28R, a TAXI joining C north of 28R to runway 30, auto-cross on. The aircraft crosses 28R and 28L without a CROSS.
     /// </summary>
     [Fact]
-    public void AutoCross_OnAStoredRolloutRoute_LeavesTheLandingRunwaysRecrossing()
+    public void AutoCross_OnAStoredRolloutRoute_ClearsTheLandingRunwaysRecrossing()
     {
         if (Touchdown("OAK", "28R", "B738") is not { } spawned)
         {
@@ -773,15 +772,11 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
         HoldShortPoint other =
             crossings.FirstOrDefault(h => !RunwayIdentifier.Parse(h.TargetName!).Overlaps(RunwayIdentifier.Parse("28R")))
             ?? throw new Xunit.Sdk.XunitException($"the stored route crosses no other runway: {dump}");
-        Assert.False(recross.IsCleared, $"auto-cross cleared the landing runway's re-crossing: {dump}");
+        Assert.True(recross.IsCleared, $"auto-cross left the landing runway's re-crossing uncleared: {dump}");
         Assert.True(other.IsCleared, $"auto-cross left {other.TargetName} uncleared: {dump}");
 
-        int held = SfoGroundHarness.TickUntil(spawned.Engine, () => aircraft.Phases?.CurrentPhase is HoldingShortPhase, 300, null);
-        Assert.True(held > 0, $"never held short of 28R: {aircraft.Phases?.CurrentPhase?.Name}");
-        Assert.Equal(recross.NodeId, Assert.IsType<HoldingShortPhase>(aircraft.Phases?.CurrentPhase).HoldShort.NodeId);
-
-        CommandResult cross = spawned.Engine.SendCommand(Arrival, "CROSS 28R");
-        Assert.True(cross.Success, cross.Message);
+        int started = SfoGroundHarness.TickUntil(spawned.Engine, () => aircraft.Ground.AssignedTaxiRoute is not null, 300, null);
+        Assert.True(started > 0, $"the stored route never started: {aircraft.Phases?.CurrentPhase?.Name}");
         TaxiRoute active = aircraft.Ground.AssignedTaxiRoute!;
         int otherSegment = active.Segments.FindIndex(s => s.ToNodeId == other.NodeId);
         Assert.True(otherSegment >= 0, $"the active route lost the {other.TargetName} bar");
@@ -789,11 +784,10 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
             spawned.Engine,
             () =>
             {
-                if (aircraft.Phases?.CurrentPhase is HoldingShortPhase { HoldShort.Reason: HoldShortReason.RunwayCrossing } hold)
-                {
-                    Assert.Equal(recross.NodeId, hold.HoldShort.NodeId);
-                }
-
+                Assert.False(
+                    aircraft.Phases?.CurrentPhase is HoldingShortPhase { HoldShort.Reason: HoldShortReason.RunwayCrossing },
+                    "held at a crossing with auto-cross on"
+                );
                 return active.CurrentSegmentIndex > otherSegment;
             },
             300,
@@ -2054,12 +2048,11 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
     }
 
     /// <summary>
-    /// Scenario auto-cross toggled off and on again once a route stored on the rollout has started (YAAT-665) never clears the
-    /// landing runway's re-crossing: OAK 28R, a TAXI joining C north of 28R to runway 30. The aircraft still holds at the 28R bar
-    /// until <c>CROSS 28R</c>.
+    /// Scenario auto-cross toggled off and on again once a route stored on the rollout has started (YAAT-665) clears the landing
+    /// runway's re-crossing with the rest: OAK 28R, a TAXI joining C north of 28R to runway 30. The aircraft crosses with no CROSS.
     /// </summary>
     [Fact]
-    public void AutoCross_ToggledOffAndOnAfterTheStoredRouteStarts_StillHoldsAtTheLandingRunwaysRecrossing()
+    public void AutoCross_ToggledOffAndOnAfterTheStoredRouteStarts_CrossesTheLandingRunwayAgain()
     {
         if (StoreAcrossBothOakRunways(AutoCrossRunwayMode.All, []) is not { } stored)
         {
@@ -2078,22 +2071,26 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
         Assert.False(other.IsCleared, $"auto-cross off left {other.TargetName} cleared");
         ToggleAutoCross(engine, autoCrossMode: AutoCrossRunwayMode.All);
         Assert.True(other.IsCleared, $"auto-cross on left {other.TargetName} uncleared");
-        Assert.False(recross.IsCleared, "auto-cross on cleared the landing runway's re-crossing");
+        Assert.True(recross.IsCleared, "auto-cross on left the landing runway's re-crossing uncleared");
 
-        int held = SfoGroundHarness.TickUntil(engine, () => aircraft.Phases?.CurrentPhase is HoldingShortPhase, 300, null);
-        Assert.True(held > 0, $"never held short of 28R: {aircraft.Phases?.CurrentPhase?.Name}");
-        Assert.Equal(recross.NodeId, Assert.IsType<HoldingShortPhase>(aircraft.Phases?.CurrentPhase).HoldShort.NodeId);
-        CommandResult cross = engine.SendCommand(Arrival, "CROSS 28R");
-        Assert.True(cross.Success, cross.Message);
         int recrossSegment = active.Segments.FindIndex(s => s.ToNodeId == recross.NodeId);
-        int past = SfoGroundHarness.TickUntil(engine, () => active.CurrentSegmentIndex > recrossSegment, 120, null);
-        Assert.True(past > 0, $"never crossed 28R after CROSS 28R: {aircraft.Phases?.CurrentPhase?.Name}");
+        int past = SfoGroundHarness.TickUntil(
+            engine,
+            () =>
+            {
+                Assert.False(aircraft.Phases?.CurrentPhase is HoldingShortPhase, "held short with auto-cross on");
+                return active.CurrentSegmentIndex > recrossSegment;
+            },
+            300,
+            null
+        );
+        Assert.True(past > 0, $"never crossed 28R: {aircraft.Phases?.CurrentPhase?.Name}");
     }
 
     /// <summary>
     /// Scenario auto-cross toggled while a route stored on the rollout still waits (YAAT-665) reaches that route as it reaches an
-    /// assigned one: off un-clears the 28L bar auto-cross cleared, on clears it again, and neither clears the landing runway's
-    /// re-crossing.
+    /// assigned one: off un-clears the bars auto-cross cleared, the landing runway's re-crossing among them, and on clears them
+    /// again.
     /// </summary>
     [Fact]
     public void AutoCross_ToggledDuringTheRollout_UpdatesTheStoredRoute()
@@ -2116,42 +2113,21 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
 
         ToggleAutoCross(engine, autoCrossMode: AutoCrossRunwayMode.All);
         Assert.True(stored.Other.IsCleared, $"auto-cross on left the stored route's {stored.Other.TargetName} bar uncleared");
-        Assert.False(stored.Recross.IsCleared, "auto-cross on cleared the landing runway's re-crossing");
-    }
-
-    /// <summary>The landing runway's re-crossing is marked on the stored route, the mark survives a snapshot, and auto-cross respects it.</summary>
-    [Fact]
-    public void AutoCross_RecrossingMark_SurvivesASnapshot()
-    {
-        if (StoreAcrossBothOakRunways(AutoCrossRunwayMode.All, []) is not { } stored)
-        {
-            return;
-        }
-
-        AircraftState aircraft = stored.Spawned.Aircraft;
-        Assert.True(stored.Recross.RecrossesLandingRunway, "the landing runway's re-crossing is not marked");
-        Assert.False(stored.Other.RecrossesLandingRunway, $"the {stored.Other.TargetName} crossing is marked");
-
-        var restored = AircraftState.FromSnapshot(aircraft.ToSnapshot(), aircraft.Ground.Layout!);
-        TaxiRoute route = restored.Phases?.TaxiRoute ?? throw new Xunit.Sdk.XunitException("the stored route was not restored");
-        HoldShortPoint recross = route.HoldShortPoints.First(h => h.NodeId == stored.Recross.NodeId);
-        Assert.True(recross.RecrossesLandingRunway, "the mark did not survive the snapshot");
-        TaxiRouteAutoCross.Apply(route, AutoCrossRunwayMode.All, []);
-        Assert.False(recross.IsCleared, "auto-cross cleared the restored re-crossing");
+        Assert.True(stored.Recross.IsCleared, "auto-cross on left the landing runway's re-crossing uncleared");
     }
 
     /// <summary>A rollout TAXI stored across both OAK runways: the route, its re-crossing of 28R, and its crossing of 28L.</summary>
     private sealed record StoredAcrossBoth(ShortFinalArrival.Spawned Spawned, TaxiRoute Stored, HoldShortPoint Recross, HoldShortPoint Other);
 
     /// <summary>
-    /// Inactive runways only on a route stored on the rollout leaves the landing runway's re-crossing to a <c>CROSS</c> whether
-    /// or not active runways are named (7110.65 3-10-9.b.2), while 28L, not active, is pre-cleared: OAK 28R, a TAXI joining C
-    /// north of 28R to runway 30.
+    /// Inactive runways only on a route stored on the rollout takes the landing runway's re-crossing like any crossing: cleared
+    /// while 28R is not active, held while it is. 28L, not active, is cleared either way.
     /// </summary>
     [Theory]
-    [InlineData("")]
-    [InlineData("30")]
-    public void AutoCross_InactiveOnlyOnAStoredRolloutRoute_LeavesTheLandingRunwaysRecrossing(string activeAtOak)
+    [InlineData("", true)]
+    [InlineData("30", true)]
+    [InlineData("28R", false)]
+    public void AutoCross_InactiveOnlyOnAStoredRolloutRoute_FollowsTheLandingRunwaysActivity(string activeAtOak, bool recrossCleared)
     {
         if (
             StoreAcrossBothOakRunways(AutoCrossRunwayMode.InactiveOnly, activeAtOak.Split(' ', StringSplitOptions.RemoveEmptyEntries))
@@ -2161,7 +2137,7 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
             return;
         }
 
-        Assert.False(stored.Recross.IsCleared, "Inactive runways only cleared the landing runway's re-crossing");
+        Assert.Equal(recrossCleared, stored.Recross.IsCleared);
         Assert.True(stored.Other.IsCleared && stored.Other.ClearedByAutoCross, $"Inactive runways only left {stored.Other.TargetName} uncleared");
     }
 

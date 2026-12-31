@@ -528,7 +528,7 @@ public class Issue394HoldShortSpotTests(ITestOutputHelper output)
         Assert.Equal(expected, PhraseologyVerbalizer.Verbalize(parsed.Value!));
     }
 
-    /// <summary>A misheard spot word must not become <c>HS $HARRIET</c> — it falls through to the LLM fallback.</summary>
+    /// <summary>A misheard spot word must not become <c>HS $HARRIET</c> — no rule takes it.</summary>
     [Fact]
     public void Stt_ImplausibleSpotWord_IsRejected()
     {

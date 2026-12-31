@@ -62,7 +62,7 @@ internal static class AddCommandSuggester
                     suggestions,
                     maxSuggestions,
                     ("S", "Small — GA/light aircraft"),
-                    ("S+", "SmallPlus — Upper-small bizjets/commuters"),
+                    ("S+", "Small+ — larger bizjets, commuters"),
                     ("L", "Large — Narrow-body + regional jets"),
                     ("H", "Heavy — Wide-body")
                 );

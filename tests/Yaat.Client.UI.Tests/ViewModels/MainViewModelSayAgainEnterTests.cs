@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Xunit;
@@ -54,10 +55,8 @@ public class MainViewModelSayAgainEnterTests
         const string Transcript = "aircraft calling say again";
         TranscriptMapResult mapped = await SpeechRecognitionService.MapTranscriptAsync(
             Transcript,
-            new SpeechContext([], [], string.Empty),
+            new SpeechContext([], []),
             new PhraseologyCommandMapper(),
-            llmMapper: null,
-            callsignResolver: null,
             TestContext.Current.CancellationToken
         );
         Assert.Equal("AGAINU", mapped.Canonical);
@@ -68,9 +67,42 @@ public class MainViewModelSayAgainEnterTests
 
         CommandBoxOutcome outcome = await vm.SubmitCommandTextAsync(vm.CommandText);
 
-        // This view model has no server: the global path reports "{VERB} error: …" and the
-        // addressed path "Command error: …", so the message proves the send was unaddressed.
-        Assert.StartsWith("AGAINU error:", outcome.StatusText, StringComparison.Ordinal);
+        // This view model has no server: the global path names its verb and the
+        // addressed path does not, so the message proves the send was unaddressed.
+        Assert.Contains("AGAINU", outcome.StatusText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A plain-language line the rules do not take is answered with an error and nothing is sent, with speech on as with it
+    /// off: the command box keeps the text to correct.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Enter_OnATypedLineTheRulesMiss_SendsNothingAndKeepsTheText(bool speechEnabled)
+    {
+        const string Typed = "united twelve turn left hitting bravo";
+        File.WriteAllText(
+            UserPreferences.FilePath,
+            new JsonObject { ["speechEnabled"] = speechEnabled, ["llmModelPath"] = "Z:/no-such-folder/no-such-model.gguf" }.ToJsonString()
+        );
+        MainViewModel vm = await ConnectedVmAsync();
+        // Without a submitter a send throws for want of a server and leaves the same state as no send.
+        var sent = new List<string>();
+        vm.CommandSubmitter = (callsign, canonical) =>
+        {
+            sent.Add($"{callsign} {canonical}");
+            return Task.FromResult(new CommandResultDto(true, null));
+        };
+        vm.CommandText = Typed;
+
+        CommandBoxOutcome outcome = await vm.SubmitCommandTextAsync(Typed);
+
+        Assert.Empty(sent);
+        Assert.Null(outcome.Submission);
+        // The parse error names the word it could not read.
+        Assert.Contains("\"united\"", outcome.StatusText, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(Typed, vm.CommandText);
     }
 
     private static void DeliverSayAgain(MainViewModel vm, string transcript)

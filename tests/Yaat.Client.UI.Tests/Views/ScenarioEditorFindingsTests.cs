@@ -64,7 +64,7 @@ public class ScenarioEditorFindingsTests
             Assert.True(badge.Flyout!.IsOpen);
             Assert.Equal(window.Editor.Findings.Count, list.ItemCount);
             Assert.Equal(window.Editor.ChecksHeaderText, ListHeader(badge).Text);
-            Assert.StartsWith($"{window.Editor.Findings.Count} checks for Lima", ListHeader(badge).Text, StringComparison.Ordinal);
+            Assert.StartsWith($"{window.Editor.Findings.Count} ", ListHeader(badge).Text, StringComparison.Ordinal);
         }
         finally
         {

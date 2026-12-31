@@ -10,7 +10,7 @@ public static class FavoritesContextMenu
 {
     public static MenuItem Build(MainViewModel? vm, AircraftModel? aircraft, string callsign, string initials)
     {
-        var menu = new MenuItem { Header = "Favorite Commands" };
+        var menu = new MenuItem { Header = "Favorite commands" };
 
         if (vm is null)
         {

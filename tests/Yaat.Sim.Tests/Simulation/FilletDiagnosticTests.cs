@@ -8,8 +8,6 @@ namespace Yaat.Sim.Tests.Simulation;
 
 /// <summary>
 /// Regression tests for the fillet-arc regression cluster.
-/// Master plan: docs/plans/open-issues/fillet-regressions-master.md
-///
 /// Root cause: MergeCoincidentNodes translated bezier control points instead of
 /// recomputing them, producing degenerate arcs (radius=0, maxSafe=0) that stalled
 /// aircraft. Also, CubicBezier.RadiusOfCurvatureFt returned near-zero for degenerate
@@ -69,7 +67,7 @@ public class FilletDiagnosticTests(ITestOutputHelper output)
                 "OAK",
                 File.ReadAllText(path),
                 null,
-                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
             );
     }
 
@@ -245,7 +243,7 @@ public class FilletDiagnosticTests(ITestOutputHelper output)
                 airport,
                 File.ReadAllText(path),
                 null,
-                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
             );
             int badCount = 0;
             int genuineTurnCount = 0;

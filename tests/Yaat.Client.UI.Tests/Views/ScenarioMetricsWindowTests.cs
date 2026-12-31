@@ -92,13 +92,13 @@ public class ScenarioMetricsWindowTests
             ItemsControl cards = metrics.FindControl<ItemsControl>("CardList")!;
             int total = viewModel.Result.Summary.Total;
             Assert.Equal(11, cards.ItemCount);
-            Assert.Contains($"Total: {total} | In Air: ", metrics.FindControl<TextBlock>("SummaryText")!.Text);
+            Assert.StartsWith($"Total: {total} ", metrics.FindControl<TextBlock>("SummaryText")!.Text, StringComparison.Ordinal);
 
             window.Editor.Aircraft!.AddAircraftCommand.Execute(null);
             MainWindowHost.Pump();
 
             Assert.Equal(total + 1, viewModel.Result.Summary.Total);
-            Assert.Contains($"Total: {total + 1} | In Air: ", metrics.FindControl<TextBlock>("SummaryText")!.Text);
+            Assert.StartsWith($"Total: {total + 1} ", metrics.FindControl<TextBlock>("SummaryText")!.Text, StringComparison.Ordinal);
         }
         finally
         {
@@ -123,14 +123,14 @@ public class ScenarioMetricsWindowTests
 
             Click(metrics.FindControl<Button>("CategoriesButton")!);
             Window dialog = metrics.OwnedWindows.Single(w => w.Title == "Metric categories");
-            CheckBox shown = dialog.GetVisualDescendants().OfType<CheckBox>().Single(box => (box.Content as string) == "Aircraft Type");
+            CheckBox shown = dialog.GetVisualDescendants().OfType<CheckBox>().Single(box => (box.Content as string) == "Aircraft type");
             Assert.True(shown.IsChecked);
             shown.IsChecked = false;
             MainWindowHost.Pump();
             Click(dialog.GetVisualDescendants().OfType<Button>().Single(button => (button.Content as string) == "Close"));
 
             Assert.Equal(before - 1, cards.ItemCount);
-            Assert.DoesNotContain(viewModel.VisibleCards, card => card.Title == "Aircraft Type");
+            Assert.DoesNotContain(viewModel.VisibleCards, card => card.Title == "Aircraft type");
         }
         finally
         {
@@ -152,7 +152,7 @@ public class ScenarioMetricsWindowTests
             ScenarioMetricsViewModel viewModel = Assert.IsType<ScenarioMetricsViewModel>(metrics.DataContext);
             Click(metrics.FindControl<Button>("CategoriesButton")!);
             Window dialog = metrics.OwnedWindows.Single(w => w.Title == "Metric categories");
-            CheckBox shown = dialog.GetVisualDescendants().OfType<CheckBox>().Single(box => (box.Content as string) == "Aircraft Type");
+            CheckBox shown = dialog.GetVisualDescendants().OfType<CheckBox>().Single(box => (box.Content as string) == "Aircraft type");
 
             window.Editor.Aircraft!.AddAircraftCommand.Execute(null);
             MainWindowHost.Pump();
@@ -160,7 +160,7 @@ public class ScenarioMetricsWindowTests
             MainWindowHost.Pump();
             Click(dialog.GetVisualDescendants().OfType<Button>().Single(button => (button.Content as string) == "Close"));
 
-            Assert.DoesNotContain(viewModel.VisibleCards, card => card.Title == "Aircraft Type");
+            Assert.DoesNotContain(viewModel.VisibleCards, card => card.Title == "Aircraft type");
             Assert.Equal(10, metrics.FindControl<ItemsControl>("CardList")!.ItemCount);
         }
         finally
@@ -182,13 +182,13 @@ public class ScenarioMetricsWindowTests
             Click(window.FindControl<MenuItem>("MetricsMenuItem")!);
             ScenarioMetricsWindow metrics = Assert.Single(MetricsOf(window));
             ScenarioMetricsViewModel viewModel = Assert.IsType<ScenarioMetricsViewModel>(metrics.DataContext);
-            Assert.Equal(1, CountOf(viewModel, "Aircraft Type", "ZZZZ"));
+            Assert.Equal(1, CountOf(viewModel, "Aircraft type", "ZZZZ"));
 
             metrics.Close();
             MainWindowHost.Pump();
             Assert.True(window.Editor.Session!.Undo());
 
-            Assert.Equal(1, CountOf(viewModel, "Aircraft Type", "ZZZZ"));
+            Assert.Equal(1, CountOf(viewModel, "Aircraft type", "ZZZZ"));
         }
         finally
         {

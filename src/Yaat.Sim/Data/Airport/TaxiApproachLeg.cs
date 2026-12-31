@@ -11,7 +11,7 @@ namespace Yaat.Sim.Data.Airport;
 ///
 /// <para>The leg is the drive the pilot would actually make: apron transit is the pilot's discretion in
 /// coordination with ramp control (7110.65 §3-7-2 NOTE 2 — ATC approval is required only to enter the
-/// movement area, AIM 4-3-18.a.1) and the apron is aircraft-usable pavement (AIM 2-3-4.c.2). It is a
+/// movement area, AIM 4-3-18.a) and the apron is aircraft-usable pavement (AIM 2-3-4.c.2). It is a
 /// <see cref="VirtualNode"/> segment named RAMP, exactly as <see cref="RampLaneReposition"/> builds its cut, so
 /// the navigator, hold-short annotation, snapshots and the client overlay need nothing special and the
 /// clearance readback is unchanged.</para>
@@ -105,7 +105,7 @@ public static class TaxiApproachLeg
         TaxiRouteSegment leg = VirtualNode.CreateSegment(VirtualNode.Create(position.Lat, position.Lon), from, "RAMP");
         Log.ApproachLegPrependedFtFreeSpaceLeg(distFt, from.Id);
 
-        return new TaxiRoute
+        var led = new TaxiRoute
         {
             Segments = [leg, .. route.Segments],
             HoldShortPoints = route.HoldShortPoints,
@@ -119,6 +119,10 @@ public static class TaxiApproachLeg
             // The leg is one more segment ahead of the spot line-up's pull.
             SpotLineUpPullFromSegment = route.SpotLineUpPullFromSegment + 1,
         };
+
+        // A bar the route started on is now reached by the leg, so a stamp made for a start on it matches no pass any more.
+        led.StampExitPasses(layout);
+        return led;
     }
 
     /// <summary>Where the aircraft stands, which way it points, and its fuselage length (ft).</summary>
@@ -174,7 +178,7 @@ public static class TaxiApproachLeg
     /// </summary>
     private static string? HoldingPositionRefusal(Pose pose, TaxiRoute route, GroundNode from, IGroundEdge? occupied, double distFt)
     {
-        HoldShortPoint? hold = route.GetHoldShortAt(from.Id);
+        HoldShortPoint? hold = route.HoldOfNode(from.Id);
         bool runwayBar = (from.Type == GroundNodeType.RunwayHoldShort) && ((hold is null) || !TaxiRoute.IsTaxiwayClassHoldShort(hold));
         if (!runwayBar)
         {

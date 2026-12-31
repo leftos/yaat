@@ -424,9 +424,9 @@ public static partial class SynthTemplates
     public static async Task<TemplateGap?> VerifyAsync(RenderedCase rendered)
     {
         EvalExpectation e = rendered.Expectation;
-        var ctx = e.ToSpeechContext(WhisperBiasingPrompt.Default);
+        var ctx = e.ToSpeechContext();
         TranscriptMapResult mapped = await SpeechRecognitionService
-            .MapTranscriptAsync(e.Transcript!, ctx, new PhraseologyCommandMapper(), llmMapper: null, callsignResolver: null, CancellationToken.None)
+            .MapTranscriptAsync(e.Transcript!, ctx, new PhraseologyCommandMapper(), CancellationToken.None)
             .ConfigureAwait(false);
 
         string? reason =

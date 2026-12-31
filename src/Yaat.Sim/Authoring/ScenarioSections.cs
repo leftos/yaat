@@ -12,15 +12,24 @@ public static class ScenarioSections
     /// <summary>The Aircraft tab's section.</summary>
     public const string Aircraft = "Aircraft";
 
+    /// <summary>The General tab's list of arrival generators.</summary>
+    public const string ArrivalGenerators = "Generators";
+
+    /// <summary>The General tab's list of VFR arrival generators.</summary>
+    public const string VfrArrivalGenerators = "VFR arrival generators";
+
+    /// <summary>The General tab's list of overflight generators.</summary>
+    public const string OverflightGenerators = "Overflight generators";
+
     // One table in view order: a section, the scenario member it lists (null for General), and the noun for one of its items.
     private static readonly (string Section, string? Key, string? Noun)[] Table =
     [
         (General, null, null),
         ("ATC positions", "atc", "ATC position"),
         ("Initialization triggers", "initializationTriggers", "Initialization trigger"),
-        ("Generators", "aircraftGenerators", "Arrival generator"),
-        ("VFR arrival generators", "vfrArrivalGenerators", "VFR arrival generator"),
-        ("Overflight generators", "overflightGenerators", "Overflight generator"),
+        (ArrivalGenerators, "aircraftGenerators", "Arrival generator"),
+        (VfrArrivalGenerators, "vfrArrivalGenerators", "VFR arrival generator"),
+        (OverflightGenerators, "overflightGenerators", "Overflight generator"),
         ("Strip bays", "flightStripConfigurations", "Strip bay"),
         (Aircraft, "aircraft", "Aircraft"),
     ];
@@ -77,4 +86,11 @@ public static class ScenarioSections
     /// <param name="rootKey">The top-level scenario key.</param>
     /// <returns>The field's label.</returns>
     public static string FieldLabel(string rootKey) => ScenarioFieldLabels.Label(General, rootKey);
+
+    /// <summary>Gets the label the editor gives a field of a section, such as a generator's.</summary>
+    /// <param name="section">The section the field sits on.</param>
+    /// <param name="member">The field's JSON member name; a nested field's names are joined by a slash.</param>
+    /// <returns>The field's label.</returns>
+    /// <exception cref="KeyNotFoundException">The section is unknown, or the editor has no label for that field of it.</exception>
+    public static string FieldLabel(string section, string member) => ScenarioFieldLabels.KnownLabel(section, member);
 }

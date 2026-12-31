@@ -532,9 +532,10 @@ internal static class SimulatedTowerRunwayGuard
             return [];
         }
 
-        return route
-            .Segments.Skip(Math.Max(0, route.CurrentSegmentIndex))
-            .Select(segment => route.GetHoldShortAt(segment.ToNodeId))
+        return Enumerable
+            .Range(0, route.Segments.Count)
+            .Skip(Math.Max(0, route.CurrentSegmentIndex))
+            .Select(route.HoldAtSegmentEnd)
             .OfType<HoldShortPoint>()
             .TakeWhile(bar => bar.Reason != HoldShortReason.DestinationRunway)
             .Where(bar => layout.Nodes.TryGetValue(bar.NodeId, out GroundNode? node) && (node.Type == GroundNodeType.RunwayHoldShort));

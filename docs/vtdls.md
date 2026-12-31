@@ -7,7 +7,7 @@ before changing anything under:
   `TdlsChangeTracker.cs`) and `src/Yaat.Sim/Simulation/SimulationEngine.Tdls.cs` (the tick steps, the spawn hook)
 - `src/Yaat.Server/Simulation/TdlsBroadcaster.cs` (the wire projection and the SignalR pushes)
 - `src/Yaat.Server/Dtos/CrcDtos.Tdls.cs`
-- `src/Yaat.Server/Hubs/TrainingHub.cs` (TDLS hub methods)
+- `src/Yaat.Server/Hubs/TrainingHub.Facilities.cs` (TDLS hub methods)
 - `src/Yaat.Sim/Data/Vnas/ArtccConfig.cs` (TDLS config records)
 - `src/Yaat.Sim/Commands/CanonicalCommandType.cs` (TDLSQ/TDLSS/TDLSW/TDLSDUMP)
 - `src/Yaat.Client.Tdls/` (transport, viewmodels, view)
@@ -339,22 +339,22 @@ params (filled via the static landing form in `wwwroot/index.html`).
 Subsequent connect follows the same shape as vStrips: `FindRoomForMyCid`
 → `JoinRoom` → `RefreshAccessibleTdlsFacilities` → `SwitchFacilityAsync`.
 
-`MainView.BootstrapFacilityAsync` is the one place that puts the page on a facility, after a join, a rejoin or a scenario change: it refetches the accessible list, reloads the page already shown when still accessible (`VTdlsViewModel.ReloadFacilityAsync`), else switches to the first leaf facility, and with none accessible calls `VTdlsViewModel.Clear`. The app remembers its last successful-or-in-flight join and, on `Reconnected` (a reconnect lands the connection in the lobby only), joins it again, and after `Closed` refreshes the session cookie (`yaatRefreshSession`, every 5 s while down; a 401 reads "Session expired — reload this page and sign in"), connects again and rejoins (the same restart as `Yaat.VStrips.Web`, see flight-strips.md); `BrowserTdlsTransport.ScenarioLoaded` / `ScenarioUnloaded` re-run the bootstrap. Both server events carry a payload the client drops, bound through the empty `BrowserTdlsScenarioChangedDto` because `YaatTdlsHubJsonContext` has no reflection fallback (`TdlsHubJsonContextTests`).
+`MainView.BootstrapFacilityAsync` is the one place that puts the page on a facility, after a join, a rejoin or a scenario change: it refetches the accessible list, reloads the page already shown when still accessible (`VTdlsViewModel.ReloadFacilityAsync`), else switches to the first leaf facility, and with none accessible calls `VTdlsViewModel.Clear`. The app remembers its last successful-or-in-flight join and, on `Reconnected` (a reconnect lands the connection in the lobby only), joins it again, and after `Closed` refreshes the session cookie (`yaatRefreshSession`, every 5 s while down; a 401 reads "Sign-in expired — reload this page and sign in"), connects again and rejoins (the same restart as `Yaat.VStrips.Web`, see flight-strips.md); `BrowserTdlsTransport.ScenarioLoaded` / `ScenarioUnloaded` re-run the bootstrap. Both server events carry a payload the client drops, bound through the empty `BrowserTdlsScenarioChangedDto` because `YaatTdlsHubJsonContext` has no reflection fallback (`TdlsHubJsonContextTests`).
 
 The browser app's `JoinRoom` uses `ClientKind.VTdls`, so the room
 terminal log marks the participant as `(vTDLS)` for everyone else.
 
-The desktop client opens this app via **Tools → Open TDLS in Browser**
+The desktop client opens this app via **Tools → Open vTDLS in browser**
 (`MainViewModel.OpenTdlsInBrowserCommand`), which shells out to the
 default browser with `{server}/vtdls/?cid=…&initials=…&artcc=…&room=…`
-prefilled from the live connection — the vTDLS analog of **Open Strips
-in Browser**.
+prefilled from the live connection — the vTDLS analog of **Open vStrips
+in browser**.
 
 ## Light and dark mode
 
 The Facility Menu's dark-mode toggle sets `VTdlsViewModel.IsDarkMode`; `VTdlsView.ApplyTheme` swaps the `VTdls*` brushes and pins the view's own `RequestedThemeVariant` to the same mode, so the Fluent parts it does not repaint (scroll bars, focus rings, the Ops Config flyout) follow the vTDLS mode rather than the host app. The view starts light.
 
-The mode is chosen per host. The desktop tab takes it from `UserPreferences.TdlsTheme` (`TdlsThemeMode` FollowApp, Light or Dark; FollowApp takes the app theme through `MainViewModel.ApplyAppTheme` and `CurrentAppIsDark`, which the main window keeps in step with the app's theme variant). A hand toggle of the Facility Menu's Dark Mode saves Light or Dark as the TDLS theme and syncs the other open vTDLS tabs (`MainViewModel.Tdls.cs`, `OnTdlsDarkModeChanged`); the Settings TDLS theme row and an app theme switch set the tabs without a hand toggle (`ApplyTdlsTheme`, guarded by `_applyingTdlsTheme`). The browser app defaults to light (`App.axaml`) and keeps its toggle in `localStorage` under `yaat-vtdls-dark-mode` (`MainView.axaml.cs`), which also flips the Application variant for the page chrome outside the view.
+The mode is chosen per host. The desktop tab takes it from `UserPreferences.TdlsTheme` (`TdlsThemeMode` FollowApp, Light or Dark; FollowApp takes the app theme through `MainViewModel.ApplyAppTheme` and `CurrentAppIsDark`, which the main window keeps in step with the app's theme variant). A hand toggle of the Facility Menu's Dark Mode saves Light or Dark as the vTDLS theme and syncs the other open vTDLS tabs (`MainViewModel.Tdls.cs`, `OnTdlsDarkModeChanged`); the Settings TDLS theme row and an app theme switch set the tabs without a hand toggle (`ApplyTdlsTheme`, guarded by `_applyingTdlsTheme`). The browser app defaults to light (`App.axaml`) and keeps its toggle in `localStorage` under `yaat-vtdls-dark-mode` (`MainView.axaml.cs`), which also flips the Application variant for the page chrome outside the view.
 
 The editor's dropdowns and its Dump / Edit / Cancel / Send buttons are styled by the view from the `VTdlsControl*` brushes, set for both modes in `ApplyTheme`: grey with a mid-grey border and black text in light mode, a step lighter than the panel with pale text in dark mode, a paler fill and dimmer text when disabled, darker on hover and press. The `- - - -` placeholder is drawn at full strength. `VTdlsViewInteractionTests` (`Theme_*`) checks the pinned variant and the control contrast in both modes.
 

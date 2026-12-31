@@ -104,6 +104,9 @@ The runway ends a room is using, per airport, each for departures, arrivals or b
 **Carried answer** (of the active runways):
 The mentor's answer to the load prompt, or the last live `ARWY`, kept on the room per scenario (an answer of `NONE` is an empty list). A load of the same scenario starts on it; a restart starts on the list in use, and a rewind on what the session started on (`InitialActiveRunways`).
 
+**Carried crossing**:
+The runway-crossing hold short a new `TAXI` or `TAXIAUTO` route starts with already cleared, because of the runway the aircraft is at, on or crossing (`GroundCommandHandler.CarriedCrossing`): the bar it leaves by (not one it later comes back over), a crossing under way or released, or, in a room with an RPO, the bar it holds short of. A later bar of the same runway takes its own `CROSS`.
+
 **ScenarioAnswers**:
 The room's store of per-scenario answers (`TrainingRoom.ScenarioAnswers`): the carried active runways and the lowest position worked, each keyed by normalized scenario id; only a load reads them.
 
@@ -585,6 +588,10 @@ A push accepted past an aircraft at its stand at less than the usual 25 ft, down
 **Turned stop**:
 A push onto a taxiway moved to another stop on it to clear an aircraft at its stand, which leaves the nose 45° or more off the usual push's; the readback says `(ends facing north, not south, to clear …)` (docs/ground/pushback.md).
 
+**Tug move**:
+An aircraft moved by a tug, off its stand or from where it stopped on a taxiway: every `PUSH` form, `PUSHM` and `PUSHP`. It is planned as a chain of pushes (tail first) and pulls (nose first), each flown by its own `PushbackPhase` (docs/ground/pushback.md).
+_Avoid_: taxi (an aircraft under tow follows no taxi route)
+
 **Aimed line over a fillet**:
 The straight a taxi flies in place of a fillet's curve when a node-aimed entry-alignment arc rolls out pointing at the fillet's far node from off the curve: from where the aircraft stands straight to that node (`GroundNavigator.InstallAimedLineOverFillet`, docs/ground/navigator.md). It survives a snapshot (`GroundNavigatorDto.OnAimedLineOverFillet`).
 _Avoid_: lead-in (a lead-in is the along-tangent shortfall before a curve the aircraft is flying)
@@ -727,6 +734,9 @@ A named exit the arrival can make, as the Exit left / Exit right flyouts list it
 **Exit capacity segment**:
 The stretch of an exit taxiway between a landing runway's exit hold-short and the parallel runway's hold-short, capped by a sidecar `exitCapacity` rule; when it is full an arrival treats that exit as occupied (`ExitCapacitySegment`, docs/landing-and-runway-exit.md). A crossover segment is one such stretch shared by both runways' arrivals: either hold-short is an exit bar, and aircraft in both directions count against it.
 
+**Exit pass** (of a hold line):
+The pass on which a route leaves a runway over a bar it later comes back over; the bar's hold short does not hold the aircraft on it (`TaxiRoute.IsExitPass`).
+
 **Arrival class**:
 The group an arrival falls in for a sidecar `exitDirections` entry's `arrivalClass`: `ga` (a registration callsign, or an operator in the sidecar's `gaOperators`, which also pools it as non-gate for arrival parking) or `cargo` (an operator in the sidecar's `cargoOperators`); cargo is judged first (`ArrivalExitSide.Classify`).
 
@@ -868,6 +878,9 @@ Taking the boundary hold out of the list (`PhaseList.LiftHold`) for the span of 
 **Inside the FAF**:
 Established on the final and no further out than a limit measured to the landing threshold. For the speed gate and the FOLLOW refusal the limit is the published FAF capped at 5 NM (`FinalApproachFix.IsInside`); for the altitude hold it is the published FAF uncapped (`FinalApproachFix.IsInsidePublishedFaf`, docs/approach-and-pattern-geometry.md). The go-around's rule is distance only (`FinalApproachFix.IsWithinFafDistanceOnCourse`).
 
+**Level hold** (over the runway):
+An arrival over the runway holding its height until an unfinished turn onto final is done, then descending at the glidepath rate (`LandingPhase.LevelHold.cs`, docs/landing-and-runway-exit.md). Not a low approach's level segment.
+
 **Pattern compression**:
 A traffic pattern flown narrower, at slower speeds and a 25° bank, because its normal size would cross another active runway; all or nothing, and only down to the type's compressed floor (`PatternCompression`, docs/approach-and-pattern-geometry.md, *Pattern compression*).
 
@@ -878,6 +891,9 @@ A boundary hold in front of a held phase ending itself, uncleared, because the h
 A runway's pavement plus its extended centerline 1 NM past each end, which pattern compression keeps a circuit's legs out of and the "crosses runway" warning tests (`PatternCompression`).
 
 ## Aircraft performance
+
+**Crab removal**:
+The 2 s after a crabbed touchdown in which the nose swings onto the runway while the aircraft rolls along its steering target (`GroundFrame.TouchDown`, `FlightPhysics.CrabRemoval.cs`, docs/landing-and-runway-exit.md).
 
 **Crossover** (IAS/Mach crossover):
 The altitude at which a constant Mach number and a constant indicated airspeed coincide. Above it the Mach number is the lower limit of the two, so a type's Mmo, not its Vmo, is the fastest it may fly; below it Vmo governs. It moves with the figures, so a refused speed names a Mach number above it and knots below.
@@ -911,6 +927,9 @@ The content a varied spoken clause may never drop, add or reorder against its ca
 **Builder variant set**:
 The variant rows of a clause a readback builder renders itself instead of reading a rule (an altitude restriction, an expedite, a cross-fix restriction, an approach clearance, join or expect, a visual clearance, an airborne follow), a `BuilderVariantSet` in `PhraseologyRules.BuilderVariantSets`; the builder returns its canonical with its set and `VerbalizeBuilderClause` picks among the canonical and the band's rows.
 _Avoid_: variant row (a rule's own `PilotVariantSet` row)
+
+**Center-worked pair**:
+In solo scoring, two IFR aircraft a center (`CTR`) student is scored on against 5 NM: at least one is not owned by a STARS position. "Handed over" marks an aircraft that came from an approach control (a STARS position owned it before any ERAM position did) and has not yet grown clear of the center's traffic (`IfrSeparationMinima`; docs/solo-training-evaluation.md).
 
 **Chained readback**:
 A readback of two or more commands (a CAPP with a route or crossing before it included): it never takes a chatty row or the quiet "alright," / ", thanks" flavour, a quiet frequency speaks the normal-band words and a busy one keeps its terse rows on every clause. A single command, conditioned or not, is not chained.
@@ -955,7 +974,7 @@ A clause spoken as its canonical text in every load band because it has no short
 How busy a frequency is, in three steps (quiet, normal, busy), judged by the dead-air share of the last 60 s (`FrequencyLoadBand`, docs/solo-training-pilot-speech.md).
 
 **Lowest position worked**:
-The lowest position type a solo student works (`SimScenarioState.StudentLowestWorkedLevel`, CTR > APP > TWR > GND > DEL): the student works its own position and every type below it down to this one, answers the pilot calls those types take, and the sim plays the rest. The sidecar, the session-setup prompt or the session flyout's "Positions you work" row sets it, and `ScenarioAnswers` carries it per scenario.
+The lowest position type a solo student works (`SimScenarioState.StudentLowestWorkedLevel`, CTR > APP > TWR > GND > DEL): the student works its own position and every type below it down to this one, answers the pilot calls those types take, and the sim plays the rest. The sidecar, the session-setup prompt or the Session settings panel's "Positions you work" row sets it, and `ScenarioAnswers` carries it per scenario.
 
 **Phonemize**:
 Turn TTS text into IPA phoneme codepoints with espeak-ng (`EspeakPhonemizer`, NuGet piper.phonemize) before synthesis; sherpa-onnx 2.0 has no text frontend for Piper, Kitten or Matcha and renders silence without it (docs/solo-training-pilot-speech.md).
@@ -988,7 +1007,7 @@ The verdict is null when the room cannot tell (no CRC session at the student pos
 The frequency the solo student talks on: the empty default frequency key (`SimulationWorld.DefaultFrequencyKey`), which a pilot with no tuned position, or one tuned to the student's position by `CT` or `MON`, speaks on.
 
 **Student's traffic**:
-In solo scoring, an aircraft whose track a position the student works owns, or one that has made initial contact and is tuned to such a position (`SoloTrainingEvaluator.IsStudentTraffic`; docs/solo-training-evaluation.md).
+In solo scoring, an aircraft whose track a position the student works owns, or one that has made initial contact and is tuned to such a position (`SessionGradability.IsStudentTraffic`; docs/solo-training-evaluation.md).
 
 **Told to leave**:
 A pilot marked `TrackOwner.Elsewhere` whose `CT`, `MON` or `FCA` still waits out its reaction delay (`AircraftState.IsToldToLeave`, read from the flag on the pending deferral that marked it, `DeferredDispatch.MarkedToldToLeave`, which is snapshotted). It makes no call-up or check-in of its own meanwhile (AIM 4-2-3).
@@ -1093,10 +1112,10 @@ _Avoid_: Scope in menus and docs, and scope alone (the router's **Scope** is a d
 The one `ScopeViewModel` the main view model builds at startup (`MainViewModel.PrimaryScope`) and keeps until the app exits: shown as the main window's Radar tab, or in its own window while popped out.
 
 **Extra Radar window**:
-Another Radar window ("YAAT Radar #2", "#3", …; View › Windows › New Radar window…) over a `ScopeViewInstance` with its own `ScopeViewModel` and state, saved in its own slot of the facility's current state; the primary Scope is the implicit #1, and extra windows are not reopened at startup.
+Another Radar window ("YAAT Radar #2", "#3", …; View › Windows › New radar window…) over a `ScopeViewInstance` with its own `ScopeViewModel` and state, saved in its own slot of the facility's current state; the primary Scope is the implicit #1, and extra windows are not reopened at startup.
 
 **Layout**:
-A saved, named window arrangement in the desktop client (View › Layout): window geometries, the pop-out windows (the Scope's included), extra Radar/Ground windows, Aircraft List columns, favorite sets and the open Strips/vTDLS tabs; never radar, ground or terminal view settings.
+A saved, named window arrangement in the desktop client (View › Layout): window geometries, the pop-out windows (the Scope's included), extra Radar/Ground windows, Aircraft list columns, favorite sets and the open Strips/vTDLS tabs; never radar, ground or terminal view settings.
 _Avoid_: window profile (its old name); Profile (a Radar display file)
 
 **Alert cones (Radar)**:
@@ -1233,7 +1252,7 @@ ERAM's toggles that re-admit targets, histories and limited data blocks the alti
 The small text beside an ERAM full data block's target giving the track's distance to its CRR group's point, in the group's colour, placed by CRC's RdbOrientation table.
 
 **Realistic text (Radar)**:
-A Scope kind's datablock text drawn in Terminus Bold at CRC's text size for it (`ScopeTextStyle.Realistic`; STARS 0-6, ERAM 0-4), in fixed glyph cells and with CRC's row pitches, ignoring CHAR (an ERAM block's **Font size** steps up from the ERAM size); chosen per kind in Settings > Appearance > Scope text, so a Mixed Radar can draw one kind realistic and the other compact.
+A Scope kind's datablock text drawn in Terminus Bold at CRC's text size for it (`ScopeTextStyle.Realistic`; STARS 0-6, ERAM 0-4), in fixed glyph cells and with CRC's row pitches, ignoring CHAR (an ERAM block's **Font size** steps up from the ERAM size); chosen per kind in Settings › Appearance › Radar datablock text, so a Mixed Radar can draw one kind realistic and the other compact.
 
 **Response Area (RA)**:
 ERAM's message area above the MCA; in Radar on ERAM and Mixed an empty box above the MCA, kept for readouts.
@@ -1324,20 +1343,24 @@ A named bucket of aircraft phases and state (Taxiing, Holding short, Final, IFR 
 _Avoid_: phase (one situation spans several phases)
 
 **Quick commands**:
-The short, user-editable list of commands an aircraft's right-click menu shows first for its current situation; the rest sit under All Commands.
-_Avoid_: favorites (the Favorite Commands submenu is the user's own typed commands, the same in every situation)
+The short, user-editable list of commands an aircraft's right-click menu shows first for its current situation; the rest sit under All commands.
+_Avoid_: favorites (the Favorite commands submenu is the user's own typed commands, the same in every situation)
 
 **Alias (menu alias)**:
 The command verb a menu row shows beside its label, right-aligned and dimmed, so a mouse user learns what to type: the row's verb as the controller's command scheme spells it (the primary verb), `A / B` for a row sending two verbs and `A …` for three or more.
 
-**All Commands**:
+**All commands**:
 The aircraft menu's submenu holding every command for the aircraft, grouped by task category in one fixed order, each shown by its catalog predicate alone; the quick commands are a filtered pick from it.
 
 **Armed behind**:
 The pending state the For section's Behind {traffic}, then taxi… sets on a Ground view (`GroundViewModel.ArmedBehind`): the aircraft's next taxi from that view's point menu or a drawn route is sent as `BEHIND {traffic} …`, and nothing is sent until then.
 
+**Assign self as RPO**:
+Makes the user the RPO of an aircraft, from the aircraft menus, `TAKE` or the Take control key (Ctrl+T); **Unassign self as RPO** gives it up, **Assign RPO** gives it to another room member and **Unassign RPO** leaves it to nobody. It is who works the aircraft in the room, never its track.
+_Avoid_: take control, give control (**Take control** ends a playback)
+
 **Task category**:
-One of the seven groups All Commands sorts its commands into, in this order: Runway, Taxi, Vectors, Approach, Pattern, Pilot reports, Track and coordination (`MenuCategory`; `MenuCategories.Of` gives a catalog id's category, `Label` the group's header). Live traffic (Assume items) and Sim (Warp, Delete) are categories too, for the quick commands only. An id in none (Favorites, Command…, Note…, the spawn, point-menu and For-section items) is in `MenuCategories.Uncategorized`.
+One of the seven groups All commands sorts its commands into, in this order: Runway, Taxi, Vectors, Approach, Pattern, Pilot reports, Track and coordination (`MenuCategory`; `MenuCategories.Of` gives a catalog id's category, `Label` the group's header). Live traffic (Assume items) and Sim (Warp, Delete) are categories too, for the quick commands only. An id in none (Favorites, Command…, Note…, the spawn, point-menu and For-section items) is in `MenuCategories.Uncategorized`.
 
 **Icon strip**:
 The glyph buttons at the top of an aircraft menu, six to a row: every glyph-bearing quick command, grouped by task category (each group a strip segment under its category label); the rest show as text below it. A point menu opens with its own flat, unlabelled icon strip of the ground point items that apply. The Show quick command icons setting turns every strip off and lists those commands as text rows instead.
@@ -1349,7 +1372,7 @@ The dimmed, disabled row under an aircraft menu's title that says what the aircr
 The state line's row while an icon strip's icon is pointed at (or keyboard-focused): it shows the entry's name and the command it sends in place of the state line, scrolling as a marquee when too long, and is blank at rest on a menu with no state line (`QuickCommandLabelLine`).
 
 **Quick-list visibility rule**:
-A rule that hides a quick command in its situation by the server's situation flags or `NextCrossingRunway` (Cross only when a runway lies next on the taxi route, Cancel takeoff clearance only before V1); quick list only, All Commands keeps the entry (`AircraftCommandApplicability.Shows*`, applied by `QuickCommandResolver`).
+A rule that hides a quick command in its situation by the server's situation flags or `NextCrossingRunway` (Cross only when a runway lies next on the taxi route, Cancel takeoff clearance only before V1); quick list only, All commands keeps the entry (`AircraftCommandApplicability.Shows*`, applied by `QuickCommandResolver`).
 
 **Quick-list widening**:
 A rule that admits a quick command in a phase its catalog predicate leaves out, once a sim acceptance test proves the sim takes the command there (`AircraftCommandApplicability.Widens*`); quick list only.
@@ -1394,7 +1417,7 @@ A STARS entry a key press begins (F3 `IC`, F7 `F`, End `MIN`, Ctrl+F10 `RANGE` a
 A runway end is landable for a physical aircraft type when its landing distance available is at least 1.15 times the type's landing distance, and short otherwise (`RunwayLandability`); a type with no figure, a helicopter and a `VEH*` type are always landable. The pattern entries' flyout lists landable ends first and marks short ones "short".
 
 **Designed flyout**:
-A quick command's strip flyout built from rows with their own layout (glyph or badge, label, what it sends) instead of a copy of a context submenu; the same rows serve the entry's All Commands submenu. Cleared for takeoff, the pattern entries' runway flyout, Push back to…, Follow…, Give way to…, Hold short of…, Preset taxi route, Taxi to runway, Air taxi, Land, Exit left, Exit right, Cleared approach and Expect approach are designed flyouts.
+A quick command's strip flyout built from rows with their own layout (glyph or badge, label, what it sends) instead of a copy of a context submenu; the same rows serve the entry's All commands submenu. Cleared for takeoff, the pattern entries' runway flyout, Push back to…, Follow…, Give way to…, Hold short of…, Preset taxi route, Taxi to runway, Air taxi, Land, Exit left, Exit right, Cleared approach and Expect approach are designed flyouts.
 
 **Detail row**:
 A disabled, dimmed label row in a menu that sends nothing (`SharedMenuGroups.DetailRow`), such as the point menu's FRD, distance and bearing line; not a command row.
@@ -1434,7 +1457,7 @@ A run of one task category's icons on one icon-strip row (`QuickCommandStripSegm
 The row of tabs at the top of a designed flyout, each a runway or group, with a state beside its label: nothing when its rows are known, a spinner while they are searched, a dimmed `none` when there are none (`FlyoutTabStrip`, `FlyoutTabState`); the arrow keys move between tabs without wrapping; Taxi to runway has one tab per runway end.
 
 **View section**:
-The few canvas-only items a view adds to the shared aircraft menu, which the builder places last in All Commands after a separator, or at the root of the point menu (the Radar's Display and Draw route, the ground's Display; the aircraft list has none); they have no catalog entry and never sit on a quick-command list. The Radar's Draw route has a catalog twin, Draw route… (`MenuIds.RouteDraw`), which arms the same route drawing and sits on the VFR quick-command lists; the canvas item itself stays out of the catalog.
+The few canvas-only items a view adds to the shared aircraft menu, which the builder places last in All commands after a separator, or at the root of the point menu (the Radar's Display and Draw route, the ground's Display; the aircraft list has none); they have no catalog entry and never sit on a quick-command list. The Radar's Draw route has a catalog twin, Draw route… (`MenuIds.RouteDraw`), which arms the same route drawing and sits on the VFR quick-command lists; the canvas item itself stays out of the catalog.
 
 **Menu session**:
 The session settings an aircraft menu's predicates read (`MenuSession`): the user's initials, solo training mode and the VFR-commands-for-IFR mode.
@@ -1472,13 +1495,13 @@ The synthetic `room:<roomId>` session `GetSessions` offers a Tower Cab 3D connec
 The live list of departures held at each armed field (`HeldDeparturesChanged`, the Rundowns window's Hold for release section), in docs/hold-for-release.md. Not an RD list.
 
 **RUNDOWN list**:
-The Radar view's overlay that merges the room's RD lists (every channel, unfiltered by position) into one screen-space list with a channel column, the user can drag (`ScopeRundownList`, docs/radar-rendering.md). Not the hold-for-release rundown.
+The Radar view's overlay that merges the room's RD lists (every channel, unfiltered by position) into one screen-space list with a channel column, the user can drag (`ScopeRundownList`, docs/radar-profiles.md). Not the hold-for-release rundown.
 
 **Rundowns window**:
 The View › Bars › Rundowns… window: one section per STARS RD list that has items, each row a coordination line with a right-click menu like the RUNDOWN list's, then the hold-for-release rundown's Release next and Release buttons while a field is armed (`RundownsWindow`, docs/client-file-map.md). Not the Radar view's RUNDOWN list.
 
 **Tower Cab member**:
-A Tower Cab 3D connection listed in Room Members (`ClientKind.TowerCab`, keyed by its CRC client id): it never counts toward attendance or OpenPositions, is never persisted, and a kick of its CID removes it with the CID's other connections.
+A Tower Cab 3D connection listed in Room members (`ClientKind.TowerCab`, keyed by its CRC client id): it never counts toward attendance or OpenPositions, is never persisted, and a kick of its CID removes it with the CID's other connections.
 
 ## CRC driver hook
 
@@ -1511,10 +1534,10 @@ Report field in sight… in RPO and in solo training: the user types the clock a
 An incoming named entry (a macro, a favorite set, a layout) that matches an existing one under Merge, resolved per entry by Skip, Overwrite or Rename.
 
 **Info column**:
-The Aircraft List column that shows an aircraft's contextual summary (`SmartStatus`): the server describes the phase, clearance and next intention once per broadcast and the client displays the text verbatim; a pending alert is prepended.
+The Aircraft list column that shows an aircraft's contextual summary (`SmartStatus`): the server describes the phase, clearance and next intention once per broadcast and the client displays the text verbatim; a pending alert is prepended.
 
 **Room-only setting**:
-A session setting with no default in Settings › Scenario defaults: it belongs to the room, and any RPO in it changes it only in the session flyout or on its own button or window (live traffic; releases). Scenario defaults lists them in its "Room only" card (USER_GUIDE.md "Scenario defaults").
+A session setting with no default in Settings › Scenario defaults: it belongs to the room, and any RPO in it changes it only in the Session settings panel or on its own button or window (live traffic; releases). Scenario defaults lists them in its "Set in the room, not here" card (USER_GUIDE.md "Scenario defaults").
 _Avoid_: flyout-only setting (releases live in the Rundowns window, not the flyout)
 
 **Route-fix alias**:
@@ -1523,8 +1546,8 @@ A `&rte`, `&rteN`, `&nav` or `&navN` name in command text that stands for the fi
 **Section link**:
 A button in a Settings section that opens the section where a shared setting lives (its one home), such as Radar's font-size link to Appearance; it carries that setting's search aliases, so a search finds the setting at its home and at each link (docs/client-settings-and-menus.md).
 
-**Session flyout**:
-The gear flyout on the command input that shows and changes the room's live session settings for every RPO in it; Settings › Scenario defaults holds the user's defaults that a scenario load sends to it (docs/client-settings-and-menus.md).
+**Session settings**:
+The panel the gear on the command input opens, which shows and changes the room's live session settings for every RPO in it; Settings › Scenario defaults holds the user's defaults that a scenario load sends to it (docs/client-settings-and-menus.md).
 
 **Settings bundle**:
 A `.yaat-settings.zip` holding a `manifest.json` and one file per item type (preferences, macros, command verbs, favorites, grid layout, layouts), each in its single-item format; the Import / Export hub reads and writes it. Preferences travel only by an allowlist of Settings-section keys, each validated on import.
@@ -1534,7 +1557,7 @@ _Avoid_: settings backup, profile (a layout is not a bundle)
 Report traffic in sight… in a solo session: the student types the advisory as they would say it (clock, miles, direction, type, altitude, or a pattern or reporting-point form) and Enter sends the structured `RTIS`; its ghost is the grey hint under the box naming the next part, its Builder sets the same call by part, and no row sends anything (docs/client-context-menus.md).
 
 **Solo advisory settings**:
-The two client-only solo settings, "Pre-fill traffic advisories" (True values or Left for the student) and "Live advisory check" (grade the student's advisory as they type): a default in Settings › Scenario defaults › Solo training and a session copy in the session flyout that never leaves the client and reseeds from the default on a room change or a scenario or recording load (docs/client-settings-and-menus.md). Not the load prompt's **Pre-fill**.
+The two client-only solo settings, "Pre-fill traffic advisories" (True values or Left for the student) and "Live advisory check" (grade the student's advisory as they type): a default in Settings › Scenario defaults › Solo pacing and advisories and a session copy in the Session settings panel that never leaves the client and reseeds from the default on a room change or a scenario or recording load (docs/client-settings-and-menus.md). Not the load prompt's **Pre-fill**.
 
 **Sound cue**:
 A short sound the terminal plays for a live SAY or WRN entry (Settings › Terminal › Sounds): the SAY cue also covers RPO pilot-speech lines and stays silent only when the pilot voice speaks the line (voice on, volume above 0, the line `Voiced`), in a solo session a pilot line off the student's frequency plays none, and the same cue within 500 ms plays once (docs/client-settings-and-menus.md).
@@ -1678,7 +1701,7 @@ An AI controller's reason for a command, shown in the terminal as a dim indented
 ## Tooling
 
 **Accurate mode**:
-The `SttMode` that weighs several hypotheses (beam search over the n-best, 4 paths) against the room's callsigns, fixes and taxiways; a callsign it is not sure of is never staged ("Say again"). The default; Whisper and a native without n-best support run Fast (`SttMode`, docs/speech-recognition-pipeline.md).
+The `SttMode` that weighs several hypotheses (beam search over the n-best, 4 paths) against the room's callsigns, fixes and taxiways; a callsign it is not sure of is never staged ("Say again"). The default; a native without n-best support runs Fast (`SttMode`, docs/speech-recognition-pipeline.md).
 
 **Airport list**:
 `src/Yaat.Sim/Data/PrecomputeCache/airports.txt`, the airports the precompute cache covers: those a training scenario names as `primaryAirportId` or on an aircraft's `airportId` that have a vNAS ground map. The maintainer tool computes and checks them, and `--refresh-airports` rebuilds the list.
@@ -1713,7 +1736,10 @@ One of the short committed synthetic clips (16 kHz mono PCM16, with the words it
 One model in one mode on one device, measured over the bench clips: load time, latency percentiles and memory, or the one line saying why it has none (`SttBenchJob` in, `SttBenchResult` out, docs/speech-recognition-pipeline.md).
 
 **Benchmark run**:
-One whole sweep of benchmark rows: each downloaded model in each mode on each device, run one child process at a time and shown in the Speech benchmark window (`SttBenchService.RunAsync`; its result is the last run, docs/speech-recognition-pipeline.md). Not a **Benchmark row**, which is one measurement of the sweep.
+One whole sweep of benchmark rows: each downloaded model in each mode on each device, run one child process at a time and shown in the Speech Benchmark window (`SttBenchService.RunAsync`; its result is the last run, docs/speech-recognition-pipeline.md). Not a **Benchmark row**, which is one measurement of the sweep.
+
+**Class key**:
+What groups the scenario sweep's findings across scenarios: the finding's source (load failure, refused preset, log error and so on) plus what one defect shares, such as its kind or its message with the scenario's names masked (`SweepFinding.ClassKey`, yaat-server).
 
 **Cloaked window**:
 A window the client has hidden from the desktop with a DWM cloak (`DWMWA_CLOAK`) while it keeps rendering, so window capture still records it; an automation-mode client cloaks every window before its first show when `YAAT_CLOAK=1` (`launch_yaat` `cloaked`), and the app tool `set_cloaked` toggles it on a running client (yaat-server `docs/client-driver-mcp.md`).
@@ -1775,6 +1801,9 @@ A committed text snapshot of an aircraft right-click menu for one view and one s
 **Heavy slot**:
 One of the `(logical processors - 1) / 4` slots (`heavy` in `%LOCALAPPDATA%\gate\slot-counts.json` overrides the count, live) for a gate whose command keeps many threads busy: a build, a `dotnet test` or `dotnet run` that builds first, `test-all.ps1` (which gates itself). Every yaat gate call is heavy.
 
+**Horizon (scenario sweep)**:
+The sim-seconds the scenario sweep runs one scenario: its last scheduled event plus a tail, held between a floor (higher for a scenario with a generator) and a cap; a scenario whose schedule passes the cap is marked capped (`SweepHorizon`, yaat-server).
+
 **Injected file picker**:
 The file picker an automation-mode client uses in place of the native dialog (`InjectedFilePickerService`, built by `FilePickerFactory`): each open or save call takes the oldest answer an agent queued with `queue_file_pick` (a path or a cancel), and fails at once on an empty queue, so no dialog ever opens (yaat-server `docs/client-driver-mcp.md`).
 _Avoid_: file dialog (none opens)
@@ -1813,7 +1842,7 @@ The precompute tool's `--check`. Offline, it compares each listed airport's comm
 The speech sandbox's self-test (`--atc-ouroboros`): it synthesises controller transmissions from templates with a TTS voice, runs them through speech recognition and the phraseology mapper, and scores each case against the template's expected command (`tools/Yaat.SpeechSandbox/Corpus/atc-ouroboros-baseline.json`).
 
 **Ouroboros**:
-A synthetic round trip through the speech pipeline: a known canonical command is rendered to speech with Piper, fed through Whisper, the rule mapper and the LLM fallback, and the recovered canonical is compared with the one it started from. `--ouroboros` speaks pilot readbacks; `--atc-ouroboros` speaks controller transmissions across every phraseology rule family and diffs each family's pass rate against a committed baseline (`tools/Yaat.SpeechSandbox`, docs/speech-recognition-pipeline.md).
+A synthetic round trip through the speech pipeline: a known canonical command is rendered to speech with Piper, fed through speech recognition and the rule mapper, and the recovered canonical is compared with the one it started from. `--ouroboros` speaks pilot readbacks; `--atc-ouroboros` speaks controller transmissions across every phraseology rule family and diffs each family's pass rate against a committed baseline (`tools/Yaat.SpeechSandbox`, docs/speech-recognition-pipeline.md).
 
 **Pause trigger**:
 An event that makes an automation-mode client pause its room's sim on its own, armed with the app tool `arm_pause_triggers` (`PauseTriggerMonitor`): a pilot's call or report (not a readback), a warning or a new conflict, a new aircraft, a taxiing aircraft stopping for 5 sim seconds, or an optional heartbeat. A coaching session's safety net between scans; each firing is logged for `get_pause_events`.
@@ -1841,6 +1870,9 @@ A STARS function that shows another position's tracks with full data blocks with
 
 **RTF** (real-time factor):
 A TTS model's synthesis time divided by the duration of the audio it produced; below 1.0 it synthesises faster than the audio plays (`--tts-bench`, docs/speech-recognition-pipeline.md).
+
+**Scenario sweep**:
+A headless run of training scenarios, each in a room of its own with nobody controlling, that returns every load, spawn and preset failure as a finding (yaat-server `src/Yaat.Server/Sweep/`).
 
 **Screen** (TTS benchmark):
 The cheap first phase of `--tts-bench`: 3 readback lines, 1 voice, at 8, 4 and 2 threads, each count a cold load in its own process. A count passes at p90 first audio of 1.5 s or less and median RTF under 1.0; a model that passes or is marginal goes on to the full run (docs/speech-recognition-pipeline.md).
@@ -1879,7 +1911,7 @@ A push target planned from a held pose that ends within 10 ft and 10° of that p
 A phraseology rule the speech mapper matches but `PhraseologyVerbalizer` never speaks: it covers how speech recognition writes a phrase (a misheard or split word), not how a pilot says it.
 
 **Task Index**:
-The task rows of the area docs (`docs/architecture/<area>.md`), and in yaat-server the table at the top of its `docs/architecture.md`: each maps a kind of change to the files to read for it, in order; the first stop before searching source.
+The task rows of the area docs (`docs/architecture/<area>.md`), in yaat and in yaat-server: each maps a kind of change to the files to read for it, in order; the first stop before searching source.
 
 **Version-pinned test**:
 A recording test that pins behaviour which only makes sense on the airport as recorded (a restored mid-taxi route, recorded node ids). It runs on the archive's bundled layout through `RecordingGroundData.VersionPinned(archivePath, why)`, and its fixture's ids are never remapped.
@@ -1909,6 +1941,26 @@ The deployment name a server stamps into the recordings it exports (`Yaat:Server
 
 ## Weather
 
+**Layer 0**:
+The lowest wind layer of a weather profile; see **Surface wind layer**.
+
+**Smoothed wind**:
+The wind vector averaged over the present second and the six before it, which the crab on final and in the landing is computed from (`FlightPhysics.SmoothedWindCorrectionAngleDeg`, docs/weather-and-wind.md).
+
+**Station core**:
+The circle round a reporting station, under **station surface winds**, inside which its wind alone is flown: the smaller of 3 NM and a third of the distance to its nearest other station.
+
+**Station surface winds**:
+Each reporting airport's own METAR wind, flown near that airport and blended by distance in between (`SurfaceWindField`), in weather marked `stationSurfaceWinds`, which live weather alone sets.
+
+**Surface wind layer**:
+A weather profile's lowest wind layer (layer 0): the wind the runway in use, the reported METAR, approach speeds and the ground read. Under **station surface winds** those read the stations, and it counts only where no station serves. Live weather builds it at 0 ft by averaging METARs.
+_Avoid_: ground wind
+
+**Wind frame mark**:
+The `windDirectionsAreTrue` property of weather JSON: its wind directions are true. Weather without it holds magnetic numbers and is flown as they stand.
+_Avoid_: true-wind flag, wind version
+
 **Wind grid**:
 A GFS forecast subset (UGRD, VGRD and TMP on isobaric levels over a lat/lon box) that live weather flies above its surface wind layer. It is named by the SHA-256 of its raw GRIB2 bytes (`WeatherProfile.WindGridHash`), so the weather text, a snapshot and a recording all refer to the same grid by that hash, and the bytes live once in `WindGridRegistry` and in the recording archive.
 _Avoid_: GFS layer, forecast layer
@@ -1924,6 +1976,9 @@ One ARTCC's whole vNAS configuration (facility tree, positions, airports, maps) 
 
 **Child STARS facility** (of a facility):
 A descendant facility in the ARTCC config tree that has a facility-level STARS configuration or a position with one (in ZOA, NCT's tower facilities such as OAK and SFO); a STARS conflict alert owned by a facility is also shown to its child STARS facilities (`ArtccConfigResolver.StarsViewingFacilities`).
+
+**Facility word**:
+`TWR`, `GND`, `DEP`, `APP` or `CTR` as the target of `CT` or `MON`: it names a kind of position, and `FacilityWordResolver` picks the one that works the aircraft's airport. A **radio name** ("Oakland Tower") is the spoken name a vNAS position carries, also accepted as a target.
 
 **ILS/DME**:
 The DME paired with an ILS localizer; `CifpParser` parses it (type `ILS/DME`) but `LoadCifpNavaids` never makes it a fix or any lookup.
@@ -2013,7 +2068,7 @@ A window the Scenario Editor's Tools menu opens over the open copy (the spawn pl
 The marker (`ScenarioBadge.ServerChanged`) on a working copy whose origin server scenario has a newer version in the server mirror than the one the copy started from; the copy itself is never touched. Not the same as Modified (the copy's own content differs from its base) or Gone from server (the server no longer lists the origin).
 
 **Server mirror**:
-The on-disk copy of an ARTCC's scenarios exactly as vNAS last served them (`scenarios/{ARTCC}/server/{id}.json` under `YaatPaths`), rewritten by a download; the Load Scenario window lists it offline.
+The on-disk copy of an ARTCC's scenarios exactly as vNAS last served them (`scenarios/{ARTCC}/server/{id}.json` under `YaatPaths`), rewritten by a download of the Scenario Editor.
 
 **Snap target**:
 A point on an airport map the editor's cursor can snap to (a `SnapTargetKind`: parking, spot, helipad, runway vertex or taxiway vertex) within `SnapOptions.ThresholdFt` feet; the vertex being dragged is never one.

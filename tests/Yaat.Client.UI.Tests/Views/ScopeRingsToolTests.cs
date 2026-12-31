@@ -208,7 +208,7 @@ public class ScopeRingsToolTests
 
             Assert.Null(main.SelectedAircraft);
             Assert.Equal(new ScopeTrackRings(3.0, null, null), scope.LocalRings["UAL238"]);
-            Assert.Equal("Radar J-ring 3.0 NM UAL238", main.StatusText);
+            Assert.Equal("Radar J-ring 3.0 nm UAL238", main.StatusText);
             Assert.NotNull(Assert.Single(view.Canvas.CurrentFrame.Tracks).Rings.JRing);
 
             window.DispatchKey(Key.Escape);
@@ -262,22 +262,22 @@ public class ScopeRingsToolTests
             AddAircraft(main, "N123AB", 5000);
 
             main.RunScopeCommand(".scope rings jring 3.0 N123AB");
-            Assert.Equal("Radar J-ring 3.0 NM N123AB", main.StatusText);
+            Assert.Equal("Radar J-ring 3.0 nm N123AB", main.StatusText);
             main.RunScopeCommand(".scope rings cone 5 n123ab");
-            Assert.Equal("Radar cone 5.0 NM N123AB", main.StatusText);
+            Assert.Equal("Radar cone 5.0 nm N123AB", main.StatusText);
             main.RunScopeCommand(".scope rings dri5 N123AB");
-            Assert.Equal("Radar DRI 5 NM N123AB", main.StatusText);
+            Assert.Equal("Radar DRI 5 nm N123AB", main.StatusText);
             Assert.Equal(new ScopeTrackRings(3.0, 5.0, ScopeDriKind.Standard), scope.RingsOf("N123AB"));
 
             main.RunScopeCommand(".scope rings jring 12 N123AB");
-            Assert.Equal("Radar J-ring 12 NM N123AB", main.StatusText);
+            Assert.Equal("Radar J-ring 12 nm N123AB", main.StatusText);
             main.RunScopeCommand(".scope rings dri3 N123AB");
             Assert.Equal(new ScopeTrackRings(12.0, 5.0, ScopeDriKind.Reduced), scope.RingsOf("N123AB"));
 
             main.RunScopeCommand(".scope rings cone 5.0 N123AB");
-            Assert.Equal("Radar cone 5.0 NM N123AB removed", main.StatusText);
+            Assert.Equal("Radar cone 5.0 nm N123AB removed", main.StatusText);
             main.RunScopeCommand(".scope rings dri3 N123AB");
-            Assert.Equal("Radar DRI 3 NM N123AB removed", main.StatusText);
+            Assert.Equal("Radar DRI 3 nm N123AB removed", main.StatusText);
             Assert.Equal(new ScopeTrackRings(12.0, null, null), scope.RingsOf("N123AB"));
         }
         finally

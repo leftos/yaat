@@ -345,9 +345,12 @@ public class ArrivalGeneratorInTrailSpacingTests(ITestOutputHelper output)
         Assert.True(restoredAt > 0, "the follower was not given its scheduled speed back within 60 s of becoming the lead");
 
         AircraftCategory category = AircraftCategorization.Categorize(restoredFollower.AircraftType);
-        double fas =
-            AircraftPerformance.ApproachSpeed(restoredFollower.AircraftType, category)
-            + AircraftPerformance.WindApproachAdditive(engine.World.Weather, rwy30.TrueHeading.Degrees);
+        double fas = AircraftPerformance.FinalApproachSpeedKts(
+            restoredFollower.AircraftType,
+            category,
+            LandingWind.At(engine.World.Weather, rwy30),
+            rwy30.TrueHeading.Degrees
+        );
         double configSpeed = fas * FinalApproachPhase.ConfigSpeedMultiplier;
 
         double? iasAtConfigGate = null;

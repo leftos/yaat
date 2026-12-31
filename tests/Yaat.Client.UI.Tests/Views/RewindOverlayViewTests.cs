@@ -73,7 +73,7 @@ public class RewindOverlayViewTests
             Assert.False(vm.RewindBack15Command.CanExecute(null));
             RewindOutcome refused = await vm.RewindToSeconds(50);
             Assert.False(refused.Rewound);
-            Assert.Equal("Rewind unavailable while BB's jump runs", vm.StatusText);
+            Assert.Equal(RewindOverlayViewModel.RefusalFor("BB"), vm.StatusText);
 
             vm.RewindOverlay.ApplyProgress(2, 70, 70);
             MainWindowHost.Pump();

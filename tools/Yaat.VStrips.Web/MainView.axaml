@@ -11,13 +11,7 @@
              behind updates StatusText as the connect + auto-join flow
              progresses. -->
     <Border Grid.Row="1" Background="#1A1A20" BorderBrush="#3A3A40" BorderThickness="0,1,0,0" Padding="8,3">
-      <TextBlock
-        x:Name="StatusBar"
-        Text="Initializing..."
-        Foreground="#B0B0B0"
-        FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace"
-        FontSize="11"
-      />
+      <TextBlock x:Name="StatusBar" Text="Initializing…" Foreground="#B0B0B0" FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="11" />
     </Border>
   </Grid>
 </UserControl>

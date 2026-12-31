@@ -204,6 +204,13 @@ public sealed class AircraftGroundOpsDto
     public string RunwayQueueIntersection { get; init; } = "";
     public double? PushbackTrueHeadingDeg { get; init; }
 
+    /// <summary>
+    /// Seconds until the nose of an aircraft that touched down crabbed is on its steering target
+    /// (<see cref="AircraftGroundOps.CrabRemovalSecondsLeft"/>), or null. Optional — earlier snapshots restore null, no removal.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? CrabRemovalSecondsLeft { get; init; }
+
     /// <summary>The direction from the nose gear out along the towbar to the tug, degrees true; null when no tug is attached.</summary>
     public double? TowbarTrueHeadingDeg { get; init; }
     public required bool HasAnnouncedReady { get; init; }

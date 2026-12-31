@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using MsBox.Avalonia.Enums;
+using MsBox.Avalonia.Dto;
+using MsBox.Avalonia.Models;
 using Yaat.Client.Services;
 
 namespace Yaat.Client.Views;
@@ -125,7 +126,7 @@ public partial class ManageLayoutsDialog : Window
         IEnumerable<string> others = _preferences
             .Layouts.Where(p => !string.Equals(p.Name, oldName, StringComparison.OrdinalIgnoreCase))
             .Select(p => p.Name);
-        var dlg = new SaveLayoutDialog(others, oldName) { Title = "Rename Layout" };
+        var dlg = new SaveLayoutDialog(others, oldName, true) { Title = "Rename Layout" };
         await DialogPresenter.ShowModalAsync(dlg, this);
 
         if (dlg.LayoutName is null || string.Equals(dlg.LayoutName, oldName, StringComparison.OrdinalIgnoreCase))
@@ -135,7 +136,7 @@ public partial class ManageLayoutsDialog : Window
 
         if (!_preferences.RenameLayout(oldName, dlg.LayoutName))
         {
-            SetStatus($"Could not rename to \"{dlg.LayoutName}\".");
+            SetStatus($"Could not rename: another layout is called \"{dlg.LayoutName}\".");
             return;
         }
 
@@ -152,8 +153,17 @@ public partial class ManageLayoutsDialog : Window
             return;
         }
 
-        ButtonResult result = await MessageBoxPresenter.ShowStandardAsync(this, "Delete layout?", $"Delete layout \"{name}\"?", ButtonEnum.YesNo);
-        if (result != ButtonResult.Yes)
+        string answer = await MessageBoxPresenter.ShowCustomAsync(
+            this,
+            new MessageBoxCustomParams
+            {
+                ContentTitle = "Delete layout?",
+                ContentMessage = $"Delete layout \"{name}\"?",
+                ButtonDefinitions = [new ButtonDefinition { Name = "Delete layout" }, new ButtonDefinition { Name = "Cancel", IsCancel = true }],
+                WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            }
+        );
+        if (answer != "Delete layout")
         {
             return;
         }

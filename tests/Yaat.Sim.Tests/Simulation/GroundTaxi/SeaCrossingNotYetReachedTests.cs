@@ -122,7 +122,7 @@ public sealed class SeaCrossingNotYetReachedTests
         TaxiRoute route = Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
         int barSegment = route.Segments.FindIndex(s => s.ToNodeId == DBar);
         Assert.True(barSegment >= 0, $"{Taxi} does not reach D's 34R bar: {route.ToSummary()}");
-        HoldShortPoint bar = Assert.IsType<HoldShortPoint>(route.GetHoldShortAt(DBar));
+        HoldShortPoint bar = Assert.IsType<HoldShortPoint>(route.HoldOfNode(DBar));
         Assert.True(bar.IsCleared, $"{Taxi} left D's 34R bar uncleared");
         double acrossDeg = route.Segments[barSegment + 1].Edge.DepartureBearing;
         double nosePastFt =

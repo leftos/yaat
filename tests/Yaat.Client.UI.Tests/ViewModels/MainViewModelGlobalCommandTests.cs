@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Simulation;
@@ -70,7 +71,7 @@ public class MainViewModelGlobalCommandTests
         await SendAsync(vm, text);
 
         Assert.DoesNotContain("No aircraft matched", vm.StatusText);
-        Assert.Equal($"{verb} error: Not connected.", vm.StatusText);
+        Assert.Matches($"{verb}.*{NotSent.Cause}$", vm.StatusText);
         Assert.Equal("", vm.CommandText);
     }
 
@@ -84,7 +85,7 @@ public class MainViewModelGlobalCommandTests
 
         await SendAsync(vm, "HFR OAK");
 
-        Assert.Equal("HFR error: Not connected.", vm.StatusText);
+        Assert.Matches($"HFR.*{NotSent.Cause}$", vm.StatusText);
         Assert.Equal("N172TB", vm.SelectedAircraft?.Callsign);
     }
 
@@ -110,7 +111,7 @@ public class MainViewModelGlobalCommandTests
 
         await SendAsync(vm, "AGAIN CS");
 
-        Assert.Equal("AGAINU error: Not connected.", vm.StatusText);
+        Assert.Matches($"AGAINU.*{NotSent.Cause}$", vm.StatusText);
         Assert.Equal("N172TB", vm.SelectedAircraft?.Callsign);
     }
 
@@ -122,7 +123,7 @@ public class MainViewModelGlobalCommandTests
 
         await SendAsync(vm, "AGAIN");
 
-        Assert.Equal("AGAINU error: Not connected.", vm.StatusText);
+        Assert.Matches($"AGAINU.*{NotSent.Cause}$", vm.StatusText);
         Assert.Equal("", vm.CommandText);
     }
 
@@ -137,8 +138,8 @@ public class MainViewModelGlobalCommandTests
 
         await SendAsync(vm, "AGAIN");
 
-        // The aircraft send path's own failure line (see the class summary), not the global path's "AGAINU error: …".
-        Assert.Equal("Command error: Not connected.", vm.StatusText);
+        // The aircraft send path's own failure line (see the class summary), not the global path's, which names AGAINU.
+        Assert.Equal(NotSent.Command, vm.StatusText);
         Assert.Equal("N172TB", vm.SelectedAircraft?.Callsign);
     }
 
@@ -151,7 +152,7 @@ public class MainViewModelGlobalCommandTests
 
         await SendAsync(vm, "STBY");
 
-        Assert.Equal("STBYU error: Not connected.", vm.StatusText);
+        Assert.Matches($"STBYU.*{NotSent.Cause}$", vm.StatusText);
         Assert.Equal("", vm.CommandText);
     }
 
@@ -166,7 +167,7 @@ public class MainViewModelGlobalCommandTests
 
         await SendAsync(vm, "STBY");
 
-        Assert.Equal("Command error: Not connected.", vm.StatusText);
+        Assert.Equal(NotSent.Command, vm.StatusText);
         Assert.Equal("N172TB", vm.SelectedAircraft?.Callsign);
     }
 
@@ -190,7 +191,7 @@ public class MainViewModelGlobalCommandTests
 
         await SendAsync(vm, text);
 
-        Assert.Equal("AGAINU error: Not connected.", vm.StatusText);
+        Assert.Matches($"AGAINU.*{NotSent.Cause}$", vm.StatusText);
         Assert.Equal("", vm.CommandText);
     }
 

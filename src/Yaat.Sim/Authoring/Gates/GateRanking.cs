@@ -10,7 +10,7 @@ using Yaat.Sim.Scenarios;
 namespace Yaat.Sim.Authoring.Gates;
 
 /// <summary>
-/// Ranks an airport layout's parking stands for one scenario aircraft by size, airline tag and occupancy, for Assign Gate.
+/// Ranks an airport layout's parking stands for one scenario aircraft by size, airline tag and occupancy, for Assign gate.
 /// Pure and deterministic: nothing ticks, and the one random choice (<see cref="Pick"/>) draws from a caller's
 /// <see cref="Random"/>.
 ///

@@ -813,7 +813,7 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
         AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
         return SameRunwayArrivalProtection.FinalApproachSpeedKts(
             AircraftPerformance.ApproachSpeed(aircraft.AircraftType, category),
-            AircraftPerformance.WindApproachAdditive(engine.World.Weather, runway.TrueHeading.Degrees)
+            ApproachWindAdditive.Total(aircraft.AircraftType, category, LandingWind.At(engine.World.Weather, runway), runway.TrueHeading.Degrees)
         );
     }
 

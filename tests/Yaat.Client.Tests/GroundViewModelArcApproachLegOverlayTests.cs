@@ -56,7 +56,7 @@ public class GroundViewModelArcApproachLegOverlayTests(ITestOutputHelper output)
             "ATL",
             File.ReadAllText(path),
             "ATL",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.Standard
         );
     }
@@ -289,6 +289,7 @@ public class GroundViewModelArcApproachLegOverlayTests(ITestOutputHelper output)
             IsScenarioScripted = false,
             IsControllerAi = false,
             FacilityHint = null,
+            AtcPositions = [],
             StudentPosition = null,
             LayoutForAirport = null,
             SpeechContextFor = _ => PilotSpeechContext.Canonical,

@@ -25,16 +25,16 @@
       />
     </StackPanel>
     <StackPanel Spacing="4">
-      <TextBlock Text="What did you expect to happen?" />
+      <TextBlock Text="What did you expect to happen? (optional)" />
       <TextBox x:Name="ExpectedTextBox" AcceptsReturn="True" TextWrapping="Wrap" Height="80" />
     </StackPanel>
     <StackPanel Spacing="4">
-      <TextBlock Text="Callsign(s) involved (optional)" />
+      <TextBlock Text="Callsigns involved (optional)" />
       <TextBox x:Name="CallsignsTextBox" PlaceholderText="e.g. UAL123 SWA456" />
     </StackPanel>
     <TextBlock x:Name="NoteText" FontSize="{DynamicResource UiFontSizeSmall}" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button x:Name="OkButton" Content="Open GitHub Issue" Width="150" IsDefault="True" />
+      <Button x:Name="OkButton" Content="Open GitHub issue" ToolTip.ShowOnDisabled="True" Width="150" IsDefault="True" />
       <Button x:Name="CancelButton" Content="Cancel" Width="80" IsCancel="True" />
     </StackPanel>
   </StackPanel>
