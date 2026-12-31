@@ -328,6 +328,7 @@ public partial class MainWindow : Window
 
         var mapContext = new MapContext(activeCallsigns, programmedFixes)
         {
+            SpokenText = rawTranscript,
             AvailableRunways = availableRunways,
             AircraftDestinations = aircraftDestinations,
         };
@@ -402,6 +403,7 @@ public partial class MainWindow : Window
 
         var mapContext = new MapContext(activeCallsigns, programmedFixes)
         {
+            SpokenText = transcript,
             AvailableRunways = availableRunways,
             AircraftDestinations = aircraftDestinations,
         };

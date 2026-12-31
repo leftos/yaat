@@ -207,6 +207,9 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
   - `FlightNumberToWords` / `AltitudeToWords` are the reverse direction,
     used to seed the Whisper `initial_prompt` in natural-English forms
     pilots actually speak.
+- **"One zero zero zero" as an altitude is 10,000.** A controller says 1,000 ft as "one thousand" (7110.65 2-4-17), and the speech models write "one zero thousand" as the four digit words. An altitude slot (`{alt}`, `{floor}`, `{ceiling}`, "when level at") reads exactly those four words as 10000. "One thousand", "1000" and "1,000" stay 1000, and so does a squawk, a speed or a callsign said "one zero zero zero".
+
+  `SpokenTenThousand` marks the words during digit normalization, and the slot that takes the number decides its value. The client hands the mapper a command text that is already digits, so it passes the transcript beside it in `MapContext.SpokenText`, and the mapper takes the marks from there. A caller whose text is the transcript itself passes null.
 - `PhraseologyMapper.CollapseRunwayDesignators` does two extra things
   beyond the obvious `"28 right"` → `"28R"` collapse:
   - **Zero-pads single-digit runway numbers.** `"one right"` →
@@ -252,9 +255,9 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
   tokens *cannot* follow a variadic in the same rule — `TryMatchPattern`
   throws at match time if you wire one by mistake. Minimum variadic
   consumption is 1 token.
-- `src/Yaat.Sim/Speech/PhraseologyMapper.cs` — `Map(transcript, context)` tokenizes, strips fillers, extracts the callsign via `CallsignParser` (whose trailing parse never takes a traffic callsign after a follow / behind / give-way cue as the addressed aircraft), and collapses a spoken traffic callsign after such a cue into one ICAO token via `TrafficCallsignNormalizer` (kept only when that callsign is on frequency).
+- `src/Yaat.Sim/Speech/PhraseologyMapper.cs` — `Map(transcript, context)` normalizes numbers, strips fillers, extracts the callsign via `CallsignParser` (whose trailing parse never takes a traffic callsign after a follow / behind / give-way cue as the addressed aircraft), and collapses a spoken traffic callsign after such a cue into one ICAO token via `TrafficCallsignNormalizer` (kept only when that callsign is on frequency).
 
-  It then extracts a condition prefix (`AT {fix}`, `when level at {alt}` → `LV {alt}`), collapses NATO phonetic runs via `NatoLetterNormalizer` (see below), then does a greedy left-to-right longest-match against `PhraseologyRules.All`.
+  It then extracts a condition prefix (`AT {fix}`, `when level at {alt}` → `LV {alt}`), repairs misheard and split phrases via `SpokenPhraseRepair`, collapses NATO phonetic runs via `NatoLetterNormalizer` (see below), then does a greedy left-to-right longest-match against `PhraseologyRules.All`.
 
   A `{callsign}` or `{rwy}` capture with no digit is no match for that rule. Multiple clause matches are concatenated with commas. Tie-break rule: **more literal tokens wins at equal consumed count** — so a more-specific rule always beats a shorter one. For two rules of equal pattern length this reduces to "fewer captures wins" (e.g. `squawk vfr → SQVFR` beats `squawk {code} → SQ vfr`).
 
@@ -265,6 +268,11 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
   The unaddressed "aircraft/station calling [facility…] say again all after/before {rest…}" forms swallow the tail the same way and map to `AGAINU`. A spoken call sign is extracted before matching, so it keeps the line addressed. "repeat" and bare "again" map to nothing. Partial repeats are not modelled, so an "all after/before" request repeats the whole transmission ([solo-training-pilot-speech.md](solo-training-pilot-speech.md#say-again)).
 
   Returns `null` if no rule matched any part of the transcript. Because the digit and NATO passes run before matching, a spoken literal they rewrite ("three sixty", "bravo") needs an `SttOnly` twin in the rewritten form; the spoken rule stays for `PhraseologyVerbalizer`.
+- `src/Yaat.Sim/Speech/SpokenPhraseRepair.cs` — rewrites phrases the speech models mishear or split into the words the rules know: "squawk v f r" → "squawk vfr", "hinder left down wind" → "enter left downwind", "clear for the approach" → "cleared for the approach". It runs on the command words alone, after the callsign and the condition prefix are taken off and before the NATO collapse.
+
+  To add a phrase, add one row to its `Rows` table, never a misheard twin of a rule: the words heard, the words they become, and the place where that holds (`After`, `Before`, `AtStart`, `AtEnd`, `BeforeNumber`, joined with `All`, `Any` and `Not`). Rows run in table order, each on what the rows above it wrote. `AtStart` allows a leading "runway {rwy}".
+
+  Bind a row to its place whenever the heard words are right somewhere else ("report down wind", "clear of the runway"), and add both cases to `SpokenPhraseRepairTests`. Misheard fix names are not rows: `PhoneticFixMatcher` matches them against the programmed fixes.
 - `src/Yaat.Sim/Speech/NatoLetterNormalizer.cs` — after callsign +
   condition extraction, walks the token list and collapses runs of NATO
   phonetic words (`"tango uniform whiskey"`) into taxiway-name tokens
@@ -276,14 +284,9 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
   so consulting the set resolves it correctly in every real airport.
   Alphanumeric names (`B6`, `A13`) are deferred — they collide with
   `AtcNumberParser`'s digit normalization pass.
-- **Cardinal heading post-pass.** `PhraseologyMapper.TryMatchRule`
-  rewrites any `{cardinal}` capture to its 3-digit magnetic heading
-  via `AtcNumberParser.TryResolveCardinalHeading` (`north` → `360`,
-  `south` → `180`, `east` → `090`, `west` → `270`). Intercardinals
-  (`northeast` etc.) fail the post-pass, causing the rule to fall
-  through so the LLM fallback can handle it.
+- **Compass direction post-pass.** `PhraseologyMapper.TryMatchRule` rewrites a `{cardinal}` capture to its letters via `AtcNumberParser.TryResolveCardinalLetter` (`north` → `N`, `southeast` → `SE`; all eight points). Only the pushback rules use the slot, after "face", "facing" or "tail" (`PUSH FACE SE`). Any other word is no match for the rule.
 
-  The VFR cardinal forms are the exception: "proceed northbound / northeastbound / eastbound / southeastbound / southbound / southwestbound / westbound / northwestbound" are `SttOnly` rules that map to `FH N` … `FH NW`, keeping the direction word rather than a numeric heading.
+  The VFR direction forms do not use the slot: "proceed northbound / northeastbound / eastbound / southeastbound / southbound / southwestbound / westbound / northwestbound" are `SttOnly` rules that map to `FH N` … `FH NW`, keeping the direction word rather than a numeric heading.
 - `src/Yaat.Sim/Speech/PhraseologyCommandMapper.cs` — thin
   `ISpeechCommandMapper` adapter (line 10) so the mapper can sit behind
   the same interface as the LLM fallback and the service can hold a
@@ -886,7 +889,7 @@ Paths are relative to `src/Yaat.Sim/`.
 ```
 # Speech/ — STT + phraseology rule engine (Yaat.Sim layer)
 Speech/PhraseologyMapper.cs    # Static: transcript → canonical command (rule-based layer of the hybrid NLU).
-                               # Pipeline: digit normalize → tokenize/strip filler → callsign extract → condition extract → longest-match against PhraseologyRules.All
+                               # Pipeline: digit normalize → strip filler → callsign extract → condition extract → phrase repair → longest-match against PhraseologyRules.All
 Speech/PhraseologyRule.cs      # Single rule record: Pattern (literal / literal? / {capture} tokens) + OutputTemplate + CanonicalType + optional PilotVariants (the pilot's spoken variant rows per load band)
 Speech/PilotVariantSet.cs      # PilotVariantSet (Quiet/Normal/Busy lists of PilotVariant rows; BusyOnly(...); Quiet and Normal also speak the canonical, Busy only its rows), PilotVariant(Template, PilotVariantTags; IsBareWilco, PlacesCallsign) with the busy-only `{alt:group}` / `{spd:group}` capture modifier (GroupFormSuffix), the `{cs}` callsign placeholder and the FlightLevelOnly / GroupFormRange / SlowingOnly / SpeedingOnly / MaintainingOnly tags: a rule's spoken readback wordings per load band; BuilderVariantSet(Name, Pattern, Type, Variants), the same rows for a clause a readback builder renders directly (expedite, altitude restriction, cross-fix restriction; listed in PhraseologyRules.BuilderVariantSets).
 Speech/PhraseologyRules.cs     # Static catalog of all phraseology → canonical rules, organized by command category to mirror CommandRegistry
@@ -894,6 +897,8 @@ Speech/PhraseologyCommandMapper.cs  # ISpeechCommandMapper adapter so the rule e
 Speech/ISpeechCommandMapper.cs # Interface + MapContext record (active callsigns, programmed fixes, custom-fix patterns) shared by rule + LLM mappers
 Speech/CanonicalCommandGrammar.cs   # GBNF grammar generated from CommandRegistry.AliasToCanonicType; constrains LLM fallback output to valid canonical commands
 Speech/AtcNumberParser.cs      # Bidirectional spoken-numbers ↔ digit conversion (NormalizeDigits, FlightNumberToWords, AltitudeToWords)
+Speech/SpokenTenThousand.cs    # "one zero zero zero": 10000 in an altitude slot, 1000 elsewhere; Restore marks a command text already in digits from MapContext.SpokenText
+Speech/SpokenPhraseRepair.cs   # Table of misheard and split phrases rewritten into the rules' words, each bound to its place; runs after condition extraction and before the NATO collapse
 Speech/CallsignParser.cs       # Spoken callsign ↔ ICAO callsign (TryParseLeading/Trailing for transcripts; IcaoToSpoken for prompt seeding; ShortenedNNumberSpoken = "november" + the last three characters of an N-number)
 Speech/AirlineDirectory.cs     # The airlines of airlines.tsv by ICAO code with their names, for the Airport Editor's airline suggestions in a gate area (the same file AirlineTelephony reads; first row of a code wins)
 Speech/AirlineTelephony.cs     # Static bidirectional airline ICAO ↔ telephony map; data from OpenFlights airlines.dat (ODbL 1.0)

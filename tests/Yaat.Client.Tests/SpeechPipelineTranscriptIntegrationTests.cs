@@ -66,19 +66,9 @@ public sealed class SpeechPipelineTranscriptIntegrationTests
     }
 
     /// <summary>
-    /// Regression for the exact debug log the user reported: Whisper transcribed "heading" as
-    /// "hitting" and "three" as "tree". Callsign extraction succeeds at the pipeline layer
-    /// ("november three four six golf" → N346G) and the rule mapper fails on the garbled command
-    /// ("turn left hitting 310" doesn't match any pattern). This test asserts the ideal outcome:
-    /// the LLM command mapper should recover "turn left ... 310" as TL 310 despite the "hitting"
-    /// noise.
-    ///
-    /// KNOWN FAILING: the Qwen2.5-1.5B model currently picks the verb correctly ("TL") but
-    /// hallucinates the heading ("TL 090" as of this writing). The test is intentionally strict
-    /// so prompt/model improvements show up as the test starting to pass. Until then, it
-    /// documents the gap for anyone working on the LLM fallback. The partial-fallback path for
-    /// when the LLM is unavailable is covered by
-    /// <see cref="Transcript_WhisperHittingForHeading_NoLlm_SurfacesPartialFallback"/>.
+    /// Regression for the exact debug log the user reported: Whisper transcribed "heading" as "hitting" and "three" as
+    /// "tree". <c>SpokenPhraseRepair</c> gives the rules "heading" back, so the command is right with the LLM mapper
+    /// present too. A phrase no rule takes is covered by <see cref="Transcript_NoRuleTakes_NoLlm_SurfacesPartialFallback"/>.
     /// </summary>
     [Fact]
     public async Task Transcript_WhisperHittingForHeading_LlmRecoversTurnLeft310()
@@ -103,19 +93,17 @@ public sealed class SpeechPipelineTranscriptIntegrationTests
     }
 
     /// <summary>
-    /// Companion to <see cref="Transcript_WhisperHittingForHeading_LlmRecoversTurnLeft310"/> that
-    /// runs the same transcript through the pipeline with the LLM command mapper disabled. Even
-    /// without LLM recovery, the pipeline must (a) extract the callsign via the rule parser and
-    /// (b) surface the stripped command text so the user can hand-correct "hitting" → "heading"
-    /// without losing context. This path runs always (no LLM gate) because the rule mapper +
-    /// partial-fallback logic is pure and deterministic.
+    /// A transcript no rule takes ("turn left hitting bravo"), with the LLM command mapper disabled: the pipeline must
+    /// (a) extract the callsign via the rule parser and (b) surface the stripped command text so the user can correct it
+    /// by hand without losing context. This path runs always (no LLM gate) because the rule mapper + partial-fallback
+    /// logic is pure and deterministic.
     /// </summary>
     [Fact]
-    public async Task Transcript_WhisperHittingForHeading_NoLlm_SurfacesPartialFallback()
+    public async Task Transcript_NoRuleTakes_NoLlm_SurfacesPartialFallback()
     {
         SpeechContext ctx = BuildContext(["N346G"], EmptyRunways, EmptyDestinations);
         TranscriptMapResult result = await SpeechRecognitionService.MapTranscriptAsync(
-            "november three four six golf turn left hitting tree one zero",
+            "november three four six golf turn left hitting bravo",
             ctx,
             _ruleMapper,
             llmMapper: null,
@@ -126,7 +114,7 @@ public sealed class SpeechPipelineTranscriptIntegrationTests
         Assert.Equal("N346G", result.Callsign);
         Assert.NotNull(result.Canonical);
         Assert.Contains("hitting", result.Canonical!, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("310", result.Canonical!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("bravo", result.Canonical!, StringComparison.OrdinalIgnoreCase);
         Assert.False(result.UsedLlmFallback);
     }
 
@@ -139,7 +127,7 @@ public sealed class SpeechPipelineTranscriptIntegrationTests
     {
         SpeechContext ctx = BuildContext(["N346G"], EmptyRunways, EmptyDestinations);
         TranscriptMapResult fallback = await SpeechRecognitionService.MapTranscriptAsync(
-            "november three four six golf turn left hitting tree one zero",
+            "november three four six golf turn left hitting bravo",
             ctx,
             _ruleMapper,
             llmMapper: null,
@@ -160,6 +148,26 @@ public sealed class SpeechPipelineTranscriptIntegrationTests
         Assert.Equal("N346G", fallback.Callsign);
         Assert.Equal("TL 310", mapped.Canonical);
         Assert.False(mapped.IsRawTextFallback);
+    }
+
+    /// <summary>"Hitting" misheard for "heading" before a number is a rule match, not a fallback of either kind.</summary>
+    [Fact]
+    public async Task Transcript_WhisperHittingForHeading_RuleEngineProducesTurnLeft()
+    {
+        SpeechContext ctx = BuildContext(["N346G"], EmptyRunways, EmptyDestinations);
+        TranscriptMapResult result = await SpeechRecognitionService.MapTranscriptAsync(
+            "november three four six golf turn left hitting tree one zero",
+            ctx,
+            _ruleMapper,
+            llmMapper: null,
+            callsignResolver: null,
+            CancellationToken.None
+        );
+
+        Assert.Equal("N346G", result.Callsign);
+        Assert.Equal("TL 310", result.Canonical);
+        Assert.False(result.UsedLlmFallback);
+        Assert.False(result.IsRawTextFallback);
     }
 
     /// <summary>
@@ -259,6 +267,7 @@ public sealed class SpeechPipelineTranscriptIntegrationTests
         (string? commandText, string? _) = SpeechRecognitionService.ExtractAndStripCallsign(rawTranscript, ctx.ActiveCallsigns);
         var mapContext = new MapContext(ctx.ActiveCallsigns, ctx.ProgrammedFixes)
         {
+            SpokenText = rawTranscript,
             CustomFixPatterns = ctx.CustomFixPatterns,
             AvailableRunways = ctx.AvailableRunways,
             AircraftDestinations = ctx.AircraftDestinations,

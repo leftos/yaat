@@ -99,23 +99,24 @@ public static class AtcNumberParser
         ["ninety"] = 90,
     };
 
-    // Cardinal-direction → letter form used by the canonical PUSH ... FACE C / TAIL C syntax.
-    // Used by PhraseologyMapper for phrases like "pushback approved facing north" (→ PUSH FACE N).
-    // Intercardinals (NE/SE/SW/NW) are out of scope because their spoken forms collide with
-    // compass-point fix names and callsign telephonies — the rule mapper falls through to the
-    // LLM for those cases.
+    // Compass direction → letter form used by the canonical PUSH ... FACE C / TAIL C syntax, which
+    // takes all eight points. Used by PhraseologyMapper for phrases like "pushback approved facing
+    // north" (→ PUSH FACE N). "south east" said as two words is joined by SpokenPhraseRepair.
     private static readonly Dictionary<string, string> CardinalToLetter = new(StringComparer.OrdinalIgnoreCase)
     {
         ["north"] = "N",
         ["south"] = "S",
         ["east"] = "E",
         ["west"] = "W",
+        ["northeast"] = "NE",
+        ["southeast"] = "SE",
+        ["southwest"] = "SW",
+        ["northwest"] = "NW",
     };
 
     /// <summary>
-    /// Resolves a spoken cardinal direction ("north", "south", "east", "west") to its canonical
-    /// single-letter form (N/S/E/W). Returns null for anything else so the caller can fail
-    /// the rule match cleanly.
+    /// Resolves a spoken compass direction ("north", "southeast") to its canonical letter form
+    /// (N, SE). Returns null for anything else so the caller can fail the rule match cleanly.
     /// </summary>
     public static string? TryResolveCardinalLetter(string word) => CardinalToLetter.TryGetValue(word, out string? letter) ? letter : null;
 
@@ -176,6 +177,15 @@ public static class AtcNumberParser
             return transcript ?? "";
         }
 
+        return SpokenTenThousand.Join(NormalizeTokens(transcript));
+    }
+
+    /// <summary>
+    /// The tokens of <see cref="NormalizeDigits"/>, with "one zero zero zero" kept apart from a "1000" said or written another
+    /// way (<see cref="SpokenTenThousand"/>).
+    /// </summary>
+    internal static List<string> NormalizeTokens(string transcript)
+    {
         // Strip thousand-separator commas before tokenization. Whisper formats spoken numbers
         // using English conventions ("two thousand" → "2,000") when the model recognizes the word
         // but emits its numeric form. Without this pre-pass the tokenizer splits "2,000" into
@@ -201,7 +211,7 @@ public static class AtcNumberParser
             // Digit / compound number run
             if (TryReadNumberRun(tokens, i, out string? numberStr, out int numConsumed))
             {
-                output.Add(numberStr);
+                output.Add(SpokenTenThousand.IsSaidAt(tokens, i, numConsumed) ? SpokenTenThousand.Token : numberStr);
                 i += numConsumed;
                 continue;
             }
@@ -233,9 +243,7 @@ public static class AtcNumberParser
         // string as the userPrompt and would otherwise have to guess that "28 right" means
         // "28R"). Lives behind PhraseologyMapper.CollapseRunwayDesignators because that's where
         // the IsDigitString helper is — the cross-file call is fine within Yaat.Sim.
-        output = PhraseologyMapper.CollapseRunwayDesignators(output);
-
-        return string.Join(' ', output);
+        return PhraseologyMapper.CollapseRunwayDesignators(output);
     }
 
     private static List<string> RecoverHeadingTwoMishears(List<string> tokens)

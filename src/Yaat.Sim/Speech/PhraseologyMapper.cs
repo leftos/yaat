@@ -64,11 +64,11 @@ public static class PhraseologyMapper
     // LLM fallback gets a chance to recover the intended runway from scenario context.
     private static readonly HashSet<string> RunwayLikeCaptureNames = new(StringComparer.OrdinalIgnoreCase) { "rwy" };
 
-    // Capture names that hold a spoken cardinal direction ("north", "east", "south", "west").
+    // Capture names that hold a spoken compass direction ("north", "southeast").
     // The post-pass in TryMatchRule rewrites the capture to its canonical letter form via
     // AtcNumberParser.TryResolveCardinalLetter so ground rules like "pushback approved facing
-    // {cardinal}" emit "PUSH FACE N" without any template-side gymnastics. Non-cardinal captures
-    // fail the rule match cleanly so "facing south-east" falls through to the LLM fallback.
+    // {cardinal}" emit "PUSH FACE N" without any template-side gymnastics. Any other word
+    // fails the rule match.
     private static readonly HashSet<string> CardinalCaptureNames = new(StringComparer.OrdinalIgnoreCase) { "cardinal" };
 
     // Capture names that hold a SID or STAR procedure name. After SidStarNameNormalizer collapses
@@ -159,17 +159,17 @@ public static class PhraseologyMapper
         }
 
         // Step 1: normalize spoken numbers to digits.
-        string normalized = AtcNumberParser.NormalizeDigits(transcript);
+        List<string> tokens = SpokenTenThousand.Restore(AtcNumberParser.NormalizeTokens(transcript), context.SpokenText);
+        string normalized = SpokenTenThousand.Join(tokens);
         if (!string.Equals(normalized, transcript, StringComparison.Ordinal) && Log.IsEnabled(LogLevel.Debug))
         {
             Log.SpeechNumberNormalize(transcript, normalized);
         }
 
-        // Step 2: tokenize, strip filler, collapse custom fix names. Runway designator collapse
+        // Step 2: strip filler, collapse custom fix names. Runway designator collapse
         // already happened inside AtcNumberParser.NormalizeDigits above so the canonical "28R"
         // form is visible to both this rule engine and the LLM fallback in
         // SpeechRecognitionService.MapTranscriptAsync.
-        List<string> tokens = Tokenize(normalized);
         var strippedFillers = tokens.Where(t => FillerWords.Contains(t)).ToList();
         if (strippedFillers.Count > 0)
         {
@@ -236,6 +236,15 @@ public static class PhraseologyMapper
             tokens = [.. tokens.Skip(conditionConsumed)];
         }
 
+        // Step 4a: rewrite misheard and split phrases into the words the rules know. Runs on the command words alone, since some
+        // rows apply only at their start, and before the NATO and procedure passes, which would take a letter out of one.
+        List<string> beforeRepair = tokens;
+        tokens = SpokenPhraseRepair.Apply(tokens);
+        if (!beforeRepair.SequenceEqual(tokens) && Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.Speech("PhraseRepair", SpokenTenThousand.Join(beforeRepair), SpokenTenThousand.Join(tokens));
+        }
+
         // Step 4b: collapse NATO phonetic letter runs into taxiway-name tokens. Uses the
         // airport-scoped taxiway set from MapContext to disambiguate multi-letter names from
         // adjacent single-letter taxiways (see NatoLetterNormalizer for the full rationale).
@@ -269,7 +278,7 @@ public static class PhraseologyMapper
 
         // Normalized tokens snapshot for the trace — captured here so the matcher's local mutations
         // below don't influence what the trace reports as the "post-normalization" view.
-        string normalizedJoined = string.Join(' ', tokens);
+        string normalizedJoined = SpokenTenThousand.Join(tokens);
 
         // Step 5: greedy left-to-right longest-match — two-pass over the token list.
         //
@@ -590,7 +599,7 @@ public static class PhraseologyMapper
                 return false;
             }
 
-            // Post-pass: rewrite cardinal-direction captures to their canonical letter form (N/S/E/W).
+            // Post-pass: rewrite cardinal-direction captures to their canonical letter form (N, SE).
             // Failing the rule (instead of emitting the raw word) lets the greedy matcher skip
             // the nonsense combination and the LLM fallback get a shot at it.
             foreach (string name in CardinalCaptureNames)
@@ -791,7 +800,7 @@ public static class PhraseologyMapper
                 {
                     // Last pattern token — greedy-consume all remaining input tokens.
                     List<string> collected = tokens.GetRange(tokenIdx, tokens.Count - tokenIdx);
-                    captures[name] = string.Join(' ', collected);
+                    captures[name] = SpokenTenThousand.Join(collected);
                     tokenIdx = tokens.Count;
                     patternIdx++;
                     continue;
@@ -816,7 +825,7 @@ public static class PhraseologyMapper
                 }
 
                 List<string> captured = tokens.GetRange(tokenIdx, scan - tokenIdx);
-                captures[name] = string.Join(' ', captured);
+                captures[name] = SpokenTenThousand.Join(captured);
                 tokenIdx = scan;
                 patternIdx++;
                 continue;
@@ -830,7 +839,7 @@ public static class PhraseologyMapper
                     return false;
                 }
                 string name = p[1..^1];
-                captures[name] = tokens[tokenIdx];
+                captures[name] = SpokenTenThousand.Capture(name, tokens[tokenIdx]);
                 tokenIdx++;
                 patternIdx++;
                 continue;
@@ -1024,10 +1033,10 @@ public static class PhraseologyMapper
             {
                 altIdx++;
             }
-            if (altIdx < tokens.Count && IsDigitString(tokens[altIdx]))
+            if (altIdx < tokens.Count && IsDigitString(SpokenTenThousand.Plain(tokens[altIdx])))
             {
                 consumed = altIdx + 1;
-                return $"LV {tokens[altIdx]}";
+                return $"LV {SpokenTenThousand.Altitude(tokens[altIdx])}";
             }
         }
 
@@ -1239,42 +1248,6 @@ public static class PhraseologyMapper
         return true;
     }
 
-    private static List<string> Tokenize(string transcript)
-    {
-        // Tokens are NOT lowercased: AtcNumberParser.NormalizeDigits already emits lowercase
-        // input, and the only mixed-case tokens are runway designators (e.g. "28R") that
-        // CollapseRunwayDesignators inserted with intentional uppercase suffixes. Re-lowercasing
-        // here would clobber those, breaking {rwy} captures that flow through to canonical
-        // output. Pattern matching, filler matching, and connector matching all use
-        // OrdinalIgnoreCase comparisons so case preservation here is safe.
-        var tokens = new List<string>();
-        int start = -1;
-        for (int i = 0; i < transcript.Length; i++)
-        {
-            char c = transcript[i];
-            if (char.IsLetterOrDigit(c))
-            {
-                if (start == -1)
-                {
-                    start = i;
-                }
-            }
-            else
-            {
-                if (start != -1)
-                {
-                    tokens.Add(transcript[start..i]);
-                    start = -1;
-                }
-            }
-        }
-        if (start != -1)
-        {
-            tokens.Add(transcript[start..]);
-        }
-        return tokens;
-    }
-
     private static List<string> RemoveRange(List<string> tokens, int start, int count)
     {
         var copy = new List<string>(tokens.Count - count);
@@ -1305,7 +1278,7 @@ public static class PhraseologyMapper
         int i = 0;
         while (i < tokens.Count)
         {
-            if (i + 1 < tokens.Count && IsDigitString(tokens[i]))
+            if (i + 1 < tokens.Count && IsDigitString(SpokenTenThousand.Plain(tokens[i])))
             {
                 char? suffix = MatchRunwaySuffixWord(tokens[i + 1]);
                 if (suffix is not null)

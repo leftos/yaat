@@ -74,7 +74,7 @@ public sealed class VfrTrafficAdvisorySttTests
     [Fact]
     public void Landmark_ResolvesFixViaPronunciationPrePass()
     {
-        var context = new MapContext([], []) { CustomFixPatterns = NavigationDatabase.Instance.CustomFixSpeechPatterns };
+        var context = new MapContext([], []) { SpokenText = null, CustomFixPatterns = NavigationDatabase.Instance.CustomFixSpeechPatterns };
 
         MapResult? result = PhraseologyMapper.Map("traffic over the oakland coliseum a cessna", context);
 

@@ -817,7 +817,7 @@ public sealed class SpeechRecognitionService(
     /// fallback when the rule mapper misses, the LLM callsign resolver when a canonical command lost its callsign, and the raw
     /// text beside an extracted callsign when both mappers miss.
     /// </summary>
-    /// <param name="transcript">The transcript the LLM callsign resolver reads.</param>
+    /// <param name="transcript">The transcript as spoken, for the LLM callsign resolver and the numbers said digit by digit.</param>
     /// <param name="extracted">The command text, the callsign beside it, and the gate every recovered callsign passes.</param>
     /// <param name="ctx">The speech snapshot taken at PTT press.</param>
     /// <param name="mappers">The rule mapper, the optional LLM fallback and the optional callsign resolver.</param>
@@ -839,6 +839,7 @@ public sealed class SpeechRecognitionService(
 
         var mapContext = new MapContext(ctx.ActiveCallsigns, ctx.ProgrammedFixes)
         {
+            SpokenText = transcript,
             CustomFixPatterns = ctx.CustomFixPatterns,
             AvailableRunways = ctx.AvailableRunways,
             AircraftDestinations = ctx.AircraftDestinations,
@@ -1125,8 +1126,7 @@ public sealed class SpeechRecognitionService(
             return (transcript ?? string.Empty, null);
         }
 
-        // Normalize digit words ("three" → "3") once so downstream mappers see consistent input.
-        // NormalizeDigits returns a space-joined, lowercased, punctuation-free string.
+        // Normalized once ("three" → "3"), so downstream mappers see the same space-joined, lowercased, punctuation-free text.
         string normalized = AtcNumberParser.NormalizeDigits(transcript);
         string[] tokens = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (tokens.Length == 0)

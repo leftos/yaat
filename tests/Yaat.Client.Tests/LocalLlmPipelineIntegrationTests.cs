@@ -102,7 +102,7 @@ public sealed class LocalLlmPipelineIntegrationTests(LlmCudaFixture fixture)
             return;
         }
 
-        var context = new MapContext([], ["CEPIN", "SUNOL"]);
+        var context = new MapContext([], ["CEPIN", "SUNOL"]) { SpokenText = null };
         MapResult? result = await _mapper.MapAsync("direct to CEPIN", context, CancellationToken.None);
 
         Assert.NotNull(result);

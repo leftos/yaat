@@ -18,6 +18,8 @@ public class PhraseologyMapperTests
 
     private static readonly MapContext NoContext = MapContext.Empty;
 
+    private static MapContext ContextOf(string[] callsigns, string[] fixes) => new(callsigns, fixes) { SpokenText = null };
+
     // --- Heading rules ---
 
     [Theory]
@@ -188,7 +190,7 @@ public class PhraseologyMapperTests
     [InlineData("cross altam at one four thousand two four zero knots", "CFIX ALTAM AT 14000 240")]
     public void CrossFix_AltitudeThenDigitSpokenSpeed_ParsesBothNumbers(string transcript, string expected)
     {
-        var ctx = new MapContext([], ["ALTAM"]);
+        MapContext ctx = ContextOf([], ["ALTAM"]);
         MapResult? result = PhraseologyMapper.Map(transcript, ctx);
         Assert.NotNull(result);
         Assert.Equal(expected, result!.CanonicalCommand.ToUpperInvariant());
@@ -775,6 +777,7 @@ public class PhraseologyMapperTests
     // The ouroboros scenario's KOAK context: its parking names and spot numbers, and its taxiways.
     private static readonly MapContext OuroborosParkingContext = new([], [])
     {
+        SpokenText = null,
         TaxiwayNames = new HashSet<string>(
             ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "P", "R", "S", "U", "V", "W", "T", "TC", "TE"],
             StringComparer.OrdinalIgnoreCase
@@ -807,12 +810,12 @@ public class PhraseologyMapperTests
 
         // A programmed fix spelled ALFA stays the fix; the alias never turns it into the letter A. The
         // tokens are the pin: no navdata fix is named ALFA, so the DCT itself does not map.
-        var ctx = new MapContext([], ["ALFA", "CEPIN"]);
+        MapContext ctx = ContextOf([], ["ALFA", "CEPIN"]);
         Assert.Equal("direct to alfa", PhraseologyMapper.MapWithTrace("direct to alfa", ctx).Trace.NormalizedTokens);
-        Assert.Equal("direct to juliet", PhraseologyMapper.MapWithTrace("direct to juliet", new MapContext([], ["JULIET"])).Trace.NormalizedTokens);
+        Assert.Equal("direct to juliet", PhraseologyMapper.MapWithTrace("direct to juliet", ContextOf([], ["JULIET"])).Trace.NormalizedTokens);
 
         // Only the alias spellings are shielded: a canonical NATO word still collapses even when it is a programmed fix.
-        Assert.Equal("direct to A", PhraseologyMapper.MapWithTrace("direct to alpha", new MapContext([], ["ALPHA"])).Trace.NormalizedTokens);
+        Assert.Equal("direct to A", PhraseologyMapper.MapWithTrace("direct to alpha", ContextOf([], ["ALPHA"])).Trace.NormalizedTokens);
         Assert.Equal("taxi via A B", PhraseologyMapper.MapWithTrace("taxi via alfa bravo", OuroborosParkingContext).Trace.NormalizedTokens);
     }
 
@@ -826,7 +829,7 @@ public class PhraseologyMapperTests
     {
         TestVnasData.EnsureInitialized();
         var standIns = new HashSet<string>(["SUNOL"], StringComparer.OrdinalIgnoreCase);
-        var ctx = new MapContext([], [programmed]) { StandInFixes = standIns };
+        MapContext ctx = ContextOf([], [programmed]) with { StandInFixes = standIns };
 
         Assert.Equal(expected, PhraseologyMapper.Map(transcript, ctx)?.CanonicalCommand);
     }
@@ -837,7 +840,8 @@ public class PhraseologyMapperTests
         // With a layout loaded the spoken name must be one of its parking / spot / helipad names —
         // word-like names ("JANET", "CARGO1") pass, an invented gate fails, and "spot seven" resolves
         // to a layout that names its spots "SPOT7" (PHL).
-        var ctx = new MapContext([], []) { DestinationNames = new HashSet<string>(["JANET", "CARGO1", "SPOT7"], StringComparer.OrdinalIgnoreCase) };
+        var names = new HashSet<string>(["JANET", "CARGO1", "SPOT7"], StringComparer.OrdinalIgnoreCase);
+        MapContext ctx = MapContext.Empty with { DestinationNames = names };
 
         Assert.Equal("TAXI @JANET", PhraseologyMapper.Map("taxi to parking janet", ctx)!.CanonicalCommand);
         Assert.Equal("TAXI A @CARGO1", PhraseologyMapper.Map("taxi via alpha to parking cargo one", ctx)!.CanonicalCommand);
@@ -866,7 +870,7 @@ public class PhraseologyMapperTests
     {
         // Even with DAL12 on frequency, "parking" followed by nothing is not a clearance — the name
         // reading wins directly after the noun.
-        MapResult? result = PhraseologyMapper.Map("taxi to parking delta one two", new MapContext(["DAL12"], []));
+        MapResult? result = PhraseologyMapper.Map("taxi to parking delta one two", ContextOf(["DAL12"], []));
         Assert.NotNull(result);
         Assert.Null(result!.Callsign);
         Assert.Equal("TAXI @D12", result.CanonicalCommand);
@@ -875,7 +879,7 @@ public class PhraseologyMapperTests
     [Fact]
     public void Taxi_ToParking_TrailingCallsignAfterTheNameIsStillExtracted()
     {
-        MapResult? result = PhraseologyMapper.Map("taxi to parking bravo one two delta one five", new MapContext(["DAL15"], []));
+        MapResult? result = PhraseologyMapper.Map("taxi to parking bravo one two delta one five", ContextOf(["DAL15"], []));
         Assert.NotNull(result);
         Assert.Equal("DAL15", result!.Callsign);
         Assert.Equal("TAXI @B12", result.CanonicalCommand);
@@ -888,7 +892,7 @@ public class PhraseologyMapperTests
         // trailing tokens are the callsign and the gate is C3; otherwise the whole spelling is the gate.
         const string transcript = "taxi to parking charlie three bravo one two";
 
-        MapResult? onFrequency = PhraseologyMapper.Map(transcript, new MapContext(["BRV12"], []));
+        MapResult? onFrequency = PhraseologyMapper.Map(transcript, ContextOf(["BRV12"], []));
         Assert.NotNull(onFrequency);
         Assert.Equal("BRV12", onFrequency!.Callsign);
         Assert.Equal("TAXI @C3", onFrequency.CanonicalCommand);
@@ -975,7 +979,7 @@ public class PhraseologyMapperTests
     [Fact]
     public void Callsign_Trailing_UsGaMangledSuffix_SnapsAndStripsTheSuffixToken()
     {
-        MapResult? result = PhraseologyMapper.Map("reduce speed to 230 november 9225 lien", new MapContext(["N9225L", "UAL234"], []));
+        MapResult? result = PhraseologyMapper.Map("reduce speed to 230 november 9225 lien", ContextOf(["N9225L", "UAL234"], []));
         Assert.NotNull(result);
         Assert.Equal("N9225L", result!.Callsign);
         Assert.Equal("SPD 230", result.CanonicalCommand);
@@ -1132,7 +1136,7 @@ public class PhraseologyMapperTests
     /// </summary>
     private static MapContext ContextWithRunways(string airport, params string[] runways)
     {
-        return new MapContext([], [])
+        return MapContext.Empty with
         {
             AvailableRunways = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase) { [airport] = runways },
         };
@@ -1268,7 +1272,7 @@ public class PhraseologyMapperTests
     {
         // Membership check spans every airport in AvailableRunways, not just one — a controller
         // working multiple destinations should be able to issue a runway clearance for any of them.
-        var ctx = new MapContext([], [])
+        MapContext ctx = MapContext.Empty with
         {
             AvailableRunways = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
             {
@@ -1423,7 +1427,7 @@ public class PhraseologyMapperTests
     {
         // Airport has taxiway "TE" — "tango echo" should collapse to a single TE token
         // rather than two letters. Rule output carries the multi-letter name through.
-        var ctx = new MapContext([], []) { TaxiwayNames = new HashSet<string>(["TE"], StringComparer.OrdinalIgnoreCase) };
+        MapContext ctx = TaxiwayContext("TE");
         MapResult? result = PhraseologyMapper.Map("taxi via tango echo", ctx);
         Assert.NotNull(result);
         Assert.Equal("TAXI TE", result!.CanonicalCommand);
@@ -1433,7 +1437,7 @@ public class PhraseologyMapperTests
     public void Taxi_Via_TopologyDisambiguation_SplitsWhenMultiLetterAbsent()
     {
         // Airport has separate T and E taxiways with no TE — "tango echo" must split.
-        var ctx = new MapContext([], []) { TaxiwayNames = new HashSet<string>(["T", "E"], StringComparer.OrdinalIgnoreCase) };
+        MapContext ctx = TaxiwayContext("T", "E");
         MapResult? result = PhraseologyMapper.Map("taxi via tango echo", ctx);
         Assert.NotNull(result);
         Assert.Equal("TAXI T E", result!.CanonicalCommand);
@@ -1443,7 +1447,7 @@ public class PhraseologyMapperTests
     public void Pushback_Onto_Cardinal_WithTaxiwaySet()
     {
         // Taxiway set present; single-letter "tango" still collapses, cardinal still resolves.
-        var ctx = new MapContext([], []) { TaxiwayNames = new HashSet<string>(["T"], StringComparer.OrdinalIgnoreCase) };
+        MapContext ctx = TaxiwayContext("T");
         MapResult? result = PhraseologyMapper.Map("pushback onto tango facing north", ctx);
         Assert.NotNull(result);
         Assert.Equal("PUSH T FACE N", result!.CanonicalCommand);
@@ -1533,16 +1537,11 @@ public class PhraseologyMapperTests
     }
 
     [Fact]
-    public void Pushback_Facing_InvalidCardinal_DropsFacingClause()
+    public void Pushback_Facing_Northeast_KeepsTheDirection()
     {
-        // "facing northeast" is an intercardinal and deliberately out of scope — the cardinal
-        // post-pass fails the facing-cardinal rule, and the greedy engine falls back to the
-        // bare "pushback approved" rule, silently dropping the facing clause. Known limitation;
-        // the LLM fallback path can't engage here because the rule engine already produced a
-        // valid canonical. Document the behavior with a test so regressions are caught.
         MapResult? result = PhraseologyMapper.Map("pushback approved facing northeast", NoContext);
         Assert.NotNull(result);
-        Assert.Equal("PUSH", result!.CanonicalCommand);
+        Assert.Equal("PUSH FACE NE", result!.CanonicalCommand);
     }
 
     // --- Broadcast request rules ---
@@ -1632,7 +1631,7 @@ public class PhraseologyMapperTests
     [Fact]
     public void Standby_WithAnAircraftContext_StaysAddressed()
     {
-        MapResult? result = PhraseologyMapper.Map("standby", new MapContext(["N123AB"], []));
+        MapResult? result = PhraseologyMapper.Map("standby", ContextOf(["N123AB"], []));
         Assert.NotNull(result);
         Assert.Equal("STBY", result!.CanonicalCommand);
     }
@@ -1698,7 +1697,7 @@ public class PhraseologyMapperTests
     public void Fix_ExactMatch_PassedThrough()
     {
         // When the transcript has the correct fix name, the matcher is a no-op.
-        var ctx = new MapContext([], ["CEPIN", "SUNOL"]);
+        MapContext ctx = ContextOf([], ["CEPIN", "SUNOL"]);
         MapResult? result = PhraseologyMapper.Map("direct to cepin", ctx);
         Assert.NotNull(result);
         Assert.Equal("DCT CEPIN", result!.CanonicalCommand);
@@ -1708,7 +1707,7 @@ public class PhraseologyMapperTests
     public void Fix_MistranscribedAgainstProgrammedFixes_IsCorrected()
     {
         // Whisper heard "sepin"; real fix is CEPIN. The matcher should swap it in.
-        var ctx = new MapContext([], ["CEPIN", "SUNOL"]);
+        MapContext ctx = ContextOf([], ["CEPIN", "SUNOL"]);
         MapResult? result = PhraseologyMapper.Map("direct to sepin", ctx);
         Assert.NotNull(result);
         Assert.Equal("DCT CEPIN", result!.CanonicalCommand);
@@ -1730,7 +1729,7 @@ public class PhraseologyMapperTests
     public void Fix_WrongTokenDoesNotCorruptOtherCaptures()
     {
         // Ensure the matcher only rewrites capture values, not literal tokens from the rule.
-        var ctx = new MapContext([], ["CEPIN", "SUNOL"]);
+        MapContext ctx = ContextOf([], ["CEPIN", "SUNOL"]);
         MapResult? result = PhraseologyMapper.Map("climb and maintain five thousand direct to sepin", ctx);
         Assert.NotNull(result);
         Assert.Equal("CM 5000, DCT CEPIN", result!.CanonicalCommand);

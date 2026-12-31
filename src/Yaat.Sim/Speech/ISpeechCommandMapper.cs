@@ -14,7 +14,14 @@ namespace Yaat.Sim.Speech;
 public sealed record MapContext(IReadOnlyCollection<string> ActiveCallsigns, IReadOnlyCollection<string> ProgrammedFixes)
 {
     /// <summary>Empty context — used when the caller has no scenario state.</summary>
-    public static MapContext Empty { get; } = new([], []);
+    public static MapContext Empty { get; } = new([], []) { SpokenText = null };
+
+    /// <summary>
+    /// The whole transmission as transcribed, when the text given to the mapper was cut from it with its numbers already turned
+    /// into digits; null when that text is the transcript itself. <see cref="PhraseologyMapper"/> reads from it which numbers
+    /// were said digit by digit ("one zero zero zero" against "one thousand").
+    /// </summary>
+    public required string? SpokenText { get; init; }
 
     /// <summary>
     /// Speech-recognition patterns for custom fixes (from <c>NavigationDatabase.CustomFixSpeechPatterns</c>).
