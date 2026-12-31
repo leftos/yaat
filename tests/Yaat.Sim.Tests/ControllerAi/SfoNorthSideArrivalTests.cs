@@ -1,4 +1,6 @@
 using Xunit;
+using Yaat.ControllerAi.Picture;
+using Yaat.ControllerAi.Services;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Host;
@@ -26,6 +28,8 @@ public class SfoNorthSideArrivalTests
     private const double NorthSideFt = 250.0;
 
     private static readonly string[] The28s = ["28L", "28R"];
+
+    private static readonly HashSet<(int From, int To)> NoMoves = [];
 
     /// <summary>The first choice as it is for an airport that lists no runway side.</summary>
     private static readonly ArrivalSides NoLists = new([], []);
@@ -260,6 +264,243 @@ public class SfoNorthSideArrivalTests
         Assert.NotEqual(0, north);
         Assert.NotEqual(0, other);
         Assert.True(wrong.Count == 0, $"{wrong.Count} moved of {counts}:\n{string.Join('\n', wrong)}");
+    }
+
+    /// <summary>
+    /// A reroute keeps to the rule of the route it replaces: with a leg of Z forbidden the only way by the taxiways left crosses both 28s,
+    /// so there is none.
+    /// </summary>
+    [Theory]
+    [InlineData("E")]
+    [InlineData("K")]
+    public void ARerouteRoundABlockedZ_CrossesNoRunway(string exit)
+    {
+        (SimulationEngine engine, AircraftState jet, AiPositionConfig ground) =
+            (exit == "E") ? LandedAtE() : LandedAndStopped(Callsign, "B738", exit, $"EL {exit}");
+        AiRuleScope scope = new RuleProbe(engine, ground).Scope([jet], engine.Scenario!.ElapsedSeconds);
+        AirportGroundLayout layout = scope.Tick.LayoutFor(jet)!;
+        var routes = new RouteService(scope);
+        var goal = new TaxiGoal(null, "41-12");
+        RouteInMind first = Assert.IsType<RouteInMind>(routes.Find(new RouteQuery(jet.Callsign, goal, NoMoves, null)));
+        TaxiRouteSegment onZ = MiddleLegOf(routes.RouteOf(first.Ticket), "Z");
+
+        RouteInMind? reroute = routes.Find(new RouteQuery(jet.Callsign, goal, BothWaysOf(onZ), first.Ticket));
+
+        if (reroute is not null)
+        {
+            TaxiRoute found = routes.RouteOf(reroute.Ticket);
+            Assert.False(HoldShortsOn(layout, found).Any(), $"{Words(found)} meets the bars of {BarsMet(layout, found)}");
+        }
+    }
+
+    /// <summary>
+    /// To north-side stands all over the field, with legs of the first route forbidden in turn, no held reroute is worded into a route that
+    /// drives onto a runway's bar. No wording on this map puts a bar into a held route, so this stays green without the check on the words
+    /// in <c>RouteService.Word</c>: it is there for a map or a wording that would.
+    /// </summary>
+    [Theory]
+    [InlineData("E")]
+    [InlineData("K")]
+    public void EveryHeldReroute_IsWordedOffTheRunways(string exit)
+    {
+        (SimulationEngine engine, AircraftState jet, AiPositionConfig ground) =
+            (exit == "E") ? LandedAtE() : LandedAndStopped(Callsign, "B738", exit, $"EL {exit}");
+        AiRuleScope scope = new RuleProbe(engine, ground).Scope([jet], engine.Scenario!.ElapsedSeconds);
+        AirportGroundLayout layout = scope.Tick.LayoutFor(jet)!;
+        var routes = new RouteService(scope);
+        List<string> wrong = [];
+        HashSet<string> judged = [];
+        int held = 0;
+        int worded = 0;
+        // Every sixteenth stand and every third leg: wording each reroute of them all takes many minutes.
+        IEnumerable<GroundNode> northStands = layout
+            .Nodes.Values.Where(node => (node.Type == GroundNodeType.Parking) && (node.Name is not null) && IsOnTheNorthSide(node))
+            .OrderBy(node => node.Name, StringComparer.Ordinal)
+            .Where((_, index) => index % 16 == 0);
+        foreach (GroundNode stand in northStands)
+        {
+            var goal = new TaxiGoal(null, stand.Name!);
+            if (
+                (routes.Find(new RouteQuery(jet.Callsign, goal, NoMoves, null)) is not { } found)
+                || (routes.Word(found) is not { } first)
+                || !TaxiFlow.KeepsOffTheRunways(scope, jet, layout, routes.RouteOf(first.Ticket))
+            )
+            {
+                continue;
+            }
+
+            foreach (TaxiRouteSegment leg in routes.RouteOf(first.Ticket).Segments.Where((_, index) => index % 3 == 0))
+            {
+                if (routes.Find(new RouteQuery(jet.Callsign, goal, BothWaysOf(leg), first.Ticket)) is not { } reroute)
+                {
+                    continue;
+                }
+
+                // The same route to the same stand is worded the same, so each is judged once.
+                if (!judged.Add($"{stand.Name} {string.Join(' ', NodesOf(routes.RouteOf(reroute.Ticket)))}"))
+                {
+                    continue;
+                }
+
+                held++;
+                if (routes.Word(reroute) is not { } said)
+                {
+                    continue;
+                }
+
+                worded++;
+                TaxiRoute driven = routes.RouteOf(said.Ticket);
+                AddUnless(wrong, !HoldShortsOn(layout, driven).Any(), $"{stand.Name} without {leg.FromNodeId}-{leg.ToNodeId}: {Words(driven)}");
+            }
+        }
+
+        _output.WriteLine($"off {exit}: {held} held reroutes found, {worded} of them worded");
+        Assert.NotEqual(0, held);
+        Assert.NotEqual(0, worded);
+        Assert.True(wrong.Count == 0, $"{wrong.Count} wrong of {worded}:\n{string.Join('\n', wrong)}");
+    }
+
+    /// <summary>
+    /// With an aircraft stopped on Z the jet waits for it, and is taxied round the west end once it has gone. The reroute by E would turn
+    /// the jet about, which already keeps it from being issued here.
+    /// </summary>
+    [Fact]
+    public void OffE_WithAnAircraftStoppedOnZ_WaitsThenGoesRoundTheWestEnd()
+    {
+        (SimulationEngine engine, AircraftState jet, AiPositionConfig ground) = LandedAtE();
+        double nowSeconds = engine.Scenario!.ElapsedSeconds;
+        AiRuleScope scope = new RuleProbe(engine, ground).Scope([jet], nowSeconds);
+        AirportGroundLayout layout = scope.Tick.LayoutFor(jet)!;
+        TaxiRouteSegment onZ = MiddleLegOf(FirstChoiceOf(scope, jet, TaxiDestination.ToParking("41-12")), "Z");
+        AircraftState blocker = StoppedOn(engine, layout, onZ);
+        TaxiInRequested(jet, "41-12", nowSeconds);
+        var run = new GroundBrainRun(engine, ground, [jet, blocker], 1);
+
+        for (int second = 1; second <= 60; second++)
+        {
+            run.Tick(nowSeconds + second);
+        }
+
+        _output.WriteLine(run.Issued);
+        Assert.True(jet.Ground.AssignedTaxiRoute is null, run.Issued);
+        Assert.Contains(
+            run.Timeline,
+            said => IsStandby(said.Command.Canonical) && said.Command.Intent.Rationale.Contains($"{blocker.Callsign} stopped on the route")
+        );
+
+        run.World.Remove(blocker);
+        engine.World.RemoveAircraft(blocker.Callsign);
+        for (int second = 61; (second <= 180) && (run.Moved.Count == 0); second++)
+        {
+            run.Tick(nowSeconds + second);
+        }
+
+        TaxiRoute? route = jet.Ground.AssignedTaxiRoute;
+        Assert.True(route is not null, run.Issued);
+        Assert.Equal(["B", "Z", "C"], TaxiRouteFormatter.CleanTaxiwaySequence(route).Take(3));
+        Assert.Empty(HoldShortsOn(layout, route));
+    }
+
+    /// <summary>
+    /// The aircraft stopped on Z gives way to the jet, so standing by would never end. There is no reroute that crosses no runway, so the
+    /// jet is sent the first route: the other stands idle.
+    /// </summary>
+    [Fact]
+    public void OffE_InACircleOfWaitsWithAnAircraftOnZ_CrossesNoRunway()
+    {
+        (SimulationEngine engine, AircraftState jet, AiPositionConfig ground) = LandedAtE();
+        double nowSeconds = engine.Scenario!.ElapsedSeconds;
+        AiRuleScope scope = new RuleProbe(engine, ground).Scope([jet], nowSeconds);
+        AirportGroundLayout layout = scope.Tick.LayoutFor(jet)!;
+        TaxiRouteSegment onZ = MiddleLegOf(FirstChoiceOf(scope, jet, TaxiDestination.ToParking("41-12")), "Z");
+        AircraftState blocker = StoppedOn(engine, layout, onZ);
+        // What GIVEWAY sets; the command itself wants a taxi route, and this aircraft has none.
+        blocker.Ground.Hold = HoldDirective.GiveWay(jet.Callsign);
+        TaxiInRequested(jet, "41-12", nowSeconds);
+        var run = new GroundBrainRun(engine, ground, [jet, blocker], 1);
+
+        for (int second = 1; (second <= 60) && !run.Moved.Contains(jet.Callsign); second++)
+        {
+            run.Tick(nowSeconds + second);
+        }
+
+        _output.WriteLine(run.Issued);
+        TaxiRoute? route = jet.Ground.AssignedTaxiRoute;
+        Assert.True(route is not null, run.Issued);
+        Assert.False(HoldShortsOn(layout, route).Any(), $"{run.Issued}: meets the bars of {BarsMet(layout, route)}");
+        Assert.Equal(["B", "Z", "C"], TaxiRouteFormatter.CleanTaxiwaySequence(route).Take(3));
+    }
+
+    /// <summary>Right of 28L no rule holds the reroute: it is the cheapest way clear of the forbidden leg, runway bars and all.</summary>
+    [Fact]
+    public void OffDToTheRight_ARerouteIsHeldToNoRule()
+    {
+        (AiRuleScope scope, AircraftState jet) = AskingOffD();
+        AirportGroundLayout layout = scope.Tick.LayoutFor(jet)!;
+        var routes = new RouteService(scope);
+        var goal = new TaxiGoal(null, "F21");
+        RouteInMind first = Assert.IsType<RouteInMind>(routes.Find(new RouteQuery(jet.Callsign, goal, NoMoves, null)));
+        TaxiRoute usual = routes.RouteOf(first.Ticket);
+        HashSet<(int From, int To)> forbidden = BothWaysOf(usual.Segments[usual.Segments.Count / 2]);
+        TaxiRoute unheld = Assert.IsType<TaxiRoute>(SearchedBetweenTheEndsOf(jet, layout, usual, forbidden));
+        Assert.NotEmpty(HoldShortsOn(layout, unheld));
+
+        RouteInMind reroute = Assert.IsType<RouteInMind>(routes.Find(new RouteQuery(jet.Callsign, goal, forbidden, first.Ticket)));
+
+        TaxiRoute found = routes.RouteOf(reroute.Ticket);
+        Assert.True(NodesOf(unheld).SequenceEqual(NodesOf(found)), Moved("F21", unheld, found));
+    }
+
+    private static TaxiRoute? SearchedBetweenTheEndsOf(
+        AircraftState aircraft,
+        AirportGroundLayout layout,
+        TaxiRoute route,
+        HashSet<(int From, int To)> forbidden
+    )
+    {
+        AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
+        WakeTurbulenceData.WakeClass wake = WakeTurbulenceData.WakeClassForType(aircraft.AircraftType, category);
+        var goal = new HashSet<int> { route.Segments[^1].ToNodeId };
+        var request = new NearestGoalRequest(goal, null, null, forbidden, NearestGoalRequest.NoCostedStretches);
+        int from = route.Segments[0].FromNodeId;
+        return layout.Nodes.ContainsKey(from)
+            ? TaxiPathfinder.FindRouteToNearestGoal(layout, from, category, wake, request)?.Route
+            : SearchStart.From(aircraft, layout, route, SearchStart.FirstOnTheMap(layout, route)!).Search(aircraft, layout, request);
+    }
+
+    private static TaxiRouteSegment MiddleLegOf(TaxiRoute route, string taxiway)
+    {
+        List<TaxiRouteSegment> along = [.. route.Segments.Where(segment => segment.TaxiwayName == taxiway)];
+        Assert.True(along.Count > 0, $"{Words(route)} has no leg on {taxiway}");
+        return along[along.Count / 2];
+    }
+
+    private static HashSet<(int From, int To)> BothWaysOf(TaxiRouteSegment leg) => [(leg.FromNodeId, leg.ToNodeId), (leg.ToNodeId, leg.FromNodeId)];
+
+    /// <summary>
+    /// A B738 with nothing to do, holding in position half way along <paramref name="leg"/> and facing back along it: one facing the leg's
+    /// own way would be a queue, not traffic in the way.
+    /// </summary>
+    private static AircraftState StoppedOn(SimulationEngine engine, AirportGroundLayout layout, TaxiRouteSegment leg)
+    {
+        LatLon from = layout.Nodes[leg.FromNodeId].Position;
+        LatLon to = layout.Nodes[leg.ToNodeId].Position;
+        var aircraft = new AircraftState
+        {
+            Callsign = "SWA100",
+            AircraftType = "B738",
+            Position = new LatLon((from.Lat + to.Lat) / 2.0, (from.Lon + to.Lon) / 2.0),
+            TrueHeading = new TrueHeading(GeoMath.BearingTo(to, from)),
+            IsOnGround = true,
+            AirportId = "SFO",
+            Phases = new PhaseList(),
+        };
+        aircraft.Ground.Layout = layout;
+        aircraft.Ground.CurrentTaxiway = leg.TaxiwayName;
+        aircraft.Phases.Add(new HoldingInPositionPhase());
+        aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, layout));
+        engine.World.AddAircraft(aircraft);
+        return aircraft;
     }
 
     /// <summary>The jet of <see cref="LandedAtE"/> with a rule evaluation to ask San Francisco's ground position for its route.</summary>

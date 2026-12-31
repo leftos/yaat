@@ -59,9 +59,40 @@ internal static class TaxiFlow
 
         bool keptAhead = sides.SetOutAheadOff.Any(off => StandsOff(scope, aircraft, layout, off));
         TaxiRoute usual = (keptAhead ? AheadOffTheRunway(scope, aircraft, layout, routers) : null) ?? WithTheFlow(scope, aircraft, layout, routers);
-        bool crossesNone = sides.CrossesNoRunwayOff.Any(off => StandsOff(scope, aircraft, layout, off) && EndsAcross(scope, layout, off, usual));
+        bool crossesNone = CrossesNoRunwayTo(scope, aircraft, layout, usual, sides);
         return (crossesNone ? RoundTheRunways(scope, aircraft, layout, routers, usual) : null) ?? usual;
     }
+
+    /// <summary>
+    /// Whether a reroute in place of <paramref name="earlier"/> may drive onto no runway's hold-short bar: the aircraft stands off a side
+    /// the facility crosses no runway from, <paramref name="earlier"/> ends across that runway, and it drives onto none itself. One that
+    /// had to cross, no way round having been found, leaves its reroute free.
+    /// </summary>
+    /// <param name="scope">The rule evaluation it is asked in.</param>
+    /// <param name="aircraft">The aircraft that is to taxi.</param>
+    /// <param name="layout">The ground it stands on.</param>
+    /// <param name="earlier">The route the reroute replaces.</param>
+    /// <returns>Whether the reroute is held to the rule.</returns>
+    internal static bool KeepsOffTheRunways(AiRuleScope scope, AircraftState aircraft, AirportGroundLayout layout, TaxiRoute earlier) =>
+        (earlier.Segments.Count > 0)
+        && CrossesNoRunwayTo(scope, aircraft, layout, earlier, ArrivalSides.Of(FacilityOpsDatabase.For(layout.AirportId)))
+        && !DrivesOntoABar(layout, earlier);
+
+    /// <summary>Whether <paramref name="route"/> drives onto a runway's hold-short bar.</summary>
+    /// <param name="layout">The ground it runs over.</param>
+    /// <param name="route">The route.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool DrivesOntoABar(AirportGroundLayout layout, TaxiRoute route) =>
+        route.Segments.Exists(segment => IsBar(layout, segment.ToNodeId));
+
+    /// <summary>Whether <paramref name="route"/> ends across a runway the aircraft stands off and crosses no runway from.</summary>
+    private static bool CrossesNoRunwayTo(
+        AiRuleScope scope,
+        AircraftState aircraft,
+        AirportGroundLayout layout,
+        TaxiRoute route,
+        ArrivalSides sides
+    ) => sides.CrossesNoRunwayOff.Any(off => StandsOff(scope, aircraft, layout, off) && EndsAcross(scope, layout, off, route));
 
     /// <summary>
     /// Whether <paramref name="aircraft"/> has just left the runway of <paramref name="off"/> as an arrival and stands on its side of the
@@ -164,11 +195,7 @@ internal static class TaxiFlow
     )
     {
         int goal = usual.Segments[^1].ToNodeId;
-        if (
-            !usual.Segments.Exists(segment => IsBar(layout, segment.ToNodeId))
-            || !layout.Nodes.TryGetValue(goal, out GroundNode? end)
-            || !AgainstFlowStretch.EndsAnArrival(end)
-        )
+        if (!DrivesOntoABar(layout, usual) || !layout.Nodes.TryGetValue(goal, out GroundNode? end) || !AgainstFlowStretch.EndsAnArrival(end))
         {
             return null;
         }
@@ -193,7 +220,10 @@ internal static class TaxiFlow
     private static bool IsBar(AirportGroundLayout layout, int nodeId) =>
         layout.Nodes.TryGetValue(nodeId, out GroundNode? node) && (node.Type == GroundNodeType.RunwayHoldShort);
 
-    private static HashSet<(int From, int To)> MovesOntoABar(AirportGroundLayout layout) =>
+    /// <summary>Every move on <paramref name="layout"/> that ends on a runway's hold-short bar.</summary>
+    /// <param name="layout">The ground.</param>
+    /// <returns>The moves.</returns>
+    internal static HashSet<(int From, int To)> MovesOntoABar(AirportGroundLayout layout) =>
         [
             .. layout
                 .Nodes.Values.Where(node => node.Type == GroundNodeType.RunwayHoldShort)

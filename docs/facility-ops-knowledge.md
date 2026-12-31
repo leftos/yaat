@@ -93,7 +93,7 @@ KSFO's order is 28/01 (`SFOW`), 28/28, 19/10 (`SFOE`), 19/19, 10/10, 01/01. Its 
 
 An `againstTheFlow` entry names a stretch of `taxiway` between its junctions with `from` and `to` that costs a route `costNm` extra each time it enters it driving from `from` toward `to`, while `runway` is in use for departures or arrivals. The other way is the flow. It is a cost, never a ban.
 
-AI Ground's first route choice reads it (`ControllerAi/Host/TaxiFlow`): when the router's route drives a stretch against the flow, the same ends on the map are searched once more with the cost added; [controller-ai/core.md](controller-ai/core.md) says where that search starts and when the router's route is kept. A held push judges routes by the same choice. A reroute round traffic and a person's `TAXI` or `TAXIAUTO` do not.
+AI Ground's first route choice reads it (`ControllerAi/Host/TaxiFlow`): when the router's route drives a stretch against the flow, the same ends on the map are searched once more with the cost added; [controller-ai/core.md](controller-ai/core.md) says where that search starts and when the router's route is kept. A held push judges routes by the same choice. A reroute round traffic and a person's `TAXI` or `TAXIAUTO` do not. A reroute does keep to a side the facility crosses no runway from (`crossesNoRunwayOff`).
 
 An aircraft that starts on a taxiway in `exceptFrom` (a runway's exit) drives the stretch free.
 
@@ -117,7 +117,7 @@ KSFO lists the left of 28L. An arrival that left to the right may have its stand
 
 A `crossesNoRunwayOff` entry names a runway end, a `side` of it and its `source`. An arrival just off that end and standing on that side, whose stand, spot or helipad lies across that runway's centreline from that side and whose route there drives onto a runway's hold-short bar, is taxied by a way that drives onto none while one exists; [controller-ai/core.md](controller-ai/core.md) says how it is searched. The loader requires the runway to exist, the side to be `left` or `right` and the source to be given.
 
-KSFO lists the left of 28L, so that an arrival for the north side which left that way goes round the west end by B, Z and C. One that left to the right holds between the runways, and crosses 28R.
+KSFO lists the left of 28L, so that an arrival for the north side which left that way goes round the west end by B, Z and C. One that left to the right holds between the runways, and crosses 28R. A reroute round traffic for the one that goes round the west end keeps to the rule too: where B, Z or C is blocked and no other way crosses no runway, the aircraft waits (`TaxiFlow.KeepsOffTheRunways`).
 
 ## Authoring
 

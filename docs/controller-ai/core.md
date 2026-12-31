@@ -18,7 +18,7 @@ After either choice the facility file's `crossesNoRunwayOff` is read. An arrival
 
 The search forbids its first move back only where the router's route would turn the aircraft about. When no such way exists, the chosen route stays; a Debug line says which.
 
-A held push judges an arrival, and a departure, by the same choice (`ReservedTaxiHold`). A reroute round traffic and a person's `TAXI` or `TAXIAUTO` do not read the flow.
+A held push judges an arrival, and a departure, by the same choice (`ReservedTaxiHold`). A reroute round traffic and a person's `TAXI` or `TAXIAUTO` do not read the flow. A reroute does keep off the runways where the route it replaces does so for the facility (`TaxiFlow.KeepsOffTheRunways`): neither its search nor its words drive onto a runway's bar, and where that leaves no way round the traffic there is no reroute, so the aircraft waits (in a circle of waits, the circle's rule without a reroute applies).
 
 An aircraft may stand between map nodes, so that its route starts off the map. The flow search, and a reroute of such a route, set out as `Host/SearchStart` says: from a map node, with the leg from the aircraft put back in front of the route found, unless `TaxiApproachLeg.Prepend` refuses that leg for the way the route leaves the node.
 

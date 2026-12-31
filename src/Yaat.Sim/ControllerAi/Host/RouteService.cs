@@ -35,20 +35,22 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
             return null;
         }
 
-        TaxiRoute? route =
+        (TaxiRoute? route, bool keepsOff) =
             (earlier is null)
-                ? TaxiFlow.FirstChoice(scope, aircraft, layout, TaxiInstruction.PreviewAuto(scope, aircraft, layout, to))
-                : BetweenTheEndsOf(earlier, query.ForbiddenMoves);
+                ? (TaxiFlow.FirstChoice(scope, aircraft, layout, TaxiInstruction.PreviewAuto(scope, aircraft, layout, to)), false)
+                : Rerouted(earlier, query.ForbiddenMoves);
         if (route is null)
         {
             return null;
         }
 
         FieldRoute found = RouteRows.CandidateOf(route, aircraft.Position, layout);
-        return new RouteInMind(
-            TicketFor(new TicketedRoute(aircraft, layout, new PlannedTaxi(route, to), found) { IsRoutersOwn = earlier is null }),
-            found
-        );
+        var given = new TicketedRoute(aircraft, layout, new PlannedTaxi(route, to), found)
+        {
+            IsRoutersOwn = earlier is null,
+            KeepsOffTheRunways = keepsOff,
+        };
+        return new RouteInMind(TicketFor(given), found);
     }
 
     public WordedRoute? Word(RouteInMind route)
@@ -60,7 +62,7 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
         }
 
         (AircraftState aircraft, AirportGroundLayout layout, PlannedTaxi planned, FieldRoute inMind) = asked;
-        if (TaxiInstruction.For(scope, aircraft, layout, planned) is not { } worded)
+        if (WordsFor(asked) is not { } worded)
         {
             return null;
         }
@@ -88,6 +90,31 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
     /// <returns>The route.</returns>
     /// <exception cref="ArgumentException">This service gave no such ticket.</exception>
     internal TaxiRoute RouteOf(int ticket) => Given(ticket).Planned.Route;
+
+    /// <summary>
+    /// The words for a route given out; null when there are none, and when the route is held off the runways and what the words say drives
+    /// onto a runway's bar, since the pilot drives what is said.
+    /// </summary>
+    private ExplicitTaxi? WordsFor(TicketedRoute asked) =>
+        (TaxiInstruction.For(scope, asked.Aircraft, asked.Layout, asked.Planned) is { } worded)
+        && !(asked.KeepsOffTheRunways && TaxiFlow.DrivesOntoABar(asked.Layout, worded.Resolved))
+            ? worded
+            : null;
+
+    /// <summary>
+    /// The route between the ends of <paramref name="earlier"/> that makes none of the forbidden moves, and whether it is held off the
+    /// runways as <paramref name="earlier"/> was (<see cref="TaxiFlow.KeepsOffTheRunways"/>): then no move onto a runway's bar is made.
+    /// </summary>
+    private (TaxiRoute? Route, bool KeepsOff) Rerouted(TicketedRoute earlier, IReadOnlySet<(int From, int To)> forbidden)
+    {
+        if (!TaxiFlow.KeepsOffTheRunways(scope, earlier.Aircraft, earlier.Layout, earlier.Planned.Route))
+        {
+            return (BetweenTheEndsOf(earlier, forbidden), false);
+        }
+
+        HashSet<(int From, int To)> held = [.. forbidden, .. TaxiFlow.MovesOntoABar(earlier.Layout)];
+        return (BetweenTheEndsOf(earlier, held), true);
+    }
 
     private bool CostsTooMuchLonger(AircraftState aircraft, FieldRoute routers, FieldRoute said)
     {
@@ -181,6 +208,9 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
     {
         /// <summary>The first choice from where the aircraft stands, as the router found it: neither a reroute nor what words give.</summary>
         public bool IsRoutersOwn { get; init; }
+
+        /// <summary>A reroute that may drive onto no runway's bar, in its search or in its words.</summary>
+        public bool KeepsOffTheRunways { get; init; }
 
         public AircraftCategory Category => AircraftCategorization.Categorize(Aircraft.AircraftType);
 
