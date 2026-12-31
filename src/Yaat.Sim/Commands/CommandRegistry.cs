@@ -1556,7 +1556,7 @@ public static class CommandRegistry
                 ["CT", "CONT", "CON", "CONTACT"],
                 [
                     O(null, [], "Contact next controller (auto-resolves to handoff target)"),
-                    O("Position", [R("position", "TCP code or position callsign")], "Contact specific position"),
+                    O("Position", [R("position", "TWR/GND/DEP/APP/CTR, MHz, callsign, radio name, TCP")], "Contact specific position"),
                 ]
             ),
             Cmd(
@@ -1568,7 +1568,7 @@ public static class CommandRegistry
                 ["MON", "MONITOR"],
                 [
                     O(null, [], "Monitor next controller, no check-in (auto-resolves to handoff target; ground only)"),
-                    O("Position", [R("position", "TCP code, position callsign or frequency")], "Monitor specific position (ground only)"),
+                    O("Position", [R("position", "TWR/GND/DEP/APP/CTR, MHz, callsign, radio name, TCP")], "Monitor specific position (ground only)"),
                 ]
             ),
             Bare(

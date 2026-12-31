@@ -3220,6 +3220,14 @@ In solo training, VFR aircraft respect FAA Class B/C entry gates: Class B requir
 
 **See the [Command Reference](COMMANDS.md) for the complete list of every command, alias, syntax detail, and example.**
 
+**Contact and monitor.** `CT` tells a pilot to contact another controller, and `MON` tells a pilot on the ground to monitor one. A bare `CT` or `MON` takes the handoff target.
+
+Otherwise name `TWR`, `GND`, `DEP`, `APP` or `CTR` (the position of that kind for the aircraft's airport), a radio name (`CT OAKLAND TOWER`), a frequency, a position callsign or a TCP code. Where positions on different frequencies fit and YAAT cannot choose, the command asks for the frequency. The [Command Reference](COMMANDS.md) has the rules.
+
+By voice, say "contact" or "monitor" with the facility ("contact ground"), its name ("contact Hayward tower") or a frequency, with or without "point" ("contact tower one two zero point two"); for ground, "point seven" alone is 121.7. A frequency wins over a name. A transfer you withhold or put off ("do not contact tower", "when airborne contact departure"), or one whose frequency cannot be read, is not taken as a transfer.
+
+"Push onto Alpha approved, face southwest" gives `PUSH A FACE SW`. "Behind Delta five twelve, taxi via Alpha Charlie" makes the aircraft wait for that traffic (`GIVEWAY DAL512 TAXI A C`), and a contact said after it goes in front as its own step (`CT 121.7; GIVEWAY DAL512 TAXI A C`). If the taxi route or the traffic cannot be read, the phrase gives no command.
+
 **Airports as fixes.** To send an aircraft to an airport, use its ICAO id (`DCT KPAO`). A command that flies to a fix refuses the bare letter id (`DCT PAO`) as an unknown fix, and command completion no longer offers it. A US navaid of the same id (`SAC`), or a fix of that id within 1 NM of the airport (`IAD`), is still accepted, as are ids with a digit (`O27`) and ids of airports with no ICAO id (`HEY`).
 
 Filed routes and procedure legs follow the same rule and skip a name that does not resolve; an obstacle departure that names a missing fix is refused. The typed `WARP` command, `ADD ... @`, radar markers, `.rbl` and ERAM/CRC location fields still take the bare id. See [Fix Arguments](COMMANDS.md#fix-arguments).

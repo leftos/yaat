@@ -1,8 +1,6 @@
 using Microsoft.Extensions.Logging;
-using Yaat.Sim.Asdex;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
-using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
@@ -133,43 +131,6 @@ public sealed partial class SimulationEngine
                 ReportPledges = PilotProactive.PledgesAtIssue(aircraft, compound),
             }
         );
-    }
-
-    /// <summary>The dispatch context for a controller-issued command against <paramref name="aircraft"/> on this engine.</summary>
-    internal DispatchContext BuildDispatchContext(AircraftState aircraft, bool isScenarioScripted, bool isControllerAi, string? facilityHint)
-    {
-        AirportGroundLayout? groundLayout = aircraft.Ground.Layout ?? ResolveGroundLayout(aircraft);
-        return new DispatchContext
-        {
-            GroundLayout = groundLayout,
-            Rng = World.Rng,
-            Weather = World.Weather,
-            FindAircraft = FindAircraft,
-            ListAircraft = () => World.GetSnapshot(),
-            ValidateDctFixes = Scenario?.ValidateDctFixes ?? true,
-            AutoCrossRunwayMode = Scenario?.AutoCrossRunwayMode ?? AutoCrossRunwayMode.Off,
-            SoloTrainingMode = Scenario?.SoloTrainingMode ?? false,
-            SoloRpoCommandsAllowed = Scenario?.SoloRpoCommandsAllowed ?? false,
-            RpoShowPilotSpeech = Scenario?.RpoShowPilotSpeech ?? false,
-            TerminalEmitter = AddTerminalEntry,
-            AwaitReadbacks = AwaitQueuedReadbacks,
-            PilotRetuned = null,
-            ArtccConfig = Scenario?.ArtccConfig,
-            AsdexSafetyLogicConfigs = Scenario?.AsdexSafetyLogicConfigs ?? AsdexSafetyLogicSeed.Empty,
-            ToweredAirports = Scenario?.ToweredAirports ?? ToweredAirports.Empty,
-            ActiveRunways = Scenario?.ActiveRunways ?? ActiveRunways.Empty,
-            ScenarioElapsedSeconds = Scenario?.ElapsedSeconds ?? 0,
-            SessionStartUtc = Scenario?.SessionStartUtc ?? SimScenarioState.ProcessDayUtc,
-            PreserveConditionals = false,
-            IsScenarioScripted = isScenarioScripted,
-            IsControllerAi = isControllerAi,
-            FacilityHint = facilityHint ?? Scenario?.StudentPosition?.FacilityId,
-            StudentPosition = Scenario?.StudentPosition,
-            LayoutForAirport = ResolveAirportLayout,
-            SpeechContextFor = ac => DispatchSpeechContextFor(ac, isScenarioScripted),
-            PilotContacts = Scenario?.PilotContacts ?? PilotContactRoster.Empty,
-            ScriptedArm = ScriptedArmFor(null),
-        };
     }
 
     /// <summary>

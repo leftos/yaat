@@ -1785,6 +1785,9 @@ One ARTCC's whole vNAS configuration (facility tree, positions, airports, maps) 
 **Child STARS facility** (of a facility):
 A descendant facility in the ARTCC config tree that has a facility-level STARS configuration or a position with one (in ZOA, NCT's tower facilities such as OAK and SFO); a STARS conflict alert owned by a facility is also shown to its child STARS facilities (`ArtccConfigResolver.StarsViewingFacilities`).
 
+**Facility word**:
+`TWR`, `GND`, `DEP`, `APP` or `CTR` as the target of `CT` or `MON`: it names a kind of position, and `FacilityWordResolver` picks the one that works the aircraft's airport. A **radio name** ("Oakland Tower") is the spoken name a vNAS position carries, also accepted as a target.
+
 **ILS/DME**:
 The DME paired with an ILS localizer; `CifpParser` parses it (type `ILS/DME`) but `LoadCifpNavaids` never makes it a fix or any lookup.
 

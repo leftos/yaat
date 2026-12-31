@@ -100,6 +100,7 @@ public class GroundViewModelTaxiRouteDirectionTests
             IsScenarioScripted = false,
             IsControllerAi = false,
             FacilityHint = null,
+            AtcPositions = [],
             StudentPosition = null,
             LayoutForAirport = null,
             SpeechContextFor = _ => PilotSpeechContext.Canonical,

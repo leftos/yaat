@@ -133,40 +133,6 @@ public static partial class ArtccConfigResolver
     }
 
     /// <summary>
-    /// Looks up a position by its assigned radio frequency, in MHz. Match tolerance is 5 kHz so
-    /// callers using 25 kHz spacing ("121.9") or 8.33 kHz spacing ("128.525") both resolve cleanly.
-    /// Returns the first match in load order — multiple positions with the same frequency
-    /// (e.g. towers that share a channel with adjacent fields) yield whichever position the
-    /// facility tree lists first.
-    /// </summary>
-    public static PositionConfig? FindPositionByFrequency(this ArtccConfigRoot config, double frequencyMhz)
-    {
-        long frequencyHz = (long)Math.Round(frequencyMhz * 1_000_000.0);
-        return FindPositionByFrequencyRec(config.Facility, frequencyHz);
-    }
-
-    private static PositionConfig? FindPositionByFrequencyRec(FacilityConfig facility, long frequencyHz)
-    {
-        const long ToleranceHz = 5_000; // ±5 kHz covers 8.33 kHz spacing rounded to 25 kHz typing.
-        foreach (PositionConfig pos in facility.Positions)
-        {
-            if (Math.Abs(pos.Frequency - frequencyHz) <= ToleranceHz)
-            {
-                return pos;
-            }
-        }
-        foreach (FacilityConfig child in facility.ChildFacilities)
-        {
-            PositionConfig? found = FindPositionByFrequencyRec(child, frequencyHz);
-            if (found is not null)
-            {
-                return found;
-            }
-        }
-        return null;
-    }
-
-    /// <summary>
     /// Searches every facility for all positions whose linked TCP matches the given
     /// subset+sectorId code (e.g. "3O" → subset=3, sectorId="O"). Returns every match in tree
     /// order. Multiple positions can link to the same TCP (e.g. OAK_TWR + OAK_GND on STARS

@@ -78,6 +78,7 @@ internal static class TestDispatch
             IsScenarioScripted = isScenarioScripted,
             IsControllerAi = isControllerAi,
             FacilityHint = null,
+            AtcPositions = [],
             StudentPosition = studentPosition,
             LayoutForAirport = null,
             SpeechContextFor = _ => PilotSpeechContext.Canonical,

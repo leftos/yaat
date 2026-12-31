@@ -483,6 +483,7 @@ public class PresetFlightPlanTests
             IsScenarioScripted = true,
             IsControllerAi = false,
             FacilityHint = null,
+            AtcPositions = [],
             StudentPosition = engine.Scenario.StudentPosition,
             LayoutForAirport = null,
             SpeechContextFor = _ => PilotSpeechContext.Canonical,

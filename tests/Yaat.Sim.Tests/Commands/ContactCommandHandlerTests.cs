@@ -98,7 +98,7 @@ public class ContactCommandHandlerTests
         ArtccConfigRoot? config = TestArtccConfig.LoadZoa();
         Assert.SkipWhen(config is null, "ZOA config not available");
 
-        ContactCommandHandler.ResolvedTarget resolution = ContactCommandHandler.ResolveExplicitTarget("OAK_TWR", config, facilityHint);
+        ContactCommandHandler.ResolvedTarget resolution = ContactCommandHandler.ResolveExplicitTarget("OAK_TWR", config, facilityHint, null);
 
         ContactCommandHandler.ResolvedTarget.Found found = Assert.IsType<ContactCommandHandler.ResolvedTarget.Found>(resolution);
         Assert.Equal("OAK_TWR", found.Position.Callsign);

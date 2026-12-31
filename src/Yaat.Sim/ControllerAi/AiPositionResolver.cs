@@ -154,7 +154,7 @@ public static class AiPositionResolver
     /// The tower-cab facility for an airport: the one whose id is the airport's, else (combined ATCT/TRACON facilities
     /// often carry a non-airport id) the first cab facility with a position whose callsign prefix is the airport.
     /// </summary>
-    private static FacilityConfig? FindCabFacility(FacilityConfig root, string airportId)
+    internal static FacilityConfig? FindCabFacility(FacilityConfig root, string airportId)
     {
         List<FacilityConfig> cabs = TowerCabs(root);
         return cabs.FirstOrDefault(f => NavigationDatabase.AirportIdsMatch(f.Id, airportId))

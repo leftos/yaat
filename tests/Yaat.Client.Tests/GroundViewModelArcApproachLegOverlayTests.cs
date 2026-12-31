@@ -289,6 +289,7 @@ public class GroundViewModelArcApproachLegOverlayTests(ITestOutputHelper output)
             IsScenarioScripted = false,
             IsControllerAi = false,
             FacilityHint = null,
+            AtcPositions = [],
             StudentPosition = null,
             LayoutForAirport = null,
             SpeechContextFor = _ => PilotSpeechContext.Canonical,

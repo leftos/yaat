@@ -191,6 +191,7 @@ public class AiAnsweredCallupE2ETests
             IsScenarioScripted = true,
             IsControllerAi = true,
             FacilityHint = null,
+            AtcPositions = [],
             StudentPosition = engine.Scenario.StudentPosition,
             LayoutForAirport = null,
             SpeechContextFor = _ => PilotSpeechContext.Canonical,

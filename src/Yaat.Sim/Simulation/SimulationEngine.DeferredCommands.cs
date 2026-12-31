@@ -383,6 +383,7 @@ public sealed partial class SimulationEngine
             ScriptedArm = ScriptedArmFor(d.ActingAs),
             FacilityHint = HintOf(d, Scenario?.StudentPosition?.FacilityId),
             StudentPosition = Scenario?.StudentPosition,
+            AtcPositions = Scenario?.AtcPositions ?? [],
             LayoutForAirport = ResolveAirportLayout,
             SpeechContextFor = ac => DispatchSpeechContextFor(ac, d.IsScenarioScripted),
             PilotContacts = Scenario?.PilotContacts ?? PilotContactRoster.Empty,

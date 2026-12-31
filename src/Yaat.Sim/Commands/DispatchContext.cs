@@ -4,6 +4,7 @@ using Yaat.Sim.ControllerAi;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Pilot;
+using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Commands;
@@ -144,6 +145,13 @@ public sealed record DispatchContext
     /// (<see cref="AircraftState.IsTunedAwayFrom"/>).
     /// </summary>
     public required TrackOwner? StudentPosition { get; init; }
+
+    /// <summary>
+    /// The scenario's resolved positions (<see cref="Simulation.SimScenarioState.AtcPositions"/>), empty outside a scenario; those
+    /// with <c>AutoConnect</c> are online. <see cref="FacilityWordResolver"/> reads them to tell apart two positions of one kind:
+    /// they are part of the recording, which AI staffing and CRC presence are not.
+    /// </summary>
+    public required IReadOnlyList<ResolvedAtcPosition> AtcPositions { get; init; }
 
     /// <summary>
     /// The position a scenario preset acts as, resolved from its leading <c>AS {tcp}</c>

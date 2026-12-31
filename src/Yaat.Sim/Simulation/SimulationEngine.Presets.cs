@@ -422,6 +422,7 @@ public sealed partial class SimulationEngine
             IsControllerAi = false,
             FacilityHint = Scenario?.StudentPosition?.FacilityId,
             StudentPosition = Scenario?.StudentPosition,
+            AtcPositions = Scenario!.AtcPositions,
             LayoutForAirport = ResolveAirportLayout,
             SpeechContextFor = ac => PilotSpeechContextFor(ac, ac.HasControllerAcknowledgedInitialContact),
             ScriptedArm = ScriptedArmFor(null),
@@ -578,42 +579,6 @@ public sealed partial class SimulationEngine
 
         EmitTerminal("System", preset.Callsign, $"[Preset] {preset.Command}");
         ReportPresetOutcome(aircraft, preset.Command, timedOutcome);
-    }
-
-    private DispatchContext BuildTimedPresetContext(AircraftState aircraft, TrackOwner? actingAs)
-    {
-        SimScenarioState scenario = Scenario!;
-        return new DispatchContext
-        {
-            GroundLayout = aircraft.Ground.Layout ?? ResolveGroundLayout(aircraft),
-            Rng = World.Rng,
-            Weather = World.Weather,
-            FindAircraft = FindAircraft,
-            ListAircraft = () => World.GetSnapshot(),
-            ValidateDctFixes = scenario.ValidateDctFixes,
-            AutoCrossRunwayMode = scenario.AutoCrossRunwayMode,
-            SoloTrainingMode = scenario.SoloTrainingMode,
-            SoloRpoCommandsAllowed = scenario.SoloRpoCommandsAllowed,
-            RpoShowPilotSpeech = scenario.RpoShowPilotSpeech,
-            TerminalEmitter = AddTerminalEntry,
-            AwaitReadbacks = null,
-            PilotRetuned = null,
-            ArtccConfig = scenario.ArtccConfig,
-            AsdexSafetyLogicConfigs = scenario.AsdexSafetyLogicConfigs,
-            ToweredAirports = scenario.ToweredAirports,
-            ActiveRunways = scenario.ActiveRunways,
-            ScenarioElapsedSeconds = scenario.ElapsedSeconds,
-            SessionStartUtc = scenario.SessionStartUtc,
-            PreserveConditionals = false,
-            IsScenarioScripted = true,
-            IsControllerAi = false,
-            FacilityHint = scenario.StudentPosition?.FacilityId,
-            StudentPosition = scenario.StudentPosition,
-            ActingAs = actingAs,
-            ScriptedArm = ScriptedArmFor(actingAs),
-            LayoutForAirport = ResolveAirportLayout,
-            SpeechContextFor = ac => PilotSpeechContextFor(ac, ac.HasControllerAcknowledgedInitialContact),
-        };
     }
 
     private void ProcessTriggers()
@@ -792,6 +757,7 @@ public sealed partial class SimulationEngine
             IsControllerAi = false,
             FacilityHint = Scenario?.StudentPosition?.FacilityId,
             StudentPosition = Scenario?.StudentPosition,
+            AtcPositions = Scenario!.AtcPositions,
             ActingAs = identity,
             ScriptedArm = ScriptedArmFor(identity),
             LayoutForAirport = ResolveAirportLayout,

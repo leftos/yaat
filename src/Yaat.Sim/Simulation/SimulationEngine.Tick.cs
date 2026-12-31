@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
-using Yaat.Sim.Asdex;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.Data;
@@ -155,37 +154,7 @@ public sealed partial class SimulationEngine
                     continue;
                 }
 
-                AirportGroundLayout? groundLayout = aircraft.Ground.Layout ?? ResolveGroundLayout(aircraft);
-                var ctx = new DispatchContext
-                {
-                    GroundLayout = groundLayout,
-                    Rng = World.Rng,
-                    Weather = World.Weather,
-                    FindAircraft = FindAircraft,
-                    ListAircraft = () => World.GetSnapshot(),
-                    ValidateDctFixes = Scenario?.ValidateDctFixes ?? true,
-                    AutoCrossRunwayMode = Scenario?.AutoCrossRunwayMode ?? AutoCrossRunwayMode.Off,
-                    SoloTrainingMode = Scenario?.SoloTrainingMode ?? false,
-                    SoloRpoCommandsAllowed = Scenario?.SoloRpoCommandsAllowed ?? false,
-                    RpoShowPilotSpeech = Scenario?.RpoShowPilotSpeech ?? false,
-                    TerminalEmitter = AddTerminalEntry,
-                    AwaitReadbacks = AwaitQueuedReadbacks,
-                    PilotRetuned = null,
-                    ArtccConfig = Scenario?.ArtccConfig,
-                    AsdexSafetyLogicConfigs = Scenario?.AsdexSafetyLogicConfigs ?? AsdexSafetyLogicSeed.Empty,
-                    ToweredAirports = Scenario?.ToweredAirports ?? ToweredAirports.Empty,
-                    ActiveRunways = Scenario?.ActiveRunways ?? ActiveRunways.Empty,
-                    ScenarioElapsedSeconds = Scenario?.ElapsedSeconds ?? 0,
-                    SessionStartUtc = Scenario?.SessionStartUtc ?? SimScenarioState.ProcessDayUtc,
-                    PreserveConditionals = true,
-                    IsScenarioScripted = block.IsScenarioScripted,
-                    IsControllerAi = block.IsControllerAi,
-                    FacilityHint = Scenario?.StudentPosition?.FacilityId,
-                    ScriptedArm = ScriptedArmFor(null),
-                    StudentPosition = Scenario?.StudentPosition,
-                    LayoutForAirport = ResolveAirportLayout,
-                    SpeechContextFor = ac => DispatchSpeechContextFor(ac, block.IsScenarioScripted),
-                };
+                DispatchContext ctx = BuildRehydrationContext(aircraft, block);
 
                 if (!CommandDispatcher.RehydrateRestoredBlock(block, aircraft, ctx))
                 {
