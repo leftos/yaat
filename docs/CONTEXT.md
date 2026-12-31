@@ -1719,7 +1719,7 @@ A push target planned from a held pose that ends within 10 ft and 10° of that p
 A phraseology rule the speech mapper matches but `PhraseologyVerbalizer` never speaks: it covers how speech recognition writes a phrase (a misheard or split word), not how a pilot says it.
 
 **Task Index**:
-The task rows of the area docs (`docs/architecture/<area>.md`), and in yaat-server the table at the top of its `docs/architecture.md`: each maps a kind of change to the files to read for it, in order; the first stop before searching source.
+The task rows of the area docs (`docs/architecture/<area>.md`), in yaat and in yaat-server: each maps a kind of change to the files to read for it, in order; the first stop before searching source.
 
 **Version-pinned test**:
 A recording test that pins behaviour which only makes sense on the airport as recorded (a restored mid-taxi route, recorded node ids). It runs on the archive's bundled layout through `RecordingGroundData.VersionPinned(archivePath, why)`, and its fixture's ids are never remapped.
