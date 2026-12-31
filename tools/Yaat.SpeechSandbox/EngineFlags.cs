@@ -34,7 +34,7 @@ public sealed class EngineFlags
         };
 
     /// <summary>
-    /// The engine choice the flags make: null with no error when none was given (the run keeps the preferences' Whisper),
+    /// The engine choice the flags make: null with no error when none was given (the run takes <see cref="CorpusSttEngines.Default"/>),
     /// null with the error when they contradict each other.
     /// </summary>
     /// <param name="error">Why the flags do not make a choice; null otherwise.</param>

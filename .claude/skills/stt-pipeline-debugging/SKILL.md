@@ -105,7 +105,7 @@ Run with `pwsh tools/gate.ps1 -Log .tmp/stt-probe.log -TimeoutSeconds 30 -Slot h
 
 For callsign-extract investigation only, use `SpeechRecognitionService.ExtractAndStripCallsign(transcript, activeCallsigns)` from a probe in `tests/Yaat.Client.Tests/SpeechCallsignExtractionTests.cs`.
 
-For end-to-end Whisper + rule + LLM on an actual audio file, use the existing tool:
+For speech-to-text and the rule mapper on an actual audio file, use the existing tool. It runs the sandbox's default rasr model, not the reporter's engine, and no LLM; the gate runs it on a builder, so never pass `--local`:
 ```bash
 pwsh tools/gate.ps1 -Log .tmp/sandbox.log -TimeoutSeconds 600 -Slot heavy -- dotnet run --project tools/Yaat.SpeechSandbox -- --pipeline .tmp/stt-bundle/samples/*/audio.wav
 ```
@@ -133,7 +133,7 @@ Walk the stages in order and ask:
    - **`failureReason = "no rule matched"`** — there's no rule for this phraseology. Add one (see Step 3).
 
 5. **LLM fallback** — only runs when rule mapper returned null.
-   - `failureReason = "output failed canonical validation"` — model emitted something `NormalizeOutput` rejected (unknown verb, illegal characters, too long). Try the prompt manually in `tools/Yaat.SpeechSandbox --llm-probe "<transcript>"`.
+   - `failureReason = "output failed canonical validation"` — model emitted something `NormalizeOutput` rejected (unknown verb, illegal characters, too long). Compare `llm.userPrompt` and `llm.rawOutput` in the trace.
    - `failureReason = "LLM produced empty output"` — the GBNF grammar refused to produce anything matching the constraint. Probably means the canonical verb the user wanted doesn't exist in `CommandRegistry`.
 
 ### Step 3 — fix with TDD
@@ -216,4 +216,4 @@ Don't add rules in `PhraseologyRules.cs` without a failing test first.
 - `tests/Yaat.Sim.Tests/Speech/PhraseologyMapperTraceTests.cs` — rule mapper tests with trace assertions
 - `tests/Yaat.Sim.Tests/Pilot/PhraseologyVerbalizerTests.cs` — pilot-speech regression tests (run after every rule reorder)
 - `tests/Yaat.Client.Tests/SpeechCallsignExtractionTests.cs` — callsign extract tests
-- `tools/Yaat.SpeechSandbox` — `--pipeline <wav>` for full pipeline on a WAV; `--llm-probe "<transcript>"` for LLM-only investigation
+- `tools/Yaat.SpeechSandbox` — `--pipeline <wav>` for speech-to-text and the rule mapper on a WAV

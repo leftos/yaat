@@ -9,7 +9,7 @@ namespace Yaat.SpeechSandbox;
 /// <summary>
 /// Puts both sides of a word error rate comparison into one comparable form: lowercase, punctuation
 /// removed, every number spelled digit by digit, and the spellings UWB-ATCC writes ("alfa",
-/// "juliett") aligned with the ones Whisper emits ("alpha", "juliet"). Deliberately separate from
+/// "juliett") aligned with the ones a recognizer emits ("alpha", "juliet"). Deliberately separate from
 /// <c>AtcNumberParser.NormalizeDigits</c>, which collapses words to digits for the command mapper.
 /// </summary>
 public static partial class WerTextNormalizer

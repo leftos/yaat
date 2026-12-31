@@ -13,8 +13,8 @@ namespace Yaat.SpeechSandbox;
 
 /// <summary>
 /// A cloud STT model behind the corpus seam: Gemini's <c>generateContent</c> with the clip inline, or
-/// OpenAI's audio transcription endpoint. Each sends a fixed ATC instruction rather than the Whisper
-/// biasing prompt, retries rate limits and server errors with a growing wait, and caches every successful
+/// OpenAI's audio transcription endpoint. Each sends a fixed ATC instruction,
+/// retries rate limits and server errors with a growing wait, and caches every successful
 /// transcript under the YAAT cache keyed by the audio, the model and the instruction, so a re-run costs no
 /// API call. The API key comes from <c>GEMINI_API_KEY</c> or <c>OPENAI_API_KEY</c> in the process or the
 /// user environment and is never logged.

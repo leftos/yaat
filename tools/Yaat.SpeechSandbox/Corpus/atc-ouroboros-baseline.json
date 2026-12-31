@@ -2,44 +2,43 @@
   "seed": 20260928,
   "cases": 200,
   "trials": 3,
-  "sttModel": "https://huggingface.co/borisdiakur/whisper-finetuned-for-ATC-ggml/resolve/main/whisper-medium-v3-finetuned-for-ATC-ggml.bin",
-  "llmModel": "gemma4:e4b",
+  "sttModel": "sherpa:rasr-parakeet-v2-fp32\u002Bbeam4",
   "families": [
-    {
-      "family": "TransponderRules",
-      "cases": 9,
-      "pass": 4,
-      "flaky": 0,
-      "fail": 5,
-      "passRate": 0.4444444444444444,
-      "meanWer": 0.5370370370370371,
-      "commands": {
-        "goldClauses": 27,
-        "recognised": 12,
-        "wrong": 12,
-        "rejected": 3,
-        "recognitionRate": 0.4444444444444444,
-        "errorRate": 0.4444444444444444,
-        "rejectionRate": 0.1111111111111111,
-        "callsignAccuracy": 0.7777777777777778
-      }
-    },
     {
       "family": "PtacRules",
       "cases": 6,
-      "pass": 3,
+      "pass": 2,
       "flaky": 0,
-      "fail": 3,
-      "passRate": 0.5,
-      "meanWer": 0.09047619047619049,
+      "fail": 4,
+      "passRate": 0.3333333333333333,
+      "meanWer": 0.08839285714285715,
       "commands": {
         "goldClauses": 18,
-        "recognised": 9,
-        "wrong": 15,
+        "recognised": 6,
+        "wrong": 21,
         "rejected": 0,
-        "recognitionRate": 0.5,
-        "errorRate": 0.8333333333333334,
+        "recognitionRate": 0.3333333333333333,
+        "errorRate": 1.1666666666666667,
         "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "family": "HoldRules",
+      "cases": 5,
+      "pass": 2,
+      "flaky": 0,
+      "fail": 3,
+      "passRate": 0.4,
+      "meanWer": 0.20507936507936506,
+      "commands": {
+        "goldClauses": 15,
+        "recognised": 6,
+        "wrong": 6,
+        "rejected": 3,
+        "recognitionRate": 0.4,
+        "errorRate": 0.4,
+        "rejectionRate": 0.2,
         "callsignAccuracy": 1
       }
     },
@@ -50,166 +49,33 @@
       "flaky": 0,
       "fail": 2,
       "passRate": 0.6,
-      "meanWer": 0.14824175824175825,
+      "meanWer": 0.12505494505494505,
       "commands": {
         "goldClauses": 15,
         "recognised": 9,
-        "wrong": 6,
-        "rejected": 0,
+        "wrong": 0,
+        "rejected": 6,
         "recognitionRate": 0.6,
-        "errorRate": 0.4,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "family": "BroadcastRules",
-      "cases": 9,
-      "pass": 5,
-      "flaky": 0,
-      "fail": 4,
-      "passRate": 0.5555555555555556,
-      "meanWer": 0.24074074074074073,
-      "commands": {
-        "goldClauses": 27,
-        "recognised": 21,
-        "wrong": 3,
-        "rejected": 3,
-        "recognitionRate": 0.7777777777777778,
-        "errorRate": 0.1111111111111111,
-        "rejectionRate": 0.1111111111111111,
-        "callsignAccuracy": 0.7777777777777778
+        "errorRate": 0,
+        "rejectionRate": 0.4,
+        "callsignAccuracy": 0.8
       }
     },
     {
       "family": "NavigationRules",
-      "cases": 14,
-      "pass": 11,
+      "cases": 15,
+      "pass": 10,
       "flaky": 0,
-      "fail": 3,
-      "passRate": 0.7857142857142857,
-      "meanWer": 0.2187126365697794,
+      "fail": 5,
+      "passRate": 0.6666666666666666,
+      "meanWer": 0.20412531912531906,
       "commands": {
-        "goldClauses": 42,
-        "recognised": 33,
-        "wrong": 9,
+        "goldClauses": 45,
+        "recognised": 30,
+        "wrong": 15,
         "rejected": 0,
-        "recognitionRate": 0.7857142857142857,
-        "errorRate": 0.21428571428571427,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "family": "HoldRules",
-      "cases": 5,
-      "pass": 4,
-      "flaky": 0,
-      "fail": 1,
-      "passRate": 0.8,
-      "meanWer": 0.2157936507936508,
-      "commands": {
-        "goldClauses": 15,
-        "recognised": 12,
-        "wrong": 3,
-        "rejected": 0,
-        "recognitionRate": 0.8,
-        "errorRate": 0.2,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "family": "PatternRules",
-      "cases": 16,
-      "pass": 12,
-      "flaky": 0,
-      "fail": 4,
-      "passRate": 0.75,
-      "meanWer": 0.17700892857142855,
-      "commands": {
-        "goldClauses": 48,
-        "recognised": 39,
-        "wrong": 6,
-        "rejected": 3,
-        "recognitionRate": 0.8125,
-        "errorRate": 0.125,
-        "rejectionRate": 0.0625,
-        "callsignAccuracy": 0.875
-      }
-    },
-    {
-      "family": "HelicopterRules",
-      "cases": 6,
-      "pass": 5,
-      "flaky": 0,
-      "fail": 1,
-      "passRate": 0.8333333333333334,
-      "meanWer": 0.020833333333333332,
-      "commands": {
-        "goldClauses": 18,
-        "recognised": 15,
-        "wrong": 3,
-        "rejected": 0,
-        "recognitionRate": 0.8333333333333334,
-        "errorRate": 0.16666666666666666,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "family": "GroundRules",
-      "cases": 34,
-      "pass": 30,
-      "flaky": 0,
-      "fail": 4,
-      "passRate": 0.8823529411764706,
-      "meanWer": 0.11308288021090789,
-      "commands": {
-        "goldClauses": 102,
-        "recognised": 90,
-        "wrong": 12,
-        "rejected": 0,
-        "recognitionRate": 0.8823529411764706,
-        "errorRate": 0.11764705882352941,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "family": "AltitudeSpeedRules",
-      "cases": 26,
-      "pass": 23,
-      "flaky": 0,
-      "fail": 3,
-      "passRate": 0.8846153846153846,
-      "meanWer": 0.1934065934065934,
-      "commands": {
-        "goldClauses": 78,
-        "recognised": 69,
-        "wrong": 9,
-        "rejected": 0,
-        "recognitionRate": 0.8846153846153846,
-        "errorRate": 0.11538461538461539,
-        "rejectionRate": 0,
-        "callsignAccuracy": 0.9615384615384616
-      }
-    },
-    {
-      "family": "ApproachRules",
-      "cases": 20,
-      "pass": 18,
-      "flaky": 0,
-      "fail": 2,
-      "passRate": 0.9,
-      "meanWer": 0.10535714285714286,
-      "commands": {
-        "goldClauses": 60,
-        "recognised": 54,
-        "wrong": 6,
-        "rejected": 0,
-        "recognitionRate": 0.9,
-        "errorRate": 0.1,
+        "recognitionRate": 0.6666666666666666,
+        "errorRate": 0.3333333333333333,
         "rejectionRate": 0,
         "callsignAccuracy": 1
       }
@@ -217,37 +83,113 @@
     {
       "family": "Compound",
       "cases": 15,
-      "pass": 13,
+      "pass": 10,
       "flaky": 0,
-      "fail": 2,
-      "passRate": 0.8666666666666667,
-      "meanWer": 0.0725925925925926,
+      "fail": 5,
+      "passRate": 0.6666666666666666,
+      "meanWer": 0.1212121212121212,
       "commands": {
         "goldClauses": 99,
-        "recognised": 93,
-        "wrong": 0,
-        "rejected": 6,
-        "recognitionRate": 0.9393939393939394,
-        "errorRate": 0,
-        "rejectionRate": 0.06060606060606061,
+        "recognised": 81,
+        "wrong": 9,
+        "rejected": 9,
+        "recognitionRate": 0.8181818181818182,
+        "errorRate": 0.09090909090909091,
+        "rejectionRate": 0.09090909090909091,
         "callsignAccuracy": 1
       }
     },
     {
-      "family": "TowerRules",
-      "cases": 25,
-      "pass": 24,
+      "family": "AltitudeSpeedRules",
+      "cases": 26,
+      "pass": 22,
+      "flaky": 0,
+      "fail": 4,
+      "passRate": 0.8461538461538461,
+      "meanWer": 0.08250915750915751,
+      "commands": {
+        "goldClauses": 78,
+        "recognised": 66,
+        "wrong": 9,
+        "rejected": 6,
+        "recognitionRate": 0.8461538461538461,
+        "errorRate": 0.11538461538461539,
+        "rejectionRate": 0.07692307692307693,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "family": "GroundRules",
+      "cases": 35,
+      "pass": 32,
+      "flaky": 0,
+      "fail": 3,
+      "passRate": 0.9142857142857143,
+      "meanWer": 0.0872388955582233,
+      "commands": {
+        "goldClauses": 105,
+        "recognised": 96,
+        "wrong": 3,
+        "rejected": 6,
+        "recognitionRate": 0.9142857142857143,
+        "errorRate": 0.02857142857142857,
+        "rejectionRate": 0.05714285714285714,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "family": "PatternRules",
+      "cases": 18,
+      "pass": 17,
       "flaky": 0,
       "fail": 1,
-      "passRate": 0.96,
-      "meanWer": 0.07604761904761904,
+      "passRate": 0.9444444444444444,
+      "meanWer": 0.026455026455026454,
       "commands": {
-        "goldClauses": 75,
-        "recognised": 72,
-        "wrong": 3,
+        "goldClauses": 54,
+        "recognised": 51,
+        "wrong": 0,
+        "rejected": 3,
+        "recognitionRate": 0.9444444444444444,
+        "errorRate": 0,
+        "rejectionRate": 0.05555555555555555,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "family": "ApproachRules",
+      "cases": 19,
+      "pass": 18,
+      "flaky": 0,
+      "fail": 1,
+      "passRate": 0.9473684210526315,
+      "meanWer": 0.04573934837092732,
+      "commands": {
+        "goldClauses": 57,
+        "recognised": 54,
+        "wrong": 0,
+        "rejected": 3,
+        "recognitionRate": 0.9473684210526315,
+        "errorRate": 0,
+        "rejectionRate": 0.05263157894736842,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "family": "BroadcastRules",
+      "cases": 10,
+      "pass": 10,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0.04,
+      "commands": {
+        "goldClauses": 30,
+        "recognised": 30,
+        "wrong": 0,
         "rejected": 0,
-        "recognitionRate": 0.96,
-        "errorRate": 0.04,
+        "recognitionRate": 1,
+        "errorRate": 0,
         "rejectionRate": 0,
         "callsignAccuracy": 1
       }
@@ -259,10 +201,67 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.14595238095238097,
+      "meanWer": 0.0125,
       "commands": {
         "goldClauses": 30,
         "recognised": 30,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "family": "HelicopterRules",
+      "cases": 5,
+      "pass": 5,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0.04722222222222222,
+      "commands": {
+        "goldClauses": 15,
+        "recognised": 15,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "family": "TowerRules",
+      "cases": 23,
+      "pass": 23,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0.027777777777777776,
+      "commands": {
+        "goldClauses": 69,
+        "recognised": 69,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "family": "TransponderRules",
+      "cases": 8,
+      "pass": 8,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0.09375,
+      "commands": {
+        "goldClauses": 24,
+        "recognised": 24,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -281,7 +280,7 @@
       "flaky": 0,
       "fail": 2,
       "passRate": 0,
-      "meanWer": 0.1380952380952381,
+      "meanWer": 0.17142857142857143,
       "commands": {
         "goldClauses": 6,
         "recognised": 0,
@@ -294,14 +293,14 @@
       }
     },
     {
-      "template": "cfix-spd",
+      "template": "cfix-above",
       "family": "NavigationRules",
       "cases": 1,
       "pass": 0,
       "flaky": 0,
       "fail": 1,
       "passRate": 0,
-      "meanWer": 0.18181818181818182,
+      "meanWer": 0.125,
       "commands": {
         "goldClauses": 3,
         "recognised": 0,
@@ -314,48 +313,88 @@
       }
     },
     {
-      "template": "dsr",
+      "template": "dct",
+      "family": "NavigationRules",
+      "cases": 1,
+      "pass": 0,
+      "flaky": 0,
+      "fail": 1,
+      "passRate": 0,
+      "meanWer": 0.3333333333333333,
+      "commands": {
+        "goldClauses": 3,
+        "recognised": 0,
+        "wrong": 3,
+        "rejected": 0,
+        "recognitionRate": 0,
+        "errorRate": 1,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "depart",
+      "family": "NavigationRules",
+      "cases": 2,
+      "pass": 0,
+      "flaky": 0,
+      "fail": 2,
+      "passRate": 0,
+      "meanWer": 0.42857142857142855,
+      "commands": {
+        "goldClauses": 6,
+        "recognised": 0,
+        "wrong": 6,
+        "rejected": 0,
+        "recognitionRate": 0,
+        "errorRate": 1,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "hfixl",
+      "family": "HoldRules",
+      "cases": 2,
+      "pass": 0,
+      "flaky": 0,
+      "fail": 2,
+      "passRate": 0,
+      "meanWer": 0.3571428571428571,
+      "commands": {
+        "goldClauses": 6,
+        "recognised": 0,
+        "wrong": 6,
+        "rejected": 0,
+        "recognitionRate": 0,
+        "errorRate": 1,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "cvia",
       "family": "AltitudeSpeedRules",
-      "cases": 1,
+      "cases": 2,
       "pass": 0,
       "flaky": 0,
-      "fail": 1,
+      "fail": 2,
       "passRate": 0,
-      "meanWer": 1,
+      "meanWer": 0.4,
       "commands": {
-        "goldClauses": 3,
+        "goldClauses": 6,
         "recognised": 0,
-        "wrong": 3,
-        "rejected": 0,
+        "wrong": 0,
+        "rejected": 6,
         "recognitionRate": 0,
-        "errorRate": 1,
-        "rejectionRate": 0,
-        "callsignAccuracy": 0
-      }
-    },
-    {
-      "template": "followg",
-      "family": "GroundRules",
-      "cases": 1,
-      "pass": 0,
-      "flaky": 0,
-      "fail": 1,
-      "passRate": 0,
-      "meanWer": 0.2857142857142857,
-      "commands": {
-        "goldClauses": 3,
-        "recognised": 0,
-        "wrong": 3,
-        "rejected": 0,
-        "recognitionRate": 0,
-        "errorRate": 1,
-        "rejectionRate": 0,
+        "errorRate": 0,
+        "rejectionRate": 1,
         "callsignAccuracy": 1
       }
     },
     {
-      "template": "ga-mrt",
-      "family": "TowerRules",
+      "template": "erb",
+      "family": "PatternRules",
       "cases": 1,
       "pass": 0,
       "flaky": 0,
@@ -365,31 +404,11 @@
       "commands": {
         "goldClauses": 3,
         "recognised": 0,
-        "wrong": 3,
-        "rejected": 0,
+        "wrong": 0,
+        "rejected": 3,
         "recognitionRate": 0,
-        "errorRate": 1,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "giveway",
-      "family": "GroundRules",
-      "cases": 1,
-      "pass": 0,
-      "flaky": 0,
-      "fail": 1,
-      "passRate": 0,
-      "meanWer": 0.42857142857142855,
-      "commands": {
-        "goldClauses": 3,
-        "recognised": 0,
-        "wrong": 3,
-        "rejected": 0,
-        "recognitionRate": 0,
-        "errorRate": 1,
-        "rejectionRate": 0,
+        "errorRate": 0,
+        "rejectionRate": 1,
         "callsignAccuracy": 1
       }
     },
@@ -401,156 +420,56 @@
       "flaky": 0,
       "fail": 1,
       "passRate": 0,
-      "meanWer": 0.375,
+      "meanWer": 0.1111111111111111,
       "commands": {
         "goldClauses": 3,
         "recognised": 0,
-        "wrong": 3,
-        "rejected": 0,
+        "wrong": 0,
+        "rejected": 3,
         "recognitionRate": 0,
-        "errorRate": 1,
-        "rejectionRate": 0,
+        "errorRate": 0,
+        "rejectionRate": 1,
         "callsignAccuracy": 1
       }
     },
     {
-      "template": "ident",
-      "family": "TransponderRules",
-      "cases": 2,
+      "template": "rtis-final",
+      "family": "TrafficAdvisoryRules",
+      "cases": 1,
       "pass": 0,
       "flaky": 0,
-      "fail": 2,
+      "fail": 1,
       "passRate": 0,
-      "meanWer": 0.625,
+      "meanWer": 0.15384615384615385,
       "commands": {
-        "goldClauses": 6,
+        "goldClauses": 3,
         "recognised": 0,
-        "wrong": 6,
-        "rejected": 0,
+        "wrong": 0,
+        "rejected": 3,
         "recognitionRate": 0,
-        "errorRate": 1,
-        "rejectionRate": 0,
+        "errorRate": 0,
+        "rejectionRate": 1,
         "callsignAccuracy": 1
       }
     },
     {
       "template": "rtis-left",
       "family": "TrafficAdvisoryRules",
-      "cases": 2,
-      "pass": 0,
-      "flaky": 0,
-      "fail": 2,
-      "passRate": 0,
-      "meanWer": 0.225,
-      "commands": {
-        "goldClauses": 6,
-        "recognised": 0,
-        "wrong": 6,
-        "rejected": 0,
-        "recognitionRate": 0,
-        "errorRate": 1,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "sq",
-      "family": "TransponderRules",
       "cases": 1,
       "pass": 0,
       "flaky": 0,
       "fail": 1,
       "passRate": 0,
-      "meanWer": 1,
+      "meanWer": 0.4,
       "commands": {
         "goldClauses": 3,
         "recognised": 0,
-        "wrong": 3,
-        "rejected": 0,
-        "recognitionRate": 0,
-        "errorRate": 1,
-        "rejectionRate": 0,
-        "callsignAccuracy": 0
-      }
-    },
-    {
-      "template": "r270",
-      "family": "PatternRules",
-      "cases": 2,
-      "pass": 0,
-      "flaky": 0,
-      "fail": 2,
-      "passRate": 0,
-      "meanWer": 0.5,
-      "commands": {
-        "goldClauses": 6,
-        "recognised": 0,
-        "wrong": 3,
+        "wrong": 0,
         "rejected": 3,
         "recognitionRate": 0,
-        "errorRate": 0.5,
-        "rejectionRate": 0.5,
-        "callsignAccuracy": 0.5
-      }
-    },
-    {
-      "template": "adct",
-      "family": "NavigationRules",
-      "cases": 2,
-      "pass": 1,
-      "flaky": 0,
-      "fail": 1,
-      "passRate": 0.5,
-      "meanWer": 0.14583333333333331,
-      "commands": {
-        "goldClauses": 6,
-        "recognised": 3,
-        "wrong": 3,
-        "rejected": 0,
-        "recognitionRate": 0.5,
-        "errorRate": 0.5,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "atxi",
-      "family": "HelicopterRules",
-      "cases": 2,
-      "pass": 1,
-      "flaky": 0,
-      "fail": 1,
-      "passRate": 0.5,
-      "meanWer": 0.0625,
-      "commands": {
-        "goldClauses": 6,
-        "recognised": 3,
-        "wrong": 3,
-        "rejected": 0,
-        "recognitionRate": 0.5,
-        "errorRate": 0.5,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "cva",
-      "family": "ApproachRules",
-      "cases": 2,
-      "pass": 1,
-      "flaky": 0,
-      "fail": 1,
-      "passRate": 0.5,
-      "meanWer": 0.2698412698412698,
-      "commands": {
-        "goldClauses": 6,
-        "recognised": 3,
-        "wrong": 3,
-        "rejected": 0,
-        "recognitionRate": 0.5,
-        "errorRate": 0.5,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
+        "errorRate": 0,
+        "rejectionRate": 1,
+        "callsignAccuracy": 0
       }
     },
     {
@@ -561,74 +480,14 @@
       "flaky": 0,
       "fail": 1,
       "passRate": 0.5,
-      "meanWer": 0.1875,
+      "meanWer": 0.0625,
       "commands": {
         "goldClauses": 6,
         "recognised": 3,
-        "wrong": 3,
+        "wrong": 6,
         "rejected": 0,
         "recognitionRate": 0.5,
-        "errorRate": 0.5,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "ef",
-      "family": "PatternRules",
-      "cases": 2,
-      "pass": 1,
-      "flaky": 0,
-      "fail": 1,
-      "passRate": 0.5,
-      "meanWer": 0.33035714285714285,
-      "commands": {
-        "goldClauses": 6,
-        "recognised": 3,
-        "wrong": 3,
-        "rejected": 0,
-        "recognitionRate": 0.5,
-        "errorRate": 0.5,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "el",
-      "family": "GroundRules",
-      "cases": 2,
-      "pass": 1,
-      "flaky": 0,
-      "fail": 1,
-      "passRate": 0.5,
-      "meanWer": 0.21428571428571427,
-      "commands": {
-        "goldClauses": 6,
-        "recognised": 3,
-        "wrong": 3,
-        "rejected": 0,
-        "recognitionRate": 0.5,
-        "errorRate": 0.5,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "follow",
-      "family": "ApproachRules",
-      "cases": 2,
-      "pass": 1,
-      "flaky": 0,
-      "fail": 1,
-      "passRate": 0.5,
-      "meanWer": 0.08333333333333333,
-      "commands": {
-        "goldClauses": 6,
-        "recognised": 3,
-        "wrong": 3,
-        "rejected": 0,
-        "recognitionRate": 0.5,
-        "errorRate": 0.5,
+        "errorRate": 1,
         "rejectionRate": 0,
         "callsignAccuracy": 1
       }
@@ -641,7 +500,27 @@
       "flaky": 0,
       "fail": 1,
       "passRate": 0.5,
-      "meanWer": 0.06666666666666667,
+      "meanWer": 0.0625,
+      "commands": {
+        "goldClauses": 6,
+        "recognised": 3,
+        "wrong": 6,
+        "rejected": 0,
+        "recognitionRate": 0.5,
+        "errorRate": 1,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "ptac-tl-ils",
+      "family": "PtacRules",
+      "cases": 2,
+      "pass": 1,
+      "flaky": 0,
+      "fail": 1,
+      "passRate": 0.5,
+      "meanWer": 0.03125,
       "commands": {
         "goldClauses": 6,
         "recognised": 3,
@@ -674,54 +553,14 @@
       }
     },
     {
-      "template": "sqsby",
-      "family": "TransponderRules",
-      "cases": 2,
-      "pass": 1,
-      "flaky": 0,
-      "fail": 1,
-      "passRate": 0.5,
-      "meanWer": 0.6666666666666666,
-      "commands": {
-        "goldClauses": 6,
-        "recognised": 3,
-        "wrong": 3,
-        "rejected": 0,
-        "recognitionRate": 0.5,
-        "errorRate": 0.5,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "sspd",
-      "family": "BroadcastRules",
-      "cases": 2,
-      "pass": 1,
-      "flaky": 0,
-      "fail": 1,
-      "passRate": 0.5,
-      "meanWer": 0.125,
-      "commands": {
-        "goldClauses": 6,
-        "recognised": 3,
-        "wrong": 3,
-        "rejected": 0,
-        "recognitionRate": 0.5,
-        "errorRate": 0.5,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "taxi-parking-hs",
+      "template": "taxi-parking-cross",
       "family": "GroundRules",
       "cases": 2,
       "pass": 1,
       "flaky": 0,
       "fail": 1,
       "passRate": 0.5,
-      "meanWer": 0.1801470588235294,
+      "meanWer": 0.09191176470588236,
       "commands": {
         "goldClauses": 6,
         "recognised": 3,
@@ -741,7 +580,7 @@
       "flaky": 0,
       "fail": 1,
       "passRate": 0.5,
-      "meanWer": 0.15476190476190477,
+      "meanWer": 0.2976190476190476,
       "commands": {
         "goldClauses": 6,
         "recognised": 3,
@@ -754,34 +593,14 @@
       }
     },
     {
-      "template": "salt",
-      "family": "BroadcastRules",
-      "cases": 2,
-      "pass": 0,
-      "flaky": 0,
-      "fail": 2,
-      "passRate": 0,
-      "meanWer": 0.375,
-      "commands": {
-        "goldClauses": 6,
-        "recognised": 3,
-        "wrong": 0,
-        "rejected": 3,
-        "recognitionRate": 0.5,
-        "errorRate": 0,
-        "rejectionRate": 0.5,
-        "callsignAccuracy": 0.5
-      }
-    },
-    {
-      "template": "sqnorm",
-      "family": "TransponderRules",
+      "template": "capp-rnav",
+      "family": "ApproachRules",
       "cases": 2,
       "pass": 1,
       "flaky": 0,
       "fail": 1,
       "passRate": 0.5,
-      "meanWer": 0.5,
+      "meanWer": 0.29166666666666663,
       "commands": {
         "goldClauses": 6,
         "recognised": 3,
@@ -790,26 +609,66 @@
         "recognitionRate": 0.5,
         "errorRate": 0,
         "rejectionRate": 0.5,
-        "callsignAccuracy": 0.5
+        "callsignAccuracy": 1
       }
     },
     {
-      "template": "dct-dm",
+      "template": "cross-hs",
       "family": "Compound",
       "cases": 2,
       "pass": 1,
       "flaky": 0,
       "fail": 1,
       "passRate": 0.5,
-      "meanWer": 0.1111111111111111,
+      "meanWer": 0.13636363636363635,
       "commands": {
         "goldClauses": 12,
-        "recognised": 9,
+        "recognised": 6,
+        "wrong": 0,
+        "rejected": 6,
+        "recognitionRate": 0.5,
+        "errorRate": 0,
+        "rejectionRate": 0.5,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "el",
+      "family": "GroundRules",
+      "cases": 2,
+      "pass": 1,
+      "flaky": 0,
+      "fail": 1,
+      "passRate": 0.5,
+      "meanWer": 0.25,
+      "commands": {
+        "goldClauses": 6,
+        "recognised": 3,
         "wrong": 0,
         "rejected": 3,
-        "recognitionRate": 0.75,
+        "recognitionRate": 0.5,
         "errorRate": 0,
-        "rejectionRate": 0.25,
+        "rejectionRate": 0.5,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "taxi-via",
+      "family": "GroundRules",
+      "cases": 2,
+      "pass": 1,
+      "flaky": 0,
+      "fail": 1,
+      "passRate": 0.5,
+      "meanWer": 0.21428571428571427,
+      "commands": {
+        "goldClauses": 6,
+        "recognised": 3,
+        "wrong": 0,
+        "rejected": 3,
+        "recognitionRate": 0.5,
+        "errorRate": 0,
+        "rejectionRate": 0.5,
         "callsignAccuracy": 1
       }
     },
@@ -821,7 +680,67 @@
       "flaky": 0,
       "fail": 1,
       "passRate": 0.5,
-      "meanWer": 0.25,
+      "meanWer": 0.2727272727272727,
+      "commands": {
+        "goldClauses": 12,
+        "recognised": 9,
+        "wrong": 3,
+        "rejected": 0,
+        "recognitionRate": 0.75,
+        "errorRate": 0.25,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "sq-cm",
+      "family": "Compound",
+      "cases": 2,
+      "pass": 1,
+      "flaky": 0,
+      "fail": 1,
+      "passRate": 0.5,
+      "meanWer": 0.05555555555555555,
+      "commands": {
+        "goldClauses": 12,
+        "recognised": 9,
+        "wrong": 3,
+        "rejected": 0,
+        "recognitionRate": 0.75,
+        "errorRate": 0.25,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "tr-dm",
+      "family": "Compound",
+      "cases": 2,
+      "pass": 1,
+      "flaky": 0,
+      "fail": 1,
+      "passRate": 0.5,
+      "meanWer": 0.1,
+      "commands": {
+        "goldClauses": 12,
+        "recognised": 9,
+        "wrong": 3,
+        "rejected": 0,
+        "recognitionRate": 0.75,
+        "errorRate": 0.25,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "dct-dm",
+      "family": "Compound",
+      "cases": 2,
+      "pass": 1,
+      "flaky": 0,
+      "fail": 1,
+      "passRate": 0.5,
+      "meanWer": 0.2111111111111111,
       "commands": {
         "goldClauses": 12,
         "recognised": 9,
@@ -834,6 +753,86 @@
       }
     },
     {
+      "template": "adct",
+      "family": "NavigationRules",
+      "cases": 2,
+      "pass": 2,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0.14583333333333331,
+      "commands": {
+        "goldClauses": 6,
+        "recognised": 6,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "again",
+      "family": "BroadcastRules",
+      "cases": 1,
+      "pass": 1,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0,
+      "commands": {
+        "goldClauses": 3,
+        "recognised": 3,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "again-cs",
+      "family": "BroadcastRules",
+      "cases": 2,
+      "pass": 2,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0,
+      "commands": {
+        "goldClauses": 6,
+        "recognised": 6,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "atxi",
+      "family": "HelicopterRules",
+      "cases": 1,
+      "pass": 1,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0,
+      "commands": {
+        "goldClauses": 3,
+        "recognised": 3,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
       "template": "atxi-rwy",
       "family": "HelicopterRules",
       "cases": 2,
@@ -841,7 +840,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0,
+      "meanWer": 0.05555555555555555,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -861,7 +860,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.08333333333333333,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -876,15 +875,15 @@
     {
       "template": "capp-ils",
       "family": "ApproachRules",
-      "cases": 2,
-      "pass": 2,
+      "cases": 1,
+      "pass": 1,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.07142857142857142,
+      "meanWer": 0,
       "commands": {
-        "goldClauses": 6,
-        "recognised": 6,
+        "goldClauses": 3,
+        "recognised": 3,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -896,32 +895,12 @@
     {
       "template": "capp-loc",
       "family": "ApproachRules",
-      "cases": 2,
-      "pass": 2,
-      "flaky": 0,
-      "fail": 0,
-      "passRate": 1,
-      "meanWer": 0.07142857142857142,
-      "commands": {
-        "goldClauses": 6,
-        "recognised": 6,
-        "wrong": 0,
-        "rejected": 0,
-        "recognitionRate": 1,
-        "errorRate": 0,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "capp-rnav",
-      "family": "ApproachRules",
       "cases": 1,
       "pass": 1,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.2222222222222222,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
@@ -936,15 +915,15 @@
     {
       "template": "cfix",
       "family": "NavigationRules",
-      "cases": 1,
-      "pass": 1,
+      "cases": 2,
+      "pass": 2,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.25,
+      "meanWer": 0.08333333333333333,
       "commands": {
-        "goldClauses": 3,
-        "recognised": 3,
+        "goldClauses": 6,
+        "recognised": 6,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -954,14 +933,14 @@
       }
     },
     {
-      "template": "cfix-above",
+      "template": "cfix-spd",
       "family": "NavigationRules",
       "cases": 2,
       "pass": 2,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.24305555555555555,
+      "meanWer": 0.08391608391608392,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -976,15 +955,15 @@
     {
       "template": "circle",
       "family": "PatternRules",
-      "cases": 1,
-      "pass": 1,
+      "cases": 2,
+      "pass": 2,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
       "meanWer": 0,
       "commands": {
-        "goldClauses": 3,
-        "recognised": 3,
+        "goldClauses": 6,
+        "recognised": 6,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -1061,7 +1040,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.16666666666666666,
+      "meanWer": 0.23809523809523808,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -1121,30 +1100,10 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.2,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
-        "wrong": 0,
-        "rejected": 0,
-        "recognitionRate": 1,
-        "errorRate": 0,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "cross-hs",
-      "family": "Compound",
-      "cases": 2,
-      "pass": 2,
-      "flaky": 0,
-      "fail": 0,
-      "passRate": 1,
-      "meanWer": 0,
-      "commands": {
-        "goldClauses": 12,
-        "recognised": 12,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -1201,7 +1160,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.45,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -1221,7 +1180,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0,
+      "meanWer": 0.0625,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -1234,17 +1193,17 @@
       }
     },
     {
-      "template": "cvia",
-      "family": "AltitudeSpeedRules",
-      "cases": 2,
-      "pass": 2,
+      "template": "cva",
+      "family": "ApproachRules",
+      "cases": 1,
+      "pass": 1,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.5,
+      "meanWer": 0,
       "commands": {
-        "goldClauses": 6,
-        "recognised": 6,
+        "goldClauses": 3,
+        "recognised": 3,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -1256,32 +1215,12 @@
     {
       "template": "cwt",
       "family": "TowerRules",
-      "cases": 2,
-      "pass": 2,
-      "flaky": 0,
-      "fail": 0,
-      "passRate": 1,
-      "meanWer": 0.2,
-      "commands": {
-        "goldClauses": 6,
-        "recognised": 6,
-        "wrong": 0,
-        "rejected": 0,
-        "recognitionRate": 1,
-        "errorRate": 0,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "dct",
-      "family": "NavigationRules",
       "cases": 1,
       "pass": 1,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.2,
+      "meanWer": 0.16666666666666666,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
@@ -1301,27 +1240,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.43333333333333335,
-      "commands": {
-        "goldClauses": 6,
-        "recognised": 6,
-        "wrong": 0,
-        "rejected": 0,
-        "recognitionRate": 1,
-        "errorRate": 0,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "depart",
-      "family": "NavigationRules",
-      "cases": 2,
-      "pass": 2,
-      "flaky": 0,
-      "fail": 0,
-      "passRate": 1,
-      "meanWer": 0.16666666666666666,
+      "meanWer": 0.2,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -1341,7 +1260,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0,
+      "meanWer": 0.14285714285714285,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
@@ -1361,7 +1280,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.23809523809523808,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -1374,8 +1293,8 @@
       }
     },
     {
-      "template": "eapp-ils",
-      "family": "ApproachRules",
+      "template": "dsr",
+      "family": "AltitudeSpeedRules",
       "cases": 1,
       "pass": 1,
       "flaky": 0,
@@ -1385,6 +1304,26 @@
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "eapp-ils",
+      "family": "ApproachRules",
+      "cases": 2,
+      "pass": 2,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0,
+      "commands": {
+        "goldClauses": 6,
+        "recognised": 6,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -1401,7 +1340,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.13392857142857142,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -1414,28 +1353,8 @@
       }
     },
     {
-      "template": "eld",
+      "template": "ef",
       "family": "PatternRules",
-      "cases": 1,
-      "pass": 1,
-      "flaky": 0,
-      "fail": 0,
-      "passRate": 1,
-      "meanWer": 0.42857142857142855,
-      "commands": {
-        "goldClauses": 3,
-        "recognised": 3,
-        "wrong": 0,
-        "rejected": 0,
-        "recognitionRate": 1,
-        "errorRate": 0,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "er",
-      "family": "GroundRules",
       "cases": 2,
       "pass": 2,
       "flaky": 0,
@@ -1454,14 +1373,34 @@
       }
     },
     {
-      "template": "erb",
+      "template": "eld",
       "family": "PatternRules",
+      "cases": 2,
+      "pass": 2,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0,
+      "commands": {
+        "goldClauses": 6,
+        "recognised": 6,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "er",
+      "family": "GroundRules",
       "cases": 1,
       "pass": 1,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.14285714285714285,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
@@ -1501,7 +1440,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.1,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -1574,28 +1513,8 @@
       }
     },
     {
-      "template": "fph",
-      "family": "HeadingRules",
-      "cases": 1,
-      "pass": 1,
-      "flaky": 0,
-      "fail": 0,
-      "passRate": 1,
-      "meanWer": 0.4,
-      "commands": {
-        "goldClauses": 3,
-        "recognised": 3,
-        "wrong": 0,
-        "rejected": 0,
-        "recognitionRate": 1,
-        "errorRate": 0,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "ga",
-      "family": "TowerRules",
+      "template": "follow",
+      "family": "ApproachRules",
       "cases": 2,
       "pass": 2,
       "flaky": 0,
@@ -1614,7 +1533,47 @@
       }
     },
     {
-      "template": "ga-hdg",
+      "template": "followg",
+      "family": "GroundRules",
+      "cases": 1,
+      "pass": 1,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0,
+      "commands": {
+        "goldClauses": 3,
+        "recognised": 3,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "fph",
+      "family": "HeadingRules",
+      "cases": 1,
+      "pass": 1,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0,
+      "commands": {
+        "goldClauses": 3,
+        "recognised": 3,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "ga",
       "family": "TowerRules",
       "cases": 1,
       "pass": 1,
@@ -1625,6 +1584,66 @@
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "ga-hdg",
+      "family": "TowerRules",
+      "cases": 2,
+      "pass": 2,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0.125,
+      "commands": {
+        "goldClauses": 6,
+        "recognised": 6,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "ga-mrt",
+      "family": "TowerRules",
+      "cases": 1,
+      "pass": 1,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0,
+      "commands": {
+        "goldClauses": 3,
+        "recognised": 3,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "giveway",
+      "family": "GroundRules",
+      "cases": 2,
+      "pass": 2,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0.05555555555555555,
+      "commands": {
+        "goldClauses": 6,
+        "recognised": 6,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -1641,7 +1660,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.375,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -1656,32 +1675,12 @@
     {
       "template": "hfix",
       "family": "HoldRules",
-      "cases": 2,
-      "pass": 2,
-      "flaky": 0,
-      "fail": 0,
-      "passRate": 1,
-      "meanWer": 0.17142857142857143,
-      "commands": {
-        "goldClauses": 6,
-        "recognised": 6,
-        "wrong": 0,
-        "rejected": 0,
-        "recognitionRate": 1,
-        "errorRate": 0,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "hfixl",
-      "family": "HoldRules",
       "cases": 1,
       "pass": 1,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.1111111111111111,
+      "meanWer": 0.2,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
@@ -1701,7 +1700,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.75,
+      "meanWer": 0.4,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
@@ -1721,7 +1720,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.25,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
@@ -1736,15 +1735,15 @@
     {
       "template": "hs-rwy",
       "family": "GroundRules",
-      "cases": 1,
-      "pass": 1,
+      "cases": 2,
+      "pass": 2,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
       "meanWer": 0,
       "commands": {
-        "goldClauses": 3,
-        "recognised": 3,
+        "goldClauses": 6,
+        "recognised": 6,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -1761,10 +1760,30 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0,
+      "meanWer": 0.125,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "ident",
+      "family": "TransponderRules",
+      "cases": 2,
+      "pass": 2,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0,
+      "commands": {
+        "goldClauses": 6,
+        "recognised": 6,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -1781,7 +1800,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.0625,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -1801,7 +1820,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0,
+      "meanWer": 0.16666666666666666,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -1816,15 +1835,15 @@
     {
       "template": "la",
       "family": "TowerRules",
-      "cases": 2,
-      "pass": 2,
+      "cases": 1,
+      "pass": 1,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.16666666666666666,
+      "meanWer": 0,
       "commands": {
-        "goldClauses": 6,
-        "recognised": 6,
+        "goldClauses": 3,
+        "recognised": 3,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -1861,7 +1880,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0,
+      "meanWer": 0.2222222222222222,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
@@ -1901,7 +1920,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.5,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
@@ -1916,32 +1935,12 @@
     {
       "template": "mrt",
       "family": "PatternRules",
-      "cases": 1,
-      "pass": 1,
-      "flaky": 0,
-      "fail": 0,
-      "passRate": 1,
-      "meanWer": 0,
-      "commands": {
-        "goldClauses": 3,
-        "recognised": 3,
-        "wrong": 0,
-        "rejected": 0,
-        "recognitionRate": 1,
-        "errorRate": 0,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "ptac-tl-ils",
-      "family": "PtacRules",
       "cases": 2,
       "pass": 2,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.06666666666666667,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -1976,12 +1975,32 @@
     {
       "template": "push-face",
       "family": "GroundRules",
+      "cases": 2,
+      "pass": 2,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0.21428571428571427,
+      "commands": {
+        "goldClauses": 6,
+        "recognised": 6,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "push-onto",
+      "family": "GroundRules",
       "cases": 1,
       "pass": 1,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0,
+      "meanWer": 0.42857142857142855,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
@@ -1994,14 +2013,14 @@
       }
     },
     {
-      "template": "push-onto",
-      "family": "GroundRules",
+      "template": "r270",
+      "family": "PatternRules",
       "cases": 2,
       "pass": 2,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.3333333333333333,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -2041,7 +2060,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0,
+      "meanWer": 0.125,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
@@ -2056,15 +2075,15 @@
     {
       "template": "res",
       "family": "GroundRules",
-      "cases": 2,
-      "pass": 2,
+      "cases": 1,
+      "pass": 1,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
       "meanWer": 0,
       "commands": {
-        "goldClauses": 6,
-        "recognised": 6,
+        "goldClauses": 3,
+        "recognised": 3,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -2076,15 +2095,15 @@
     {
       "template": "rfas",
       "family": "AltitudeSpeedRules",
-      "cases": 1,
-      "pass": 1,
+      "cases": 2,
+      "pass": 2,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.14285714285714285,
+      "meanWer": 0,
       "commands": {
-        "goldClauses": 3,
-        "recognised": 3,
+        "goldClauses": 6,
+        "recognised": 6,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -2101,7 +2120,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.16666666666666666,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -2116,15 +2135,15 @@
     {
       "template": "rns",
       "family": "AltitudeSpeedRules",
-      "cases": 2,
-      "pass": 2,
+      "cases": 1,
+      "pass": 1,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
       "meanWer": 0,
       "commands": {
-        "goldClauses": 6,
-        "recognised": 6,
+        "goldClauses": 3,
+        "recognised": 3,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -2141,7 +2160,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0,
+      "meanWer": 0.14285714285714285,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -2156,35 +2175,15 @@
     {
       "template": "rtis-dw",
       "family": "TrafficAdvisoryRules",
-      "cases": 1,
-      "pass": 1,
+      "cases": 2,
+      "pass": 2,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.14285714285714285,
+      "meanWer": 0.03571428571428571,
       "commands": {
-        "goldClauses": 3,
-        "recognised": 3,
-        "wrong": 0,
-        "rejected": 0,
-        "recognitionRate": 1,
-        "errorRate": 0,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "rtis-final",
-      "family": "TrafficAdvisoryRules",
-      "cases": 1,
-      "pass": 1,
-      "flaky": 0,
-      "fail": 0,
-      "passRate": 1,
-      "meanWer": 0.07692307692307693,
-      "commands": {
-        "goldClauses": 3,
-        "recognised": 3,
+        "goldClauses": 6,
+        "recognised": 6,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -2201,7 +2200,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.07142857142857142,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
@@ -2216,15 +2215,15 @@
     {
       "template": "rwy-taxi-via",
       "family": "GroundRules",
-      "cases": 2,
-      "pass": 2,
+      "cases": 1,
+      "pass": 1,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.0625,
+      "meanWer": 0.2222222222222222,
       "commands": {
-        "goldClauses": 6,
-        "recognised": 6,
+        "goldClauses": 3,
+        "recognised": 3,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -2236,21 +2235,41 @@
     {
       "template": "sa",
       "family": "PatternRules",
-      "cases": 2,
+      "cases": 1,
       "pass": 1,
       "flaky": 0,
-      "fail": 1,
-      "passRate": 0.5,
-      "meanWer": 0.30000000000000004,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0,
       "commands": {
-        "goldClauses": 6,
-        "recognised": 6,
+        "goldClauses": 3,
+        "recognised": 3,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
         "errorRate": 0,
         "rejectionRate": 0,
-        "callsignAccuracy": 0.5
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "salt",
+      "family": "BroadcastRules",
+      "cases": 1,
+      "pass": 1,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0,
+      "commands": {
+        "goldClauses": 3,
+        "recognised": 3,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
       }
     },
     {
@@ -2261,7 +2280,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.08333333333333333,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -2297,11 +2316,11 @@
       "template": "shdg",
       "family": "BroadcastRules",
       "cases": 2,
-      "pass": 1,
+      "pass": 2,
       "flaky": 0,
-      "fail": 1,
-      "passRate": 0.5,
-      "meanWer": 0.5,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0.1,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -2310,7 +2329,7 @@
         "recognitionRate": 1,
         "errorRate": 0,
         "rejectionRate": 0,
-        "callsignAccuracy": 0.5
+        "callsignAccuracy": 1
       }
     },
     {
@@ -2321,7 +2340,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.16666666666666666,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
@@ -2341,7 +2360,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.2,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -2381,7 +2400,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.16666666666666666,
+      "meanWer": 0.3333333333333333,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
@@ -2414,8 +2433,8 @@
       }
     },
     {
-      "template": "sq-cm",
-      "family": "Compound",
+      "template": "sq",
+      "family": "TransponderRules",
       "cases": 2,
       "pass": 2,
       "flaky": 0,
@@ -2423,8 +2442,48 @@
       "passRate": 1,
       "meanWer": 0,
       "commands": {
-        "goldClauses": 12,
-        "recognised": 12,
+        "goldClauses": 6,
+        "recognised": 6,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "sqnorm",
+      "family": "TransponderRules",
+      "cases": 2,
+      "pass": 2,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0,
+      "commands": {
+        "goldClauses": 6,
+        "recognised": 6,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "sqsby",
+      "family": "TransponderRules",
+      "cases": 1,
+      "pass": 1,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0,
+      "commands": {
+        "goldClauses": 3,
+        "recognised": 3,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -2436,15 +2495,35 @@
     {
       "template": "sqvfr",
       "family": "TransponderRules",
-      "cases": 2,
-      "pass": 2,
+      "cases": 1,
+      "pass": 1,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.125,
+      "meanWer": 0.75,
       "commands": {
-        "goldClauses": 6,
-        "recognised": 6,
+        "goldClauses": 3,
+        "recognised": 3,
+        "wrong": 0,
+        "rejected": 0,
+        "recognitionRate": 1,
+        "errorRate": 0,
+        "rejectionRate": 0,
+        "callsignAccuracy": 1
+      }
+    },
+    {
+      "template": "sspd",
+      "family": "BroadcastRules",
+      "cases": 1,
+      "pass": 1,
+      "flaky": 0,
+      "fail": 0,
+      "passRate": 1,
+      "meanWer": 0.2,
+      "commands": {
+        "goldClauses": 3,
+        "recognised": 3,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -2456,15 +2535,15 @@
     {
       "template": "taxi-cross",
       "family": "GroundRules",
-      "cases": 2,
-      "pass": 2,
+      "cases": 1,
+      "pass": 1,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
       "meanWer": 0,
       "commands": {
-        "goldClauses": 6,
-        "recognised": 6,
+        "goldClauses": 3,
+        "recognised": 3,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -2476,15 +2555,15 @@
     {
       "template": "taxi-cross-hs",
       "family": "GroundRules",
-      "cases": 2,
-      "pass": 2,
+      "cases": 1,
+      "pass": 1,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.06666666666666667,
+      "meanWer": 0.058823529411764705,
       "commands": {
-        "goldClauses": 6,
-        "recognised": 6,
+        "goldClauses": 3,
+        "recognised": 3,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -2501,7 +2580,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.05,
+      "meanWer": 0.041666666666666664,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -2516,15 +2595,15 @@
     {
       "template": "taxi-hs",
       "family": "GroundRules",
-      "cases": 1,
-      "pass": 1,
+      "cases": 2,
+      "pass": 2,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
       "meanWer": 0,
       "commands": {
-        "goldClauses": 3,
-        "recognised": 3,
+        "goldClauses": 6,
+        "recognised": 6,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -2536,15 +2615,15 @@
     {
       "template": "taxi-parking",
       "family": "GroundRules",
-      "cases": 1,
-      "pass": 1,
+      "cases": 2,
+      "pass": 2,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0,
+      "meanWer": 0.041666666666666664,
       "commands": {
-        "goldClauses": 3,
-        "recognised": 3,
+        "goldClauses": 6,
+        "recognised": 6,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -2554,7 +2633,7 @@
       }
     },
     {
-      "template": "taxi-parking-cross",
+      "template": "taxi-parking-hs",
       "family": "GroundRules",
       "cases": 1,
       "pass": 1,
@@ -2581,7 +2660,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.08333333333333333,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -2596,35 +2675,15 @@
     {
       "template": "taxi-spot",
       "family": "GroundRules",
-      "cases": 1,
-      "pass": 1,
+      "cases": 2,
+      "pass": 2,
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
       "meanWer": 0,
       "commands": {
-        "goldClauses": 3,
-        "recognised": 3,
-        "wrong": 0,
-        "rejected": 0,
-        "recognitionRate": 1,
-        "errorRate": 0,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "taxi-via",
-      "family": "GroundRules",
-      "cases": 1,
-      "pass": 1,
-      "flaky": 0,
-      "fail": 0,
-      "passRate": 1,
-      "meanWer": 0,
-      "commands": {
-        "goldClauses": 3,
-        "recognised": 3,
+        "goldClauses": 6,
+        "recognised": 6,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -2661,7 +2720,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.0625,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -2681,7 +2740,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.08333333333333333,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 6,
         "recognised": 6,
@@ -2701,7 +2760,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0,
+      "meanWer": 0.05,
       "commands": {
         "goldClauses": 12,
         "recognised": 12,
@@ -2741,30 +2800,10 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.14285714285714285,
+      "meanWer": 0,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
-        "wrong": 0,
-        "rejected": 0,
-        "recognitionRate": 1,
-        "errorRate": 0,
-        "rejectionRate": 0,
-        "callsignAccuracy": 1
-      }
-    },
-    {
-      "template": "tr-dm",
-      "family": "Compound",
-      "cases": 2,
-      "pass": 2,
-      "flaky": 0,
-      "fail": 0,
-      "passRate": 1,
-      "meanWer": 0.1,
-      "commands": {
-        "goldClauses": 12,
-        "recognised": 12,
         "wrong": 0,
         "rejected": 0,
         "recognitionRate": 1,
@@ -2781,7 +2820,7 @@
       "flaky": 0,
       "fail": 0,
       "passRate": 1,
-      "meanWer": 0.14285714285714285,
+      "meanWer": 0.125,
       "commands": {
         "goldClauses": 3,
         "recognised": 3,
@@ -2796,20 +2835,20 @@
   ],
   "totals": {
     "cases": 200,
-    "pass": 165,
+    "pass": 172,
     "flaky": 0,
-    "fail": 35,
-    "passRate": 0.825,
-    "meanWer": 0.15406144672321134,
+    "fail": 28,
+    "passRate": 0.86,
+    "meanWer": 0.07877463916802149,
     "commands": {
       "goldClauses": 654,
-      "recognised": 558,
-      "wrong": 87,
-      "rejected": 15,
-      "recognitionRate": 0.8532110091743119,
-      "errorRate": 0.13302752293577982,
-      "rejectionRate": 0.022935779816513763,
-      "callsignAccuracy": 0.965
+      "recognised": 567,
+      "wrong": 63,
+      "rejected": 36,
+      "recognitionRate": 0.8669724770642202,
+      "errorRate": 0.0963302752293578,
+      "rejectionRate": 0.05504587155963303,
+      "callsignAccuracy": 0.995
     }
   },
   "gaps": [],
@@ -2817,146 +2856,152 @@
     {
       "case": "synth-20260928-017-spd-until",
       "template": "spd-until",
-      "expected": "SPD 180 UNTIL CEPIN",
+      "expected": "SPD 170 UNTIL SUNOL",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "november three four six golf maintain one eight zero knots until seven",
-          "mapperCanonical": "SPD 180",
-          "finalCanonical": "SPD 180",
+          "transcript": "alaska three thirty one maintain one seven zero knots until central",
+          "mapperCanonical": "SPD 170",
+          "finalCanonical": "SPD 170",
           "rawTextFallback": false
         },
         {
-          "transcript": "november three four six golf maintain one eight zero knots until seven",
-          "mapperCanonical": "SPD 180",
-          "finalCanonical": "SPD 180",
+          "transcript": "alaska three thirty one maintain one seven zero knots until central",
+          "mapperCanonical": "SPD 170",
+          "finalCanonical": "SPD 170",
           "rawTextFallback": false
         },
         {
-          "transcript": "november three four six golf maintain one eight zero knots until seven",
-          "mapperCanonical": "SPD 180",
-          "finalCanonical": "SPD 180",
+          "transcript": "alaska three thirty one maintain one seven zero knots until central",
+          "mapperCanonical": "SPD 170",
+          "finalCanonical": "SPD 170",
           "rawTextFallback": false
         }
       ]
     },
     {
-      "case": "synth-20260928-019-dsr",
-      "template": "dsr",
-      "expected": "DSR",
+      "case": "synth-20260928-021-cvia",
+      "template": "cvia",
+      "expected": "CVIA",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "barely sight shaped",
-          "finalCanonical": "RFIS",
+          "transcript": "alaska three three one climb i acid",
+          "finalCanonical": "climb i acid",
+          "rawTextFallback": true
+        },
+        {
+          "transcript": "alaska three three one climb i acid",
+          "finalCanonical": "climb i acid",
+          "rawTextFallback": true
+        },
+        {
+          "transcript": "alaska three three one climb i acid",
+          "finalCanonical": "climb i acid",
+          "rawTextFallback": true
+        }
+      ]
+    },
+    {
+      "case": "synth-20260928-023-dct",
+      "template": "dct",
+      "expected": "DCT ALTAM",
+      "verdict": "Fail",
+      "trials": [
+        {
+          "transcript": "november nine two two five lean proceed direct olden",
+          "mapperCanonical": "DCT OLDEN",
+          "finalCanonical": "DCT OLDEN",
           "rawTextFallback": false
         },
         {
-          "transcript": "barely sight shaped",
-          "finalCanonical": "RFIS",
+          "transcript": "november nine two two five lean proceed direct olden",
+          "mapperCanonical": "DCT OLDEN",
+          "finalCanonical": "DCT OLDEN",
           "rawTextFallback": false
         },
         {
-          "transcript": "barely sight shaped",
-          "finalCanonical": "RFIS",
+          "transcript": "november nine two two five lean proceed direct olden",
+          "mapperCanonical": "DCT OLDEN",
+          "finalCanonical": "DCT OLDEN",
           "rawTextFallback": false
         }
       ]
     },
     {
-      "case": "synth-20260928-030-cfix-spd",
-      "template": "cfix-spd",
-      "expected": "CFIX ALTAM AT 14000 240",
+      "case": "synth-20260928-025-tldct",
+      "template": "tldct",
+      "expected": "TLDCT ALTAM",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "delta five twelve cross alta matt and maintain one four thousand at two four zero knots",
-          "mapperCanonical": "CM 14000",
-          "finalCanonical": "CM 14000",
+          "transcript": "november nine two two five leam a turn left direct balton",
+          "mapperCanonical": "TLDCT ALTON",
+          "finalCanonical": "TLDCT ALTON",
           "rawTextFallback": false
         },
         {
-          "transcript": "delta five twelve cross alta matt and maintain one four thousand at two four zero knots",
-          "mapperCanonical": "CM 14000",
-          "finalCanonical": "CM 14000",
+          "transcript": "november nine two two five leam a turn left direct balton",
+          "mapperCanonical": "TLDCT ALTON",
+          "finalCanonical": "TLDCT ALTON",
           "rawTextFallback": false
         },
         {
-          "transcript": "delta five twelve cross alta matt and maintain one four thousand at two four zero knots",
-          "mapperCanonical": "CM 14000",
-          "finalCanonical": "CM 14000",
+          "transcript": "november nine two two five leam a turn left direct balton",
+          "mapperCanonical": "TLDCT ALTON",
+          "finalCanonical": "TLDCT ALTON",
           "rawTextFallback": false
         }
       ]
     },
     {
-      "case": "synth-20260928-040-ga-mrt",
-      "template": "ga-mrt",
-      "expected": "GA MRT",
+      "case": "synth-20260928-029-cfix-above",
+      "template": "cfix-above",
+      "expected": "CFIX SUNOL A13000",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "United 234 Go Round make right traffic",
-          "mapperCanonical": "MRT",
-          "finalCanonical": "MRT",
+          "transcript": "american twenty two thirty one cross seattle at or above one three zero zero zero",
+          "mapperCanonical": "CFIX 7C A13000",
+          "finalCanonical": "CFIX 7C A13000",
           "rawTextFallback": false
         },
         {
-          "transcript": "United 234 Go Round make right traffic",
-          "mapperCanonical": "MRT",
-          "finalCanonical": "MRT",
+          "transcript": "american twenty two thirty one cross seattle at or above one three zero zero zero",
+          "mapperCanonical": "CFIX 7C A13000",
+          "finalCanonical": "CFIX 7C A13000",
           "rawTextFallback": false
         },
         {
-          "transcript": "United 234 Go Round make right traffic",
-          "mapperCanonical": "MRT",
-          "finalCanonical": "MRT",
+          "transcript": "american twenty two thirty one cross seattle at or above one three zero zero zero",
+          "mapperCanonical": "CFIX 7C A13000",
+          "finalCanonical": "CFIX 7C A13000",
           "rawTextFallback": false
         }
       ]
     },
     {
-      "case": "synth-20260928-052-cva",
-      "template": "cva",
-      "expected": "CVA 10R",
+      "case": "synth-20260928-031-depart",
+      "template": "depart",
+      "expected": "DEPART CEPIN 270",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "november five one four romeo mike clear visual approach runway one zero right",
-          "finalCanonical": "CAPP VRA 10R",
+          "transcript": "november nine two two five leam a depart seven heading two seven zero",
+          "mapperCanonical": "DEPART 7C 270",
+          "finalCanonical": "DEPART 7C 270",
           "rawTextFallback": false
         },
         {
-          "transcript": "november five one four romeo mike clear visual approach runway one zero right",
-          "finalCanonical": "CAPP VRA 10R",
+          "transcript": "november nine two two five leam a depart seven heading two seven zero",
+          "mapperCanonical": "DEPART 7C 270",
+          "finalCanonical": "DEPART 7C 270",
           "rawTextFallback": false
         },
         {
-          "transcript": "november five one four romeo mike clear visual approach runway one zero right",
-          "finalCanonical": "CAPP VRA 10R",
-          "rawTextFallback": false
-        }
-      ]
-    },
-    {
-      "case": "synth-20260928-056-follow",
-      "template": "follow",
-      "expected": "FOLLOW ASA331",
-      "verdict": "Fail",
-      "trials": [
-        {
-          "transcript": "november three four six golf alaska three thirty one",
-          "finalCanonical": "FH 331",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "november three four six golf alaska three thirty one",
-          "finalCanonical": "FH 331",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "november three four six golf alaska three thirty one",
-          "finalCanonical": "FH 331",
+          "transcript": "november nine two two five leam a depart seven heading two seven zero",
+          "mapperCanonical": "DEPART 7C 270",
+          "finalCanonical": "DEPART 7C 270",
           "rawTextFallback": false
         }
       ]
@@ -2964,25 +3009,71 @@
     {
       "case": "synth-20260928-060-rtis-left",
       "template": "rtis-left",
-      "expected": "RTIS L 3 CIRRUS",
+      "expected": "RTIS L 4 BOEING",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "november five one four romeo mike traffic off you left three miles as sierra",
-          "mapperCanonical": "RTIS L 3 as",
-          "finalCanonical": "RTIS L 3 as",
+          "transcript": "south with nineteen forty three traffic off your left four miles above him",
+          "mapperCanonical": "RTIS L 4 above",
           "rawTextFallback": false
         },
         {
-          "transcript": "november five one four romeo mike traffic off you left three miles as sierra",
-          "mapperCanonical": "RTIS L 3 as",
-          "finalCanonical": "RTIS L 3 as",
+          "transcript": "south with nineteen forty three traffic off your left four miles above him",
+          "mapperCanonical": "RTIS L 4 above",
           "rawTextFallback": false
         },
         {
-          "transcript": "november five one four romeo mike traffic off you left three miles as sierra",
-          "mapperCanonical": "RTIS L 3 as",
-          "finalCanonical": "RTIS L 3 as",
+          "transcript": "south with nineteen forty three traffic off your left four miles above him",
+          "mapperCanonical": "RTIS L 4 above",
+          "rawTextFallback": false
+        }
+      ]
+    },
+    {
+      "case": "synth-20260928-062-rtis-final",
+      "template": "rtis-final",
+      "expected": "RTIS FINAL 2 01R AIRBUS",
+      "verdict": "Fail",
+      "trials": [
+        {
+          "transcript": "southwest nineteen forty three traffic on a two mile final for runway one righty airbus",
+          "finalCanonical": "traffic on a 2 mile final for runway 1 righty airbus",
+          "rawTextFallback": true
+        },
+        {
+          "transcript": "southwest nineteen forty three traffic on a two mile final for runway one righty airbus",
+          "finalCanonical": "traffic on a 2 mile final for runway 1 righty airbus",
+          "rawTextFallback": true
+        },
+        {
+          "transcript": "southwest nineteen forty three traffic on a two mile final for runway one righty airbus",
+          "finalCanonical": "traffic on a 2 mile final for runway 1 righty airbus",
+          "rawTextFallback": true
+        }
+      ]
+    },
+    {
+      "case": "synth-20260928-064-ptac-tr-ils",
+      "template": "ptac-tr-ils",
+      "expected": "PTAC R170 9000 ILS28R",
+      "verdict": "Fail",
+      "trials": [
+        {
+          "transcript": "november nine two two five leam turn right heading one seven zero climb and maintain nine zero zero zero clear ils runway two eight right approach",
+          "mapperCanonical": "TR 170, CM 9000",
+          "finalCanonical": "TR 170, CM 9000",
+          "rawTextFallback": false
+        },
+        {
+          "transcript": "november nine two two five leam turn right heading one seven zero climb and maintain nine zero zero zero clear ils runway two eight right approach",
+          "mapperCanonical": "TR 170, CM 9000",
+          "finalCanonical": "TR 170, CM 9000",
+          "rawTextFallback": false
+        },
+        {
+          "transcript": "november nine two two five leam turn right heading one seven zero climb and maintain nine zero zero zero clear ils runway two eight right approach",
+          "mapperCanonical": "TR 170, CM 9000",
+          "finalCanonical": "TR 170, CM 9000",
           "rawTextFallback": false
         }
       ]
@@ -2990,71 +3081,74 @@
     {
       "case": "synth-20260928-065-ptac-fh-rnav",
       "template": "ptac-fh-rnav",
-      "expected": "PTAC 170 9000 RNAV28R",
+      "expected": "PTAC 100 6000 RNAV28R",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "november nine two two five lima fly heading one seven zero descend and maintain nine thousand cleared ar have runway two eight right approach",
-          "mapperCanonical": "FH 170, DM 9000",
-          "finalCanonical": "FH 170, DM 9000",
+          "transcript": "southwest nineteen forty three fly heading one zero zero descend and maintain six zero zero zero cleared r have runway two eight right approach",
+          "mapperCanonical": "FH 100, DM 6000",
+          "finalCanonical": "FH 100, DM 6000",
           "rawTextFallback": false
         },
         {
-          "transcript": "november nine two two five lima fly heading one seven zero descend and maintain nine thousand cleared ar have runway two eight right approach",
-          "mapperCanonical": "FH 170, DM 9000",
-          "finalCanonical": "FH 170, DM 9000",
+          "transcript": "southwest nineteen forty three fly heading one zero zero descend and maintain six zero zero zero cleared r have runway two eight right approach",
+          "mapperCanonical": "FH 100, DM 6000",
+          "finalCanonical": "FH 100, DM 6000",
           "rawTextFallback": false
         },
         {
-          "transcript": "november nine two two five lima fly heading one seven zero descend and maintain nine thousand cleared ar have runway two eight right approach",
-          "mapperCanonical": "FH 170, DM 9000",
-          "finalCanonical": "FH 170, DM 9000",
+          "transcript": "southwest nineteen forty three fly heading one zero zero descend and maintain six zero zero zero cleared r have runway two eight right approach",
+          "mapperCanonical": "FH 100, DM 6000",
+          "finalCanonical": "FH 100, DM 6000",
           "rawTextFallback": false
         }
       ]
     },
     {
-      "case": "synth-20260928-069-ef",
-      "template": "ef",
-      "expected": "EF 19L",
+      "case": "synth-20260928-068-erb",
+      "template": "erb",
+      "expected": "ERB 19R",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "november nine two two five lima make straight in runway one nine or left",
-          "finalCanonical": "EF 19R",
-          "rawTextFallback": false
+          "transcript": "southwest nineteen forty three runway one nine right and right base",
+          "finalCanonical": "runway 19R and right base",
+          "rawTextFallback": true
         },
         {
-          "transcript": "november nine two two five lima make straight in runway one nine or left",
-          "finalCanonical": "EF 19R",
-          "rawTextFallback": false
+          "transcript": "southwest nineteen forty three runway one nine right and right base",
+          "finalCanonical": "runway 19R and right base",
+          "rawTextFallback": true
         },
         {
-          "transcript": "november nine two two five lima make straight in runway one nine or left",
-          "finalCanonical": "EF 19R",
-          "rawTextFallback": false
+          "transcript": "southwest nineteen forty three runway one nine right and right base",
+          "finalCanonical": "runway 19R and right base",
+          "rawTextFallback": true
         }
       ]
     },
     {
-      "case": "synth-20260928-076-r270",
-      "template": "r270",
-      "expected": "R270",
+      "case": "synth-20260928-079-hfixl",
+      "template": "hfixl",
+      "expected": "HFIXL CEPIN",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "delta five twelve make rate two seventy",
-          "finalCanonical": "FH 270",
+          "transcript": "southwest nineteen forty three hold at seven left turn",
+          "mapperCanonical": "HFIX 01L",
+          "finalCanonical": "HFIX 01L",
           "rawTextFallback": false
         },
         {
-          "transcript": "delta five twelve make rate two seventy",
-          "finalCanonical": "FH 270",
+          "transcript": "southwest nineteen forty three hold at seven left turn",
+          "mapperCanonical": "HFIX 01L",
+          "finalCanonical": "HFIX 01L",
           "rawTextFallback": false
         },
         {
-          "transcript": "delta five twelve make rate two seventy",
-          "finalCanonical": "FH 270",
+          "transcript": "southwest nineteen forty three hold at seven left turn",
+          "mapperCanonical": "HFIX 01L",
+          "finalCanonical": "HFIX 01L",
           "rawTextFallback": false
         }
       ]
@@ -3062,610 +3156,397 @@
     {
       "case": "synth-20260928-080-hfixr",
       "template": "hfixr",
-      "expected": "HFIXR CEPIN",
+      "expected": "HFIXR SUNOL",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "november three four six golf hold at seven rate terms",
-          "mapperCanonical": "HFIX 07R",
-          "finalCanonical": "HFIX 07R",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "november three four six golf hold at seven rate terms",
-          "mapperCanonical": "HFIX 07R",
-          "finalCanonical": "HFIX 07R",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "november three four six golf hold at seven rate terms",
-          "mapperCanonical": "HFIX 07R",
-          "finalCanonical": "HFIX 07R",
-          "rawTextFallback": false
-        }
-      ]
-    },
-    {
-      "case": "synth-20260928-082-atxi",
-      "template": "atxi",
-      "expected": "ATXI",
-      "verdict": "Fail",
-      "trials": [
-        {
-          "transcript": "november five one four romeo mike cleared for taxi",
-          "finalCanonical": "TAXI",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "november five one four romeo mike cleared for taxi",
-          "finalCanonical": "TAXI",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "november five one four romeo mike cleared for taxi",
-          "finalCanonical": "TAXI",
-          "rawTextFallback": false
-        }
-      ]
-    },
-    {
-      "case": "synth-20260928-085-sq",
-      "template": "sq",
-      "expected": "SQ 6126",
-      "verdict": "Fail",
-      "trials": [
-        {
-          "transcript": "affair Se",
-          "finalCanonical": "SAYEXIT",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "affair Se",
-          "finalCanonical": "SAYEXIT",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "affair Se",
-          "finalCanonical": "SAYEXIT",
-          "rawTextFallback": false
-        }
-      ]
-    },
-    {
-      "case": "synth-20260928-088-sqsby",
-      "template": "sqsby",
-      "expected": "SQSBY",
-      "verdict": "Fail",
-      "trials": [
-        {
-          "transcript": "knil gl TAM five twelve squak standby",
-          "mapperCanonical": "STBY",
-          "finalCanonical": "STBY",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "knil gl TAM five twelve squak standby",
-          "mapperCanonical": "STBY",
-          "finalCanonical": "STBY",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "knil gl TAM five twelve squak standby",
-          "mapperCanonical": "STBY",
-          "finalCanonical": "STBY",
-          "rawTextFallback": false
-        }
-      ]
-    },
-    {
-      "case": "synth-20260928-089-ident",
-      "template": "ident",
-      "expected": "IDENT",
-      "verdict": "Fail",
-      "trials": [
-        {
-          "transcript": "delta five twelve squawk lowered",
-          "finalCanonical": "SQVFR",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "delta five twelve squawk lowered",
-          "finalCanonical": "SQVFR",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "delta five twelve squawk lowered",
-          "finalCanonical": "SQVFR",
-          "rawTextFallback": false
-        }
-      ]
-    },
-    {
-      "case": "synth-20260928-111-giveway",
-      "template": "giveway",
-      "expected": "GIVEWAY SWA1943",
-      "verdict": "Fail",
-      "trials": [
-        {
-          "transcript": "lascot three thirty one give way to south west nineteen forty three",
-          "finalCanonical": "GIVEWAY KOAK",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "lascot three thirty one give way to south west nineteen forty three",
-          "finalCanonical": "GIVEWAY KOAK",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "lascot three thirty one give way to south west nineteen forty three",
-          "finalCanonical": "GIVEWAY KOAK",
-          "rawTextFallback": false
-        }
-      ]
-    },
-    {
-      "case": "synth-20260928-112-followg",
-      "template": "followg",
-      "expected": "FOLLOWG SWA1943",
-      "verdict": "Fail",
-      "trials": [
-        {
-          "transcript": "united two thirty four follow south west nineteen forty three on ground",
-          "finalCanonical": "FOLLOWG KOAK",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "united two thirty four follow south west nineteen forty three on ground",
-          "finalCanonical": "FOLLOWG KOAK",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "united two thirty four follow south west nineteen forty three on ground",
-          "finalCanonical": "FOLLOWG KOAK",
-          "rawTextFallback": false
-        }
-      ]
-    },
-    {
-      "case": "synth-20260928-113-salt",
-      "template": "salt",
-      "expected": "SALT",
-      "verdict": "Fail",
-      "trials": [
-        {
-          "transcript": "Alaska three thirty one s Wow",
-          "finalCanonical": "s wow",
+          "transcript": "november five one four romeo mike hold at central right turns",
+          "finalCanonical": "hold at central right turns",
           "rawTextFallback": true
         },
         {
-          "transcript": "Alaska three thirty one s Wow",
-          "finalCanonical": "s wow",
+          "transcript": "november five one four romeo mike hold at central right turns",
+          "finalCanonical": "hold at central right turns",
           "rawTextFallback": true
         },
         {
-          "transcript": "Alaska three thirty one s Wow",
-          "finalCanonical": "s wow",
+          "transcript": "november five one four romeo mike hold at central right turns",
+          "finalCanonical": "hold at central right turns",
           "rawTextFallback": true
         }
       ]
     },
     {
-      "case": "synth-20260928-136-ptac-tr-ils",
-      "template": "ptac-tr-ils",
-      "expected": "PTAC 290 8000 ILS19L",
+      "case": "synth-20260928-091-taxi-via",
+      "template": "taxi-via",
+      "expected": "TAXI J G",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "at west nineteen forty three turn right heading two nine zero climb and maintain eight thousand cleared ils runway one nine left approach",
-          "mapperCanonical": "AT WEST PTAC 290 8000 ILS19L",
-          "finalCanonical": "AT WEST PTAC 290 8000 ILS19L",
+          "transcript": "november nine two two five lima at taxi via juliett gulf",
+          "finalCanonical": "at taxi via juliett golf",
+          "rawTextFallback": true
+        },
+        {
+          "transcript": "november nine two two five lima at taxi via juliett gulf",
+          "finalCanonical": "at taxi via juliett golf",
+          "rawTextFallback": true
+        },
+        {
+          "transcript": "november nine two two five lima at taxi via juliett gulf",
+          "finalCanonical": "at taxi via juliett golf",
+          "rawTextFallback": true
+        }
+      ]
+    },
+    {
+      "case": "synth-20260928-120-dm-spd",
+      "template": "dm-spd",
+      "expected": "DM 3500, SPD 190",
+      "verdict": "Fail",
+      "trials": [
+        {
+          "transcript": "november nine two two five leam a descent and maintain three five zero zero reduce speed to one nine or zero",
+          "mapperCanonical": "DM 3500, SPD 19",
+          "finalCanonical": "DM 3500, SPD 19",
           "rawTextFallback": false
         },
         {
-          "transcript": "at west nineteen forty three turn right heading two nine zero climb and maintain eight thousand cleared ils runway one nine left approach",
-          "mapperCanonical": "AT WEST PTAC 290 8000 ILS19L",
-          "finalCanonical": "AT WEST PTAC 290 8000 ILS19L",
+          "transcript": "november nine two two five leam a descent and maintain three five zero zero reduce speed to one nine or zero",
+          "mapperCanonical": "DM 3500, SPD 19",
+          "finalCanonical": "DM 3500, SPD 19",
           "rawTextFallback": false
         },
         {
-          "transcript": "at west nineteen forty three turn right heading two nine zero climb and maintain eight thousand cleared ils runway one nine left approach",
-          "mapperCanonical": "AT WEST PTAC 290 8000 ILS19L",
-          "finalCanonical": "AT WEST PTAC 290 8000 ILS19L",
+          "transcript": "november nine two two five leam a descent and maintain three five zero zero reduce speed to one nine or zero",
+          "mapperCanonical": "DM 3500, SPD 19",
+          "finalCanonical": "DM 3500, SPD 19",
           "rawTextFallback": false
         }
       ]
     },
     {
-      "case": "synth-20260928-140-r270",
-      "template": "r270",
-      "expected": "R270",
+      "case": "synth-20260928-121-tr-dm",
+      "template": "tr-dm",
+      "expected": "TR 300, DM 11000",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "American Catholic",
+          "transcript": "delta five twelve turn right heading three zero zero descend and maintain one one zero zero",
+          "mapperCanonical": "TR 300, DM 1100",
+          "finalCanonical": "TR 300, DM 1100",
           "rawTextFallback": false
         },
         {
-          "transcript": "American Catholic",
+          "transcript": "delta five twelve turn right heading three zero zero descend and maintain one one zero zero",
+          "mapperCanonical": "TR 300, DM 1100",
+          "finalCanonical": "TR 300, DM 1100",
           "rawTextFallback": false
         },
         {
-          "transcript": "American Catholic",
+          "transcript": "delta five twelve turn right heading three zero zero descend and maintain one one zero zero",
+          "mapperCanonical": "TR 300, DM 1100",
+          "finalCanonical": "TR 300, DM 1100",
           "rawTextFallback": false
         }
       ]
     },
     {
-      "case": "synth-20260928-147-cvia-alt",
-      "template": "cvia-alt",
-      "expected": "CVIA 13000",
+      "case": "synth-20260928-125-cross-hs",
+      "template": "cross-hs",
+      "expected": "CROSS 19L, HS 30",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "american twenty two thirty one climb high sid except maintain one three thousand",
-          "mapperCanonical": "CM 13000",
-          "finalCanonical": "CM 13000",
-          "rawTextFallback": false
+          "transcript": "november three four six golf cross runway one nine or left hold short of runway three zero",
+          "finalCanonical": "cross runway 19 or left hold short of runway 30",
+          "rawTextFallback": true
         },
         {
-          "transcript": "american twenty two thirty one climb high sid except maintain one three thousand",
-          "mapperCanonical": "CM 13000",
-          "finalCanonical": "CM 13000",
-          "rawTextFallback": false
+          "transcript": "november three four six golf cross runway one nine or left hold short of runway three zero",
+          "finalCanonical": "cross runway 19 or left hold short of runway 30",
+          "rawTextFallback": true
         },
         {
-          "transcript": "american twenty two thirty one climb high sid except maintain one three thousand",
-          "mapperCanonical": "CM 13000",
-          "finalCanonical": "CM 13000",
-          "rawTextFallback": false
+          "transcript": "november three four six golf cross runway one nine or left hold short of runway three zero",
+          "finalCanonical": "cross runway 19 or left hold short of runway 30",
+          "rawTextFallback": true
         }
       ]
     },
     {
-      "case": "synth-20260928-149-taxi-parking-hs",
-      "template": "taxi-parking-hs",
-      "expected": "TAXI W J @FDX12 HS 33",
-      "verdict": "Fail",
-      "trials": [
-        {
-          "transcript": "out west nineteen forty three taxi via whiskey juliett to parking foxtrot delta x-ray one two hold short of runway three three",
-          "mapperCanonical": "TAXI W J to parking F D x ray 12 HS 33",
-          "finalCanonical": "TAXI W J to parking F D x ray 12 HS 33",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "out west nineteen forty three taxi via whiskey juliett to parking foxtrot delta x-ray one two hold short of runway three three",
-          "mapperCanonical": "TAXI W J to parking F D x ray 12 HS 33",
-          "finalCanonical": "TAXI W J to parking F D x ray 12 HS 33",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "out west nineteen forty three taxi via whiskey juliett to parking foxtrot delta x-ray one two hold short of runway three three",
-          "mapperCanonical": "TAXI W J to parking F D x ray 12 HS 33",
-          "finalCanonical": "TAXI W J to parking F D x ray 12 HS 33",
-          "rawTextFallback": false
-        }
-      ]
-    },
-    {
-      "case": "synth-20260928-150-ptac-fh-rnav",
+      "case": "synth-20260928-138-ptac-fh-rnav",
       "template": "ptac-fh-rnav",
-      "expected": "PTAC 280 11000 RNAV15",
+      "expected": "PTAC 230 10000 RNAV30",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "american twenty two thirty one fly heading two eight zero descend and maintain one one thousand cleared harn have runway one five approach",
-          "mapperCanonical": "FH 280, DM 11000",
-          "finalCanonical": "FH 280, DM 11000",
+          "transcript": "november nine two two five lima fly heading two three zero descend and maintain one zero zero zero cleared r of runway three zero approach",
+          "mapperCanonical": "FH 230, DM 10000",
+          "finalCanonical": "FH 230, DM 10000",
           "rawTextFallback": false
         },
         {
-          "transcript": "american twenty two thirty one fly heading two eight zero descend and maintain one one thousand cleared harn have runway one five approach",
-          "mapperCanonical": "FH 280, DM 11000",
-          "finalCanonical": "FH 280, DM 11000",
+          "transcript": "november nine two two five lima fly heading two three zero descend and maintain one zero zero zero cleared r of runway three zero approach",
+          "mapperCanonical": "FH 230, DM 10000",
+          "finalCanonical": "FH 230, DM 10000",
           "rawTextFallback": false
         },
         {
-          "transcript": "american twenty two thirty one fly heading two eight zero descend and maintain one one thousand cleared harn have runway one five approach",
-          "mapperCanonical": "FH 280, DM 11000",
-          "finalCanonical": "FH 280, DM 11000",
+          "transcript": "november nine two two five lima fly heading two three zero descend and maintain one zero zero zero cleared r of runway three zero approach",
+          "mapperCanonical": "FH 230, DM 10000",
+          "finalCanonical": "FH 230, DM 10000",
           "rawTextFallback": false
         }
       ]
     },
     {
-      "case": "synth-20260928-154-tldct",
-      "template": "tldct",
-      "expected": "TLDCT SUNOL",
+      "case": "synth-20260928-147-hfixl",
+      "template": "hfixl",
+      "expected": "HFIXL CEPIN",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "november nine two two five lima turn left direct sennel",
-          "mapperCanonical": "TLDCT SENNE",
-          "finalCanonical": "TLDCT SENNE",
+          "transcript": "american twenty two thirty one hold at seven left turns",
+          "mapperCanonical": "HFIX 01L",
+          "finalCanonical": "HFIX 01L",
           "rawTextFallback": false
         },
         {
-          "transcript": "november nine two two five lima turn left direct sennel",
-          "mapperCanonical": "TLDCT SENNE",
-          "finalCanonical": "TLDCT SENNE",
+          "transcript": "american twenty two thirty one hold at seven left turns",
+          "mapperCanonical": "HFIX 01L",
+          "finalCanonical": "HFIX 01L",
           "rawTextFallback": false
         },
         {
-          "transcript": "november nine two two five lima turn left direct sennel",
-          "mapperCanonical": "TLDCT SENNE",
-          "finalCanonical": "TLDCT SENNE",
+          "transcript": "american twenty two thirty one hold at seven left turns",
+          "mapperCanonical": "HFIX 01L",
+          "finalCanonical": "HFIX 01L",
           "rawTextFallback": false
         }
       ]
     },
     {
-      "case": "synth-20260928-156-el",
+      "case": "synth-20260928-149-cvia-alt",
+      "template": "cvia-alt",
+      "expected": "CVIA 7000",
+      "verdict": "Fail",
+      "trials": [
+        {
+          "transcript": "alaska three three one climb via sid accept maintain seven zero zero zero",
+          "mapperCanonical": "CVIA, CM 7000",
+          "finalCanonical": "CVIA, CM 7000",
+          "rawTextFallback": false
+        },
+        {
+          "transcript": "alaska three three one climb via sid accept maintain seven zero zero zero",
+          "mapperCanonical": "CVIA, CM 7000",
+          "finalCanonical": "CVIA, CM 7000",
+          "rawTextFallback": false
+        },
+        {
+          "transcript": "alaska three three one climb via sid accept maintain seven zero zero zero",
+          "mapperCanonical": "CVIA, CM 7000",
+          "finalCanonical": "CVIA, CM 7000",
+          "rawTextFallback": false
+        }
+      ]
+    },
+    {
+      "case": "synth-20260928-151-taxi-parking-cross",
+      "template": "taxi-parking-cross",
+      "expected": "TAXI L J F @KAI3 CROSS 19R",
+      "verdict": "Fail",
+      "trials": [
+        {
+          "transcript": "alaska three three one taxi to parking kilo alfa india three via lima at juliett foxtrot cross runway one nine right",
+          "mapperCanonical": "TAXI L at J F @KAI3 CROSS 19r",
+          "finalCanonical": "TAXI L at J F @KAI3 CROSS 19r",
+          "rawTextFallback": false
+        },
+        {
+          "transcript": "alaska three three one taxi to parking kilo alfa india three via lima at juliett foxtrot cross runway one nine right",
+          "mapperCanonical": "TAXI L at J F @KAI3 CROSS 19r",
+          "finalCanonical": "TAXI L at J F @KAI3 CROSS 19r",
+          "rawTextFallback": false
+        },
+        {
+          "transcript": "alaska three three one taxi to parking kilo alfa india three via lima at juliett foxtrot cross runway one nine right",
+          "mapperCanonical": "TAXI L at J F @KAI3 CROSS 19r",
+          "finalCanonical": "TAXI L at J F @KAI3 CROSS 19r",
+          "rawTextFallback": false
+        }
+      ]
+    },
+    {
+      "case": "synth-20260928-154-sq-cm",
+      "template": "sq-cm",
+      "expected": "SQ 2156, CM 15000",
+      "verdict": "Fail",
+      "trials": [
+        {
+          "transcript": "november nine two two five lima squawk two one five six climb and maintain one five zero zero",
+          "mapperCanonical": "SQ 2156, CM 1500",
+          "finalCanonical": "SQ 2156, CM 1500",
+          "rawTextFallback": false
+        },
+        {
+          "transcript": "november nine two two five lima squawk two one five six climb and maintain one five zero zero",
+          "mapperCanonical": "SQ 2156, CM 1500",
+          "finalCanonical": "SQ 2156, CM 1500",
+          "rawTextFallback": false
+        },
+        {
+          "transcript": "november nine two two five lima squawk two one five six climb and maintain one five zero zero",
+          "mapperCanonical": "SQ 2156, CM 1500",
+          "finalCanonical": "SQ 2156, CM 1500",
+          "rawTextFallback": false
+        }
+      ]
+    },
+    {
+      "case": "synth-20260928-161-depart",
+      "template": "depart",
+      "expected": "DEPART CEPIN 040",
+      "verdict": "Fail",
+      "trials": [
+        {
+          "transcript": "november three four six golf departs up in heading zero four zero",
+          "mapperCanonical": "FH 040",
+          "finalCanonical": "FH 040",
+          "rawTextFallback": false
+        },
+        {
+          "transcript": "november three four six golf departs up in heading zero four zero",
+          "mapperCanonical": "FH 040",
+          "finalCanonical": "FH 040",
+          "rawTextFallback": false
+        },
+        {
+          "transcript": "november three four six golf departs up in heading zero four zero",
+          "mapperCanonical": "FH 040",
+          "finalCanonical": "FH 040",
+          "rawTextFallback": false
+        }
+      ]
+    },
+    {
+      "case": "synth-20260928-168-el",
       "template": "el",
       "expected": "EL A",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "november three four six golf x it left at alfa",
-          "finalCanonical": "TL 28L",
-          "rawTextFallback": false
+          "transcript": "united two thirty four six left at alfa",
+          "finalCanonical": "06L at alfa",
+          "rawTextFallback": true
         },
         {
-          "transcript": "november three four six golf x it left at alfa",
-          "finalCanonical": "TL 28L",
-          "rawTextFallback": false
+          "transcript": "united two thirty four six left at alfa",
+          "finalCanonical": "06L at alfa",
+          "rawTextFallback": true
         },
         {
-          "transcript": "november three four six golf x it left at alfa",
-          "finalCanonical": "TL 28L",
-          "rawTextFallback": false
+          "transcript": "united two thirty four six left at alfa",
+          "finalCanonical": "06L at alfa",
+          "rawTextFallback": true
         }
       ]
     },
     {
-      "case": "synth-20260928-163-salt",
-      "template": "salt",
-      "expected": "SALT",
+      "case": "synth-20260928-170-cvia",
+      "template": "cvia",
+      "expected": "CVIA",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "american sixty two thirty one say altitude",
-          "mapperCanonical": "SALT",
-          "finalCanonical": "SALT",
-          "rawTextFallback": false
+          "transcript": "american twenty two thirty one climb i acid",
+          "finalCanonical": "climb i acid",
+          "rawTextFallback": true
         },
         {
-          "transcript": "american sixty two thirty one say altitude",
-          "mapperCanonical": "SALT",
-          "finalCanonical": "SALT",
-          "rawTextFallback": false
+          "transcript": "american twenty two thirty one climb i acid",
+          "finalCanonical": "climb i acid",
+          "rawTextFallback": true
         },
         {
-          "transcript": "american sixty two thirty one say altitude",
-          "mapperCanonical": "SALT",
-          "finalCanonical": "SALT",
-          "rawTextFallback": false
+          "transcript": "american twenty two thirty one climb i acid",
+          "finalCanonical": "climb i acid",
+          "rawTextFallback": true
         }
       ]
     },
     {
-      "case": "synth-20260928-164-adct",
-      "template": "adct",
-      "expected": "ADCT SUNOL",
-      "verdict": "Fail",
-      "trials": [
-        {
-          "transcript": "delta five twelve when able direct sydney",
-          "mapperCanonical": "ADCT SYDNY",
-          "finalCanonical": "ADCT SYDNY",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "delta five twelve when able direct sydney",
-          "mapperCanonical": "ADCT SYDNY",
-          "finalCanonical": "ADCT SYDNY",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "delta five twelve when able direct sydney",
-          "mapperCanonical": "ADCT SYDNY",
-          "finalCanonical": "ADCT SYDNY",
-          "rawTextFallback": false
-        }
-      ]
-    },
-    {
-      "case": "synth-20260928-165-rtis-left",
-      "template": "rtis-left",
-      "expected": "RTIS L 4 CIRRUS",
-      "verdict": "Fail",
-      "trials": [
-        {
-          "transcript": "american twenty two thirty one traffic off your left four miles as sierra",
-          "mapperCanonical": "RTIS L 4 as",
-          "finalCanonical": "RTIS L 4 as",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "american twenty two thirty one traffic off your left four miles as sierra",
-          "mapperCanonical": "RTIS L 4 as",
-          "finalCanonical": "RTIS L 4 as",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "american twenty two thirty one traffic off your left four miles as sierra",
-          "mapperCanonical": "RTIS L 4 as",
-          "finalCanonical": "RTIS L 4 as",
-          "rawTextFallback": false
-        }
-      ]
-    },
-    {
-      "case": "synth-20260928-169-dct-dm",
+      "case": "synth-20260928-171-dct-dm",
       "template": "dct-dm",
-      "expected": "DCT ALTAM, DM 3000",
+      "expected": "DCT SUNOL, DM 4000",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "american twenty two thirty one proceed direct holtand descend and maintain three thousand",
-          "mapperCanonical": "DM 3000",
-          "finalCanonical": "DM 3000",
+          "transcript": "united two thirty four proceed direct central descent and maintain four zero zero zero",
+          "mapperCanonical": "DM 4000",
+          "finalCanonical": "DM 4000",
           "rawTextFallback": false
         },
         {
-          "transcript": "american twenty two thirty one proceed direct holtand descend and maintain three thousand",
-          "mapperCanonical": "DM 3000",
-          "finalCanonical": "DM 3000",
+          "transcript": "united two thirty four proceed direct central descent and maintain four zero zero zero",
+          "mapperCanonical": "DM 4000",
+          "finalCanonical": "DM 4000",
           "rawTextFallback": false
         },
         {
-          "transcript": "american twenty two thirty one proceed direct holtand descend and maintain three thousand",
-          "mapperCanonical": "DM 3000",
-          "finalCanonical": "DM 3000",
+          "transcript": "united two thirty four proceed direct central descent and maintain four zero zero zero",
+          "mapperCanonical": "DM 4000",
+          "finalCanonical": "DM 4000",
           "rawTextFallback": false
         }
       ]
     },
     {
-      "case": "synth-20260928-175-sa",
-      "template": "sa",
-      "expected": "SA",
+      "case": "synth-20260928-175-capp-rnav",
+      "template": "capp-rnav",
+      "expected": "CAPP RNAV33",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "United 254 makes short approach",
-          "mapperCanonical": "SA",
-          "finalCanonical": "SA",
-          "rawTextFallback": false
+          "transcript": "november five one four romeo mike cleared r and of runway three three approach",
+          "finalCanonical": "cleared r and of runway 33 approach",
+          "rawTextFallback": true
         },
         {
-          "transcript": "United 254 makes short approach",
-          "mapperCanonical": "SA",
-          "finalCanonical": "SA",
-          "rawTextFallback": false
+          "transcript": "november five one four romeo mike cleared r and of runway three three approach",
+          "finalCanonical": "cleared r and of runway 33 approach",
+          "rawTextFallback": true
         },
         {
-          "transcript": "United 254 makes short approach",
-          "mapperCanonical": "SA",
-          "finalCanonical": "SA",
-          "rawTextFallback": false
+          "transcript": "november five one four romeo mike cleared r and of runway three three approach",
+          "finalCanonical": "cleared r and of runway 33 approach",
+          "rawTextFallback": true
         }
       ]
     },
     {
-      "case": "synth-20260928-188-shdg",
-      "template": "shdg",
-      "expected": "SHDG",
+      "case": "synth-20260928-193-ptac-tl-ils",
+      "template": "ptac-tl-ils",
+      "expected": "PTAC L330 16000 ILS01L",
       "verdict": "Fail",
       "trials": [
         {
-          "transcript": "Alt du lining 40tr say heading.",
-          "mapperCanonical": "SHDG",
-          "finalCanonical": "SHDG",
+          "transcript": "november three four six golf turn left heading three three zero descend and maintain one six zero zero cleared ils runway one left approach",
+          "mapperCanonical": "PTAC L330 1600 ILS01L",
+          "finalCanonical": "PTAC L330 1600 ILS01L",
           "rawTextFallback": false
         },
         {
-          "transcript": "Alt du lining 40tr say heading.",
-          "mapperCanonical": "SHDG",
-          "finalCanonical": "SHDG",
+          "transcript": "november three four six golf turn left heading three three zero descend and maintain one six zero zero cleared ils runway one left approach",
+          "mapperCanonical": "PTAC L330 1600 ILS01L",
+          "finalCanonical": "PTAC L330 1600 ILS01L",
           "rawTextFallback": false
         },
         {
-          "transcript": "Alt du lining 40tr say heading.",
-          "mapperCanonical": "SHDG",
-          "finalCanonical": "SHDG",
-          "rawTextFallback": false
-        }
-      ]
-    },
-    {
-      "case": "synth-20260928-190-dm-spd",
-      "template": "dm-spd",
-      "expected": "DM 13000, SPD 250",
-      "verdict": "Fail",
-      "trials": [
-        {
-          "transcript": "alfa west nineteen forty three descend maintain when three thousand reduce speed to two five zero",
-          "mapperCanonical": "SPD 250",
-          "finalCanonical": "SPD 250",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "alfa west nineteen forty three descend maintain when three thousand reduce speed to two five zero",
-          "mapperCanonical": "SPD 250",
-          "finalCanonical": "SPD 250",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "alfa west nineteen forty three descend maintain when three thousand reduce speed to two five zero",
-          "mapperCanonical": "SPD 250",
-          "finalCanonical": "SPD 250",
-          "rawTextFallback": false
-        }
-      ]
-    },
-    {
-      "case": "synth-20260928-191-sqnorm",
-      "template": "sqnorm",
-      "expected": "SQNORM",
-      "verdict": "Fail",
-      "trials": [
-        {
-          "transcript": "Alphabetical",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "Alphabetical",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "Alphabetical",
-          "rawTextFallback": false
-        }
-      ]
-    },
-    {
-      "case": "synth-20260928-195-ident",
-      "template": "ident",
-      "expected": "IDENT",
-      "verdict": "Fail",
-      "trials": [
-        {
-          "transcript": "laska three thirty one squawk i don\u0027t",
-          "finalCanonical": "SQ 331",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "laska three thirty one squawk i don\u0027t",
-          "finalCanonical": "SQ 331",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "laska three thirty one squawk i don\u0027t",
-          "finalCanonical": "SQ 331",
-          "rawTextFallback": false
-        }
-      ]
-    },
-    {
-      "case": "synth-20260928-198-sspd",
-      "template": "sspd",
-      "expected": "SSPD",
-      "verdict": "Fail",
-      "trials": [
-        {
-          "transcript": "united two thirty four safe speed",
-          "finalCanonical": "DSR",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "united two thirty four safe speed",
-          "finalCanonical": "DSR",
-          "rawTextFallback": false
-        },
-        {
-          "transcript": "united two thirty four safe speed",
-          "finalCanonical": "DSR",
+          "transcript": "november three four six golf turn left heading three three zero descend and maintain one six zero zero cleared ils runway one left approach",
+          "mapperCanonical": "PTAC L330 1600 ILS01L",
+          "finalCanonical": "PTAC L330 1600 ILS01L",
           "rawTextFallback": false
         }
       ]

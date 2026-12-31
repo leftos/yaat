@@ -32,7 +32,7 @@ These are the local set, separate from the GitHub `MACOS_*` secrets. They are ne
 
 ## Footguns
 
-- **The Intel smoke test is half done.** The mac-mini is Apple Silicon, so only `smoke-intel`'s static check runs: every shipped `osx-x64` `.dylib` carries an x86_64 slice, and `Yaat.Client` is an x86_64 executable. The LM-Kit transcribe on an Intel CPU is skipped.
+- **The Intel smoke test is half done.** The mac-mini is Apple Silicon, so only `smoke-intel`'s static check runs: every shipped `osx-x64` `.dylib` carries an x86_64 slice, and `Yaat.Client` is an x86_64 executable. The sherpa-onnx native load on an Intel CPU is skipped.
 - **The Mac's keychain search list.** `release-macos.yml` replaces the user search list with its temporary keychain, which is harmless only on a throwaway runner. `pack-macos.ps1` adds the keychain to the current list (pruning entries whose file is gone), then in a `finally` deletes the keychain, removes only its entry from the list as it then stands, and deletes the decoded `.p12`/`.p8` files.
 
   A failure of the list call there is a warning, so it never skips the delete or hides the error that ended the run.

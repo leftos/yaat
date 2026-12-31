@@ -39,7 +39,7 @@ public static class StreamingChunks
 /// <summary>
 /// Streaming STT probe engine backed by sherpa-onnx's <see cref="OnlineRecognizer"/> with a NeMo
 /// streaming transducer export — built for evaluating Nemotron Speech Streaming style models against
-/// the Whisper production path. The engine feeds an utterance in fixed-size chunks as push-to-talk
+/// the offline production path. The engine feeds an utterance in fixed-size chunks as push-to-talk
 /// capture would, decoding after each one, and times only the wait after the last real sample: the
 /// tail padding, the input-finished drain and the result read.
 ///

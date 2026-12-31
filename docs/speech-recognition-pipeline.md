@@ -169,13 +169,11 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
   sacrificial (common English Whisper knows unbiased); the number/digit
   and NATO blocks sit at the end where they survive. A test pins the
   ordering (`Default_NumberVocabularyComesAfterRuleLiterals`).
-- **Re-validated against the ATC-fine-tune default** via
-  `--eval --prompt none`: with the prompt, 30/30 synthetic + 2/2 real
+- **Re-validated against the ATC-fine-tune default**: with the prompt, 30/30 synthetic + 2/2 real
   canonical-exact; without it, 29/30 — the miss hallucinated an extra
   `DCT LAS` clause, the dangerous failure mode. Keep the prompt. Noted
   for later: on the (tiny) real corpus the prompt-free transcripts had
-  lower WER (4.2% vs 8.3%) with canonicals unaffected — re-run the A/B
-  when the real corpus grows.
+  lower WER (4.2% vs 8.3%) with canonicals unaffected.
 - The prompt is deliberately **static**. Per-PTT dynamic additions were
   probed and abandoned under the previous default, which recognized
   N-number tail numbers cleanly without per-callsign biasing. **That
@@ -376,12 +374,12 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
   4. Returns `MapResult` on success, `null` otherwise.
   - `BuildSystemPrompt()` derives few-shot examples from
     `PhraseologyRules` at startup, so new rules automatically enrich
-    the LLM's priors. An override constructor lets the sandbox tool
-    iterate on prompt phrasing without rebuilding the class.
-  - `GetDefaultSystemPrompt()` exposes the default so the sandbox can
-    fetch it as the starting point for probe-mode edits.
+    the LLM's priors. An override constructor takes a different prompt
+    without rebuilding the class.
+  - `GetDefaultSystemPrompt()` exposes the default as a starting
+    point for prompt edits.
   - `BuildUserPromptForDebug()` and `MapWithPromptsAsync()` are
-    `internal` escape hatches the speech sandbox uses to (a) preview
+    `internal` escape hatches to (a) preview
     the assembled user prompt for the current inputs and (b) run the
     LLM against a hand-edited override prompt without rebuilding from
     inputs. Both are bypassed by the production `MapAsync` path.
@@ -410,7 +408,8 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
 - **Model:** `gemma4:e4b` is the validated default (12/12
   `LocalLlmPipelineIntegrationTests` pass; well-calibrated enough to
   pick end-of-generation over inventing low-prior verbs when no valid
-  command is appropriate). Override via the `LMKIT_TEST_MODEL` env var.
+  command is appropriate). The LLM integration tests take their model
+  from the `LMKIT_TEST_MODEL` env var.
   Earlier Qwen3.5 4B models couldn't make the EOG-vs-invent decision
   correctly.
 
@@ -491,7 +490,7 @@ Sample capture (`SpeechSampleStore`, `%LOCALAPPDATA%/yaat/speech-samples/<id>/au
 
 1. `python tools/speech_telemetry.py pull` downloads new bundles into `raw/<date>/` and unpacks each sample into `cases/<cid>-<sampleId>/` (`audio.wav`, `session.json`, `meta.json`).
 2. `summary` prints the samples not yet reviewed, misses first: NoMappingFound, EmptyTranscript, Error, Cancelled, LLM fallback, then accepted. `--all` includes reviewed ones and `--json` gives machine output.
-3. `eval [--trials N] [case…]` runs the sandbox `--eval` over those cases through the gate. The first run writes an unreviewed `expected.json` stub into each case. Fix the labels, remove `"unreviewed"`, and run `eval` again to score them.
+3. `eval [--trials N] [case…]` runs the sandbox `--eval` over those cases through the gate. The first run writes an unreviewed `expected.json` stub into each case. Fix the labels, set `airport`, remove `"unreviewed"`, and run `eval` again to score them.
 4. `promote <case> [--name <slug>]` turns a labelled miss into a text-only regression entry in `tests/Yaat.Client.Tests/TestData/speech-transcripts/telemetry-regressions.json`: the raw transcript, the canonical and the scenario context.
    - It never copies audio, a CID or the session, because real users' recordings are not published.
    - `TelemetryTranscriptRegressionTests` then fails until the rule mapper handles the transcript, so the fix goes through `test-fix`.
@@ -502,30 +501,32 @@ Promotion exercises normalisation and the rule mapper, not Whisper. A miss cause
 ## Speech Sandbox Tool
 
 `tools/Yaat.SpeechSandbox/Program.cs` is a CLI + Avalonia GUI for
-iterating on prompts and probing models without launching the full
+running and measuring the speech pipeline without launching the full
 client. All flags run via
 `dotnet run --project tools/Yaat.SpeechSandbox -- <flag>`.
 
 | Flag | Purpose |
 |------|---------|
-| `--pipeline <wav> [<wav> ...]` | Full PTT pipeline for one or more WAVs; side-by-side STT / normalization / rule / LLM output so you can see where a transcript gets lost. |
-| `--llm-probe <transcript>` | Skip STT; push a transcript straight through `LocalLlmCommandMapper` (after digit normalization). Useful for iterating on the LLM system prompt. Honors `LMKIT_TEST_MODEL`. |
-| `--lmkit-stt <wav> [model-id ...]` | Probe multiple Whisper variants on the same clip; reports cold/warm/biased timing. |
-| `--lmkit-models` | Dump LM-Kit's predefined model catalog (file sizes, licenses, local-availability). |
-| `--lmkit-gpus` | Enumerate detected GPU devices for LM-Kit backend selection. |
-| `--yaat-catalog` | Dump the filtered Whisper + LLM catalogs as they appear in the Settings picker. |
-| `--ouroboros <corpus.json> [--out-dir <dir>] [--trials N]` | Synthetic round-trip harness: canonical → pilot readback → Piper TTS → full STT pipeline → compare. PASS/FLAKY/FAIL verdicts; markdown report + per-case WAVs. |
-| `--eval <corpus-dir> [--out-dir <dir>] [--trials N] [--stt <kind>:<source>] [--device cpu\|gpu] [--decoding greedy\|beam] [--num-paths N] [--prompt default\|none]` | Real-audio eval harness: scores the full production pipeline (STT → callsign extraction → rule → LLM) against labeled captured recordings. Reports canonical exact-match verdicts, STT word-error-rate (hypothesis 0), per-trial STT latency, and per-case transcripts; real and synthetic cases are tallied separately in the summary; honors `LMKIT_TEST_MODEL`. `--stt`, `--device`, `--decoding` and `--num-paths` (`EngineFlags`) take the same values and refusals as `--corpus-wer` (default: the Settings Whisper model). The model is loaded and timed before the first trial, and the report and console add a device line (load, STT latency p50/p90/max, working set and GPU memory before load and at peak). **`--decoding beam` is accurate mode**: the whole n-best goes through `SpeechRecognitionService.MapHypothesesWithTraceAsync` against each case's room, built by `RoomContextFactory` from the case's `airport`, `approachPosition`, `facilityRadioNames`, active callsigns (programmed fixes on the addressed aircraft) and the airport's committed test layout; it must run in a yaat checkout, a case without `airport` stops the run, and the report adds the resolved / say-again / no-callsign counts and the decode+map p50/p90. `--prompt default` needs a Whisper engine, and `--trials` above 1 needs a local one, since cloud results are cached. See `EvalRunner.cs` for the corpus layout. |
+| `--pipeline <wav> [<wav> ...]` | The default engine and the rule mapper over one or more WAVs, printing each file's STT, Normalize, Rule and Verdict lines so you can see where a transcript gets lost. |
+| `--sherpa-smoke` | Loads the sherpa-onnx native library and prints its version and ONNX Runtime's (exit 0), or the exception (exit 1). Needs no model; the release check on an Intel CPU runs it. |
+| `--ouroboros <corpus.json> [--out-dir <dir>] [--trials N]` | Synthetic round-trip harness: canonical → pilot readback → Piper TTS → default engine → rule mapper → compare. PASS/FLAKY/FAIL verdicts; markdown report + per-case WAVs. |
+| `--eval <corpus-dir> [--out-dir <dir>] [--trials N] [--stt <kind>:<source>] [--device cpu\|gpu] [--decoding greedy\|beam] [--num-paths N]` | Real-audio eval harness: scores the full production pipeline (STT → callsign extraction → rule) against labeled captured recordings. Reports canonical exact-match verdicts, STT word-error-rate (hypothesis 0), per-trial STT latency, and per-case transcripts; real and synthetic cases are tallied separately in the summary, and any unrecognised argument is refused. `--stt`, `--device`, `--decoding` and `--num-paths` (`EngineFlags`) take the same values and refusals as `--corpus-wer` (default: the default engine below). The model is loaded and timed before the first trial, and the report and console add a device line (load, STT latency p50/p90/max, working set and GPU memory before load and at peak). **`--decoding beam` is accurate mode**: the whole n-best goes through `SpeechRecognitionService.MapHypothesesWithTraceAsync` against each case's room, built by `RoomContextFactory` from the case's `airport`, `approachPosition`, `facilityRadioNames`, active callsigns (programmed fixes on the addressed aircraft) and the airport's committed test layout; it must run in a yaat checkout, a case without `airport` is skipped with a `SKIP` row (a stub written from a session has none until you add it), and the report adds the resolved / say-again / no-callsign counts and the decode+map p50/p90. `--trials` above 1 needs a local one, since cloud results are cached. See `EvalRunner.cs` for the corpus layout. |
 | `--synth-corpus <out-dir> [--cases N] [--seed S] [--voice <dir>] [--no-synth-cache] [--speeds <s1>,<s2>,...]` | Generates labeled synthetic **controller-phraseology** eval cases from the templates in `SynthTemplates.cs` (every rule family). Each label is verified through the real text-mapping pipeline before any audio is made; templates that don't verify are left out and printed as `GAP` lines. Cases are Piper-synthesized with varied speakers and speeds (Piper multipliers drawn from `SynthTemplates.DefaultSpeeds`, 0.9-1.2, or from `--speeds`, each 0.5-3.0; a different pool keeps every case's template, callsign, slots and speaker and changes only its speed) and written as `--eval`-ready case dirs marked `"synthetic": true`. Deterministic per seed: Piper's audio differs between processes even for the same text, speaker and speed, so every synthesized WAV is cached under `%LOCALAPPDATA%/yaat/cache/synth-audio/` (`SynthAudioCache`, keyed by `SynthAudioCache.PipelineVersion`, the voice pack's model hash, Piper's length scale, text, speaker, speed, sample rate and padding; bump `PipelineVersion` whenever the synthesize → resample → pad path changes) and each case's `expected.json` records its `cacheKey`; `--no-synth-cache` bypasses the cache. A first write wins: a second process that synthesized the same key uses the stored audio. A corrupt entry is logged (stderr `WARN:` and `%LOCALAPPDATA%/yaat/yaat-speech-sandbox.log`), deleted and re-synthesized. Generate into `.tmp/`, don't commit the output. |
-| `--atc-ouroboros [--cases N] [--seed S] [--trials N] [--out-dir D] [--baseline <json>] [--update-baseline] [--voice <dir>] [--no-synth-cache] [--speeds <s1>,<s2>,...] [--stt <kind>:<source>] [--device cpu\|gpu] [--decoding greedy\|beam] [--num-paths N]` | Controller-voice round trip (a non-default `--speeds` pool is recorded as `speeds` in `results.json` and skips the baseline comparison when it differs from the baseline's): `--synth-corpus` then `--eval` in one run, on the engine and mode the engine flags pick (as `--eval`; without them the Settings Whisper model). Synthetic cases are decoded as KOAK from an approach position with the Oakland Tower, Oakland Ground and NorCal Approach facility names (`SynthTemplates.CaseAirport` and its siblings). It writes `results.json` (per rule family, per template, the gaps, and the run's `timing` and accurate-mode `decode` stats, neither of which reaches the baseline) and `report.md`, then compares with `tools/Yaat.SpeechSandbox/Corpus/atc-ouroboros-baseline.json`. Defaults: 200 cases, seed 20260928, 3 trials, out dir `.tmp/atc-ouroboros-<stamp>/`. Scoring is per command clause (`CommandScoring`): each `,` clause of each trial's canonical is recognised, wrong (wrong arguments, wrong verb, or an inserted clause) or rejected (missing, no mapping, or the mapper's raw-text fallback), matched order-insensitively since `,` clauses are parallel. Exit 3 means a regression: a rule family's recognition rate fell by more than 1.0 points or its error rate rose by more than 0.5 points, and by at least one case (one clause wrong on every trial of one case); the totals, pooled over the families in both runs, gate the same way; or a template that verified in the baseline is now a gap. PASS / FLAKY / FAIL and per-template rows are information only. |
-| `--corpus-wer uwb-atcc\|<dir> [--subset N \| --all] [--seed S] [--stt <kind>:<source>] [--device cpu\|gpu] [--prompt default\|none\|both] [--decoding greedy\|beam] [--num-paths N] [--hotwords-file <path>] [--hotword-score S] [--hotword-case asis\|title\|lower\|upper] [--slots [--resolve [--acoustic-weight W] [--confident-word-prob P]] [--room-hotwords unpadded\|padded\|oracle [--hotword-cap N] [--two-pass aircraft\|aircraft-airport]]] [--update-baseline] [--out <dir>]` | An STT engine's word error rate on real ATC speech, STT only (no mapper, no LLM). `--stt` picks the engine (`CorpusSttEngine.cs`): `whisper:<model id, URL or .bin>`, `sherpa:<dir>` (a sherpa-onnx offline NeMo transducer export: Parakeet-TDT, Orukeet, exported fine-tunes) , `sherpa-streaming:<dir>` (a streaming NeMo transducer such as Nemotron Speech Streaming, `SherpaStreamingSttEngine`), `gemini:<model>` or `openai:<model>` (`CloudSttEngine`). A cloud engine reads `GEMINI_API_KEY` or `OPENAI_API_KEY` from the process or user environment, sends a fixed ATC instruction, retries 429/5xx/transport errors up to 6 attempts, and caches each response under `%LOCALAPPDATA%/yaat/cache/cloud-stt/`, keyed by the audio plus everything else it sent, so a rerun costs nothing. A clip that fails is reported as "returned no transcript" in the console and `report.md`. Sherpa and cloud engines take no prompt, so they run the `none` arm only, and their results record `sherpa:<dir name>`, which skips the Whisper baseline comparison; `--update-baseline` refuses them, since the committed baseline tracks the shipped Whisper model. `uwb-atcc` downloads the UWB-ATCC test split at a pinned Hugging Face revision into `%LOCALAPPDATA%/yaat/cache/atc-corpora/` (SHA-256 checked, read with Parquet.Net); `<dir>` reads `<id>.wav` + `<id>.txt` pairs at any sample rate. Both sides go through `WerTextNormalizer` before `WerScorer` counts substitutions, deletions and insertions; WER is pooled per speaker role (an id ending `_PI` pilot, `_AT` controller, `PIAT` mixed) and per prompt arm (the biasing prompt and none). Defaults: 400 seeded segments for `uwb-atcc`, all for a folder, seed 1117, `LmKitModelCatalog.RecommendedWhisperId`, both arms, out dir `.tmp/corpus-wer/<stamp>/` (`report.md`, `results.json`, `results.jsonl`). The aggregates-only baseline is `Corpus/<corpus>-wer-baseline.json` (a folder's lowercased name); exit 3 when an arm's overall WER rises by more than 1.0 point, and the comparison is skipped when the corpus, its fingerprint, seed, subset or model differ. Each arm also records timing (`CorpusWerTiming`, never in the baseline): model load and warm-up, per-segment latency (`latencyMs` in `results.jsonl`; p50/p90/max nearest-rank over non-cached segments), pre-load and peak working set, and peak dedicated GPU memory from Windows' `GPU Process Memory` counters (`GpuMemoryProbe` in `src/Yaat.Client/Services/Speech/`, with `CorpusWerTiming` in `SttMeasurement.cs` beside it). The streaming engine is fed in 0.1 s chunks and times only the finalization after the last sample. `--device cpu|gpu` picks a local engine's device: Whisper on CPU turns LM-Kit's CUDA and Vulkan backends off (with either loaded, zero GPU layers run on one thread) and refuses a GPU backend; sherpa on GPU loads the `cuda` provider, which needs the CUDA native `New-SherpaNativeSandbox.ps1 -Variant cuda` overlays into `.tmp/sandbox-native-cuda/`; the script defaults to the CI native commit `stt-downloads.json` names, and `-NativeId` picks another staged native. A GPU run whose GPU memory rises under 100 MB through the load is refused as a CPU fallback. `--decoding beam` runs a sherpa engine with `modified_beam_search` and an n-best of `--num-paths` (1-4, default 4), which needs the model's `bpe.vocab` and YAAT's own native (`New-SherpaNativeSandbox.ps1`; the stock native is refused). `--hotwords-file` adds one phrase per line to every stream, at the run's `--hotword-score` (default 1.5) and `--hotword-case` (default `title`). A beam run records `sherpa:<dir name>+beam<N>`, and `results.jsonl` gains `nbest`, each entry's text, tokens, per-token log-probs and score. Time runs alone (`gate.ps1 run --slot critical --alone --local`), after a `--slot heavy --local` build. See "Measuring recognition on real speech" below. |
+| `--atc-ouroboros [--cases N] [--seed S] [--trials N] [--out-dir D] [--baseline <json>] [--update-baseline] [--voice <dir>] [--no-synth-cache] [--speeds <s1>,<s2>,...] [--stt <kind>:<source>] [--device cpu\|gpu] [--decoding greedy\|beam] [--num-paths N]` | Controller-voice round trip (a run whose engine or `--speeds` pool differs from the baseline's is not compared and exits 0, and `report.md` says why; a non-default pool is recorded as `speeds` in `results.json`; `--update-baseline` takes the default engine and mode only): `--synth-corpus` then `--eval` in one run, on the engine and mode the engine flags pick (as `--eval`; without them the default engine). Synthetic cases are decoded as KOAK from an approach position with the Oakland Tower, Oakland Ground and NorCal Approach facility names (`SynthTemplates.CaseAirport` and its siblings). It writes `results.json` (per rule family, per template, the gaps, and the run's `timing` and accurate-mode `decode` stats, neither of which reaches the baseline) and `report.md`, then compares with `tools/Yaat.SpeechSandbox/Corpus/atc-ouroboros-baseline.json`. Defaults: 200 cases, seed 20260928, 3 trials, out dir `.tmp/atc-ouroboros-<stamp>/`. Scoring is per command clause (`CommandScoring`): each `,` clause of each trial's canonical is recognised, wrong (wrong arguments, wrong verb, or an inserted clause) or rejected (missing, no mapping, or the mapper's raw-text fallback), matched order-insensitively since `,` clauses are parallel. Exit 3 means a regression: a rule family's recognition rate fell by more than 1.0 points or its error rate rose by more than 0.5 points, and by at least one case (one clause wrong on every trial of one case); the totals, pooled over the families in both runs, gate the same way; or a template that verified in the baseline is now a gap. PASS / FLAKY / FAIL and per-template rows are information only. |
+| `--corpus-wer uwb-atcc\|<name>\|<dir> [--subset N \| --all] [--seed S] [--stt <kind>:<source>] [--device cpu\|gpu] [--decoding greedy\|beam] [--num-paths N] [--hotwords-file <path>] [--hotword-score S] [--hotword-case asis\|title\|lower\|upper] [--slots [--resolve [--acoustic-weight W] [--confident-word-prob P]] [--room-hotwords unpadded\|padded\|oracle [--hotword-cap N] [--two-pass aircraft\|aircraft-airport]]] [--update-baseline] [--out <dir>]` | An STT engine's word error rate on real ATC speech, STT only (no mapper). `--stt` picks the engine (`CorpusSttEngine.cs`; default: the default engine below): `sherpa:<dir>` (a sherpa-onnx offline NeMo transducer export: Parakeet-TDT, Orukeet, exported fine-tunes) , `sherpa-streaming:<dir>` (a streaming NeMo transducer such as Nemotron Speech Streaming, `SherpaStreamingSttEngine`), `gemini:<model>` or `openai:<model>` (`CloudSttEngine`). A cloud engine reads `GEMINI_API_KEY` or `OPENAI_API_KEY` from the process or user environment, sends a fixed ATC instruction, retries 429/5xx/transport errors up to 6 attempts, and caches each response under `%LOCALAPPDATA%/yaat/cache/cloud-stt/`, keyed by the audio plus everything else it sent, so a rerun costs nothing. A clip that fails is reported as "returned no transcript" in the console and `report.md`. A run has one arm, named `none`, and sherpa results record `sherpa:<dir name>`. A baseline is compared only with a run of the same engine, and `--update-baseline` takes the default engine and mode only, without hotwords. `uwb-atcc` downloads the UWB-ATCC test split at a pinned Hugging Face revision into `%LOCALAPPDATA%/yaat/cache/atc-corpora/` (SHA-256 checked, read with Parquet.Net); `<dir>` reads `<id>.wav` + `<id>.txt` pairs at any sample rate; a bare `<name>` that is not a directory here is read from `speech-corpora/<name>` in the YAAT data folder (exit 2 when that folder is missing), so `--corpus-wer liveatc-us` is the same on every machine. Both sides go through `WerTextNormalizer` before `WerScorer` counts substitutions, deletions and insertions; WER is pooled per speaker role (an id ending `_PI` pilot, `_AT` controller, `PIAT` mixed). Defaults: 400 seeded segments for `uwb-atcc`, all for a folder, seed 1117, out dir `.tmp/corpus-wer/<stamp>/` (`report.md`, `results.json`, `results.jsonl`). The aggregates-only baseline is `Corpus/<corpus>-wer-baseline.json` (a folder's lowercased name); exit 3 when the overall WER rises by more than 1.0 point, and the comparison is skipped when the corpus, its fingerprint, seed, subset or model differ. Each arm also records timing (`CorpusWerTiming`, never in the baseline): model load and warm-up, per-segment latency (`latencyMs` in `results.jsonl`; p50/p90/max nearest-rank over non-cached segments), pre-load and peak working set, and peak dedicated GPU memory from Windows' `GPU Process Memory` counters (`GpuMemoryProbe` in `src/Yaat.Client/Services/Speech/`, with `CorpusWerTiming` in `SttMeasurement.cs` beside it). The streaming engine is fed in 0.1 s chunks and times only the finalization after the last sample. `--device cpu\|gpu` picks a local engine's device; sherpa on GPU loads the `cuda` provider, which needs the CUDA native `New-SherpaNativeSandbox.ps1 -Variant cuda` overlays into `.tmp/sandbox-native-cuda/`; the script defaults to the CI native commit `stt-downloads.json` names, and `-NativeId` picks another staged native. A GPU run whose GPU memory rises under 100 MB through the load is refused as a CPU fallback. `--decoding beam` runs a sherpa engine with `modified_beam_search` and an n-best of `--num-paths` (1-4, default 4), which needs the model's `bpe.vocab` and YAAT's own native (`New-SherpaNativeSandbox.ps1`; the stock native is refused). `--hotwords-file` adds one phrase per line to every stream, at the run's `--hotword-score` (default 1.5) and `--hotword-case` (default `title`). A beam run records `sherpa:<dir name>+beam<N>`, and `results.jsonl` gains `nbest`, each entry's text, tokens, per-token log-probs and score. Time runs alone on a builder (`gate.ps1 run --slot critical --alone --os windows`). See "Measuring recognition on real speech" below. |
 | `--tts-bench [--models <id>,<id>...] [--download-only] [--corpus <json>]` | Small-TTS benchmark for the pilot voice: renders the committed pilot readbacks (`Corpus/tts-bench-readbacks.json`, spoken text from `PilotResponder`) and times each model's download and disk size, cold load, first-audio latency and real-time factor (RTF). Model ids: `piper-libritts-r-fp32`, `-fp16`, `-int8`, `kitten-nano-0.8`, `kitten-micro-0.8`, `kitten-mini-0.8`, `matcha-ljspeech`, `pocket`, `pocket-int8`, `zipvoice-int8`, `supertonic-3-int8`, and `kitten-tts-2` (recorded only: its rows come from `recorded-screens.json`, never re-run). A **screen** (3 lines, 1 voice, at 8, 4 and 2 threads) comes first: a thread count passes at p90 first audio of 1.5 s or less and median RTF under 1.0, is marginal above 1.0 s, and a model is out on a load over 30 s or a first line over 10 s; survivors then get the full run. Every sherpa-onnx phase runs in a child process (`--tts-bench-one <job.json>`, internal) so a native abort costs only that model. `--download-only` fetches and extracts the models and stops. Exit 0: every model ran or was screened out; 3: a model did not run; 2: usage, corpus or download error. Models cache under `%LOCALAPPDATA%/yaat/tts-bench/models/` (`YaatPaths`), clips go to `.tmp/tts-bench/clips/`, and the report, `results.json` and listening page are rewritten after each model. The sandbox and the client both run sherpa-onnx 2.0.1. Results: `docs/research/2026-10-24-tts-benchmark/report.md`; rebuild recipe: `docs/plans/canvases/tts-benchmark/RECIPE.md`. |
+
+**The default engine** is what every sandbox mode that transcribes takes when no `--stt` names one (`CorpusSttEngines.Default`): rasr-parakeet v2 fp32 from the client's model folder, on the CPU, beam search 4 wide as in accurate mode. The saved preference is never read. A run exits 2 when the model is not installed.
+
+**The measuring modes (`--pipeline`, `--eval`, `--atc-ouroboros`, `--corpus-wer`) and `--sherpa-smoke` run through the gate on a builder**, never with `--local`: both builders hold the model, the voice pack and the `liveatc-us` clips in their YAAT data folders.
+
+Take a baseline with `--os windows` and `--bring-tracked "tools/Yaat.SpeechSandbox/Corpus/*.json"`, which brings the rewritten file back. A new speech model or clip set is first copied to each builder with `~/.claude/tools/builder-copy`.
 
 **Tuning loop.** For STT work with no specific sample in hand, start from `--atc-ouroboros`:
 
 1. Run it and read `report.md`, worst family first, plus its gap list (templates the rule mapper can't map; `AtcOuroborosTests.KnownGaps` names them, and `docs/plans/stt-rule-gaps.md` tracks them).
 2. Fix a FAIL or FLAKY family, or a gap, through `test-fix`, with a failing `PhraseologyMapperTests` row first. A fixed gap fails `AtcOuroborosTests` until its `KnownGaps` entry is removed.
-3. Rerun. If it exits 0 and a family went up, run `--update-baseline` and commit the baseline with the fix. An exit 3 names the family that regressed.
+3. Rerun. If it exits 0 and a family went up, run `--update-baseline` (with the builder flags above) and commit the baseline with the fix. An exit 3 names the family that regressed.
 
 Keep the seed fixed when comparing against the baseline: a new seed draws different slot values, so its differences are sampling noise, not a change in the pipeline. Synthetic audio measures the phonetic surface only; real samples from speech telemetry (see "Reviewing telemetry" above) stay authoritative for model decisions.
 
@@ -533,7 +534,7 @@ Keep the seed fixed when comparing against the baseline: a new seed draws differ
 
 `--corpus-wer` measures the STT stage alone on real radio audio, so a model, prompt or decoder change can be judged by its word error rate.
 
-- **Feature work runs on the strongest models available.** Reference transcripts, tuning and evaluation use the best STT model we can run or buy, so the pipeline is tuned to what was said, not to what a weaker model guessed. What a user's machine runs is a separate, per-machine choice. `--corpus-wer` keeps the shipped default (`RecommendedWhisperId`) so its committed baseline tracks what users get; pass `--stt` with the strongest local model for development runs.
+- **Feature work runs on the strongest models available.** Reference transcripts, tuning and evaluation use the best STT model we can run or buy, so the pipeline is tuned to what was said, not to what a weaker model guessed. What a user's machine runs is a separate, per-machine choice. `--corpus-wer` without `--stt` runs the default engine, the one a committed baseline tracks.
 
   The strongest model found so far is Gemini 4 Argon (`gemini-4-argon`, cloud), with about a third of the shipped Whisper model's word errors on hand-checked US speech ([bake-off](research/2026-10-30-stt-model-bakeoff.md)). It drafts new reference transcripts and is the **golden baseline** for word error rate, the accuracy every local model and fine-tune aims at. Run it with `--stt gemini:gemini-4-argon`.
 
@@ -541,8 +542,8 @@ Keep the seed fixed when comparing against the baseline: a new seed draws differ
 
   The best local model measured is rasr-parakeet in fp32. Its owner-checked WER and callsign recall, and those of the int8 export, in both modes on the CI natives, are in `src/Yaat.Client/Speech/stt-reference.json` and in the context-layer note's section "Reference figures on the CI natives (YAAT-1605)", with the latencies and memory per device.
 
-  The bake-off measured it at 31.3% on 1.13.8 against the shipped Whisper's 50.5%, at p50 100 ms on GPU and 324 ms on CPU. int8 exports of the Parakeet family lose 13-25 points of WER ([timed bake-off](research/2026-10-30-stt-model-bakeoff.md#local-models-timed-on-cpu-and-gpu-yaat-1564)). The shipped model's `liveatc-us` baseline is 39.1% with the biasing prompt and 39.5% without, identical across two runs.
-- **The reference set is US speech kept outside git.** The committed baseline is measured on a folder of LiveATC clips the owner saved by hand and transcribed (`liveatc-us`, in the owner's private config folder; its README holds the transcription rules). LiveATC's terms allow personal, non-commercial use and forbid automated download, so only the aggregates are committed.
+  The bake-off measured it at 31.3% on 1.13.8 against the shipped Whisper's 50.5%, at p50 100 ms on GPU and 324 ms on CPU. int8 exports of the Parakeet family lose 13-25 points of WER ([timed bake-off](research/2026-10-30-stt-model-bakeoff.md#local-models-timed-on-cpu-and-gpu-yaat-1564)). The shipped model's own figure on `liveatc-us` is the committed baseline, `Corpus/liveatc-us-wer-baseline.json`.
+- **The reference set is US speech kept outside git.** The committed baseline is measured on a folder of LiveATC clips the owner saved by hand and transcribed (`liveatc-us`, read from `speech-corpora/liveatc-us` in the YAAT data folder; the master copy and its README of transcription rules are in the owner's private config folder). LiveATC's terms allow personal, non-commercial use and forbid automated download, so only the aggregates are committed.
 - **A folder corpus reports WER by provenance and by feed.** An optional `decisions.json` beside the clips maps each clip id to who settled its reference (`owner`, `agreed` or `claude`); with it, every arm adds an `owner` and an `owner+agreed` row, the owner-only row being the unbiased figure. Ids shaped `<feed>_seg<n>` (`koak-app_seg0004`) add one row per feed. A clip missing from `decisions.json`, or a value other than the three, stops the run.
 - **`--slots` scores the context decoder on entity slots.** It needs `rooms.json` and `slots.json` beside the clips. `slots.json` gives each clip's gold slots: kind (callsign, fix, runway, taxiway, gate, landmark or procedure), canonical value and the spoken form. `rooms.json` gives per feed the airport, facility (`gnd`, `twr` or `app`) and a seed, plus telephony and aircraft-type overrides.
 
@@ -562,15 +563,7 @@ Keep the seed fixed when comparing against the baseline: a new seed draws differ
 - **The normalizer, not the reference, decides what counts as the same word.** `WerTextNormalizer` lowercases, drops punctuation, spells every digit string digit by digit (`118.1` → `one one eight decimal one`, `FL350` → `flight level three five zero`), maps spelling variants (`alpha`/`alfa`, `juliet`/`juliett`, `x-ray`/`xray`, `niner`/`nine`), folds accents, joins split compounds (`stand by`, `push back`, `take off`, `taxi lane`, `station air`) and runs of single letters (`i l s` → `ils`), reads `oh` between digit words as `zero`, and drops fillers (`uh`, `um`, `ah`, `er`, `erm`, `hmm`). It is separate from `AtcNumberParser.NormalizeDigits`, which collapses words to digits for the mapper.
 - **Clips are squelch-to-squelch spans**, so a clip can hold two transmissions or clip a word; references follow what is audible, which leaves a floor of errors no model can remove.
 
-No flag → Avalonia GUI for interactive probing. The GUI exposes inputs
-for active callsigns, programmed fixes, **available runways** (per-
-airport, format `KOAK: 28R 28L 10R 10L 30 12 33 15`), **aircraft
-destinations** (callsign → airport), the editable LLM system prompt,
-and the **editable LLM user prompt** (auto-filled from inputs via
-"Build from inputs" or hand-edited; on Run the exact textbox content
-is sent to the LLM via `LocalLlmCommandMapper.MapWithPromptsAsync`,
-bypassing `BuildUserPrompt`). The Whisper prompt textbox is seeded
-at startup with `WhisperBiasingPrompt.Default` to match production.
+No flag → the Avalonia window, which holds the speech synthesis view only (`TtsSandboxView`).
 
 ## In-App Benchmark Core
 
@@ -584,7 +577,7 @@ at startup with `WhisperBiasingPrompt.Default` to match production.
 - **The bench clips are synthetic and committed** in `src/Yaat.Client/Speech/BenchClips/`: `clips.json` lists each clip's `id` and `expected` words, beside one 16 kHz mono PCM16 WAV per id (`BenchClips.Load`, `WavReader`). They are controller phrases the sandbox synthesizes, so every row transcribes the same audio. Regenerate them with `dotnet run --project tools/Yaat.SpeechSandbox -c Release -- --synth-corpus .tmp/benchclips --cases 12 --seed 1604`, then copy the WAVs and a `clips.json` whose `expected` is each case's `transcript` into the folder.
 - **`src/Yaat.Client/Speech/stt-reference.json` holds the figures a row is shown beside.** Its shape is `{ "schema": 1, "corpus", "sttNative", "entries": [ { "engine", "mode", "ownerWer", "callsignRecall" } ] }`; `SttReference.Load` refuses any other schema, skips an entry naming an engine this build does not know with a warning, and `Find(engine, mode)` returns a row's entry. The entries come from `--corpus-wer` runs on the CI natives (each CPU run's owner WER, the rewritten figure for Accurate, and the padded room's callsign recall), with `corpus` and `sttNative` naming the corpus and the native commit; the research note holds the full table.
 
-  To refresh them, build the native set with `New-SherpaNativeSandbox.ps1`, run `--corpus-wer <liveatc-us> --all --slots --resolve --stt sherpa:<model dir>` per model and mode (`--decoding beam` for Accurate) alone in the gate, and copy the figures.
+  To refresh them, build the native set with `New-SherpaNativeSandbox.ps1`, run `--corpus-wer liveatc-us --all --slots --resolve --stt sherpa:<model dir>` per model and mode (`--decoding beam` for Accurate) alone in the gate, and copy the figures.
 
 ### The parent side
 
@@ -629,7 +622,7 @@ at startup with `WhisperBiasingPrompt.Default` to match production.
   usage: enable speech-sample capture in Settings, copy a captured
   session folder (`audio.wav` + `session.json`) into the corpus, run
   `--eval` once (it writes an unreviewed `expected.json` stub from the
-  session), review the labels, and delete the `"unreviewed"` flag.
+  session), review the labels, set `airport`, and delete the `"unreviewed"` flag.
   Two real-audio regressions ("descendant
   maintain" → wrong-direction CM, "heading to 7-0" → dropped FH clause)
   were found by exactly this loop.
@@ -769,14 +762,12 @@ at startup with `WhisperBiasingPrompt.Default` to match production.
 
 ## Bumping LM-Kit.NET
 
-The package is referenced in two csproj files (`src/Yaat.Client/Yaat.Client.csproj`,
-`tools/Yaat.SpeechSandbox/Yaat.SpeechSandbox.csproj`). A version bump has three
-non-obvious touchpoints beyond those two lines:
+The package is referenced in `src/Yaat.Client/Yaat.Client.csproj`. A version bump has three
+non-obvious touchpoints beyond that line:
 
 - **`CudaBackendInstaller.BackendVersion` is a hardcoded constant** baked into
   the nuget.org download URL for `LM-Kit.NET.Backend.Cuda13.Windows`. It must
-  move in lockstep with the `LM-Kit.NET` version (and the SpeechSandbox's
-  explicit `Backend.Cuda13.Windows` reference). `DepsVersion` is separate and
+  move in lockstep with the `LM-Kit.NET` version. `DepsVersion` is separate and
   independent — the `Cuda13.Deps.Windows.Part0/Part1` packages have their own
   release cadence, so leave it unless a newer deps release exists; both being
   CUDA 13 keeps them compatible. Bumping `BackendVersion` changes
@@ -795,9 +786,8 @@ non-obvious touchpoints beyond those two lines:
   fallback.
 
 Verify with `dotnet build -p:TreatWarningsAsErrors=true` (the NU1902 audit and
-the closed-source API-compatibility gate) and the sandbox's `--lmkit-gpus` /
-`--lmkit-models` / `--pipeline` runs (native load + STT/LLM API on cached
-models).
+the closed-source API-compatibility gate) and a client run that loads a
+Whisper and an LLM model (native load + STT/LLM API on cached models).
 
 ## Extension Points
 
@@ -810,10 +800,9 @@ models).
   `Func<SpeechContext>` provider. Do not touch `WhisperBiasingPrompt`.
 - **LLM prompt iteration** → use
   `LocalLlmCommandMapper.GetDefaultSystemPrompt()` as a starting
-  point, feed a customized prompt via the override constructor, and
-  iterate in the sandbox with `--llm-probe`.
-- **New Whisper model** → add it to the filter list surfaced by
-  `--yaat-catalog`; verify cold/warm timing with `--lmkit-stt`.
+  point and feed a customized prompt via the override constructor.
+- **New Whisper model** → add it to the filter list in
+  `LmKitModelCatalog`.
 
 ## Related Docs
 
@@ -856,7 +845,7 @@ Services/
     SherpaResultJson.cs         # sherpa-onnx result JSON to SttHypothesis entries, and whether a native writes the n-best
     SttDecoderInput.cs          # ToDecoderHypothesis: an SttHypothesis as ContextDecoder takes it (sherpa piece's leading space → ▁ word mark); used by SpeechRecognitionService.MapHypothesesWithTraceAsync (accurate mode) and the sandbox's CorpusSlotRun
     SttHypotheses.cs            # SttHypothesis / SttHypotheses (alternatives best first, latency, cache flag) and SherpaDecoding / SherpaDecodingMethod (greedy or beam, paths, hotword score)
-    GpuMemoryProbe.cs           # --corpus-wer GPU memory: per-process dedicated bytes from Windows' GPU Process Memory counters (System.Diagnostics.PerformanceCounter); IGpuMemorySampler is the seam the benchmark reads; GpuUseCheck refuses a GPU run that never reached the GPU (its message points at the current log file) and a CPU Whisper run on a GPU backend
+    GpuMemoryProbe.cs           # --corpus-wer GPU memory: per-process dedicated bytes from Windows' GPU Process Memory counters (System.Diagnostics.PerformanceCounter); IGpuMemorySampler is the seam the benchmark reads; GpuUseCheck refuses a GPU run that never reached the GPU (its message points at the current log file)
     Bench/                      # The in-app STT benchmark: one row measured in-process or by the `--stt-bench-one` child, and the parent that runs the rows one child at a time (the Speech Benchmark window shows it; Settings > Speech > Benchmark this machine… opens that window)
       SttBenchJob.cs            # One row to measure: SttEngine, SttMode, SttDevice, model folder, clips folder, result path
       SttBenchResult.cs         # SttBenchResult (Succeeded, one-line Failure, CorpusWerTiming, clip count, the mode the engine loaded) and SttBenchJsonContext, the source-generated JSON for the job, result, clip list and reference file
@@ -927,22 +916,22 @@ Speech/Data/                   # Static reference data: airlines.tsv (OpenFlight
 
 ### Yaat.SpeechSandbox — GUI/CLI tool (`tools/Yaat.SpeechSandbox/`)
 
-Interactive sandbox for the speech pipeline (STT) and text-to-speech (TTS) experiments. Loads `UserPreferences` from the standard YAAT config location so the sandbox uses the same models/settings as the live app.
+Console modes that run and measure the speech pipeline (STT), and a window for text-to-speech (TTS) experiments. No mode reads the saved speech preference.
 
 ```
-Program.cs                     # Entry: dispatches CLI subcommands (--pipeline, --lmkit-stt, --lmkit-models, --lmkit-gpus, --yaat-catalog, --llm-probe, --ouroboros, --atc-ouroboros, --eval, --synth-corpus, --corpus-wer, --tts-bench; internal --tts-bench-one) or launches the GUI
+Program.cs                     # Entry: dispatches CLI subcommands (--pipeline, --sherpa-smoke, --ouroboros, --atc-ouroboros, --eval, --synth-corpus, --corpus-wer, --tts-bench, --lexicon-inputs; internal --tts-bench-one) or launches the GUI
 App.axaml{,.cs}                # Avalonia app shell; Fluent dark theme + h2/subtle styles
-MainWindow.axaml{,.cs}         # TabControl host with two tabs: STT pipeline (existing) + TTS sandbox (M10.0)
-TtsSandboxView.axaml{,.cs}     # TTS tab: sherpa-onnx + Piper LibriTTS-R + tunable radio FX (band-pass/Q/drive/squelch); auto-detects voice pack at .tmp/voices/, plays through PortAudio
-OuroborosRunner.cs             # --ouroboros: synthetic round-trip harness (canonical → readback → Piper TTS → STT pipeline → compare); PASS/FLAKY/FAIL per case + markdown report
+MainWindow.axaml{,.cs}         # The window: hosts TtsSandboxView
+TtsSandboxView.axaml{,.cs}     # TTS view: sherpa-onnx + Piper LibriTTS-R + tunable radio FX (band-pass/Q/drive/squelch); auto-detects voice pack at .tmp/voices/, plays through PortAudio
+OuroborosRunner.cs             # --ouroboros: synthetic round-trip harness (canonical → readback → Piper TTS → default engine → rule mapper → compare); PASS/FLAKY/FAIL per case + markdown report
 OuroborosCorpus.cs             # Corpus JSON schema for --ouroboros cases
 AtcOuroborosRunner.cs          # --atc-ouroboros: controller-voice ouroboros — SynthTemplates cases across every PhraseologyRules family, spoken with Piper, scored through EvalRunner, aggregated per family/template and diffed against Corpus/atc-ouroboros-baseline.json (--update-baseline); exit 3 on a per-family or totals regression
 AtcOuroborosResults.cs         # results.json / baseline schema (FamilyResult, TemplateResult, TotalsResult, AtcOuroborosResults, the nested CommandRates) plus the pure aggregation, the rate-based family diff (one-case floor, totals over shared families) and exit-code logic
 CommandScoring.cs              # Per-clause command scoring: recognised / wrong-args / wrong-verb / inserted / rejected, order-insensitive over `,` clauses
 SynthTemplates.cs              # Controller-phraseology template catalog (SynthTemplate per rule family, Compound for multi-clause) and the verify-or-gap planner: renders, verifies through the rule mapper, samples only verified templates, records the rest as TemplateGap
 Corpus/atc-ouroboros-baseline.json # Committed --atc-ouroboros baseline the diff compares against
-CorpusWerRunner.cs             # --corpus-wer: an STT engine's (--stt) word error rate on real ATC audio (UWB-ATCC download or a local wav+txt folder), pooled per role and prompt arm; report.md / results.json / results.jsonl, baseline update and compare (exit 3 on a regression)
-CorpusWerResults.cs            # results.json / baseline schema (CorpusWerBaseline, CorpusWerArm, CorpusWerRoleTotals), CorpusWerJsonContext, CorpusWerBaselineComparer (1.0-point threshold, skip on corpus/fingerprint/seed/subset/model mismatch)
+CorpusWerRunner.cs             # --corpus-wer: an STT engine's (--stt) word error rate on real ATC audio (UWB-ATCC download, or a wav+txt folder by path or by name under speech-corpora), pooled per role; report.md / results.json / results.jsonl, baseline update and compare (exit 3 on a regression)
+CorpusWerResults.cs            # results.json / baseline schema (CorpusWerBaseline, CorpusWerArm, CorpusWerRoleTotals), CorpusWerJsonContext, CorpusWerBaselineComparer (1.0-point threshold, skip on corpus/fingerprint/seed/subset/engine mismatch)
 CorpusSegment.cs               # CorpusSegment (16 kHz samples + reference), CorpusRole and its id-suffix rule (_PI / _AT / PIAT), CorpusSubset (seeded, ordinal), resample to 16 kHz
 UwbAtccCorpus.cs               # UWB-ATCC test split: pinned-revision download into %LOCALAPPDATA%/yaat/cache/atc-corpora/ (size + SHA-256 check), Parquet.Net row classes, load
 LocalCorpus.cs                 # Local <id>.wav + <id>.txt corpus folder (any sample rate) and its content fingerprint
@@ -958,15 +947,16 @@ CorpusSlotResults.cs           # results.json / jsonl slot records (per room: gr
 CorpusSlotScorer.cs            # Context-decoder output against the gold slots: per-kind recall and false insertions, wrong addressee, say-again and no-callsign counts, pooled overall, per provenance and per feed
 WerScorer.cs                   # WerCounts (S/D/I, rate), WerScorer (word Levenshtein alignment), WerTally (pooled rate)
 WerTextNormalizer.cs           # Puts reference and hypothesis in one form for WER: lowercase, no punctuation, accents folded, digits spelled, NATO spelling variants, split compounds and letter runs joined, fillers dropped
-FixedWhisperRuntimeConfig.cs   # IWhisperRuntimeConfig over an explicit model source (--stt whisper:, or the default)
-CorpusSttEngine.cs             # STT engine seam shared by --corpus-wer and --eval: SttKind/SttChoice (--stt <kind>:<source>, CorpusSttEngines.TryParse), ICorpusSttEngine (SttBias in, SttHypotheses out) with Whisper, sherpa offline (over src/Yaat.Client/Services/Speech/SherpaSttEngine, hotwords joined by SherpaHotwords) and sherpa streaming adapters, CorpusSttEngines factory, KindText and RecordedModel (never a machine path)
+CorpusSttEngine.cs             # STT engine seam shared by --corpus-wer and --eval: SttKind/SttChoice (--stt <kind>:<source>, CorpusSttEngines.TryParse), ICorpusSttEngine (SttBias in, SttHypotheses out) with sherpa offline (over src/Yaat.Client/Services/Speech/SherpaSttEngine, hotwords joined by SherpaHotwords) and sherpa streaming adapters, CorpusSttEngines factory, KindText, RecordedModel (never a machine path) and CorpusSttEngines.Default with its not-installed check
+BaselineRules.cs               # Which run may write a committed baseline (the default engine and mode, no hotwords) and which may be compared with one (the same engine); shared by --corpus-wer and --atc-ouroboros
+SherpaSmoke.cs                 # --sherpa-smoke: loads the sherpa-onnx native library and prints its version (exit 0) or the load exception (exit 1); no model
 EngineFlags.cs                 # --stt / --device / --decoding / --num-paths for --eval and --atc-ouroboros: parse, cross-flag refusals worded as --corpus-wer's, resolved SttChoice (beam = accurate mode)
 SherpaHotwords.cs              # --hotwords-file lines to phrases (casing, refused characters) and the C API's /-joined hotword string
 CloudSttEngine.cs              # --stt gemini:/openai: cloud transcription (API key from the environment, fixed ATC instruction, 429/5xx/transport retries, response cache under %LOCALAPPDATA%/yaat/cache/cloud-stt keyed by audio + request signature); sandbox-only
 SherpaStreamingSttEngine.cs    # sherpa-onnx OnlineRecognizer (streaming NeMo transducer, e.g. Nemotron Speech Streaming) fed in 0.1 s chunks, timing only the finalization after the last sample (StreamingChunks); sandbox-only probe for --corpus-wer --stt sherpa-streaming:
 New-SherpaNativeSandbox.ps1    # builds .tmp/sandbox-native-cpu or -cuda: the Release sandbox with YAAT's own sherpa-onnx native overlaid, every DLL hash-checked against its MANIFEST.txt, plus cuDNN 9 on cuda, for --device gpu sherpa runs
-PiperSynthesizer.cs            # sherpa-onnx Piper synthesis shared by the TTS tab and ouroboros
-EvalRunner.cs                  # --eval: real-audio eval harness; scores the production pipeline against labeled captured WAVs (tests/Yaat.Client.Tests/TestData/speech-corpus/); canonical exact-match + WER + STT latency, LMKIT_TEST_MODEL override, --stt engine choice, scores each case under the context its expected.json carries (runways, taxiways, destinations), auto-stubs expected.json from sample-store session.json (camelCase, deserialized as SpeechSession); in-process core used by --atc-ouroboros
+PiperSynthesizer.cs            # sherpa-onnx Piper synthesis shared by the TTS view and ouroboros
+EvalRunner.cs                  # --eval: real-audio eval harness; scores the production pipeline against labeled captured WAVs (tests/Yaat.Client.Tests/TestData/speech-corpus/); canonical exact-match + WER + STT latency, --stt engine choice (default: CorpusSttEngines.Default), skips an accurate-mode case without an airport, scores each case under the context its expected.json carries (runways, taxiways, destinations), auto-stubs expected.json from sample-store session.json (camelCase, deserialized as SpeechSession); in-process core used by --atc-ouroboros
 SynthCorpusGenerator.cs        # --synth-corpus: synthetic controller-phraseology eval cases from SynthTemplates (verified plan → Piper multi-speaker synth → --eval case dirs marked synthetic, with template + context); unverifiable templates reported as GAP lines and left out
 SynthAudioCache.cs             # Content-addressed cache of synthesized case WAVs (%LOCALAPPDATA%/yaat/cache/synth-audio/), keyed by PipelineVersion, voice-pack model hash, length scale, text, speaker, speed, sample rate and padding (first writer wins), so one seed gives the same audio across runs (Piper differs per process); --no-synth-cache bypasses it
 TtsBenchRunner.cs              # --tts-bench: small-TTS benchmark driver — option parsing, the committed readback corpus (Corpus/tts-bench-readbacks.json) rendered through PilotResponder, per-model screen (3 lines, 1 voice, 8/4/2 threads) then full run, report/results/listening-page rewrite after each model; exit 0 / 3 (a model did not run) / 2 (usage, corpus, download)

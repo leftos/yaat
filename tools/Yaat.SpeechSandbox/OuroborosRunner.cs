@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Yaat.Client.Services;
+using Yaat.Client.Services.Speech;
 using Yaat.Sim;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Pilot;
@@ -14,7 +15,7 @@ namespace Yaat.SpeechSandbox;
 
 /// <summary>
 /// Round-trip "ouroboros" harness: synthetic canonical command → pilot readback text → Piper
-/// TTS audio → Whisper STT → rule mapper → LLM fallback → compare recovered canonical to input.
+/// TTS audio → speech to text → rule mapper → compare recovered canonical to input.
 /// Designed to surface STT pipeline gaps deterministically against a curated corpus.
 ///
 /// Run with <c>--ouroboros &lt;corpus.json&gt; [--out-dir &lt;dir&gt;] [--trials N]</c>. Output
@@ -23,7 +24,7 @@ namespace Yaat.SpeechSandbox;
 /// failure triage.
 ///
 /// Piper synth runs ONCE per case (deterministic given fixed speaker + speed); STT + mapping run
-/// N times per case so we can see through whisper-large-turbo3's CUDA non-determinism. Cases are
+/// N times per case, through <see cref="CorpusSttEngines.Default"/>, so an engine that is not deterministic shows. Cases are
 /// verdicted PASS (all N trials match), FAIL (zero match), or FLAKY (some match) — the latter is
 /// the signal that the underlying issue is intermittent, not an outright pipeline gap.
 /// </summary>
@@ -32,11 +33,8 @@ internal static partial class OuroborosRunner
     private const int DefaultSpeakerId = 50;
     private const float DefaultSpeed = 1.0f;
 
-    // Whisper drops the leading phoneme when fed Piper output without pre-speech silence — real
-    // mic captures have natural room tone before speech, synthetic audio doesn't. 400 ms each
-    // side mirrors whisper.cpp's published short-clip guidance and is the best stable point in
-    // ouroboros experiments: a 200 ms trailing variant regressed descend-and-maintain-5000 to
-    // multilingual hallucination without recovering anything else.
+    // Real mic captures have room tone before speech; synthetic audio has none, and a recognizer can drop the leading
+    // phoneme of a clip that starts mid-speech.
     private const int LeadingSilenceMs = 400;
     private const int TrailingSilenceMs = 400;
 
@@ -46,8 +44,8 @@ internal static partial class OuroborosRunner
         {
             Console.Error.WriteLine("Usage: Yaat.SpeechSandbox --ouroboros <corpus.json> [--out-dir <dir>] [--trials N]");
             Console.Error.WriteLine();
-            Console.Error.WriteLine("Round-trip pipeline: canonical → readback → Piper TTS → Whisper STT → rule → LLM → compare.");
-            Console.Error.WriteLine("With --trials N, each case is transcribed+mapped N times to defend against whisper non-determinism.");
+            Console.Error.WriteLine("Round-trip pipeline: canonical → readback → Piper TTS → speech to text → rule → compare.");
+            Console.Error.WriteLine("With --trials N, each case is transcribed+mapped N times to defend against engine non-determinism.");
             Console.Error.WriteLine("Verdicts: PASS (all trials match), FAIL (none match), FLAKY (some match).");
             return 1;
         }
@@ -99,10 +97,7 @@ internal static partial class OuroborosRunner
             return 2;
         }
 
-        var prefs = new UserPreferences();
         Console.WriteLine($"Corpus:        {corpusPath} ({corpus.Cases.Count} cases × {trials} trial{(trials == 1 ? "" : "s")})");
-        Console.WriteLine($"Whisper model: {prefs.WhisperModelSize}");
-        Console.WriteLine($"LLM model:     {prefs.LlmModelPath}");
 
         string? voiceDir = PiperSynthesizer.ResolveDefaultVoiceDir();
         if (voiceDir is null)
@@ -116,23 +111,11 @@ internal static partial class OuroborosRunner
         Console.WriteLine();
 
         using var piper = new PiperSynthesizer(voiceDir);
-        using var stt = new WhisperSttEngine(new PreferencesWhisperRuntimeConfig(prefs));
-        using var llm = new LocalLlmService(new PreferencesLlmRuntimeConfig(prefs));
-        var ruleMapper = new PhraseologyCommandMapper();
-        var llmMapper = new LocalLlmCommandMapper(llm);
-
-        if (!stt.IsConfigured)
+        using EvalPipeline pipeline = await EvalPipeline.CreateAsync(CorpusSttEngines.Default).ConfigureAwait(false);
+        EvalRunner.PrintModel(pipeline);
+        if (pipeline.SetupError is not null)
         {
-            Console.Error.WriteLine(
-                $"FATAL: Whisper STT is not configured (model='{prefs.WhisperModelSize}'). Configure it in Yaat.Client → Settings → Speech first."
-            );
-            return 2;
-        }
-        if (!llm.IsConfigured)
-        {
-            Console.Error.WriteLine(
-                $"FATAL: LLM is not configured (model='{prefs.LlmModelPath}'). Configure it in Yaat.Client → Settings → Speech first."
-            );
+            Console.Error.WriteLine($"FATAL: {pipeline.SetupError}");
             return 2;
         }
 
@@ -149,7 +132,7 @@ internal static partial class OuroborosRunner
         foreach (OuroborosCase c in corpus.Cases)
         {
             Console.WriteLine($"=== {c.Name} ===");
-            CaseResult result = await RunCaseAsync(c, piper, stt, ruleMapper, llmMapper, casesDir, trials).ConfigureAwait(false);
+            CaseResult result = await RunCaseAsync(c, piper, pipeline, casesDir, trials).ConfigureAwait(false);
             results.Add(result);
             Console.WriteLine($"  Verdict: {VerdictLabel(result)}");
             Console.WriteLine();
@@ -165,15 +148,7 @@ internal static partial class OuroborosRunner
         return failCount == 0 && flakyCount == 0 ? 0 : 1;
     }
 
-    private static async Task<CaseResult> RunCaseAsync(
-        OuroborosCase c,
-        PiperSynthesizer piper,
-        WhisperSttEngine stt,
-        PhraseologyCommandMapper ruleMapper,
-        LocalLlmCommandMapper llmMapper,
-        string casesDir,
-        int trials
-    )
+    private static async Task<CaseResult> RunCaseAsync(OuroborosCase c, PiperSynthesizer piper, EvalPipeline pipeline, string casesDir, int trials)
     {
         var result = new CaseResult { Case = c };
 
@@ -202,7 +177,7 @@ internal static partial class OuroborosRunner
         Console.WriteLine($"  TTS:     \"{ttsText}\"");
 
         // --- Stage 2: Piper synth ONCE (deterministic), resample to 16 kHz, pad, save as 16 kHz
-        // PCM16 so `--pipeline` can replay the exact bytes Whisper consumed. ---
+        // PCM16 so `--pipeline` can replay the exact bytes the engine consumed. ---
         var synthSw = Stopwatch.StartNew();
         PiperSynthesizer.SynthResult synth = piper.Synthesize(ttsText, DefaultSpeakerId, DefaultSpeed);
         synthSw.Stop();
@@ -221,12 +196,13 @@ internal static partial class OuroborosRunner
         // --- Stage 3+: run N trials of STT + mapping on the same bytes ---
         for (int trialIdx = 0; trialIdx < trials; trialIdx++)
         {
-            TrialResult trial = await RunTrialAsync(c, sttSamples, stt, ruleMapper, llmMapper, trialIdx).ConfigureAwait(false);
+            TrialResult trial = await RunTrialAsync(c, sttSamples, pipeline, trialIdx).ConfigureAwait(false);
             result.Trials.Add(trial);
             if (trials > 1)
             {
                 Console.WriteLine(
-                    $"  Trial {trialIdx + 1}/{trials}: {(trial.Passed ? "PASS" : "FAIL")} via {trial.WinnerStage} → \"{trial.RuleCanonical ?? trial.LlmCanonical ?? "<none>"}\""
+                    $"  Trial {trialIdx + 1}/{trials}: {(trial.Passed ? "PASS" : "FAIL")} via {trial.WinnerStage} → "
+                        + $"\"{trial.RuleCanonical ?? "<none>"}\""
                 );
             }
         }
@@ -235,14 +211,7 @@ internal static partial class OuroborosRunner
         return result;
     }
 
-    private static async Task<TrialResult> RunTrialAsync(
-        OuroborosCase c,
-        float[] sttSamples,
-        WhisperSttEngine stt,
-        PhraseologyCommandMapper ruleMapper,
-        LocalLlmCommandMapper llmMapper,
-        int trialIndex
-    )
+    private static async Task<TrialResult> RunTrialAsync(OuroborosCase c, float[] sttSamples, EvalPipeline pipeline, int trialIndex)
     {
         var trial = new TrialResult { TrialIndex = trialIndex };
 
@@ -250,7 +219,8 @@ internal static partial class OuroborosRunner
         string? transcript;
         try
         {
-            transcript = await stt.TranscribeAsync(sttSamples, WhisperBiasingPrompt.Default, CancellationToken.None).ConfigureAwait(false);
+            SttHypotheses hypotheses = await pipeline.TranscribeAsync(sttSamples, CancellationToken.None).ConfigureAwait(false);
+            transcript = hypotheses.Text;
         }
         catch (Exception ex)
         {
@@ -263,7 +233,7 @@ internal static partial class OuroborosRunner
 
         if (string.IsNullOrWhiteSpace(transcript))
         {
-            trial.Notes = "Whisper returned empty / null transcript";
+            trial.Notes = "The engine returned an empty / null transcript";
             return trial;
         }
 
@@ -271,27 +241,13 @@ internal static partial class OuroborosRunner
         trial.Normalized = normalized;
 
         var ruleSw = Stopwatch.StartNew();
-        MapResult? ruleResult = await ruleMapper.MapAsync(normalized, MapContext.Empty, CancellationToken.None).ConfigureAwait(false);
+        MapResult? ruleResult = await pipeline.RuleMapper.MapAsync(normalized, MapContext.Empty, CancellationToken.None).ConfigureAwait(false);
         ruleSw.Stop();
         trial.RuleMs = (int)ruleSw.ElapsedMilliseconds;
         trial.RuleCanonical = ruleResult?.CanonicalCommand;
 
-        // LLM fallback only when rule mapper failed — mirrors production.
-        if (ruleResult is null)
-        {
-            var llmSw = Stopwatch.StartNew();
-            MapResult? llmResult = await llmMapper.MapAsync(normalized, MapContext.Empty, CancellationToken.None).ConfigureAwait(false);
-            llmSw.Stop();
-            trial.LlmMs = (int)llmSw.ElapsedMilliseconds;
-            trial.LlmCanonical = llmResult?.CanonicalCommand;
-        }
-
-        string? recovered = trial.RuleCanonical ?? trial.LlmCanonical;
-        trial.WinnerStage =
-            trial.RuleCanonical is not null ? "RULE"
-            : trial.LlmCanonical is not null ? "LLM"
-            : "FAIL";
-        trial.Passed = recovered is not null && CanonicalEquals(c.Canonical, recovered);
+        trial.WinnerStage = (trial.RuleCanonical is null) ? "FAIL" : "RULE";
+        trial.Passed = (trial.RuleCanonical is not null) && CanonicalEquals(c.Canonical, trial.RuleCanonical);
         return trial;
     }
 
@@ -351,15 +307,14 @@ internal static partial class OuroborosRunner
                 CultureInfo.InvariantCulture,
                 $"--- Trial {i + 1}/{r.Trials.Count} ({(t.Passed ? "PASS" : "FAIL")} via {t.WinnerStage}) ---"
             );
-            sb.AppendLine(CultureInfo.InvariantCulture, $"Whisper transcript: {t.RawTranscript ?? "<none>"}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Transcript:         {t.RawTranscript ?? "<none>"}");
             sb.AppendLine(CultureInfo.InvariantCulture, $"Normalized:         {t.Normalized ?? "<none>"}");
             sb.AppendLine(CultureInfo.InvariantCulture, $"Rule canonical:     {t.RuleCanonical ?? "<null>"}");
-            sb.AppendLine(CultureInfo.InvariantCulture, $"LLM canonical:      {t.LlmCanonical ?? "<not run>"}");
             if (t.Notes is not null)
             {
                 sb.AppendLine(CultureInfo.InvariantCulture, $"Notes:              {t.Notes}");
             }
-            sb.AppendLine(CultureInfo.InvariantCulture, $"Timings: stt={t.SttMs} ms, rule={t.RuleMs} ms, llm={t.LlmMs} ms");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Timings: stt={t.SttMs} ms, rule={t.RuleMs} ms");
             sb.AppendLine();
         }
         string path = Path.Combine(casesDir, $"{c.Name}.txt");
@@ -428,7 +383,7 @@ internal static partial class OuroborosRunner
             return "<none>";
         }
         var grouped = r
-            .Trials.Select(t => t.RuleCanonical ?? t.LlmCanonical ?? "<none>")
+            .Trials.Select(t => t.RuleCanonical ?? "<none>")
             .GroupBy(s => s, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(g => g.Count())
             .ToList();
@@ -498,13 +453,11 @@ internal static partial class OuroborosRunner
         public string? RawTranscript { get; set; }
         public string? Normalized { get; set; }
         public string? RuleCanonical { get; set; }
-        public string? LlmCanonical { get; set; }
         public string WinnerStage { get; set; } = "FAIL";
         public bool Passed { get; set; }
         public string? Notes { get; set; }
         public int SttMs { get; set; }
         public int RuleMs { get; set; }
-        public int LlmMs { get; set; }
     }
 
     [GeneratedRegex(@"\s+")]

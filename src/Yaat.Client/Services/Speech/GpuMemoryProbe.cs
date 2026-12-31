@@ -141,27 +141,6 @@ public static class GpuUseCheck
     }
 
     /// <summary>
-    /// The verdict on the backend LM-Kit loaded for a run: an error when a CPU run finds a GPU backend
-    /// loaded anyway, since LM-Kit then runs Whisper on one CPU thread, and null when there is nothing to
-    /// report.
-    /// </summary>
-    /// <param name="device">The device text the run records: <c>gpu</c>, <c>cpu</c>, <c>auto</c> or <c>cloud</c>.</param>
-    /// <param name="backend">The backend LM-Kit reports, <c>Undefined</c> before its runtime starts.</param>
-    /// <param name="isError">True when the run must stop rather than measure the wrong backend.</param>
-    public static string? BackendVerdict(string device, LMKit.Global.Runtime.BackendType backend, out bool isError)
-    {
-        isError = (device == "cpu") && !IsCpuBackend(backend);
-        return isError ? $"CPU mode asked, but LM-Kit loaded its {backend} backend, which runs Whisper on one CPU thread" : null;
-    }
-
-    /// <summary>
-    /// True for the backends that run the model on this process's own cores: the plain CPU backend and its
-    /// AVX variants.
-    /// </summary>
-    private static bool IsCpuBackend(LMKit.Global.Runtime.BackendType backend) =>
-        backend is LMKit.Global.Runtime.BackendType.CPU or LMKit.Global.Runtime.BackendType.Avx or LMKit.Global.Runtime.BackendType.Avx2;
-
-    /// <summary>
     /// The error for a GPU run whose memory rose less than <see cref="MinRiseBytes"/>, pointing at the log the process
     /// writes, or at "the client log" before any log is open.
     /// </summary>

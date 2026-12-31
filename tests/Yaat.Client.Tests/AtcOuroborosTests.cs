@@ -645,6 +645,31 @@ public sealed class AtcOuroborosTests
     }
 
     [Fact]
+    public void An_Old_Baseline_That_Names_A_Language_Model_Still_Loads()
+    {
+        const string json = """
+            {
+              "seed": 1,
+              "cases": 4,
+              "trials": 3,
+              "sttModel": "whisper-large-turbo3",
+              "llmModel": "qwen3.5:4b",
+              "families": [],
+              "templates": [],
+              "totals": { "cases": 4, "pass": 4, "flaky": 0, "fail": 0, "passRate": 1 },
+              "gaps": [],
+              "failures": []
+            }
+            """;
+
+        AtcOuroborosResults? back = AtcOuroborosAnalysis.Deserialize(json);
+
+        Assert.NotNull(back);
+        Assert.Equal("whisper-large-turbo3", back.SttModel);
+        Assert.DoesNotContain("llmModel", AtcOuroborosAnalysis.Serialize(back), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_Results_Document_Without_Speeds_Reads_As_The_Default_Pool()
     {
         const string json = """
@@ -679,6 +704,20 @@ public sealed class AtcOuroborosTests
 
         Assert.NotNull(back);
         Assert.Equal([1.6f], back.Speeds);
+    }
+
+    [Fact]
+    public void A_Run_Of_Another_Engine_Than_The_Baselines_Is_Not_Compared()
+    {
+        AtcOuroborosResults baseline = Results([Family("HeadingRules", 0.75, 0.1)], [Template("fh", "HeadingRules", 0.75, 0.1)], []);
+        AtcOuroborosResults run = baseline with { SttModel = "sherpa:rasr+beam4" };
+
+        string? note = AtcOuroborosAnalysis.NotComparedNote(baseline, run);
+
+        Assert.NotNull(note);
+        Assert.Contains("baseline stt,", note, StringComparison.Ordinal);
+        Assert.Contains("run sherpa:rasr+beam4", note, StringComparison.Ordinal);
+        Assert.Null(AtcOuroborosAnalysis.NotComparedNote(baseline, baseline));
     }
 
     [Fact]
@@ -747,12 +786,13 @@ public sealed class AtcOuroborosTests
     }
 
     [Fact]
-    public void ParseArgs_Without_Engine_Flags_Keeps_The_Preferences_Engine()
+    public void ParseArgs_Without_Engine_Flags_Takes_The_Shipped_Sherpa_Model_In_Accurate_Mode()
     {
         AtcOuroborosRunner.Options? options = AtcOuroborosRunner.ParseArgs(["--cases", "4"]);
 
         Assert.NotNull(options);
-        Assert.Null(options.Stt);
+        Assert.Equal("sherpa:rasr-parakeet-v2-fp32+beam4", CorpusSttEngines.RecordedModel(options.Stt));
+        Assert.Equal("cpu", CorpusSttEngines.DeviceText(options.Stt));
     }
 
     [Fact]
@@ -942,9 +982,9 @@ public sealed class AtcOuroborosTests
             families.Sum(f => f.Commands.Wrong)
         );
         var totals = new TotalsResult(cases, pass, 0, cases - pass, cases == 0 ? 0 : (double)pass / cases, null, pooled);
-        return new AtcOuroborosResults(1, cases, 3, "stt", "llm", DateTime.UtcNow, families, templates, totals, gaps, [], null, null, null);
+        return new AtcOuroborosResults(1, cases, 3, "stt", DateTime.UtcNow, families, templates, totals, gaps, [], null, null, null);
     }
 
     private static AtcOuroborosResults Aggregated(AtcAggregate aggregate) =>
-        new(1, aggregate.Totals.Cases, 1, "stt", "llm", null, aggregate.Families, aggregate.Templates, aggregate.Totals, [], [], null, null, null);
+        new(1, aggregate.Totals.Cases, 1, "stt", null, aggregate.Families, aggregate.Templates, aggregate.Totals, [], [], null, null, null);
 }

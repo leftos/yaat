@@ -5,24 +5,25 @@ using System.Text;
 using System.Text.Json;
 using Yaat.Client.Services;
 using Yaat.Client.Services.Speech;
-using Yaat.Sim.Speech;
+using Yaat.Sim;
 
 namespace Yaat.SpeechSandbox;
 
 /// <summary>
 /// Word error rate of one STT engine on real ATC audio: the pinned UWB-ATCC test split (downloaded into
-/// the YAAT cache) or a local folder of WAV + transcript pairs, transcribed through the engine
-/// <c>--stt</c> picks — Whisper with the production biasing prompt and without it, or a sherpa-onnx
-/// transducer export, which takes no prompt but can decode by beam search with hotwords and an n-best
-/// list — pooled per speaker role, and compared with a committed baseline. On a folder that carries <c>rooms.json</c> and
+/// the YAAT cache) or a local folder of WAV + transcript pairs (by path, or by name under the YAAT data folder's
+/// <c>speech-corpora</c>), transcribed through the engine
+/// <c>--stt</c> picks (<see cref="CorpusSttEngines.Default"/> without it) — a sherpa-onnx transducer export can decode by
+/// beam search with hotwords and an n-best list — pooled per speaker role, and compared with a committed baseline.
+/// On a folder that carries <c>rooms.json</c> and
 /// <c>slots.json</c>, <c>--slots</c> also runs the context decoder over each clip under its unpadded, padded and oracle rooms
 /// and scores the slots it recovers (<see cref="CorpusSlotRun"/>); <c>--resolve</c> decodes over the whole n-best, and
 /// <c>--room-hotwords</c> biases each clip's beam search with its room's spoken forms; <c>--two-pass</c> then decodes each clip
 /// again, biased toward the aircraft the first decode named; and <c>--acoustic-weight</c> and <c>--confident-word-prob</c> set the
 /// context decoder's acoustic weight and confident-word probability for every decode and room of the run.
 ///
-/// Run with <c>--corpus-wer uwb-atcc|&lt;dir&gt; [--subset N | --all] [--seed S] [--stt &lt;kind&gt;:&lt;source&gt;]
-/// [--device cpu|gpu] [--prompt default|none|both] [--decoding greedy|beam] [--num-paths N]
+/// Run with <c>--corpus-wer uwb-atcc|&lt;name&gt;|&lt;dir&gt; [--subset N | --all] [--seed S] [--stt &lt;kind&gt;:&lt;source&gt;]
+/// [--device cpu|gpu] [--decoding greedy|beam] [--num-paths N]
 /// [--hotwords-file &lt;path&gt;] [--hotword-score S] [--hotword-case asis|title|lower|upper]
 /// [--slots [--resolve] [--acoustic-weight W] [--confident-word-prob P]
 /// [--room-hotwords unpadded|padded|oracle [--hotword-cap N] [--two-pass aircraft|aircraft-airport]]]
@@ -37,16 +38,21 @@ public static class CorpusWerRunner
     public const int DefaultUwbSubset = 400;
     public const int ExitUsage = 1;
 
-    /// <summary>How many opening segments of an arm must all come back empty before the model counts as not loaded.</summary>
+    /// <summary>How many opening segments of a run must all come back empty before the model counts as not loaded.</summary>
     public const int LoadProbeSegments = 10;
 
     private const string Usage =
-        "Usage: Yaat.SpeechSandbox --corpus-wer uwb-atcc|<dir> [--subset N | --all] [--seed S] [--stt <kind>:<source>] "
-        + "[--device cpu|gpu] [--prompt default|none|both] [--decoding greedy|beam] [--num-paths N] [--hotwords-file <path>] "
+        "Usage: Yaat.SpeechSandbox --corpus-wer uwb-atcc|<name>|<dir> [--subset N | --all] [--seed S] [--stt <kind>:<source>] "
+        + "[--device cpu|gpu] [--decoding greedy|beam] [--num-paths N] [--hotwords-file <path>] "
         + "[--hotword-score S] [--hotword-case asis|title|lower|upper] "
         + "[--slots [--resolve] [--acoustic-weight W] [--confident-word-prob P] "
         + "[--room-hotwords unpadded|padded|oracle [--hotword-cap N] [--two-pass aircraft|aircraft-airport]]] "
         + "[--update-baseline] [--out <dir>]";
+
+    /// <summary>
+    /// The one arm's name in results. Committed baselines key an arm by the prompt it was biased with, and no engine takes one.
+    /// </summary>
+    private const string ArmName = "none";
 
     private const string LoadFailureHint = "the model probably failed to load (see %LOCALAPPDATA%/yaat/yaat-speech-sandbox.log)";
 
@@ -74,7 +80,6 @@ public static class CorpusWerRunner
         int? Subset,
         int Seed,
         SttChoice Stt,
-        IReadOnlyList<string> Prompts,
         bool UpdateBaseline,
         string OutDir,
         string? BaselinePath,
@@ -83,8 +88,8 @@ public static class CorpusWerRunner
         CorpusSlotOptions? Slots
     );
 
-    /// <summary>The outcome of <see cref="ParseArgs"/>: the options, or the error that stopped the parse.</summary>
-    public sealed record ParseResult(Options? Options, string? Error);
+    /// <summary>The outcome of <see cref="ParseArgs"/>: the options, or the error that stopped the parse and its exit code.</summary>
+    public sealed record ParseResult(Options? Options, string? Error, int ExitCode);
 
     /// <summary>The arguments as given, before defaults and cross-flag checks.</summary>
     private sealed class ParsedArgs(string corpus)
@@ -93,9 +98,8 @@ public static class CorpusWerRunner
         public int? Subset { get; set; }
         public bool All { get; set; }
         public int Seed { get; set; } = DefaultSeed;
-        public SttChoice Stt { get; set; } = new(SttKind.Whisper, LmKitModelCatalog.RecommendedWhisperId, SttDevice.Default, SherpaDecoding.Greedy);
+        public SttChoice Stt { get; set; } = CorpusSttEngines.Default;
         public SttDevice? Device { get; set; }
-        public string? Prompt { get; set; }
         public bool UpdateBaseline { get; set; }
         public string? OutDir { get; set; }
         public SherpaDecodingMethod? Decoding { get; set; }
@@ -116,16 +120,12 @@ public static class CorpusWerRunner
     /// <summary>The loaded segments and the identity fields the results record for them.</summary>
     private sealed record LoadedCorpus(IReadOnlyList<CorpusSegment> Segments, string Revision, string Sha256);
 
-    /// <summary>What every prompt arm transcribes, and the slot work each scores; the slot run is null without <c>--slots</c>.</summary>
-    private sealed record RunInput(IReadOnlyList<CorpusSegment> Segments, CorpusSlotRun? Slots);
-
-    /// <summary>What one prompt arm transcribes and how it biases the engine.</summary>
-    /// <param name="Prompt"><c>default</c> (the production biasing prompt) or <c>none</c>.</param>
+    /// <summary>What the run's arm transcribes and the hotwords it biases the engine with.</summary>
     /// <param name="Slots">The run's slot work; null without <c>--slots</c>.</param>
-    private sealed record ArmInput(string Prompt, IReadOnlyList<string> Hotwords, IReadOnlyList<CorpusSegment> Segments, CorpusSlotRun? Slots);
+    private sealed record ArmInput(IReadOnlyList<string> Hotwords, IReadOnlyList<CorpusSegment> Segments, CorpusSlotRun? Slots);
 
     /// <summary>
-    /// What an arm's timing needs from the run: the process to sample, the device, the load it already paid,
+    /// What the arm's timing needs from the run: the process to sample, the device, the load it already paid,
     /// the GPU memory before and after that load, the probe to sample through the arm, and the run's warning
     /// about the device.
     /// </summary>
@@ -140,7 +140,7 @@ public static class CorpusWerRunner
         string? DeviceWarning
     );
 
-    /// <summary>The run's engine and the timing every arm of it reports; disposing it releases both.</summary>
+    /// <summary>The run's engine and the timing its arm reports; disposing it releases both.</summary>
     private sealed record EngineSetup(ICorpusSttEngine Engine, ArmTiming Timing) : IDisposable
     {
         public void Dispose()
@@ -151,7 +151,7 @@ public static class CorpusWerRunner
     }
 
     /// <summary>
-    /// What every segment of one prompt arm shares: the engine it runs on, its bias, where its lines go and its slot tallies
+    /// What every segment of the arm shares: the engine it runs on, its bias, where its lines go and its slot tallies
     /// (null without <c>--slots</c>).
     /// </summary>
     private sealed record ArmContext(
@@ -168,7 +168,7 @@ public static class CorpusWerRunner
     /// <param name="TwoPass">The clip's two-pass record; null without <c>--two-pass</c>.</param>
     private sealed record ClipTranscript(SttHypotheses Transcript, double LatencyMs, SttBias Bias, CorpusTwoPassLine? TwoPass);
 
-    /// <summary>One prompt arm's running counts while its segments are transcribed.</summary>
+    /// <summary>The arm's running counts while its segments are transcribed.</summary>
     private sealed class ArmTally(int probeCount, int segmentCount, long afterLoadGpuBytes)
     {
         /// <summary>How many opening segments the load probe watches.</summary>
@@ -205,8 +205,11 @@ public static class CorpusWerRunner
         if (parse.Options is null)
         {
             Console.Error.WriteLine($"FATAL: {parse.Error}");
-            Console.Error.WriteLine(Usage);
-            return ExitUsage;
+            if (parse.ExitCode == ExitUsage)
+            {
+                Console.Error.WriteLine(Usage);
+            }
+            return parse.ExitCode;
         }
         Options options = parse.Options;
         if (options.BaselinePath is null)
@@ -235,12 +238,11 @@ public static class CorpusWerRunner
         {
             return AtcOuroborosAnalysis.ExitSetupError;
         }
-        ArmTiming timing = setup.Timing;
 
         var segmentLines = new List<CorpusWerSegmentLine>();
-        var run = new RunInput(loaded.Segments, slots);
-        List<CorpusWerArm>? arms = await RunArmsAsync(setup.Engine, options, run, segmentLines, timing).ConfigureAwait(false);
-        if (arms is null)
+        var input = new ArmInput(options.Hotwords, loaded.Segments, slots);
+        CorpusWerArm? arm = await RunReportedArmAsync(setup, options.Stt, input, segmentLines).ConfigureAwait(false);
+        if (arm is null)
         {
             return AtcOuroborosAnalysis.ExitSetupError;
         }
@@ -254,7 +256,7 @@ public static class CorpusWerRunner
             options.Subset,
             subsetFingerprint,
             CorpusSttEngines.RecordedModel(options.Stt),
-            arms,
+            [arm],
             options.HotwordsNote,
             CorpusSlotRun.UnbuiltOf(slots),
             CorpusSlotRun.DecoderOf(slots)
@@ -267,46 +269,35 @@ public static class CorpusWerRunner
     }
 
     /// <summary>
-    /// Transcribes the whole corpus once per prompt arm, reporting each arm as it finishes. Null (after
-    /// printing the same FATAL line) when an arm's load probe failed.
+    /// Transcribes the whole corpus and prints the arm's totals. Null (after printing the FATAL line) when the load probe
+    /// failed.
     /// </summary>
-    private static async Task<List<CorpusWerArm>?> RunArmsAsync(
-        ICorpusSttEngine engine,
-        Options options,
-        RunInput run,
-        List<CorpusWerSegmentLine> segmentLines,
-        ArmTiming timing
+    private static async Task<CorpusWerArm?> RunReportedArmAsync(
+        EngineSetup setup,
+        SttChoice stt,
+        ArmInput input,
+        List<CorpusWerSegmentLine> segmentLines
     )
     {
-        IReadOnlyList<CorpusSegment> segments = run.Segments;
-        var arms = new List<CorpusWerArm>();
-        foreach (string prompt in options.Prompts)
+        CorpusWerArm? arm = await RunArmAsync(setup.Engine, input, segmentLines, setup.Timing).ConfigureAwait(false);
+        if (arm is null)
         {
-            var input = new ArmInput(prompt, options.Hotwords, segments, run.Slots);
-            CorpusWerArm? arm = await RunArmAsync(engine, input, segmentLines, timing).ConfigureAwait(false);
-            if (arm is null)
-            {
-                int probed = Math.Min(LoadProbeSegments, segments.Count);
-                string kind = CorpusSttEngines.KindText(options.Stt.Kind);
-                Console.Error.WriteLine(
-                    $"FATAL: {kind} model {options.Stt.Source} returned no transcript for the first {probed} segments; {LoadFailureHint}"
-                );
-                return null;
-            }
-            arms.Add(arm);
-            timing = timing with { DeviceWarning = null };
-            Console.WriteLine($"{prompt}: WER {CorpusWerBaselineComparer.Percent(arm.Roles[0].Wer)} over {arm.Roles[0].Segments} segments");
-            CorpusSlotReport.WriteConsole(arm);
-            if (arm.TwoPass is not null)
-            {
-                Console.WriteLine(arm.TwoPass.Line());
-            }
-            if (arm.NoTranscript > 0)
-            {
-                Console.WriteLine(arm.NoTranscriptLine());
-            }
+            int probed = Math.Min(LoadProbeSegments, input.Segments.Count);
+            string kind = CorpusSttEngines.KindText(stt.Kind);
+            Console.Error.WriteLine($"FATAL: {kind} model {stt.Source} returned no transcript for the first {probed} segments; {LoadFailureHint}");
+            return null;
         }
-        return arms;
+        Console.WriteLine($"WER {CorpusWerBaselineComparer.Percent(arm.Roles[0].Wer)} over {arm.Roles[0].Segments} segments");
+        CorpusSlotReport.WriteConsole(arm);
+        if (arm.TwoPass is not null)
+        {
+            Console.WriteLine(arm.TwoPass.Line());
+        }
+        if (arm.NoTranscript > 0)
+        {
+            Console.WriteLine(arm.NoTranscriptLine());
+        }
+        return arm;
     }
 
     /// <summary>
@@ -318,7 +309,7 @@ public static class CorpusWerRunner
         var gpu = new GpuMemoryProbe();
         long preLoadGpuBytes = gpu.Sample();
         ICorpusSttEngine engine = CorpusSttEngines.Create(choice);
-        string? setupError = engine.SetupError();
+        string? setupError = CorpusSttEngines.SetupError(choice, engine);
         if (setupError is not null)
         {
             AbortSetup(setupError, engine, gpu);
@@ -337,11 +328,6 @@ public static class CorpusWerRunner
         }
 
         string device = CorpusSttEngines.DeviceText(choice);
-        if ((choice.Kind == SttKind.Whisper) && BackendCheckFailed(device, engine, gpu))
-        {
-            return null;
-        }
-
         long afterLoadGpuBytes = gpu.Sample();
         string? warning = GpuUseCheck.Verdict(device, preLoadGpuBytes, afterLoadGpuBytes, out bool isError);
         if (isError)
@@ -358,22 +344,6 @@ public static class CorpusWerRunner
         return new EngineSetup(engine, timing);
     }
 
-    /// <summary>
-    /// Prints why a Whisper run did not reach the CPU backend and disposes the engine and the probe it
-    /// cannot use on it; false when the backend is the one the run asked for.
-    /// </summary>
-    private static bool BackendCheckFailed(string device, ICorpusSttEngine engine, GpuMemoryProbe gpu)
-    {
-        string? verdict = GpuUseCheck.BackendVerdict(device, LMKit.Global.Runtime.Backend, out bool isError);
-        if (!isError)
-        {
-            return false;
-        }
-
-        AbortSetup(verdict, engine, gpu);
-        return true;
-    }
-
     /// <summary>Prints why the run cannot go on and releases what set-up had made for it.</summary>
     private static void AbortSetup(string? reason, ICorpusSttEngine engine, GpuMemoryProbe gpu)
     {
@@ -383,7 +353,7 @@ public static class CorpusWerRunner
     }
 
     /// <summary>
-    /// True when every one of an arm's opening transcripts came back empty, which means the model
+    /// True when every one of the arm's opening transcripts came back empty, which means the model
     /// never loaded rather than that the audio was silent. No transcripts at all is not a failure.
     /// </summary>
     public static bool LooksLikeLoadFailure(IReadOnlyList<string?> firstHypotheses) =>
@@ -435,7 +405,7 @@ public static class CorpusWerRunner
     }
 
     /// <summary>
-    /// Transcribes every segment once under one prompt arm and pools the counts per role. Null when the
+    /// Transcribes every segment once and pools the counts per role. Null when the
     /// arm's first <see cref="LoadProbeSegments"/> segments (or all of them, if fewer) all came back empty.
     /// </summary>
     private static async Task<CorpusWerArm?> RunArmAsync(
@@ -445,9 +415,8 @@ public static class CorpusWerRunner
         ArmTiming timing
     )
     {
-        string prompt = input.Prompt;
         IReadOnlyList<CorpusSegment> segments = input.Segments;
-        var bias = new SttBias((prompt == "default") ? WhisperBiasingPrompt.Default : string.Empty, input.Hotwords);
+        var bias = new SttBias(input.Hotwords);
         var tally = new ArmTally(Math.Min(LoadProbeSegments, segments.Count), segments.Count, timing.AfterLoadGpuBytes);
         var arm = new ArmContext(engine, input, bias, segmentLines, timing, input.Slots?.StartArm());
         var watch = Stopwatch.StartNew();
@@ -460,7 +429,7 @@ public static class CorpusWerRunner
         }
         double? slotSeconds = arm.Slots?.Seconds;
         return new CorpusWerArm(
-            prompt,
+            ArmName,
             RoleRows(tally.Overall, tally.ByRole),
             tally.AudioSeconds,
             watch.Elapsed.TotalSeconds - (slotSeconds ?? 0),
@@ -500,7 +469,7 @@ public static class CorpusWerRunner
         tally.PeakGpuBytes = Math.Max(tally.PeakGpuBytes, arm.Timing.Gpu.Sample());
         if ((index + 1) % ProgressEvery == 0)
         {
-            Console.WriteLine($"  {arm.Input.Prompt}: {index + 1}/{arm.Input.Segments.Count}");
+            Console.WriteLine($"  {index + 1}/{arm.Input.Segments.Count}");
         }
         return true;
     }
@@ -557,7 +526,7 @@ public static class CorpusWerRunner
         return (index == tally.ProbeCount - 1) && LooksLikeLoadFailure(tally.FirstHypotheses);
     }
 
-    /// <summary>Loads the model and returns how long the load took, which every arm of the run reports.</summary>
+    /// <summary>Loads the model and returns how long the load took, which the arm reports.</summary>
     private static async Task<double> WarmUpAsync(ICorpusSttEngine engine)
     {
         var watch = Stopwatch.StartNew();
@@ -591,7 +560,7 @@ public static class CorpusWerRunner
         CorpusSlotClipLines? slots = arm.Slots?.Add(segment, transcript, clip.Bias);
         arm.SegmentLines.Add(
             new CorpusWerSegmentLine(
-                arm.Input.Prompt,
+                ArmName,
                 segment.Id,
                 CorpusRoles.Label(segment.Role),
                 reference,
@@ -724,7 +693,7 @@ public static class CorpusWerRunner
     private static void AppendArm(StringBuilder report, CorpusWerArm arm)
     {
         report.AppendLine();
-        report.AppendLine(CultureInfo.InvariantCulture, $"## Prompt: {arm.Prompt}");
+        report.AppendLine(CultureInfo.InvariantCulture, $"## Arm: {arm.Prompt}");
         report.AppendLine();
         AppendTable(report, "Role", arm.Roles);
         if (arm.Provenance is not null)
@@ -813,7 +782,7 @@ public static class CorpusWerRunner
     {
         if ((args.Length == 0) || args[0].StartsWith("--", StringComparison.Ordinal))
         {
-            return Failed("the first argument must be the corpus: uwb-atcc or a directory");
+            return Failed("the first argument must be the corpus: uwb-atcc, a name under speech-corpora or a directory");
         }
         var parsed = new ParsedArgs(args[0]);
         for (int i = 1; i < args.Length; i++)
@@ -839,7 +808,7 @@ public static class CorpusWerRunner
             case "--update-baseline":
                 parsed.UpdateBaseline = true;
                 return null;
-            case "--subset" or "--seed" or "--stt" or "--device" or "--prompt" or "--out":
+            case "--subset" or "--seed" or "--stt" or "--device" or "--out":
                 return (i + 1 < args.Length) ? ApplyValue(parsed, flag, args[++i]) : $"{flag} needs a value";
             case "--decoding" or "--num-paths" or "--hotwords-file" or "--hotword-score" or "--hotword-case":
                 return (i + 1 < args.Length) ? ApplySherpaValue(parsed, flag, args[++i]) : $"{flag} needs a value";
@@ -860,8 +829,6 @@ public static class CorpusWerRunner
                 return ApplyStt(parsed, value);
             case "--device":
                 return ApplyDevice(parsed, value);
-            case "--prompt":
-                return ApplyPrompt(parsed, value);
             default:
                 parsed.OutDir = value;
                 return null;
@@ -976,16 +943,6 @@ public static class CorpusWerRunner
         return null;
     }
 
-    private static string? ApplyPrompt(ParsedArgs parsed, string value)
-    {
-        if (value is not ("default" or "none" or "both"))
-        {
-            return $"--prompt must be default, none or both, got '{value}'";
-        }
-        parsed.Prompt = value;
-        return null;
-    }
-
     /// <summary>Checks the flags against each other, then resolves the corpus and fills in the defaults.</summary>
     private static ParseResult Resolve(ParsedArgs parsed)
     {
@@ -998,9 +955,7 @@ public static class CorpusWerRunner
         {
             return Failed(error);
         }
-        return TryResolveCorpus(parsed.Corpus, out CorpusChoice? choice, out string? corpusError)
-            ? ResolveDefaults(parsed, choice)
-            : Failed(corpusError);
+        return TryResolveCorpus(parsed.Corpus, out CorpusChoice? choice, out ParseResult? failure) ? ResolveDefaults(parsed, choice) : failure;
     }
 
     /// <summary>Puts <c>--device</c> on the engine choice; the cloud engines have no local device to name.</summary>
@@ -1022,9 +977,14 @@ public static class CorpusWerRunner
     private static string? ResolveDecoding(ParsedArgs parsed)
     {
         string? error = DecodingFlagError(parsed) ?? HotwordFlagError(parsed);
-        if ((error is not null) || (parsed.Decoding != SherpaDecodingMethod.Beam))
+        if (error is not null)
         {
             return error;
+        }
+        if (!DecodesByBeam(parsed))
+        {
+            parsed.Stt = parsed.Stt with { Decoding = SherpaDecoding.Greedy };
+            return null;
         }
 
         float score = parsed.HotwordScore ?? SherpaDecoding.DefaultHotwordScore;
@@ -1033,9 +993,12 @@ public static class CorpusWerRunner
         return (parsed.HotwordsFile is null) ? NoteRoomHotwords(parsed, score) : LoadHotwords(parsed, parsed.HotwordsFile, score);
     }
 
+    /// <summary>True when the run decodes by beam search: <c>--decoding</c> says so, or the engine's own choice does without it.</summary>
+    private static bool DecodesByBeam(ParsedArgs parsed) => (parsed.Decoding ?? parsed.Stt.Decoding.Method) == SherpaDecodingMethod.Beam;
+
     /// <summary>Checks the slot flags against the corpus, the decoding and the hotwords file.</summary>
     private static string? SlotFlagError(ParsedArgs parsed) =>
-        parsed.Slots.Error(parsed.Corpus == UwbCorpusName, parsed.Decoding == SherpaDecodingMethod.Beam, parsed.HotwordsFile is not null);
+        parsed.Slots.Error(parsed.Corpus == UwbCorpusName, DecodesByBeam(parsed), parsed.HotwordsFile is not null);
 
     /// <summary>Writes the <c>--room-hotwords</c> note into the run, if it has room hotwords; never an error.</summary>
     private static string? NoteRoomHotwords(ParsedArgs parsed, float score)
@@ -1051,7 +1014,7 @@ public static class CorpusWerRunner
             return $"--decoding applies to the sherpa engine, got {CorpusSttEngines.KindText(parsed.Stt.Kind)}";
         }
 
-        bool isBeam = parsed.Decoding == SherpaDecodingMethod.Beam;
+        bool isBeam = DecodesByBeam(parsed);
         if ((parsed.NumPaths is not null) && !isBeam)
         {
             return "--num-paths needs --decoding beam";
@@ -1104,45 +1067,47 @@ public static class CorpusWerRunner
     }
 
     /// <summary>
-    /// <c>uwb-atcc</c> exactly is the download; anything else must be an existing folder whose name can
-    /// key a baseline of its own: not empty (a drive root) and not <c>uwb-atcc</c> in any case.
+    /// <c>uwb-atcc</c> exactly is the download; anything else must be an existing folder, or the bare name of one under
+    /// <c>speech-corpora</c> in the YAAT data folder, whose name can key a baseline of its own: not empty (a drive root) and
+    /// not <c>uwb-atcc</c> in any case.
     /// </summary>
-    private static bool TryResolveCorpus(string arg, [NotNullWhen(true)] out CorpusChoice? choice, [NotNullWhen(false)] out string? error)
+    private static bool TryResolveCorpus(string arg, [NotNullWhen(true)] out CorpusChoice? choice, [NotNullWhen(false)] out ParseResult? failure)
     {
         choice = null;
-        error = null;
+        failure = null;
         if (arg == UwbCorpusName)
         {
             choice = new CorpusChoice(UwbCorpusName, null);
             return true;
         }
-        if (!Directory.Exists(arg))
+        bool isStored = !Directory.Exists(arg) && IsBareName(arg);
+        string dir = isStored ? YaatPaths.Combine("speech-corpora", arg) : Path.GetFullPath(arg);
+        if (!Directory.Exists(dir))
         {
-            error = $"'{arg}' is neither {UwbCorpusName} nor an existing directory";
+            failure = isStored
+                ? new ParseResult(null, $"there is no speech corpus '{arg}': the folder {dir} does not exist", AtcOuroborosAnalysis.ExitSetupError)
+                : Failed($"'{arg}' is neither {UwbCorpusName} nor an existing directory");
             return false;
         }
-        string dir = Path.GetFullPath(arg);
         string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(dir)).ToLowerInvariant();
         if ((name.Length == 0) || (name == UwbCorpusName))
         {
-            error = $"the folder {dir} cannot key a baseline as '{name}' (empty, or the download's name); rename it";
+            failure = Failed($"the folder {dir} cannot key a baseline as '{name}' (empty, or the download's name); rename it");
             return false;
         }
         choice = new CorpusChoice(name, dir);
         return true;
     }
 
+    /// <summary>True for a corpus name rather than a path, on every platform: no slash, backslash or colon.</summary>
+    private static bool IsBareName(string arg) => !string.IsNullOrWhiteSpace(arg) && (arg.IndexOfAny(['/', '\\', ':']) < 0);
+
     private static ParseResult ResolveDefaults(ParsedArgs parsed, CorpusChoice choice)
     {
-        if (!TryResolvePrompts(parsed.Prompt, parsed.Stt, out string[]? prompts, out string? error))
+        string? updateError = parsed.UpdateBaseline ? BaselineRules.UpdateError(parsed.Stt, parsed.HotwordsNote) : null;
+        if (updateError is not null)
         {
-            return Failed(error);
-        }
-        if (parsed.UpdateBaseline && !parsed.Stt.TakesPrompt)
-        {
-            return Failed(
-                $"--update-baseline writes the shipped Whisper baseline; the {CorpusSttEngines.KindText(parsed.Stt.Kind)} engine cannot update it"
-            );
+            return Failed(updateError);
         }
         (int? subset, string outDir, string? baselinePath) = ResolveTargets(parsed, choice);
         var options = new Options(
@@ -1151,7 +1116,6 @@ public static class CorpusWerRunner
             subset,
             parsed.Seed,
             parsed.Stt,
-            prompts,
             parsed.UpdateBaseline,
             outDir,
             baselinePath,
@@ -1159,7 +1123,7 @@ public static class CorpusWerRunner
             parsed.HotwordsNote,
             parsed.Slots.ToOptions(parsed.Casing ?? HotwordCase.Title)
         );
-        return new ParseResult(options, null);
+        return new ParseResult(options, null, AtcOuroborosAnalysis.ExitNoRegression);
     }
 
     /// <summary>
@@ -1176,34 +1140,6 @@ public static class CorpusWerRunner
         return (subset, outDir, baselinePath);
     }
 
-    /// <summary>
-    /// The prompt arms a run takes. Whisper runs the production prompt and the bare model unless one arm
-    /// is asked for; a sherpa transducer or a cloud engine takes no prompt, so its single arm is <c>none</c>
-    /// and asking for either prompt arm is an error rather than a flag silently ignored.
-    /// </summary>
-    private static bool TryResolvePrompts(
-        string? prompt,
-        SttChoice stt,
-        [NotNullWhen(true)] out string[]? prompts,
-        [NotNullWhen(false)] out string? error
-    )
-    {
-        prompts = null;
-        error = null;
-        if (stt.TakesPrompt)
-        {
-            prompts = (prompt is null or "both") ? ["default", "none"] : [prompt];
-            return true;
-        }
-        if (prompt is "default" or "both")
-        {
-            error = $"--prompt {prompt} needs a Whisper engine; {CorpusSttEngines.KindText(stt.Kind)} engines take no prompt";
-            return false;
-        }
-        prompts = ["none"];
-        return true;
-    }
-
     /// <summary>A timestamped folder under the checkout's <c>.tmp/corpus-wer</c>, or the current directory's outside a checkout.</summary>
     private static string DefaultOutDir()
     {
@@ -1211,5 +1147,5 @@ public static class CorpusWerRunner
         return Path.Combine(RepoRoot ?? Directory.GetCurrentDirectory(), ".tmp", "corpus-wer", stamp);
     }
 
-    private static ParseResult Failed(string message) => new(null, message);
+    private static ParseResult Failed(string message) => new(null, message, ExitUsage);
 }

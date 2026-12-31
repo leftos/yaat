@@ -29,7 +29,7 @@ internal sealed record SynthCorpusResult(IReadOnlyList<WrittenCase> Written, IRe
 /// Complements <see cref="OuroborosRunner"/>, which speaks <i>pilot readbacks</i>
 /// (PilotResponder output) — this generator speaks what the <i>controller</i> says, which is the
 /// production STT input. Labels are provably correct by construction: a case is only written when
-/// <c>SpeechRecognitionService.MapTranscriptAsync</c> (rule mapper only, no LLM) maps the exact
+/// <c>SpeechRecognitionService.MapTranscriptAsync</c> (rule mapper only) maps the exact
 /// rendered transcript to the exact expected canonical and callsign. A template or render that
 /// fails that check is a gap: it is printed as a warning and left out of the corpus, never written
 /// with a wrong label.

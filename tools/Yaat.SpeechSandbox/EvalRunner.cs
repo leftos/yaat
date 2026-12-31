@@ -62,14 +62,14 @@ public sealed record EvalExpectation(
     }
 
     /// <summary>Builds the speech context the case is mapped under — the same one for label verification and scoring.</summary>
-    public SpeechContext ToSpeechContext(string whisperInitialPrompt)
+    public SpeechContext ToSpeechContext()
     {
         var runways = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
         foreach ((string airport, List<string> designators) in AvailableRunways ?? [])
         {
             runways[airport] = designators;
         }
-        return new SpeechContext(ActiveCallsigns ?? [], ProgrammedFixes ?? [], whisperInitialPrompt)
+        return new SpeechContext(ActiveCallsigns ?? [], ProgrammedFixes ?? [], string.Empty)
         {
             AvailableRunways = runways,
             TaxiwayNames = new HashSet<string>(TaxiwayNames ?? [], StringComparer.OrdinalIgnoreCase),
@@ -116,10 +116,10 @@ public sealed record EvalCaseResult(
 /// <param name="Transcript">The raw STT transcript (empty when STT heard nothing).</param>
 /// <param name="MapperCanonical">The rule mapper's canonical, or null when no rule matched.</param>
 /// <param name="FinalCanonical">
-/// The canonical the full pipeline produced (rule mapper, then the LLM fallback), or null when nothing mapped.
+/// The canonical the full pipeline produced, or null when nothing mapped.
 /// </param>
 /// <param name="RawTextFallback">
-/// True when both mappers failed and <paramref name="FinalCanonical"/> is the raw command text surfaced beside the callsign.
+/// True when no rule matched and <paramref name="FinalCanonical"/> is the raw command text surfaced beside the callsign.
 /// </param>
 public sealed record EvalTrial(string Transcript, string? MapperCanonical, string? FinalCanonical, bool RawTextFallback);
 
@@ -137,25 +137,16 @@ public sealed record EvalRunResult(
 
 /// <summary>
 /// The production STT + mapping stack an eval pass scores through: the STT engine <c>--stt</c> picks
-/// (the prefs Whisper model by default), loaded and timed before the first trial, the rule mapper, and the LLM fallback.
+/// (<see cref="CorpusSttEngines.Default"/> without it), loaded and timed before the first trial, and the rule mapper.
 /// A beam choice is accurate mode: the whole n-best is decoded against each case's room. The pipeline samples the
 /// process's memory around the model load and through the run. <see cref="SetupError"/> is non-null when a model is
 /// missing or the engine did not load where it was asked to, in which case nothing can be scored.
 /// </summary>
-internal sealed class EvalPipeline : IDisposable
+public sealed class EvalPipeline : IDisposable
 {
-    /// <summary>LLM config for the LMKIT_TEST_MODEL override path. GPU layers stay on auto.</summary>
-    private sealed class OverrideLlmRuntimeConfig(string modelPath) : ILlmRuntimeConfig
-    {
-        public string ModelPath { get; } = modelPath;
-        public int GpuLayers => -1;
-    }
-
-    private const string LlmSetupError = "LLM model not configured/found — check LMKIT_TEST_MODEL and Settings → Speech.";
     private const string AccurateNeedsRepoError = "accurate mode must run from a yaat checkout (it loads the airport layouts)";
 
     private readonly ICorpusSttEngine _stt;
-    private readonly LocalLlmService _llm;
     private readonly GpuMemoryProbe _gpu;
     private readonly long _preLoadWorkingSetBytes;
     private readonly long _preLoadGpuBytes;
@@ -171,16 +162,11 @@ internal sealed class EvalPipeline : IDisposable
 
     public string SttLabel { get; }
 
-    public string LlmModelPath { get; }
-    public bool LlmOverridden { get; }
-    public string BiasingPrompt { get; }
     public string? SetupError { get; private set; }
     public PhraseologyCommandMapper RuleMapper { get; } = new();
-    public LocalLlmCommandMapper LlmMapper { get; }
-    public LocalLlmCallsignResolver CallsignResolver { get; }
 
-    /// <summary>The rule mapper, the LLM fallback and the callsign resolver, as accurate mode takes them.</summary>
-    public SpeechMappers Mappers { get; }
+    /// <summary>The rule mapper alone, as accurate mode takes it.</summary>
+    internal SpeechMappers Mappers { get; }
 
     /// <summary>The device the engine runs on, as <see cref="CorpusSttEngines.DeviceText"/> records it.</summary>
     public string Device { get; }
@@ -194,24 +180,9 @@ internal sealed class EvalPipeline : IDisposable
     /// <summary>The highest GPU memory sampled so far, starting from what the load left behind; -1 when unmeasured.</summary>
     public long PeakGpuBytes { get; private set; }
 
-    private EvalPipeline(SttChoice? stt, bool noBiasingPrompt)
+    private EvalPipeline(SttChoice stt, Func<SttChoice, ICorpusSttEngine> createEngine)
     {
-        var prefs = new UserPreferences();
-
-        // LMKIT_TEST_MODEL overrides the LLM the same way it does for --llm-probe and the
-        // LocalLlmPipelineIntegrationTests fixture, so eval runs are reproducible across machines
-        // instead of depending on whatever the developer's saved preferences point at.
-        string? llmOverride = Environment.GetEnvironmentVariable("LMKIT_TEST_MODEL");
-        ILlmRuntimeConfig llmConfig = string.IsNullOrWhiteSpace(llmOverride)
-            ? new PreferencesLlmRuntimeConfig(prefs)
-            : new OverrideLlmRuntimeConfig(llmOverride);
-        LlmModelPath = llmConfig.ModelPath;
-        LlmOverridden = !string.IsNullOrWhiteSpace(llmOverride);
-
-        // STT stage: the --stt engine, or the prefs Whisper model. Every engine reaches the trial
-        // loop through the same seam --corpus-wer scores through, so the scoring path is identical
-        // regardless of engine.
-        Choice = stt ?? new SttChoice(SttKind.Whisper, prefs.WhisperModelSize, SttDevice.Default, SherpaDecoding.Greedy);
+        Choice = stt;
         Device = CorpusSttEngines.DeviceText(Choice);
         _repoRoot = OuroborosRunner.TryFindRepoRoot();
 
@@ -223,21 +194,10 @@ internal sealed class EvalPipeline : IDisposable
         _gpu = new GpuMemoryProbe();
         _preLoadGpuBytes = _gpu.Sample();
         PeakGpuBytes = _preLoadGpuBytes;
-        _stt = CorpusSttEngines.Create(Choice);
-        // --prompt none blanks the Whisper biasing prompt for the whole run — the A/B knob for
-        // asking whether the static vocabulary hint still earns its keep on a given model.
-        BiasingPrompt = noBiasingPrompt ? string.Empty : WhisperBiasingPrompt.Default;
-        SttLabel = CorpusSttEngines.RecordedModel(Choice) + (noBiasingPrompt ? " (no biasing prompt)" : "");
-
-        _llm = new LocalLlmService(llmConfig);
-        LlmMapper = new LocalLlmCommandMapper(_llm);
-        CallsignResolver = new LocalLlmCallsignResolver(_llm);
-        Mappers = new SpeechMappers(RuleMapper, LlmMapper, CallsignResolver);
-        SetupError = CombineSetupErrors(
-            _stt.SetupError(),
-            _llm.IsConfigured ? null : LlmSetupError,
-            (Accurate && (_repoRoot is null)) ? AccurateNeedsRepoError : null
-        );
+        _stt = createEngine(Choice);
+        SttLabel = CorpusSttEngines.RecordedModel(Choice);
+        Mappers = new SpeechMappers(RuleMapper, Llm: null, CallsignResolver: null);
+        SetupError = CombineSetupErrors(CorpusSttEngines.SetupError(Choice, _stt), (Accurate && (_repoRoot is null)) ? AccurateNeedsRepoError : null);
     }
 
     /// <summary>
@@ -246,12 +206,16 @@ internal sealed class EvalPipeline : IDisposable
     /// loads the STT model, timing the load and checking it reached the device the choice asked for. Outside a yaat
     /// checkout the navdata cannot load, which is the pipeline's <see cref="SetupError"/>.
     /// </summary>
-    /// <param name="stt">The STT engine; null takes the Whisper model saved in preferences.</param>
-    /// <param name="noBiasingPrompt">True blanks the Whisper biasing prompt for the whole run.</param>
-    public static async Task<EvalPipeline> CreateAsync(SttChoice? stt, bool noBiasingPrompt)
+    /// <param name="stt">The STT engine; a run without <c>--stt</c> passes <see cref="CorpusSttEngines.Default"/>.</param>
+    public static Task<EvalPipeline> CreateAsync(SttChoice stt) => CreateAsync(stt, CorpusSttEngines.Create);
+
+    /// <summary>The pipeline over the engine <paramref name="createEngine"/> builds for <paramref name="stt"/>.</summary>
+    /// <param name="stt">The choice the run records, which also picks fast or accurate mode.</param>
+    /// <param name="createEngine">Builds the engine; its model loads later, inside the timed load.</param>
+    public static async Task<EvalPipeline> CreateAsync(SttChoice stt, Func<SttChoice, ICorpusSttEngine> createEngine)
     {
         bool navDataLoaded = SandboxNavData.TryInitialize(out string? navDataError);
-        var pipeline = new EvalPipeline(stt, noBiasingPrompt);
+        var pipeline = new EvalPipeline(stt, createEngine);
         if (!navDataLoaded)
         {
             pipeline.SetupError = CombineSetupErrors(navDataError, pipeline.SetupError);
@@ -263,8 +227,7 @@ internal sealed class EvalPipeline : IDisposable
         return pipeline;
     }
 
-    public Task<SttHypotheses> TranscribeAsync(float[] samples, string prompt, CancellationToken ct) =>
-        _stt.TranscribeAsync(samples, new SttBias(prompt, []), ct);
+    public Task<SttHypotheses> TranscribeAsync(float[] samples, CancellationToken ct) => _stt.TranscribeAsync(samples, new SttBias([]), ct);
 
     /// <summary>The case's room for accurate mode, built against the airport's committed test layout when there is one.</summary>
     /// <exception cref="InvalidDataException">The case names no airport.</exception>
@@ -293,7 +256,6 @@ internal sealed class EvalPipeline : IDisposable
 
     public void Dispose()
     {
-        _llm.Dispose();
         _stt.Dispose();
         _gpu.Dispose();
     }
@@ -315,16 +277,6 @@ internal sealed class EvalPipeline : IDisposable
             return;
         }
         LoadSeconds = watch.Elapsed.TotalSeconds;
-
-        if (Choice.Kind == SttKind.Whisper)
-        {
-            string? backendVerdict = GpuUseCheck.BackendVerdict(Device, LMKit.Global.Runtime.Backend, out bool backendIsError);
-            if (backendIsError)
-            {
-                SetupError = backendVerdict;
-                return;
-            }
-        }
 
         long afterLoadGpuBytes = _gpu.Sample();
         PeakGpuBytes = afterLoadGpuBytes;
@@ -360,8 +312,8 @@ internal sealed class EvalPipeline : IDisposable
 }
 
 /// <summary>
-/// Real-audio eval harness: scores the full production STT pipeline (Whisper → digit
-/// normalization → callsign extraction → rule mapper → LLM fallback) against a labeled corpus of
+/// Real-audio eval harness: scores the full production STT pipeline (speech to text → digit
+/// normalization → callsign extraction → rule mapper) against a labeled corpus of
 /// captured PTT recordings. Complements <see cref="OuroborosRunner"/>, which covers the same
 /// pipeline with synthetic Piper-TTS audio — this harness answers "how does the pipeline do on
 /// what users actually said into their mic", ouroboros answers "is the pipeline internally
@@ -415,8 +367,8 @@ public static class EvalRunner
             Console.Error.WriteLine("Scores the production STT pipeline against labeled real-audio cases.");
             Console.Error.WriteLine("Each corpus subdirectory needs audio.wav + expected.json (see EvalRunner docs).");
             Console.Error.WriteLine(
-                "--stt picks the STT stage: whisper:<model-source>, sherpa:<model-dir>, sherpa-streaming:<model-dir>, "
-                    + "gemini:<model> or openai:<model> (default: the Settings Whisper model)."
+                "--stt picks the STT stage: sherpa:<model-dir>, sherpa-streaming:<model-dir>, gemini:<model> or openai:<model> "
+                    + "(default: YAAT's default speech model, on the CPU in accurate mode)."
             );
             Console.Error.WriteLine(
                 "--device picks a local engine's device; --decoding beam (sherpa only, --num-paths 1-4, default 4) is accurate mode, "
@@ -428,7 +380,6 @@ public static class EvalRunner
         string corpusDir = args[0];
         string? outDirOverride = null;
         var engine = new EngineFlags();
-        string? promptMode = null;
         int trials = 1;
         for (int i = 1; i < args.Length; i++)
         {
@@ -445,15 +396,6 @@ public static class EvalRunner
                     return 2;
                 }
             }
-            else if (args[i] == "--prompt" && i + 1 < args.Length)
-            {
-                promptMode = args[++i];
-                if (promptMode is not ("default" or "none"))
-                {
-                    Console.Error.WriteLine($"FATAL: --prompt must be 'default' or 'none', got '{promptMode}'");
-                    return 2;
-                }
-            }
             else if (args[i] == "--trials" && i + 1 < args.Length)
             {
                 if (!int.TryParse(args[++i], CultureInfo.InvariantCulture, out trials) || trials < 1)
@@ -462,10 +404,15 @@ public static class EvalRunner
                     return 2;
                 }
             }
+            else
+            {
+                Console.Error.WriteLine($"FATAL: unrecognised or malformed argument '{args[i]}'");
+                return 2;
+            }
         }
 
-        SttChoice? stt = engine.Resolve(out string? resolveError);
-        string? engineError = resolveError ?? CheckEngineOptions(stt, promptMode, trials);
+        SttChoice stt = engine.Resolve(out string? resolveError) ?? CorpusSttEngines.Default;
+        string? engineError = resolveError ?? CheckTrials(stt, trials);
         if (engineError is not null)
         {
             Console.Error.WriteLine($"FATAL: {engineError}");
@@ -478,8 +425,8 @@ public static class EvalRunner
             return 2;
         }
 
-        using EvalPipeline pipeline = await EvalPipeline.CreateAsync(stt, noBiasingPrompt: promptMode == "none").ConfigureAwait(false);
-        PrintModels(pipeline);
+        using EvalPipeline pipeline = await EvalPipeline.CreateAsync(stt).ConfigureAwait(false);
+        PrintModel(pipeline);
         if (pipeline.SetupError is not null)
         {
             Console.Error.WriteLine($"FATAL: {pipeline.SetupError}");
@@ -492,32 +439,17 @@ public static class EvalRunner
     }
 
     /// <summary>
-    /// Why the chosen engine cannot take the run's prompt or trial settings, or null. A cloud engine caches
-    /// every transcript, so a second trial would only repeat the first; an engine without a prompt cannot
-    /// honour an explicit <c>--prompt default</c>.
+    /// Why the engine cannot run <paramref name="trials"/> trials, or null: a cloud engine caches every transcript, so a
+    /// second trial would only repeat the first.
     /// </summary>
-    private static string? CheckEngineOptions(SttChoice? stt, string? promptMode, int trials)
-    {
-        if (stt is null)
-        {
-            return null;
-        }
-        string kind = CorpusSttEngines.KindText(stt.Kind);
-        if ((trials > 1) && (stt.Kind is SttKind.Gemini or SttKind.OpenAi))
-        {
-            return $"--trials > 1 needs a local engine; {kind} results are cached, so later trials repeat the first";
-        }
-        if ((promptMode == "default") && !stt.TakesPrompt)
-        {
-            return $"--prompt default needs a Whisper engine; {kind} engines take no prompt";
-        }
-        return null;
-    }
+    private static string? CheckTrials(SttChoice stt, int trials) =>
+        ((trials > 1) && (stt.Kind is SttKind.Gemini or SttKind.OpenAi))
+            ? $"--trials > 1 needs a local engine; {CorpusSttEngines.KindText(stt.Kind)} results are cached, so later trials repeat the first"
+            : null;
 
-    internal static void PrintModels(EvalPipeline pipeline)
+    internal static void PrintModel(EvalPipeline pipeline)
     {
         Console.WriteLine($"STT model: {pipeline.SttLabel}");
-        Console.WriteLine($"LLM model: {pipeline.LlmModelPath}{(pipeline.LlmOverridden ? " (LMKIT_TEST_MODEL override)" : "")}");
         Console.WriteLine();
     }
 
@@ -525,7 +457,7 @@ public static class EvalRunner
     /// Scores every case directory under <paramref name="corpusDir"/> through <paramref name="pipeline"/>,
     /// printing one verdict per case and writing <c>report.md</c> into <paramref name="outDir"/>.
     /// </summary>
-    internal static async Task<EvalRunResult> ScoreAsync(EvalPipeline pipeline, string corpusDir, string outDir, int trials)
+    public static async Task<EvalRunResult> ScoreAsync(EvalPipeline pipeline, string corpusDir, string outDir, int trials)
     {
         Directory.CreateDirectory(outDir);
 
@@ -550,14 +482,7 @@ public static class EvalRunner
         {
             string caseName = Path.GetFileName(caseDir);
             string wavPath = Path.Combine(caseDir, "audio.wav");
-            if (!File.Exists(wavPath))
-            {
-                Console.WriteLine($"SKIP  {caseName}: no audio.wav");
-                skipped++;
-                continue;
-            }
-
-            EvalExpectation? expectation = LoadOrStubExpectation(caseDir, caseName);
+            EvalExpectation? expectation = LoadScorable(caseDir, wavPath, pipeline.Accurate, outcomes);
             if (expectation is null)
             {
                 skipped++;
@@ -594,7 +519,7 @@ public static class EvalRunner
         report.AppendLine("# Speech pipeline eval report");
         report.AppendLine();
         report.AppendLine(CultureInfo.InvariantCulture, $"- Corpus: `{Path.GetFullPath(corpusDir)}`");
-        report.AppendLine(CultureInfo.InvariantCulture, $"- STT: `{pipeline.SttLabel}`  LLM: `{pipeline.LlmModelPath}`  Trials per case: {trials}");
+        report.AppendLine(CultureInfo.InvariantCulture, $"- STT: `{pipeline.SttLabel}`  Trials per case: {trials}");
         foreach (string line in runLines)
         {
             report.AppendLine(line);
@@ -615,6 +540,25 @@ public static class EvalRunner
         }
         Console.WriteLine($"Report: {reportPath}");
         return new EvalRunResult(results, skipped, summary, reportPath, timing, decode);
+    }
+
+    /// <summary>The case's expectation, or null after saying why the case cannot be scored.</summary>
+    /// <param name="accurate">True for accurate mode, which builds a room and so needs the case's airport.</param>
+    private static EvalExpectation? LoadScorable(string caseDir, string wavPath, bool accurate, CaseReporter outcomes)
+    {
+        string caseName = Path.GetFileName(caseDir);
+        if (!File.Exists(wavPath))
+        {
+            Console.WriteLine($"SKIP  {caseName}: no audio.wav");
+            return null;
+        }
+        EvalExpectation? expectation = LoadOrStubExpectation(caseDir, caseName);
+        if ((expectation is null) || !accurate || (expectation.Airport is not null))
+        {
+            return expectation;
+        }
+        outcomes.AppendSkipped(caseName, expectation, "accurate mode needs an \"airport\" in expected.json");
+        return null;
     }
 
     /// <summary>The run's device and latency line, and its accurate-decode line in accurate mode.</summary>
@@ -696,6 +640,12 @@ public static class EvalRunner
     /// </summary>
     private sealed class CaseReporter(StringBuilder report, StringBuilder details, int trials)
     {
+        public void AppendSkipped(string caseName, EvalExpectation expectation, string reason)
+        {
+            Console.WriteLine($"SKIP  {caseName}: {reason}");
+            report.AppendLine(CultureInfo.InvariantCulture, $"| {caseName} | SKIP | `{expectation.Canonical}` | {reason} | — | — | — |");
+        }
+
         public void Append(EvalCaseResult result, CaseScore score, EvalExpectation expectation)
         {
             string verdictText = result.Verdict switch
@@ -774,7 +724,7 @@ public static class EvalRunner
         int trials
     )
     {
-        var ctx = expectation.ToSpeechContext(pipeline.BiasingPrompt);
+        var ctx = expectation.ToSpeechContext();
         TransmissionContext? room = pipeline.Accurate ? pipeline.RoomContext(expectation, caseName) : null;
         var timings = new TrialTimings();
         var got = new List<string>();
@@ -789,7 +739,7 @@ public static class EvalRunner
         for (int trial = 0; trial < trials; trial++)
         {
             var sttSw = Stopwatch.StartNew();
-            SttHypotheses hyps = await pipeline.TranscribeAsync(samples, ctx.WhisperInitialPrompt, CancellationToken.None).ConfigureAwait(false);
+            SttHypotheses hyps = await pipeline.TranscribeAsync(samples, CancellationToken.None).ConfigureAwait(false);
             sttSw.Stop();
             double latencyMs = hyps.LatencyMs ?? sttSw.Elapsed.TotalMilliseconds;
             timings.Latencies.Add((latencyMs, hyps.Cached));
@@ -867,15 +817,8 @@ public static class EvalRunner
     {
         if (room is null)
         {
-            (TranscriptMapResult mapped, RuleMapperTrace ruleTrace, LlmMapperTrace? _) = await SpeechRecognitionService
-                .MapTranscriptWithTraceAsync(
-                    transcript,
-                    ctx,
-                    pipeline.RuleMapper,
-                    pipeline.LlmMapper,
-                    pipeline.CallsignResolver,
-                    CancellationToken.None
-                )
+            (TranscriptMapResult mapped, RuleMapperTrace ruleTrace, _) = await SpeechRecognitionService
+                .MapTranscriptWithTraceAsync(transcript, ctx, pipeline.RuleMapper, llmMapper: null, callsignResolver: null, CancellationToken.None)
                 .ConfigureAwait(false);
             return new TrialMapping(mapped, ruleTrace.OutputCanonical, null, null);
         }

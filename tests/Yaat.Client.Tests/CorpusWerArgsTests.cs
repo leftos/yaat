@@ -1,6 +1,6 @@
 using Xunit;
-using Yaat.Client.Services;
 using Yaat.Client.Services.Speech;
+using Yaat.Sim;
 using Yaat.Sim.Speech.Context;
 using Yaat.SpeechSandbox;
 
@@ -8,7 +8,7 @@ namespace Yaat.Client.Tests;
 
 /// <summary>
 /// The <c>--corpus-wer</c> argument parser: every malformed command line fails with a message naming
-/// the problem, and the corpus defaults (subset, seed, prompt arms) fill in for a well-formed one.
+/// the problem, and the corpus defaults (subset, seed, engine) fill in for a well-formed one.
 /// </summary>
 public sealed class CorpusWerArgsTests : IDisposable
 {
@@ -27,17 +27,14 @@ public sealed class CorpusWerArgsTests : IDisposable
     [InlineData("exclude each other", "uwb-atcc", "--subset", "5", "--all")]
     [InlineData("--subset needs a positive integer", "uwb-atcc", "--subset", "0")]
     [InlineData("--subset needs a positive integer", "uwb-atcc", "--subset", "x")]
-    [InlineData("--prompt must be default, none or both", "uwb-atcc", "--prompt", "loud")]
     [InlineData("--seed needs a value", "uwb-atcc", "--seed")]
-    [InlineData("--stt kind must be whisper, sherpa, sherpa-streaming, gemini or openai, got 'vosk'", "uwb-atcc", "--stt", "vosk:x")]
+    [InlineData("--stt kind must be sherpa, sherpa-streaming, gemini or openai, got 'vosk'", "uwb-atcc", "--stt", "vosk:x")]
     [InlineData("--stt needs <kind>:<source>", "uwb-atcc", "--stt", "sherpa")]
     [InlineData("--stt needs <kind>:<source>", "uwb-atcc", "--stt", "sherpa:")]
-    [InlineData("needs a Whisper engine; sherpa engines take no prompt", "uwb-atcc", "--stt", "sherpa:m", "--prompt", "default")]
-    [InlineData("needs a Whisper engine; sherpa engines take no prompt", "uwb-atcc", "--stt", "sherpa:m", "--prompt", "both")]
-    [InlineData("needs a Whisper engine; sherpa-streaming engines take no prompt", "uwb-atcc", "--stt", "sherpa-streaming:m", "--prompt", "both")]
-    [InlineData("needs a Whisper engine; gemini engines take no prompt", "uwb-atcc", "--stt", "gemini:m", "--prompt", "default")]
-    [InlineData("the sherpa engine cannot update it", "uwb-atcc", "--stt", "sherpa:m", "--update-baseline")]
-    [InlineData("the openai engine cannot update it", "uwb-atcc", "--stt", "openai:m", "--update-baseline")]
+    [InlineData("--update-baseline records the default engine and mode only", "uwb-atcc", "--stt", "sherpa:m", "--update-baseline")]
+    [InlineData("--update-baseline records the default engine and mode only", "uwb-atcc", "--stt", "openai:m", "--update-baseline")]
+    [InlineData("--update-baseline records the default engine and mode only", "uwb-atcc", "--decoding", "greedy", "--update-baseline")]
+    [InlineData("--update-baseline records the default engine and mode only", "uwb-atcc", "--device", "gpu", "--update-baseline")]
     [InlineData("unrecognised argument '--whisper'", "uwb-atcc", "--whisper", "x")]
     [InlineData("unrecognised argument '--frobnicate'", "uwb-atcc", "--frobnicate")]
     [InlineData("--device must be cpu or gpu, got 'tpu'", "uwb-atcc", "--device", "tpu")]
@@ -48,7 +45,6 @@ public sealed class CorpusWerArgsTests : IDisposable
     [InlineData("nor an existing directory", MissingDirToken)]
     [InlineData("rename", UwbNamedDirToken)]
     [InlineData("--decoding must be greedy or beam, got 'x'", "uwb-atcc", "--stt", "sherpa:m", "--decoding", "x")]
-    [InlineData("--decoding applies to the sherpa engine, got whisper", "uwb-atcc", "--decoding", "beam")]
     [InlineData("--decoding applies to the sherpa engine, got sherpa-streaming", "uwb-atcc", "--stt", "sherpa-streaming:m", "--decoding", "greedy")]
     [InlineData("--decoding needs a value", "uwb-atcc", "--decoding")]
     [InlineData("--num-paths needs an integer from 1 to 4, got 'x'", "uwb-atcc", "--stt", "sherpa:m", "--decoding", "beam", "--num-paths", "x")]
@@ -117,7 +113,6 @@ public sealed class CorpusWerArgsTests : IDisposable
         Assert.Null(options.CorpusDir);
         Assert.Equal(400, options.Subset);
         Assert.Equal(1117, options.Seed);
-        Assert.Equal(["default", "none"], options.Prompts);
     }
 
     [Fact]
@@ -135,7 +130,39 @@ public sealed class CorpusWerArgsTests : IDisposable
     }
 
     [Fact]
-    public void A_Sherpa_Engine_Takes_No_Prompt_And_Keeps_Its_Model_Dir()
+    public void A_Bare_Name_Is_The_Speech_Corpus_Of_That_Name_And_Keys_The_Baseline()
+    {
+        string name = $"LiveAtc-{Guid.NewGuid():N}";
+        string folder = Directory.CreateDirectory(YaatPaths.Combine("speech-corpora", name)).FullName;
+        try
+        {
+            CorpusWerRunner.ParseResult parse = CorpusWerRunner.ParseArgs([name]);
+
+            Assert.Null(parse.Error);
+            CorpusWerRunner.Options options = Assert.IsType<CorpusWerRunner.Options>(parse.Options);
+            Assert.Equal(folder, options.CorpusDir);
+            Assert.Equal(name.ToLowerInvariant(), options.Corpus);
+        }
+        finally
+        {
+            Directory.Delete(folder);
+        }
+    }
+
+    [Fact]
+    public void A_Bare_Name_Without_A_Speech_Corpus_Is_A_Setup_Error_Naming_The_Folder()
+    {
+        string name = $"missing-{Guid.NewGuid():N}";
+
+        CorpusWerRunner.ParseResult parse = CorpusWerRunner.ParseArgs([name]);
+
+        Assert.Null(parse.Options);
+        Assert.Contains(YaatPaths.Combine("speech-corpora", name), parse.Error, StringComparison.Ordinal);
+        Assert.Equal(2, parse.ExitCode);
+    }
+
+    [Fact]
+    public void A_Sherpa_Engine_Keeps_Its_Model_Dir()
     {
         string modelDir = Path.Combine(Path.GetTempPath(), "models", "parakeet-v3-int8");
 
@@ -143,45 +170,41 @@ public sealed class CorpusWerArgsTests : IDisposable
 
         Assert.Null(parse.Error);
         CorpusWerRunner.Options options = Assert.IsType<CorpusWerRunner.Options>(parse.Options);
-        Assert.Equal(["none"], options.Prompts);
         Assert.Equal(new SttChoice(SttKind.Sherpa, modelDir, SttDevice.Default, SherpaDecoding.Greedy), options.Stt);
     }
 
     [Fact]
-    public void A_Streaming_Sherpa_Engine_With_An_Explicit_None_Prompt_Takes_One_Arm()
+    public void A_Streaming_Sherpa_Engine_Keeps_Its_Model_Dir()
     {
         string modelDir = Path.Combine(Path.GetTempPath(), "models", "nemotron-560ms-int8");
 
-        CorpusWerRunner.ParseResult parse = CorpusWerRunner.ParseArgs(["uwb-atcc", "--stt", $"sherpa-streaming:{modelDir}", "--prompt", "none"]);
+        CorpusWerRunner.ParseResult parse = CorpusWerRunner.ParseArgs(["uwb-atcc", "--stt", $"sherpa-streaming:{modelDir}"]);
 
         Assert.Null(parse.Error);
         CorpusWerRunner.Options options = Assert.IsType<CorpusWerRunner.Options>(parse.Options);
-        Assert.Equal(["none"], options.Prompts);
         Assert.Equal(new SttChoice(SttKind.SherpaStreaming, modelDir, SttDevice.Default, SherpaDecoding.Greedy), options.Stt);
     }
 
     [Theory]
     [InlineData("gemini:gemini-4-argon", SttKind.Gemini, "gemini-4-argon")]
     [InlineData("openai:gpt-transcribe", SttKind.OpenAi, "gpt-transcribe")]
-    public void A_Cloud_Engine_Takes_No_Prompt_And_Keeps_Its_Model_Id(string stt, SttKind kind, string model)
+    public void A_Cloud_Engine_Keeps_Its_Model_Id(string stt, SttKind kind, string model)
     {
         CorpusWerRunner.ParseResult parse = CorpusWerRunner.ParseArgs(["uwb-atcc", "--stt", stt]);
 
         Assert.Null(parse.Error);
         CorpusWerRunner.Options options = Assert.IsType<CorpusWerRunner.Options>(parse.Options);
-        Assert.Equal(["none"], options.Prompts);
         Assert.Equal(new SttChoice(kind, model, SttDevice.Default, SherpaDecoding.Greedy), options.Stt);
     }
 
     [Fact]
-    public void A_Whisper_Url_Source_Survives_Its_First_Colon_And_Keeps_Both_Prompt_Arms()
+    public void A_Source_Keeps_Every_Colon_After_The_Kind()
     {
-        CorpusWerRunner.ParseResult parse = CorpusWerRunner.ParseArgs(["uwb-atcc", "--stt", "whisper:https://h/m.bin"]);
+        CorpusWerRunner.ParseResult parse = CorpusWerRunner.ParseArgs(["uwb-atcc", "--stt", "openai:https://h/m"]);
 
         Assert.Null(parse.Error);
         CorpusWerRunner.Options options = Assert.IsType<CorpusWerRunner.Options>(parse.Options);
-        Assert.Equal(new SttChoice(SttKind.Whisper, "https://h/m.bin", SttDevice.Default, SherpaDecoding.Greedy), options.Stt);
-        Assert.Equal(["default", "none"], options.Prompts);
+        Assert.Equal(new SttChoice(SttKind.OpenAi, "https://h/m", SttDevice.Default, SherpaDecoding.Greedy), options.Stt);
     }
 
     [Fact]
@@ -198,9 +221,9 @@ public sealed class CorpusWerArgsTests : IDisposable
     }
 
     [Theory]
-    [InlineData("whisper:m", null, "auto")]
+    [InlineData("sherpa:m", null, "cpu")]
     [InlineData("sherpa-streaming:m", null, "cpu")]
-    [InlineData("whisper:m", "cpu", "cpu")]
+    [InlineData("sherpa:m", "cpu", "cpu")]
     public void The_Device_Text_A_Run_Records_Comes_From_The_Engine_And_The_Flag(string stt, string? device, string expected)
     {
         var args = new List<string> { "uwb-atcc", "--stt", stt };
@@ -217,14 +240,26 @@ public sealed class CorpusWerArgsTests : IDisposable
     }
 
     [Fact]
-    public void Uwb_Atcc_Alone_Defaults_To_The_Recommended_Whisper_Model()
+    public void The_Default_Engine_Is_The_Shipped_Sherpa_Model_In_Accurate_Mode_And_May_Update_The_Baseline()
     {
-        CorpusWerRunner.ParseResult parse = CorpusWerRunner.ParseArgs(["uwb-atcc"]);
+        CorpusWerRunner.ParseResult parse = CorpusWerRunner.ParseArgs(["uwb-atcc", "--update-baseline"]);
 
         Assert.Null(parse.Error);
         CorpusWerRunner.Options options = Assert.IsType<CorpusWerRunner.Options>(parse.Options);
-        Assert.Equal(SttKind.Whisper, options.Stt.Kind);
-        Assert.Equal(LmKitModelCatalog.RecommendedWhisperId, options.Stt.Source);
+        string modelDir = SttModelInstaller.ModelDir(SttModelInstaller.InstallRootDefault, "rasr-parakeet-v2-fp32");
+        Assert.Equal(new SttChoice(SttKind.Sherpa, modelDir, SttDevice.Cpu, SttEngineFactory.AccurateDecoding), options.Stt);
+        Assert.True(options.UpdateBaseline);
+    }
+
+    [Theory]
+    [InlineData("--stt kind must be sherpa, sherpa-streaming, gemini or openai, got 'whisper'", "--stt", "whisper:x")]
+    [InlineData("unrecognised argument '--prompt'", "--prompt", "none")]
+    public void The_Whisper_Engine_And_The_Prompt_Flag_Are_Unknown(string expected, string flag, string value)
+    {
+        CorpusWerRunner.ParseResult parse = CorpusWerRunner.ParseArgs(["uwb-atcc", flag, value]);
+
+        Assert.Null(parse.Options);
+        Assert.Equal(expected, parse.Error);
     }
 
     [Fact]

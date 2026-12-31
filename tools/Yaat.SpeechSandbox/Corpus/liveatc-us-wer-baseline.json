@@ -4,33 +4,8 @@
   "sha256": "083352824e5c9b794a8544693467cc73ba8a2636df369e8481bc83524f1c8da4",
   "seed": 1117,
   "subsetFingerprint": "ca42bbdeeb29797ea3f0408b314b5a357dfc30302b667aab5bfc8a91a7790334",
-  "sttModel": "https://huggingface.co/borisdiakur/whisper-finetuned-for-ATC-ggml/resolve/main/whisper-medium-v3-finetuned-for-ATC-ggml.bin",
+  "sttModel": "sherpa:rasr-parakeet-v2-fp32\u002Bbeam4",
   "arms": [
-    {
-      "prompt": "default",
-      "roles": [
-        {
-          "role": "all",
-          "segments": 106,
-          "referenceWords": 1763,
-          "substitutions": 459,
-          "deletions": 143,
-          "insertions": 88,
-          "wer": 0.39137833238797504
-        },
-        {
-          "role": "unknown",
-          "segments": 106,
-          "referenceWords": 1763,
-          "substitutions": 459,
-          "deletions": 143,
-          "insertions": 88,
-          "wer": 0.39137833238797504
-        }
-      ],
-      "audioSeconds": 558.5040000000004,
-      "wallSeconds": 41.5302639
-    },
     {
       "prompt": "none",
       "roles": [
@@ -38,23 +13,82 @@
           "role": "all",
           "segments": 106,
           "referenceWords": 1763,
-          "substitutions": 466,
-          "deletions": 75,
-          "insertions": 156,
-          "wer": 0.3953488372093023
+          "substitutions": 215,
+          "deletions": 111,
+          "insertions": 50,
+          "wer": 0.21327283040272263
         },
         {
           "role": "unknown",
           "segments": 106,
           "referenceWords": 1763,
-          "substitutions": 466,
-          "deletions": 75,
-          "insertions": 156,
-          "wer": 0.3953488372093023
+          "substitutions": 215,
+          "deletions": 111,
+          "insertions": 50,
+          "wer": 0.21327283040272263
         }
       ],
       "audioSeconds": 558.5040000000004,
-      "wallSeconds": 31.7375773
+      "wallSeconds": 30.8375483,
+      "noTranscript": 0,
+      "provenance": [
+        {
+          "role": "owner",
+          "segments": 43,
+          "referenceWords": 760,
+          "substitutions": 111,
+          "deletions": 76,
+          "insertions": 30,
+          "wer": 0.2855263157894737
+        },
+        {
+          "role": "owner\u002Bagreed",
+          "segments": 55,
+          "referenceWords": 945,
+          "substitutions": 117,
+          "deletions": 83,
+          "insertions": 31,
+          "wer": 0.24444444444444444
+        }
+      ],
+      "feeds": [
+        {
+          "role": "koak-app",
+          "segments": 30,
+          "referenceWords": 533,
+          "substitutions": 71,
+          "deletions": 8,
+          "insertions": 17,
+          "wer": 0.1801125703564728
+        },
+        {
+          "role": "koak-gnd",
+          "segments": 26,
+          "referenceWords": 297,
+          "substitutions": 39,
+          "deletions": 21,
+          "insertions": 10,
+          "wer": 0.2356902356902357
+        },
+        {
+          "role": "koak-twr",
+          "segments": 26,
+          "referenceWords": 490,
+          "substitutions": 55,
+          "deletions": 19,
+          "insertions": 17,
+          "wer": 0.18571428571428572
+        },
+        {
+          "role": "ksfo-gnd",
+          "segments": 24,
+          "referenceWords": 443,
+          "substitutions": 50,
+          "deletions": 63,
+          "insertions": 6,
+          "wer": 0.2686230248306998
+        }
+      ]
     }
   ]
 }

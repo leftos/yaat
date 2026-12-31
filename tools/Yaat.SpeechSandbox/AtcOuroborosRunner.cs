@@ -13,12 +13,13 @@ namespace Yaat.SpeechSandbox;
 ///
 /// Run with <c>--atc-ouroboros [--cases N] [--seed S] [--trials N] [--out-dir D] [--baseline &lt;json&gt;]
 /// [--update-baseline] [--voice &lt;dir&gt;] [--speeds &lt;s1&gt;,&lt;s2&gt;,...] [--no-synth-cache] [--stt &lt;kind&gt;:&lt;source&gt;] [--device cpu|gpu]
-/// [--decoding greedy|beam] [--num-paths N]</c>. Without <c>--stt</c> the run scores the
-/// Whisper model saved in preferences; <c>--decoding beam</c> is accurate mode, which resolves the whole n-best against each
-/// case's room.
+/// [--decoding greedy|beam] [--num-paths N]</c>. Without <c>--stt</c> the run scores
+/// <see cref="CorpusSttEngines.Default"/>; <c>--decoding beam</c>, which that default uses, is accurate mode, which resolves
+/// the whole n-best against each case's room.
 /// Default paths resolve against the repo root (main checkout or worktree; the working directory when none is found);
 /// paths passed as arguments are used as given. Regressions are judged per rule family and on the totals; per-template rows are
-/// information only. Writes <c>corpus/</c>, <c>eval/</c>, <c>results.json</c> and
+/// information only. A run of another engine or speed pool than the baseline's is not compared, and
+/// <c>--update-baseline</c> takes the default engine only (<see cref="BaselineRules"/>). Writes <c>corpus/</c>, <c>eval/</c>, <c>results.json</c> and
 /// <c>report.md</c> into the out dir. Exit codes: 0 no regression (or no baseline), 3 regression,
 /// 2 usage / setup error.
 /// </summary>
@@ -42,7 +43,7 @@ public static class AtcOuroborosRunner
     );
 
     /// <summary>A parsed <c>--atc-ouroboros</c> command line.</summary>
-    /// <param name="Stt">The engine the flags chose; null keeps the Whisper model saved in preferences.</param>
+    /// <param name="Stt">The engine the flags chose, or <see cref="CorpusSttEngines.Default"/> without them.</param>
     /// <param name="Speeds">The Piper speed multipliers each case's speed is drawn from.</param>
     public sealed record Options(
         int Cases,
@@ -53,7 +54,7 @@ public static class AtcOuroborosRunner
         bool UpdateBaseline,
         string? VoiceDir,
         bool UseSynthCache,
-        SttChoice? Stt,
+        SttChoice Stt,
         IReadOnlyList<float> Speeds
     );
 
@@ -76,8 +77,8 @@ public static class AtcOuroborosRunner
             return AtcOuroborosAnalysis.ExitSetupError;
         }
 
-        using EvalPipeline pipeline = await EvalPipeline.CreateAsync(options.Stt, noBiasingPrompt: false).ConfigureAwait(false);
-        EvalRunner.PrintModels(pipeline);
+        using EvalPipeline pipeline = await EvalPipeline.CreateAsync(options.Stt).ConfigureAwait(false);
+        EvalRunner.PrintModel(pipeline);
         if (pipeline.SetupError is not null)
         {
             Console.Error.WriteLine($"FATAL: {pipeline.SetupError}");
@@ -106,7 +107,6 @@ public static class AtcOuroborosRunner
             options.Cases,
             options.Trials,
             pipeline.SttLabel,
-            pipeline.LlmModelPath,
             DateTime.UtcNow,
             aggregate.Families,
             aggregate.Templates,
@@ -158,12 +158,12 @@ public static class AtcOuroborosRunner
                 );
                 return AtcOuroborosAnalysis.ExitSetupError;
             }
-            if (AtcOuroborosAnalysis.SpeedsDiffer(results.Speeds, baseline.Speeds))
+            string? notCompared = AtcOuroborosAnalysis.NotComparedNote(baseline, results);
+            if (notCompared is not null)
             {
-                string speedsNote = AtcOuroborosAnalysis.SpeedsNote(results.Speeds, baseline.Speeds);
-                await WriteReportAsync(options, results, diff: null, baselineNote: speedsNote).ConfigureAwait(false);
+                await WriteReportAsync(options, results, diff: null, baselineNote: notCompared).ConfigureAwait(false);
                 Console.WriteLine(TotalsLine(results));
-                Console.WriteLine(speedsNote);
+                Console.WriteLine(notCompared);
                 return AtcOuroborosAnalysis.ExitNoRegression;
             }
             diff = AtcOuroborosAnalysis.Compare(baseline, results);
@@ -196,7 +196,8 @@ public static class AtcOuroborosRunner
                 return Fail(error);
             }
         }
-        SttChoice? stt = parsed.Engine.Resolve(out string? engineError);
+        SttChoice stt = parsed.Engine.Resolve(out string? engineError) ?? CorpusSttEngines.Default;
+        engineError ??= parsed.UpdateBaseline ? BaselineRules.UpdateError(stt, hotwords: null) : null;
         if (engineError is not null)
         {
             return Fail(engineError);
@@ -365,7 +366,7 @@ public static class AtcOuroborosRunner
         {
             report.AppendLine(CultureInfo.InvariantCulture, $"- Piper speeds: {AtcOuroborosAnalysis.FormatSpeeds(results.Speeds)}");
         }
-        report.AppendLine(CultureInfo.InvariantCulture, $"- STT: `{results.SttModel}`  LLM: `{results.LlmModel}`");
+        report.AppendLine(CultureInfo.InvariantCulture, $"- STT: `{results.SttModel}`");
         if (results.Timing is not null)
         {
             report.AppendLine(EvalRunner.TimingLine(results.Timing));

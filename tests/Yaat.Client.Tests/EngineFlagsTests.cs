@@ -46,7 +46,7 @@ public sealed class EngineFlagsTests
 
     [Theory]
     [InlineData("--num-paths needs --decoding beam", "--stt", "sherpa:m", "--num-paths", "2")]
-    [InlineData("--decoding applies to the sherpa engine, got whisper", "--stt", "whisper:x", "--decoding", "beam")]
+    [InlineData("--decoding applies to the sherpa engine, got sherpa-streaming", "--stt", "sherpa-streaming:x", "--decoding", "beam")]
     [InlineData("--device applies to local engines; gemini runs in the cloud", "--stt", "gemini:x", "--device", "gpu")]
     [InlineData("--device, --decoding and --num-paths need --stt", "--device", "cpu")]
     public void Contradicting_Flags_Fail_With_Their_Message(string expected, params string[] args)

@@ -27,20 +27,6 @@ public sealed class CorpusWerRunnerTests
     [Fact]
     public void No_Segments_Are_Not_A_Load_Failure() => Assert.False(CorpusWerRunner.LooksLikeLoadFailure([]));
 
-    [Fact]
-    public void A_Rooted_Model_Path_Is_Recorded_As_Its_File_Name()
-    {
-        string path = Path.Combine(Path.GetTempPath(), "models", "ggml-atc.bin");
-
-        Assert.Equal("ggml-atc.bin", CorpusSttEngines.RecordedModel(new SttChoice(SttKind.Whisper, path, SttDevice.Default, SherpaDecoding.Greedy)));
-    }
-
-    [Theory]
-    [InlineData("https://huggingface.co/jacktol/whisper/resolve/main/ggml-model.bin")]
-    [InlineData("whisper-medium")]
-    public void A_Url_Or_Catalog_Id_Is_Recorded_As_Given(string source) =>
-        Assert.Equal(source, CorpusSttEngines.RecordedModel(new SttChoice(SttKind.Whisper, source, SttDevice.Default, SherpaDecoding.Greedy)));
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

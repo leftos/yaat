@@ -42,7 +42,7 @@ An old client finds the copy, updates once, and thereafter carries the `osx-arm6
 
 ## macOS Intel validation
 
-`release-macos.yml`'s `smoke-intel` job gates the release on a real x86_64 machine (`macos-15-intel` — the last Intel image GitHub offers, available until August 2027). It verifies that every native the x64 publish ships carries an `x86_64` slice, then runs a Whisper transcription through `Yaat.SpeechSandbox --lmkit-stt` to prove LM-Kit's native backend actually loads and runs on an Intel CPU.
+`release-macos.yml`'s `smoke-intel` job gates the release on a real x86_64 machine (`macos-15-intel` — the last Intel image GitHub offers, available until August 2027). It verifies that every native the x64 publish ships carries an `x86_64` slice, then runs `Yaat.SpeechSandbox --sherpa-smoke` to prove the sherpa-onnx native library loads and answers on an Intel CPU. It needs no licence key and transcribes nothing, so no step runs LM-Kit's backend there.
 
 Two LM-Kit dylibs are deliberately exempt from the slice check. LM-Kit publishes its macOS natives from a RID-agnostic `runtimes/osx/` folder, so `LM-Kit.ggml.backend.metal.dylib` (arm64-only) and `LM-Kit.onnxruntime.dylib` (arm64-only) are copied into the x64 output too.
 

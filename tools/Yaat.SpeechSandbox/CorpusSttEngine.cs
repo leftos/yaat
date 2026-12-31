@@ -1,14 +1,15 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.Services.Speech;
+using Yaat.Client.ViewModels;
 
 namespace Yaat.SpeechSandbox;
 
 /// <summary>The STT engine families a <c>--corpus-wer</c> or <c>--eval</c> run can score.</summary>
 public enum SttKind
 {
-    Whisper,
     Sherpa,
     SherpaStreaming,
     Gemini,
@@ -24,67 +25,28 @@ public enum SttDevice
 }
 
 /// <summary>
-/// One resolved engine choice: the family, its source — a Whisper model id, URL or <c>.bin</c> file,
-/// a sherpa-onnx model directory, or a cloud provider's model id — the device <c>--device</c> asks for, and
-/// how a sherpa transducer decodes (<see cref="SherpaDecoding.Greedy"/> for every other family).
+/// One resolved engine choice: the family, its source — a sherpa-onnx model directory or a cloud provider's
+/// model id — the device <c>--device</c> asks for, and how a sherpa transducer decodes
+/// (<see cref="SherpaDecoding.Greedy"/> for every other family).
 /// </summary>
-public sealed record SttChoice(SttKind Kind, string Source, SttDevice Device, SherpaDecoding Decoding)
-{
-    /// <summary>
-    /// Only Whisper takes the production biasing prompt; the sherpa transducer exports decode without one,
-    /// and the cloud engines send their own fixed instruction.
-    /// </summary>
-    public bool TakesPrompt => Kind == SttKind.Whisper;
-}
+public sealed record SttChoice(SttKind Kind, string Source, SttDevice Device, SherpaDecoding Decoding);
 
-/// <summary>What a transmission's context asks of the recognizer: the Whisper prompt and/or the hotword phrases.</summary>
-public sealed record SttBias(string Prompt, IReadOnlyList<string> Hotwords);
+/// <summary>What a transmission's context asks of the recognizer: the hotword phrases its stream is biased toward.</summary>
+public sealed record SttBias(IReadOnlyList<string> Hotwords);
 
 /// <summary>One STT engine behind the seam <see cref="CorpusWerRunner"/> scores every arm through.</summary>
-internal interface ICorpusSttEngine : IDisposable
+public interface ICorpusSttEngine : IDisposable
 {
     /// <summary>Why the engine cannot transcribe, or null when it can.</summary>
     string? SetupError();
 
     /// <summary>
-    /// The alternatives for 16 kHz mono Float32 samples. The bias carries the production biasing prompt,
-    /// or empty, and any hotword phrases; an engine ignores what it does not take.
+    /// The alternatives for 16 kHz mono Float32 samples; an engine that takes no hotwords ignores the bias.
     /// </summary>
     Task<SttHypotheses> TranscribeAsync(float[] samples16k, SttBias bias, CancellationToken ct);
 
     /// <summary>Loads the model, so the first timed segment pays no load cost.</summary>
     Task WarmUpAsync(CancellationToken ct);
-}
-
-/// <summary>Whisper, the production engine, configured with an explicit model source and GPU layer count.</summary>
-internal sealed class WhisperCorpusSttEngine(string modelSource, int? gpuLayerCount) : ICorpusSttEngine
-{
-    private readonly WhisperSttEngine _engine = new(new FixedWhisperRuntimeConfig(modelSource, gpuLayerCount));
-
-    /// <summary>
-    /// Why Whisper cannot transcribe, or null. A rooted model path that does not exist is caught
-    /// here, since the engine would otherwise fail every segment and score 100% WER.
-    /// </summary>
-    public string? SetupError()
-    {
-        if (!_engine.IsConfigured)
-        {
-            return "no Whisper model configured — pass --stt whisper:<src>.";
-        }
-        return (Path.IsPathRooted(modelSource) && !File.Exists(modelSource))
-            ? $"Whisper model not configured: the file {modelSource} does not exist."
-            : null;
-    }
-
-    public async Task<SttHypotheses> TranscribeAsync(float[] samples16k, SttBias bias, CancellationToken ct)
-    {
-        string? text = await _engine.TranscribeAsync(samples16k, bias.Prompt, ct).ConfigureAwait(false);
-        return SttHypotheses.Single(text, null, false);
-    }
-
-    public Task WarmUpAsync(CancellationToken ct) => _engine.PrewarmAsync(ct);
-
-    public void Dispose() => _engine.Dispose();
 }
 
 /// <summary>A sherpa-onnx offline transducer export (Parakeet-TDT and its ATC fine-tunes).</summary>
@@ -164,10 +126,39 @@ internal sealed class SherpaStreamingCorpusSttEngine(string modelDir, string pro
 /// </summary>
 public static class CorpusSttEngines
 {
+    private const SttEngine DefaultModel = SttEngine.RasrV2Fp32;
+
+    /// <summary>
+    /// The engine a run takes when it names none: YAAT's own default speech model, from the client's model folder,
+    /// on the CPU and decoding as accurate mode does. The saved preference is never read, so a baseline measures the same
+    /// engine on every machine.
+    /// </summary>
+    public static SttChoice Default => new(SttKind.Sherpa, DefaultModelDir, SttDevice.Cpu, SttEngineFactory.AccurateDecoding);
+
+    private static string DefaultModelDir =>
+        SttModelInstaller.ModelDir(
+            SttModelInstaller.InstallRootDefault,
+            DefaultModel.ManifestModelId() ?? throw new InvalidOperationException($"{DefaultModel} has no manifest entry")
+        );
+
+    /// <summary>
+    /// Why <paramref name="engine"/>, built from <paramref name="choice"/>, cannot transcribe, or null when it can. The
+    /// default model is checked against the client's download manifest, so a partial download counts as not installed.
+    /// </summary>
+    internal static string? SetupError(SttChoice choice, ICorpusSttEngine engine)
+    {
+        bool isDefaultModel = (choice.Kind == SttKind.Sherpa) && (choice.Source == DefaultModelDir);
+        if (isDefaultModel && !SttEngineFactory.IsModelReady(DefaultModel, SttModelInstaller.InstallRootDefault, SttDownloads.DefaultManifestPath))
+        {
+            return $"The speech model {SttModelCardViewModel.TitleOf(DefaultModel)} is not installed. "
+                + "Download it in YAAT under Settings › Speech, or name one with --stt sherpa:<model-dir>.";
+        }
+        return engine.SetupError();
+    }
+
     internal static ICorpusSttEngine Create(SttChoice choice) =>
         choice.Kind switch
         {
-            SttKind.Whisper => CreateWhisper(choice),
             SttKind.Sherpa => new SherpaCorpusSttEngine(choice.Source, Provider(choice.Device), choice.Decoding),
             SttKind.SherpaStreaming => new SherpaStreamingCorpusSttEngine(choice.Source, Provider(choice.Device)),
             SttKind.Gemini or SttKind.OpenAi => new CloudSttEngine(choice.Kind, choice.Source),
@@ -175,61 +166,22 @@ public static class CorpusSttEngines
         };
 
     /// <summary>
-    /// The device a run records for its engine: <c>auto</c> for Whisper left to LM-Kit, <c>cpu</c> or <c>gpu</c>
-    /// for a local engine, and <c>cloud</c> for a remote one.
+    /// The device a run records for its engine: <c>cpu</c> or <c>gpu</c> for a local engine, and <c>cloud</c> for a remote one.
     /// </summary>
     public static string DeviceText(SttChoice choice) =>
         choice.Kind switch
         {
-            SttKind.Whisper => choice.Device switch
-            {
-                SttDevice.Cpu => "cpu",
-                SttDevice.Gpu => "gpu",
-                _ => "auto",
-            },
             SttKind.Sherpa or SttKind.SherpaStreaming => (choice.Device == SttDevice.Gpu) ? "gpu" : "cpu",
             SttKind.Gemini or SttKind.OpenAi => "cloud",
             _ => throw new ArgumentOutOfRangeException(nameof(choice), choice.Kind, "no device text for this kind"),
         };
-
-    /// <summary>Whisper for the choice's device, with LM-Kit's GPU backends turned off ahead of a CPU run.</summary>
-    private static WhisperCorpusSttEngine CreateWhisper(SttChoice choice)
-    {
-        if (choice.Device == SttDevice.Cpu)
-        {
-            DisableLmKitGpuBackends();
-        }
-
-        return new WhisperCorpusSttEngine(choice.Source, WhisperGpuLayers(choice.Device));
-    }
-
-    /// <summary>
-    /// Turns off LM-Kit's GPU backends before its runtime starts, so a CPU Whisper run takes its AVX2
-    /// backend: while CUDA or Vulkan is loaded, LM-Kit runs Whisper on one CPU thread. The switches are
-    /// process-wide and settle at initialization, which is safe in a corpus run that scores one engine at a
-    /// time.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">LM-Kit's runtime had already started.</exception>
-    private static void DisableLmKitGpuBackends()
-    {
-        if (LMKit.Global.Runtime.IsInitialized)
-        {
-            throw new InvalidOperationException("LM-Kit's runtime started before --device cpu could turn off its GPU backends");
-        }
-
-        LMKit.Global.Runtime.EnableCuda = false;
-        LMKit.Global.Runtime.EnableVulkan = false;
-    }
-
-    /// <summary>Whisper's GPU layers: every layer on the CPU for a CPU run, LM-Kit's own choice otherwise.</summary>
-    private static int? WhisperGpuLayers(SttDevice device) => (device == SttDevice.Cpu) ? 0 : null;
 
     /// <summary>The sherpa-onnx execution provider: the CUDA build's <c>cuda</c>, or the CPU otherwise.</summary>
     private static string Provider(SttDevice device) => (device == SttDevice.Gpu) ? "cuda" : "cpu";
 
     /// <summary>
     /// Parses an <c>--stt</c> value, <c>&lt;kind&gt;:&lt;source&gt;</c>, split at the first colon so a
-    /// Whisper URL or a sherpa model path keeps every colon after the kind.
+    /// model path keeps every colon after the kind.
     /// </summary>
     /// <param name="value">The flag's value as given.</param>
     /// <param name="choice">The engine choice, when the value parses.</param>
@@ -248,18 +200,17 @@ public static class CorpusSttEngines
         SttKind? kind = KindFromText(value[..colon]);
         if (kind is null)
         {
-            error = $"--stt kind must be whisper, sherpa, sherpa-streaming, gemini or openai, got '{value[..colon]}'";
+            error = $"--stt kind must be sherpa, sherpa-streaming, gemini or openai, got '{value[..colon]}'";
             return false;
         }
         choice = new SttChoice(kind.Value, value[(colon + 1)..], SttDevice.Default, SherpaDecoding.Greedy);
         return true;
     }
 
-    /// <summary>The kind as an <c>--stt</c> value spells it: <c>whisper</c>, <c>sherpa-streaming</c>, <c>openai</c>.</summary>
+    /// <summary>The kind as an <c>--stt</c> value spells it: <c>sherpa</c>, <c>sherpa-streaming</c>, <c>openai</c>.</summary>
     public static string KindText(SttKind kind) =>
         kind switch
         {
-            SttKind.Whisper => "whisper",
             SttKind.Sherpa => "sherpa",
             SttKind.SherpaStreaming => "sherpa-streaming",
             SttKind.Gemini => "gemini",
@@ -280,16 +231,14 @@ public static class CorpusSttEngines
     }
 
     /// <summary>
-    /// How a choice is recorded in results: Whisper's source as a rooted file's name so no machine path
-    /// reaches a committed baseline (a URL or a catalog id as given), a sherpa model directory as
-    /// <c>sherpa:&lt;dir name&gt;</c> (with <c>+beam&lt;paths&gt;</c> on a beam run) or
+    /// How a choice is recorded in results, so that no machine path reaches a committed baseline: a sherpa model directory
+    /// as <c>sherpa:&lt;dir name&gt;</c> (with <c>+beam&lt;paths&gt;</c> on a beam run) or
     /// <c>sherpa-streaming:&lt;dir name&gt;</c>, and a cloud model as <c>gemini:&lt;model&gt;</c> or
     /// <c>openai:&lt;model&gt;</c>.
     /// </summary>
     public static string RecordedModel(SttChoice choice) =>
         choice.Kind switch
         {
-            SttKind.Whisper => WhisperRecordedModel(choice.Source),
             SttKind.Sherpa => "sherpa:" + DirectoryName(choice.Source) + BeamSuffix(choice.Decoding),
             SttKind.SherpaStreaming => "sherpa-streaming:" + DirectoryName(choice.Source),
             SttKind.Gemini => "gemini:" + choice.Source,
@@ -299,12 +248,6 @@ public static class CorpusSttEngines
 
     private static string BeamSuffix(SherpaDecoding decoding) =>
         (decoding.Method == SherpaDecodingMethod.Beam) ? $"+beam{decoding.NumPaths.ToString(CultureInfo.InvariantCulture)}" : string.Empty;
-
-    private static string WhisperRecordedModel(string source)
-    {
-        bool isUrl = Uri.TryCreate(source, UriKind.Absolute, out Uri? uri) && (uri.Scheme is "http" or "https");
-        return (!isUrl && Path.IsPathRooted(source)) ? Path.GetFileName(source) : source;
-    }
 
     private static string DirectoryName(string source) => Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(source)));
 }

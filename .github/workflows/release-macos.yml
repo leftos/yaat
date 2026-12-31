@@ -86,9 +86,10 @@ jobs:
 
   # Proves the x64 build actually runs on an Intel CPU before its package is
   # published. Header inspection (below) catches a wrong-architecture publish;
-  # only executing LM-Kit's native backend catches a library that ships an
-  # x86_64 slice but was never exercised on one. macos-15-intel is the last
-  # x86_64 image GitHub offers — it is available until August 2027.
+  # loading the sherpa-onnx native library and calling into it catches a speech
+  # library that ships an x86_64 slice but does not run on one. It transcribes
+  # nothing. macos-15-intel is the last x86_64 image GitHub offers — it is
+  # available until August 2027.
   smoke-intel:
     needs: build
     runs-on: macos-15-intel
@@ -134,31 +135,8 @@ jobs:
           done
           exit "$failed"
 
-      - name: Enumerate LM-Kit devices
-        continue-on-error: true  # diagnostic only; an Intel Mac legitimately reports no GPU
-        run: dotnet run --project tools/Yaat.SpeechSandbox -c Release -- --lmkit-gpus
-
-      - name: Transcribe through LM-Kit on the Intel CPU backend
-        env:
-          LMKIT_LICENSE_KEY: ${{ secrets.LMKIT_LICENSE_KEY }}
-        run: |
-          set -uo pipefail
-          mkdir -p .tmp
-          log=.tmp/lmkit-intel-smoke.log
-          dotnet run --project tools/Yaat.SpeechSandbox -c Release -- \
-            --lmkit-stt tests/Yaat.Client.Tests/TestData/audio/probe-1.wav whisper-base 2>&1 | tee "$log"
-
-          # The probe reports load and transcribe failures on stdout rather than exiting
-          # non-zero, so gate on its output. A crash in the native backend loses the exit
-          # code to the pipe but also produces no transcript, which the second check catches.
-          if grep -qE 'FAILED to load|TRANSCRIBE FAILED' "$log"; then
-            echo "::error::LM-Kit failed to load or transcribe on Intel macOS"
-            exit 1
-          fi
-          if ! grep -q 'Warm transcribe:' "$log"; then
-            echo "::error::LM-Kit produced no transcription on Intel macOS"
-            exit 1
-          fi
+      - name: Load the sherpa-onnx native library on the Intel CPU
+        run: dotnet run --project tools/Yaat.SpeechSandbox -c Release -- --sherpa-smoke
 
   package-macos:
     needs: [version, build]
