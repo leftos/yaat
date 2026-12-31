@@ -650,8 +650,8 @@ public sealed partial class ScenarioBrowserViewModel
     private async Task NoteKeptSidecarAsync(NoticeRun notices, string artcc, ImportFile file, string id)
     {
         LocalScenarioStore store = _services.Store;
-        Func<string?> read = () => PeekIdAndName(store.ReadWorkingCopyText(artcc, id)).Name;
-        (_, string? name) = await TryStoreAsync(notices, file.Label, "read the copy of", read).ConfigureAwait(false);
+        string? Read() => PeekIdAndName(store.ReadWorkingCopyText(artcc, id)).Name;
+        (_, string? name) = await TryStoreAsync(notices, file.Label, "read the copy of", Read).ConfigureAwait(false);
         await OnUiAsync(() => AddNotice(notices, SidecarKeptText(file.Label, name ?? id))).ConfigureAwait(false);
     }
 
