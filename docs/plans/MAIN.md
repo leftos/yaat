@@ -85,6 +85,7 @@
     - [ ] YAAT-4600 San Francisco: two lines for the 28s in the 28/28 configuration
     - [ ] YAAT-4637 San Francisco arrivals for the A ramp go through Yankee once B is one way
     - [ ] YAAT-4663 San Francisco: an arrival between the 28s at D for a south-side gate goes round by C, Z and B · ships when ready
+    - [ ] YAAT-4700 San Francisco: a north-side arrival off 28L leaves right to be crossed by Tower, or left and round the west end, by the traffic on 28R
   - [ ] YAAT-4577 AI Ground routes San Francisco traffic by the 19/10, 19/19 and 10/10 flows
   - [ ] YAAT-4578 AI Ground at San Francisco always holds west-end traffic short of B1, holds a line for an A380, and stays off the ramps it does not own
   - [ ] YAAT-4589 AI Ground works Oakland's north field by the ruled flows: exits cleared first, C, D and J, a way to the Old T's picked per aircraft · ships when ready
@@ -94,10 +95,13 @@
     - [ ] YAAT-4617 The simulated Tower taxis a departure off the runway after a rejected takeoff and brings it back to the bar
       - [ ] YAAT-4647 The simulated Tower orders the taxi off after a rejected takeoff, and nobody waits for ever · ships when ready
       - [ ] YAAT-4648 After a rejected takeoff: runway crossings on the way back, the wait for the brakes at a stand, and the 120 kt case · ships when ready
+      - [ ] YAAT-4697 A pilot taxiing off after a rejected takeoff checks the runways he crosses on the way to his exit
     - [ ] YAAT-4618 A pilot left standing on the runway after a rejected takeoff asks to taxi back
   - [ ] YAAT-4651 A departure at an untowered field that declines for traffic on the runway never goes, and blocks the runway · ships when ready
   - [ ] YAAT-4657 The AI Tower counts a pilot who declined his takeoff lined up as in position · ships when ready
   - [ ] YAAT-4661 The AI Tower sends an arrival to Ground once it is clear of its runway · ships when ready
+  - [ ] YAAT-4699 APREQ: a Ground student asks the simulated Tower for a crossing, a departure or an air taxi · ships when ready
+  - [ ] YAAT-4701 Tower keeps an aircraft that stands between two active runways and crosses it before it calls Ground · ships when ready
 - [ ] YAAT-4638 The same-runway warning at the start of a takeoff roll misses live traffic ahead
 
 ## Bug reports and feature requests
@@ -1112,6 +1116,7 @@
 - [ ] YAAT-536 Rebuild KoakFollowGeometry.BChain from real edges; remove dead IsClearOf
 
 ### No milestone
+- [ ] YAAT-4698 A crosser stopped on the runway by the conflict detector is ignored by the aircraft rolling toward it · release vNext+1
 - [ ] YAAT-2202 Judge a taxiway hold short re-armed when a ground FOLLOW resumes its route
 - [ ] YAAT-1773 Far-side gate test: a commanded SPD below the crossing floor sizes the look-ahead
 - [ ] YAAT-1532 Audit that every route crossing a runway's edge band has that runway's bar as a segment end
@@ -1494,7 +1499,6 @@
 - [ ] YAAT-1594 Context decoder: a wake-turbulence advisory's trailing heavy may read as the addressee · release vNext+1
 - [ ] YAAT-1585 Drop the retracted entity after a spoken correction
 - [ ] YAAT-1574 Remove LM-Kit.NET from the client and sandbox · release vNext
-  - [ ] YAAT-4683 Speech rules take the phrases only the language-model fallback caught · release vNext
   - [ ] YAAT-4684 The speech sandbox and the release checks run without LM-Kit · release vNext
   - [ ] YAAT-4685 The language-model fallback is gone from speech and typed solo commands · release vNext
   - [ ] YAAT-4686 The legacy Whisper engine is gone from the client · release vNext
@@ -1519,7 +1523,6 @@
 - [ ] YAAT-4038 Speech maps altitudes under 1,000 ft for CM, DM and CFIX to 100 times too high · release vNext+1
 - [ ] YAAT-4274 STT: re-export the int8 model with calibrated quantization and gate it on callsign recall
 - [ ] YAAT-4284 STT: fine-tune Parakeet-TDT 0.6B on pseudo-labelled TartanAviation audio and score it against rasr
-- [ ] YAAT-4688 Speech: one zero thousand is taken as 1,000 ft instead of 10,000 ft · release vNext
 - [ ] YAAT-4689 Speech rules take contact, monitor tower, push onto a taxiway facing a direction, and behind traffic taxi · release vNext
 
 ## Speed control and performance limits
@@ -2406,6 +2409,7 @@
 - [ ] YAAT-4667 Discord bot: quick edits of one GitHub comment are applied in order, none lost or posted twice
 - [ ] YAAT-4671 Discord bot: a refused archive is retried, and /unresolve cancels a waiting one
 - [ ] YAAT-4690 yaat-server's architecture doc and server file map are split by area · ships when ready
+- [ ] YAAT-4694 What 7110.65CC changes for the simulation: visual separation, multiple runways, parallel patterns, ATIS · release vNext+1
 
 ## GuideCapture, release and Discord tooling
 
@@ -2476,9 +2480,10 @@
 - [ ] YAAT-4486 A bookmark or flag about a LADD-listed aircraft exports its real callsign
 - [ ] YAAT-4510 Distance to a taxiway segment is off by up to a foot because GeoMath projects and measures with different Earth sizes
 - [ ] YAAT-4675 The app's UI text reads clearly and in one voice: fix what the prose-critic pass finds · release vNext
-  - [ ] YAAT-4677 UI text: the Settings window, with the two settings that do nothing removed · release vNext
   - [ ] YAAT-4679 UI text: the scenario authoring windows and their checks · release vNext
   - [ ] YAAT-4681 UI text: the user guide's screenshots are taken again with the new texts · release vNext
+  - [ ] YAAT-4692 Failures the app hides or words wrongly: speech model download, weather profiles, approaches, live traffic
+  - [ ] YAAT-4702 Settings at the largest interface size cuts off two boxes and a button; Always on top is written two ways
 - [ ] YAAT-4676 The map menu sends an aircraft into a real holding pattern at the clicked fix or point · release vNext
 - [ ] YAAT-4682 The error for several matching half-strips names the bay and counts its rack from 1
 - [ ] YAAT-4691 TowerCab's height above ground is measured from the runway under the aircraft, not the field elevation
@@ -2529,7 +2534,6 @@
 - [stt-rule-gaps.md](stt-rule-gaps.md) — STT tuning
 - [taxi-append.md](taxi-append.md) — Taxi append
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458
-- [ui-text/report-1-settings.md](ui-text/report-1-settings.md) — YAAT-4677
 - [ui-text/report-3-authoring.md](ui-text/report-3-authoring.md) — YAAT-4679
 - [ui-text/report-5-authoring-checks.md](ui-text/report-5-authoring-checks.md) — YAAT-4682
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
