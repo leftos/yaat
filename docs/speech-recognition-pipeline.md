@@ -238,7 +238,7 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
   rules grouped into category builders: `HeadingRules`,
   `AltitudeSpeedRules`, `NavigationRules`, `TowerRules`, `ApproachRules`,
   `PtacRules`, `PatternRules`, `HoldRules`, `HelicopterRules`,
-  `TransponderRules`, `GroundRules`, `BroadcastRules`. `Build()`
+  `TransponderRules`, `GroundRules` (with `PushApprovedFacingRules`), `BroadcastRules` (with `ContactRules`). `Build()`
   concatenates them into `PhraseologyRules.All`. Each category mirrors
   the grouping in `CommandRegistry.*Commands`.
 - Rules are `PhraseologyRule` records:
@@ -248,7 +248,7 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
   `"the?"`), or **variadic captures** (`"{path...}"`). A variadic
   consumes one-or-more consecutive transcript tokens into a single
   space-joined capture. In the last pattern position it greedy-consumes
-  the remainder; mid-pattern it walks to the next required literal and
+  the remainder, up to a transfer to another facility (`PhraseologyRules.TrailingCaptureLength`: a `{frequency...}` takes only the number words, a `{rest...}` everything); mid-pattern it walks to the next required literal and
   captures up to (but not including) that literal. Optional or capture
   tokens *cannot* follow a variadic in the same rule — `TryMatchPattern`
   throws at match time if you wire one by mistake. Minimum variadic
@@ -257,7 +257,13 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
 
   It then extracts a condition prefix (`AT {fix}`, `when level at {alt}` → `LV {alt}`), repairs misheard and split phrases via `SpokenPhraseRepair`, collapses NATO phonetic runs via `NatoLetterNormalizer` (see below), then does a greedy left-to-right longest-match against `PhraseologyRules.All`.
 
-  A `{callsign}` or `{rwy}` capture with no digit is no match for that rule. Multiple clause matches are concatenated with commas. Tie-break rule: **more literal tokens wins at equal consumed count** — so a more-specific rule always beats a shorter one. For two rules of equal pattern length this reduces to "fewer captures wins" (e.g. `squawk vfr → SQVFR` beats `squawk {code} → SQ vfr`).
+  A `{callsign}` or `{rwy}` capture with no digit is no match for that rule. Multiple clause matches are joined by `JoinClauses` (commas, except round a taxi that waits for traffic). Tie-break rule: **more literal tokens wins at equal consumed count** — so a more-specific rule always beats a shorter one. For two rules of equal pattern length this reduces to "fewer captures wins" (e.g. `squawk vfr → SQVFR` beats `squawk {code} → SQ vfr`).
+
+  A rule may also carry `StartsAt` (where its pattern may start) and `FinishOutput` (checks and finishes the filled template). The `ContactRules` use both: "contact" or "monitor" with a facility, a facility and its name, or a frequency (with or without "point") gives `CT` / `MON` with `TWR`, `GND`, `DEP`, `APP`, `CTR`, a radio name or the frequency, and a frequency wins over a name.
+
+  No transfer is read from "radar contact", a contact approach, a withheld or conditional transfer ("do not contact tower", "when airborne contact departure") or a frequency that cannot be read ("point seven" alone is 121.7, for ground only).
+
+  "Behind (traffic), taxi ..." and "give way to (traffic), taxi ..." are one clause (`PhraseologyMapper.MatchTaxiBehindTraffic`, in `PhraseologyMapper.Clauses.cs`): `GIVEWAY {callsign}` in front of the taxi phrase's own output, "via" optional after the traffic. A "heavy" or "super" after the callsign is part of it. A taxi or traffic that cannot be read is consumed and gives nothing, and so is a taxi phrase that follows within five words of the callsign with something unread between ("on your right"); without "via", the route needs at least one taxiway. `JoinClauses` starts a new `;` block at that clause and puts any `CT` / `MON` in the first block (`CT 121.7; GIVEWAY DAL512 TAXI A C`).
 
   The mapper skips the three tokens "i say again" like a connector (the controller repeating itself, 7110.65 PCG), so they emit nothing and the instruction after them still matches. The say-again family in `BroadcastRules` is all `SttOnly` (pilots never speak it): "say again" → `AGAIN`, "say again your call sign" → `AGAIN CS`, "aircraft/station calling [facility…] say again [your call sign]" → `AGAINU` / `AGAINU CS` (the facility is a mid-pattern variadic), and "say again all after/before {rest…}" → `AGAIN` with the tail swallowed by a rest-of-line variadic so it is never issued as a command.
 
@@ -653,8 +659,8 @@ No flag → the Avalonia window, which holds the speech synthesis view only (`Tt
 - `"pushback onto tango tail north/south/east/west approved?"` → `PUSH T TAIL N/S/E/W`
 - `"pushback approved? facing|face north"` → `PUSH FACE N`
 - `"pushback approved? tail east"` → `PUSH TAIL E`
-- Cardinals only resolve N/S/E/W today; intercardinals (NE/SE/SW/NW) fall through to the LLM
-  fallback because their spoken forms collide with compass-point fix names.
+- `"push onto alfa approved face|facing|tail southwest"` → `PUSH A FACE SW` (or `TAIL SW`)
+- `{cardinal}` takes all eight points.
 
 **Other ground:**
 
@@ -664,7 +670,9 @@ No flag → the Avalonia window, which holds the speech synthesis view only (`Tt
 - `"hold short of? runway {rwy}"` → `HS {rwy}`
 - `"hold short of? {taxiway}"` → `HS {taxiway}`
 - `"follow the? {callsign} on ground"` → `FOLLOWG {callsign}`
-- `"give way to {callsign}"` → `GIVEWAY {callsign}`
+- `"give way to {callsign}"` / `"behind {callsign}"` → `GIVEWAY {callsign}`
+- `"behind {callsign} taxi via? bravo charlie"` → `GIVEWAY {callsign} TAXI B C`
+- `"contact|monitor ground point seven"` → `CT 121.7` / `MON 121.7`
 - `"exit left/right [at? {taxiway}]"` → `EL/ER [taxiway]`
 - `"exit at? {taxiway}"` → `EXIT {taxiway}`
 
@@ -677,7 +685,6 @@ No flag → the Avalonia window, which holds the speech synthesis view only (`Tt
   spot name maps to `@<name>` only when the scenario's layout supplies it
   (NATO letters collapse first, Whisper's ICAO "alfa" included).
 - `face left` / `face right` — no canonical without parking geometry.
-- Intercardinals (`face northeast`).
 - Compound clauses the rule engine can't express.
 
 ## Gotchas & Non-Obvious Behaviour
@@ -882,6 +889,10 @@ Speech/PhraseologyMapper.cs    # Static: transcript → canonical command (rule-
 Speech/PhraseologyRule.cs      # Single rule record: Pattern (literal / literal? / {capture} tokens) + OutputTemplate + CanonicalType + optional PilotVariants (the pilot's spoken variant rows per load band)
 Speech/PilotVariantSet.cs      # PilotVariantSet (Quiet/Normal/Busy lists of PilotVariant rows; BusyOnly(...); Quiet and Normal also speak the canonical, Busy only its rows), PilotVariant(Template, PilotVariantTags; IsBareWilco, PlacesCallsign) with the busy-only `{alt:group}` / `{spd:group}` capture modifier (GroupFormSuffix), the `{cs}` callsign placeholder and the FlightLevelOnly / GroupFormRange / SlowingOnly / SpeedingOnly / MaintainingOnly tags: a rule's spoken readback wordings per load band; BuilderVariantSet(Name, Pattern, Type, Variants), the same rows for a clause a readback builder renders directly (expedite, altitude restriction, cross-fix restriction; listed in PhraseologyRules.BuilderVariantSets).
 Speech/PhraseologyRules.cs     # Static catalog of all phraseology → canonical rules, organized by command category to mirror CommandRegistry
+Speech/PhraseologyRules.Contact.cs  # ContactRules ("contact" / "monitor" rows), their output finishers and TrailingCaptureLength
+Speech/PhraseologyRules.ContactGuards.cs  # What keeps "contact" / "monitor" from being a transfer (IsTransferAt) and how a spoken VHF frequency is read
+Speech/PhraseologyRules.Traffic.cs  # PushApprovedFacingRules and IsTaxiwayInPath (a route word of a taxi said without "via")
+Speech/PhraseologyMapper.Clauses.cs  # Partial of PhraseologyMapper: the token walk (MatchTokens), the taxi that waits for traffic, JoinClauses
 Speech/PhraseologyCommandMapper.cs  # ISpeechCommandMapper adapter so the rule engine can sit alongside the LLM fallback in the speech pipeline list
 Speech/ISpeechCommandMapper.cs # Interface + MapContext record (active callsigns, programmed fixes, custom-fix patterns) shared by rule + LLM mappers
 Speech/CanonicalCommandGrammar.cs   # GBNF grammar generated from CommandRegistry.AliasToCanonicType; constrains LLM fallback output to valid canonical commands
@@ -927,7 +938,7 @@ OuroborosRunner.cs             # --ouroboros: synthetic round-trip harness (cano
 OuroborosCorpus.cs             # Corpus JSON schema for --ouroboros cases
 AtcOuroborosRunner.cs          # --atc-ouroboros: controller-voice ouroboros — SynthTemplates cases across every PhraseologyRules family, spoken with Piper, scored through EvalRunner, aggregated per family/template and diffed against Corpus/atc-ouroboros-baseline.json (--update-baseline); exit 3 on a per-family or totals regression
 AtcOuroborosResults.cs         # results.json / baseline schema (FamilyResult, TemplateResult, TotalsResult, AtcOuroborosResults, the nested CommandRates) plus the pure aggregation, the rate-based family diff (one-case floor, totals over shared families) and exit-code logic
-CommandScoring.cs              # Per-clause command scoring: recognised / wrong-args / wrong-verb / inserted / rejected, order-insensitive over `,` clauses
+CommandScoring.cs              # Per-clause command scoring: recognised / wrong-args / wrong-verb / inserted / rejected, order-insensitive over `,` and `;` clauses
 SynthTemplates.cs              # Controller-phraseology template catalog (SynthTemplate per rule family, Compound for multi-clause) and the verify-or-gap planner: renders, verifies through the rule mapper, samples only verified templates, records the rest as TemplateGap
 Corpus/atc-ouroboros-baseline.json # Committed --atc-ouroboros baseline the diff compares against
 CorpusWerRunner.cs             # --corpus-wer: an STT engine's (--stt) word error rate on real ATC audio (UWB-ATCC download, or a wav+txt folder by path or by name under speech-corpora), pooled per role; report.md / results.json / results.jsonl, baseline update and compare (exit 3 on a regression)

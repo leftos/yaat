@@ -28,7 +28,7 @@ namespace Yaat.Sim.Speech;
 /// data (Consolidate, CreateFlightPlan, ChangeDestination), coordination (RD/RDH/RDR/RDACK),
 /// admin-only bulk ops (SquawkAll, TaxiAll, BreakConflict).
 /// </remarks>
-public static class PhraseologyRules
+public static partial class PhraseologyRules
 {
     public static IReadOnlyList<PhraseologyRule> All { get; } = Build();
 
@@ -46,8 +46,8 @@ public static class PhraseologyRules
         rules.AddRange(HoldRules());
         rules.AddRange(HelicopterRules());
         rules.AddRange(TransponderRules());
-        rules.AddRange(GroundRules());
-        rules.AddRange(BroadcastRules());
+        rules.AddRange([.. GroundRules(), .. PushApprovedFacingRules()]);
+        rules.AddRange([.. BroadcastRules(), .. ContactRules()]);
         return rules;
     }
 

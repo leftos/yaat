@@ -67,4 +67,27 @@ public sealed record PhraseologyRule(
 
     /// <summary>Total pattern length including optionals — used as a tiebreaker for longest-match selection.</summary>
     public int TotalLength { get; } = Pattern.Length;
+
+    /// <summary>
+    /// Whether the pattern may start at a token of the transcript, for words that mean something else after or before others:
+    /// "contact approach" is a transfer, and "cleared contact approach" is not. Null for a rule that may start anywhere.
+    /// </summary>
+    public Func<IReadOnlyList<string>, int, bool>? StartsAt { get; init; }
+
+    /// <summary>
+    /// Checks and finishes the filled <see cref="OutputTemplate"/>, for a pattern whose captures take words no command can hold;
+    /// it answers null when the rule does not match after all. Null for a rule whose output stands as filled.
+    /// </summary>
+    public Func<string, string?>? FinishOutput { get; init; }
+
+    /// <summary>Whether the pattern may start at a token (<see cref="StartsAt"/>).</summary>
+    /// <param name="tokens">The transcript's tokens.</param>
+    /// <param name="start">The index the pattern would start at.</param>
+    /// <returns>True when it may.</returns>
+    public bool CanStartAt(IReadOnlyList<string> tokens, int start) => (StartsAt is null) || StartsAt(tokens, start);
+
+    /// <summary>The filled template as the rule emits it, or null when the rule does not match after all.</summary>
+    /// <param name="filled">The filled template.</param>
+    /// <returns>The output, or null.</returns>
+    public string? Finish(string filled) => (FinishOutput is null) ? filled : FinishOutput(filled);
 }

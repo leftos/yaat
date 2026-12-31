@@ -21,10 +21,10 @@ public sealed record ClauseScore(int Gold, int Recognised, int WrongArgs, int Wr
 
 /// <summary>
 /// Command-level scoring of one mapped canonical against its gold label. A canonical splits on
-/// <c>,</c> into parallel sibling clauses, so matching is order-insensitive: identical clauses are
-/// recognised, then leftover gold clauses pair with a leftover hypothesis clause of the same verb
-/// (wrong arguments), then with any leftover hypothesis clause (wrong verb). Gold clauses left
-/// over are rejected; hypothesis clauses left over are inserted.
+/// <c>,</c> into parallel sibling clauses and on <c>;</c> into blocks, and both separate clauses here, so
+/// matching is order-insensitive: identical clauses are recognised, then leftover gold clauses pair with a
+/// leftover hypothesis clause of the same verb (wrong arguments), then with any leftover hypothesis clause
+/// (wrong verb). Gold clauses left over are rejected; hypothesis clauses left over are inserted.
 /// </summary>
 public static class CommandScoring
 {
@@ -74,11 +74,11 @@ public static class CommandScoring
         return unpaired;
     }
 
-    /// <summary>The <c>,</c>-separated clauses of a canonical, upper-cased with internal whitespace collapsed to one space.</summary>
+    /// <summary>The <c>,</c>- and <c>;</c>-separated clauses of a canonical, upper-cased with internal whitespace collapsed to one space.</summary>
     private static List<string> Clauses(string canonical) =>
         [
             .. canonical
-                .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Split([',', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
                 .Select(c => string.Join(' ', c.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant()),
         ];
 

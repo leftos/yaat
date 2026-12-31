@@ -21,7 +21,7 @@ namespace Yaat.Sim.Speech;
 ///   <item><description>Skip compound connectors ("and", "then") between matched clauses.</description></item>
 /// </list>
 /// </remarks>
-public static class PhraseologyMapper
+public static partial class PhraseologyMapper
 {
     private static readonly ILogger Log = SimLog.CreateLogger("PhraseologyMapper");
 
@@ -349,7 +349,7 @@ public static class PhraseologyMapper
             return (null, new RuleMapperTrace(normalizedJoined, conditionPrefix, [], null, "no rule matched"));
         }
 
-        string canonical = string.Join(", ", outputs);
+        string canonical = JoinClauses(outputs);
         if (conditionPrefix is not null)
         {
             canonical = conditionPrefix + " " + canonical;
@@ -381,86 +381,6 @@ public static class PhraseologyMapper
     }
 
     /// <summary>
-    /// Greedy left-to-right matching loop. Walks <paramref name="tokens"/> from start to end,
-    /// emitting one canonical clause per longest-match. Mutates <paramref name="matchedRules"/>
-    /// in place with the rule that produced each output (the two-pass logic in <see cref="Map"/>
-    /// uses this to detect whether any matched rule literally referenced a second-pass filler).
-    /// Sets <paramref name="runwayInvalid"/> to true (never resets it to false) when any rule
-    /// attempt encountered an invalid <c>{rwy}</c> capture — see <see cref="TryMatchRule"/>.
-    /// Returns the output list and the total number of input tokens consumed by successful
-    /// matches (skipped tokens via the no-match advance and connector skip don't count).
-    /// </summary>
-    private static (List<string> Outputs, int TotalConsumed) MatchTokens(
-        List<string> tokens,
-        MapContext context,
-        List<PhraseologyRule> matchedRules,
-        ref bool runwayInvalid
-    )
-    {
-        var outputs = new List<string>();
-        int totalConsumed = 0;
-        int idx = 0;
-        while (idx < tokens.Count)
-        {
-            // "disregard" — controller cancels every instruction issued earlier in the same
-            // transmission. Clear whatever we've parsed so far and keep going; anything after
-            // "disregard" is the new, active instruction set.
-            if (string.Equals(tokens[idx], "disregard", StringComparison.OrdinalIgnoreCase))
-            {
-                outputs.Clear();
-                matchedRules.Clear();
-                totalConsumed = 0;
-                // Also clear the runway veto: a garbled {rwy} in a retracted clause must not null
-                // out the valid instruction that follows "disregard".
-                runwayInvalid = false;
-                idx++;
-                continue;
-            }
-
-            // Skip compound connectors between clauses.
-            if (CompoundConnectors.Contains(tokens[idx]))
-            {
-                idx++;
-                continue;
-            }
-
-            // "i say again" is the controller repeating its own message (7110.65 PCG "I SAY
-            // AGAIN": "The message will be repeated"), not a request to the pilot: skip it like a
-            // connector so it emits nothing and the repeated instruction that follows still matches.
-            if (IsISayAgain(tokens, idx))
-            {
-                idx += 3;
-                continue;
-            }
-
-            (string Output, int Consumed, PhraseologyRule Rule)? best = FindLongestMatch(tokens, idx, context, ref runwayInvalid);
-            if (best is null)
-            {
-                // No rule matches here — advance one token and keep trying.
-                idx++;
-                continue;
-            }
-
-            outputs.Add(best.Value.Output);
-            matchedRules.Add(best.Value.Rule);
-            totalConsumed += best.Value.Consumed;
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.SpeechRuleMatchConsumedTokens(string.Join(' ', best.Value.Rule.Pattern), best.Value.Output, best.Value.Consumed);
-            }
-            idx += best.Value.Consumed;
-        }
-        return (outputs, totalConsumed);
-    }
-
-    /// <summary>True when the three tokens at <paramref name="index"/> are the phrase "i say again".</summary>
-    private static bool IsISayAgain(List<string> tokens, int index) =>
-        (index + 2 < tokens.Count)
-        && string.Equals(tokens[index], "i", StringComparison.OrdinalIgnoreCase)
-        && string.Equals(tokens[index + 1], "say", StringComparison.OrdinalIgnoreCase)
-        && string.Equals(tokens[index + 2], "again", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
     /// Find the best-matching rule starting at <paramref name="start"/>. "Best" prefers:
     /// <list type="number">
     ///   <item><description>More tokens consumed (longest match).</description></item>
@@ -487,7 +407,7 @@ public static class PhraseologyMapper
         (string Output, int Consumed, int LiteralCount, PhraseologyRule Rule)? best = null;
         foreach (PhraseologyRule rule in PhraseologyRules.All)
         {
-            if (TryMatchRule(rule, tokens, start, context, out int consumed, out string? output, ref runwayInvalid))
+            if (rule.CanStartAt(tokens, start) && TryMatchRule(rule, tokens, start, context, out int consumed, out string? output, ref runwayInvalid))
             {
                 int captureCount = rule.Pattern.Count(p => p.StartsWith('{') && p.EndsWith('}'));
                 int literalCount = rule.Pattern.Length - captureCount;
@@ -715,7 +635,7 @@ public static class PhraseologyMapper
                 }
             }
 
-            string filled = FillTemplate(rule.OutputTemplate, LowApproachAltitudeToken(rule.Type, captures));
+            string? filled = rule.Finish(FillTemplate(rule.OutputTemplate, LowApproachAltitudeToken(rule.Type, captures)));
             // Validate the filled canonical via the same compound parser the terminal input uses.
             // ParseCompound expands shorthand forms (SPD X UNTIL Y → SPD X; AT Y RNS) and handles
             // ;/, separators, so compound rule outputs validate the same way the dispatcher
@@ -723,7 +643,7 @@ public static class PhraseologyMapper
             // when there are no separators. Catches Whisper mistranscriptions like "climb to main
             // aim flight level tree five zero" where "{alt}" would capture "main" and produce
             // the nonsense canonical "CM main".
-            if (!CommandParser.ParseCompound(filled).IsSuccess)
+            if ((filled is null) || !CommandParser.ParseCompound(filled).IsSuccess)
             {
                 output = "";
                 return false;
@@ -798,10 +718,10 @@ public static class PhraseologyMapper
 
                 if (patternIdx + 1 >= pattern.Length)
                 {
-                    // Last pattern token — greedy-consume all remaining input tokens.
-                    List<string> collected = tokens.GetRange(tokenIdx, tokens.Count - tokenIdx);
+                    // Last pattern token — greedy-consume the remaining input, up to a transfer to another facility.
+                    List<string> collected = tokens.GetRange(tokenIdx, PhraseologyRules.TrailingCaptureLength(name, tokens, tokenIdx));
                     captures[name] = SpokenTenThousand.Join(collected);
-                    tokenIdx = tokens.Count;
+                    tokenIdx += collected.Count;
                     patternIdx++;
                     continue;
                 }

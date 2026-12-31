@@ -64,6 +64,7 @@ internal static class SpokenPhraseRepair
         new("clear for", "cleared for", Before([.. ClearedForWords, .. ApproachTypes()])),
         new("cancel takeoff clear", "cancel takeoff clearance", Not(Before(ClearanceWords()))),
         new("push back", "pushback", Any(AtEnd, Before("face", "facing", "tail", "approved", "onto"))),
+        new("push", "pushback", Before("onto")),
         new("hitting", "heading", All(After("turn left", "turn right", "fly"), BeforeNumber)),
         new("north east", "northeast", BesidePushDirection),
         new("south east", "southeast", BesidePushDirection),

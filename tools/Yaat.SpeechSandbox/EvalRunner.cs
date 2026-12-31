@@ -965,8 +965,14 @@ public static class EvalRunner
         return string.Equals(NormalizeCanonical(expected), NormalizeCanonical(actual), StringComparison.OrdinalIgnoreCase);
     }
 
+    // A semicolon starts a new block and a comma does not, so each is kept as itself.
     private static string NormalizeCanonical(string canonical) =>
-        string.Join(", ", canonical.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+        string.Join(
+            "; ",
+            canonical
+                .Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Select(block => string.Join(", ", block.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)))
+        );
 
     /// <summary>Expected-callsign check. A case with no expected callsign accepts any extraction result.</summary>
     private static bool CallsignMatches(string? expected, string? actual) =>

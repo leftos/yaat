@@ -24,10 +24,12 @@ public static class TrafficCallsignNormalizer
     /// </summary>
     private static readonly string[][] Cues =
     [
+        ["give", "way", "to", "the"],
         ["give", "way", "to"],
         ["follow", "traffic"],
         ["follow", "the"],
         ["follow"],
+        ["behind", "the"],
         ["behind"],
     ];
 
