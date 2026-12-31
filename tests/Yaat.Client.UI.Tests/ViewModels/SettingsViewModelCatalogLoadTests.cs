@@ -44,7 +44,7 @@ public class SettingsViewModelCatalogLoadTests
     }
 
     [AvaloniaFact(Timeout = 120_000)]
-    public async Task LoadModelCatalogsAsync_PopulatesCatalogsWithoutDeadlocking()
+    public async Task LoadModelCatalogsAsync_PopulatesTheCatalogWithoutDeadlocking()
     {
         var vm = new SettingsViewModel();
 
@@ -55,7 +55,6 @@ public class SettingsViewModelCatalogLoadTests
         // Predefined LM-Kit cards resolve from local metadata, so these stay populated even when the
         // machine is offline and only the remote-URI entry is skipped.
         Assert.NotEmpty(vm.WhisperLmKitModels);
-        Assert.NotEmpty(vm.LlmLmKitModels);
     }
 
     [AvaloniaFact(Timeout = 120_000)]
@@ -68,11 +67,10 @@ public class SettingsViewModelCatalogLoadTests
         // reads them during layout. If either were still a live pass-through to ModelCard, this loop
         // would re-enter the same sync-over-async resolve and hang exactly like construction did.
         var elapsed = Stopwatch.StartNew();
-        foreach (LmKitModelEntry? entry in vm.WhisperLmKitModels.Concat(vm.LlmLmKitModels))
+        foreach (LmKitModelEntry? entry in vm.WhisperLmKitModels)
         {
             _ = entry.ApproxSizeMb;
             _ = entry.IsLocallyAvailable;
-            _ = entry.GpuRecommended;
         }
         elapsed.Stop();
 

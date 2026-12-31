@@ -49,8 +49,6 @@ public class UserPreferencesSttSettingsTests
         prefs.SetSpeechSettings(
             prefs.SpeechEnabled,
             prefs.WhisperModelSize,
-            prefs.LlmModelPath,
-            prefs.LlmGpuLayers,
             prefs.AutoFocusInputAfterSpeech,
             SttEngine.RasrV2Int8,
             SttMode.Fast,
@@ -61,6 +59,30 @@ public class UserPreferencesSttSettingsTests
         Assert.Equal(SttEngine.RasrV2Int8, reloaded.SttEngine);
         Assert.Equal(SttMode.Fast, reloaded.SttMode);
         Assert.Equal(SttDevice.Gpu, reloaded.SttDevice);
+    }
+
+    /// <summary>
+    /// A file saved while a language model could be chosen still loads with its other speech settings, and the next save
+    /// drops the two keys that chose the model.
+    /// </summary>
+    [Fact]
+    public void StoredLanguageModelKeys_LoadAndAreDroppedByTheNextSave()
+    {
+        File.WriteAllText(
+            UserPreferences.FilePath,
+            """{ "whisperModelSize": "medium", "llmModelPath": "gemma4:e4b", "llmGpuLayers": 12, "autoFocusInputAfterSpeech": false }"""
+        );
+
+        var prefs = new UserPreferences();
+        prefs.SetSpeechEnabled(true);
+
+        string saved = File.ReadAllText(UserPreferences.FilePath);
+        Assert.DoesNotContain("llmModelPath", saved, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("llmGpuLayers", saved, StringComparison.OrdinalIgnoreCase);
+        var reloaded = new UserPreferences();
+        Assert.True(reloaded.SpeechEnabled);
+        Assert.Equal("medium", reloaded.WhisperModelSize);
+        Assert.False(reloaded.AutoFocusInputAfterSpeech);
     }
 
     [Fact]

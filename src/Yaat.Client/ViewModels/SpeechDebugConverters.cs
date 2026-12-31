@@ -28,9 +28,7 @@ public sealed class JoinSpaceConverter : IValueConverter
 
 /// <summary>
 /// Renders an <c>IReadOnlyDictionary&lt;string, IReadOnlyList&lt;string&gt;&gt;</c> as a per-airport
-/// runway block (one airport per line): <c>KOAK: 28R 28L 10R 10L 30 12 33 15</c>. Mirrors the
-/// format the LLM fallback sees in its user prompt so reviewers can quickly correlate the trace
-/// with what the LLM was given.
+/// runway block (one airport per line): <c>KOAK: 28R 28L 10R 10L 30 12 33 15</c>.
 /// </summary>
 public sealed class RunwaysByAirportConverter : IValueConverter
 {

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Xunit;
 using Yaat.Client.Services;
@@ -44,7 +45,6 @@ public sealed class SpeechSampleStoreTests : IDisposable
             CallsignStrippedTranscript: transcript,
             CallsignExtracted: null,
             Rule: new RuleMapperTrace("fly heading 270", null, ["fly heading {hdg}"], canonical, null),
-            Llm: null,
             ActiveCallsigns: ["N123AB"],
             ProgrammedFixes: ["KOAK"],
             AvailableRunwaysByAirport: new Dictionary<string, IReadOnlyList<string>> { ["KOAK"] = ["28R", "28L"] },
@@ -63,7 +63,6 @@ public sealed class SpeechSampleStoreTests : IDisposable
             AudioDurationSeconds: 1.0,
             Transcript: transcript,
             CanonicalCommand: canonical,
-            UsedLlmFallback: false,
             TranscribeElapsedMs: 200,
             MapElapsedMs: 5,
             TotalElapsedMs: 210,
@@ -164,6 +163,35 @@ public sealed class SpeechSampleStoreTests : IDisposable
         {
             Assert.Empty(Directory.EnumerateDirectories(_root));
         }
+    }
+
+    /// <summary>A session.json saved while a language model could map a command carries fields the session no longer has.</summary>
+    [Fact]
+    public void Rescan_Loads_A_Session_Saved_With_The_Language_Model_Fields()
+    {
+        UserPreferences prefs = MakePrefs(50);
+        var writer = new SpeechSampleStore(prefs, _root, a => a());
+        string? id = writer.Add(MakeSession(DateTime.UtcNow), MakeAudio(0.3), queueForUpload: false);
+        Assert.NotNull(id);
+        string path = Path.Combine(_root, id, "session.json");
+        JsonObject session = Assert.IsType<JsonObject>(JsonNode.Parse(File.ReadAllText(path)));
+        session["usedLlmFallback"] = true;
+        JsonObject trace = Assert.IsType<JsonObject>(session["trace"]);
+        trace["llm"] = new JsonObject
+        {
+            ["systemPrompt"] = "system",
+            ["userPrompt"] = "user",
+            ["rawOutput"] = "FH 270",
+            ["normalizedOutput"] = "FH 270",
+            ["failureReason"] = null,
+        };
+        File.WriteAllText(path, session.ToJsonString());
+
+        var reader = new SpeechSampleStore(prefs, _root, a => a());
+
+        SpeechSampleEntry entry = Assert.Single(reader.Entries);
+        Assert.Equal("FH 270", entry.Session.CanonicalCommand);
+        Assert.Equal("fly heading 270", entry.Session.Trace?.Rule.NormalizedTokens);
     }
 
     [Fact]

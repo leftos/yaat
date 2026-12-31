@@ -359,7 +359,7 @@ public sealed class SpeechDebugSessionRow(SpeechSession session) : INotifyProper
     public string OutcomeBrushKey =>
         Session.Outcome switch
         {
-            SpeechSessionOutcome.CommandAccepted => Session.UsedLlmFallback ? ThemeKeys.Accent : ThemeKeys.Success,
+            SpeechSessionOutcome.CommandAccepted => ThemeKeys.Success,
             SpeechSessionOutcome.NoMappingFound => ThemeKeys.Warning,
             SpeechSessionOutcome.Error => ThemeKeys.Danger,
             _ => ThemeKeys.TextSubtle,
@@ -368,7 +368,7 @@ public sealed class SpeechDebugSessionRow(SpeechSession session) : INotifyProper
     public string OutcomeLabel =>
         Session.Outcome switch
         {
-            SpeechSessionOutcome.CommandAccepted => Session.UsedLlmFallback ? "command (LLM)" : "command",
+            SpeechSessionOutcome.CommandAccepted => "command",
             SpeechSessionOutcome.NoMappingFound => "no mapping",
             SpeechSessionOutcome.EmptyTranscript => "empty",
             SpeechSessionOutcome.Error => "error",

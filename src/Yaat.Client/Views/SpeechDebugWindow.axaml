@@ -486,85 +486,16 @@
                         </StackPanel>
                       </Border>
                       <TextBlock Classes="stage-arrow" />
-
-                      <!-- ⑤ LLM fallback (always shown; muted when skipped) -->
-                      <Border Classes="stage stage-skipped" IsVisible="{Binding Session.Trace.Llm, Converter={x:Static ObjectConverters.IsNull}}">
-                        <Grid ColumnDefinitions="Auto,*,Auto">
-                          <TextBlock Grid.Column="0" Text="⑤" Classes="stage-number" />
-                          <TextBlock Grid.Column="1" Text="LLM fallback" Classes="stage-title" Foreground="{DynamicResource SubtleTextBrush}" />
-                          <TextBlock Grid.Column="2" Text="skipped (rule mapper succeeded)" Classes="stage-status" />
-                        </Grid>
-                      </Border>
-                      <Border Classes="stage" IsVisible="{Binding Session.Trace.Llm, Converter={x:Static ObjectConverters.IsNotNull}}">
-                        <StackPanel Spacing="6">
-                          <Grid ColumnDefinitions="Auto,*,Auto">
-                            <TextBlock Grid.Column="0" Text="⑤" Classes="stage-number" />
-                            <TextBlock Grid.Column="1" Text="LLM fallback" Classes="stage-title" />
-                            <TextBlock
-                              Grid.Column="2"
-                              Text="{Binding Session.Trace.Llm.NormalizedOutput, FallbackValue='no command'}"
-                              Classes="stage-status"
-                            />
-                          </Grid>
-                          <Expander Header="System prompt">
-                            <TextBox Classes="mono-readonly" Text="{Binding Session.Trace.Llm.SystemPrompt, Mode=OneWay}" MaxHeight="240" />
-                          </Expander>
-                          <Expander Header="User prompt">
-                            <TextBox Classes="mono-readonly" Text="{Binding Session.Trace.Llm.UserPrompt, Mode=OneWay}" MaxHeight="240" />
-                          </Expander>
-                          <StackPanel Spacing="2">
-                            <TextBlock Text="Raw model output" Classes="label" />
-                            <TextBox Classes="mono-readonly" Text="{Binding Session.Trace.Llm.RawOutput, Mode=OneWay}" />
-                          </StackPanel>
-                          <Grid
-                            ColumnDefinitions="Auto,*"
-                            IsVisible="{Binding Session.Trace.Llm.NormalizedOutput, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                          >
-                            <TextBlock
-                              Grid.Column="0"
-                              Text="Normalized:"
-                              Foreground="{DynamicResource SubtleTextBrush}"
-                              FontSize="{DynamicResource UiFontSizeSmall}"
-                            />
-                            <TextBlock
-                              Grid.Column="1"
-                              Text="{Binding Session.Trace.Llm.NormalizedOutput}"
-                              Classes="mono"
-                              FontWeight="SemiBold"
-                              Margin="6,0,0,0"
-                            />
-                          </Grid>
-                          <Grid
-                            ColumnDefinitions="Auto,*"
-                            IsVisible="{Binding Session.Trace.Llm.FailureReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                          >
-                            <TextBlock
-                              Grid.Column="0"
-                              Text="Result:"
-                              Foreground="{DynamicResource SubtleTextBrush}"
-                              FontSize="{DynamicResource UiFontSizeSmall}"
-                            />
-                            <TextBlock
-                              Grid.Column="1"
-                              Text="{Binding Session.Trace.Llm.FailureReason}"
-                              Foreground="{DynamicResource YaatWarningBrush}"
-                              Classes="mono"
-                              Margin="6,0,0,0"
-                            />
-                          </Grid>
-                        </StackPanel>
-                      </Border>
-                      <TextBlock Classes="stage-arrow" />
                     </StackPanel>
 
-                    <!-- ⑥ Final canonical -->
+                    <!-- ⑤ Final canonical -->
                     <Border
                       Classes="stage stage-final"
                       IsVisible="{Binding Session.CanonicalCommand, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                     >
                       <StackPanel Spacing="6">
                         <Grid ColumnDefinitions="Auto,*,Auto">
-                          <TextBlock Grid.Column="0" Text="⑥" Classes="stage-number" />
+                          <TextBlock Grid.Column="0" Text="⑤" Classes="stage-number" />
                           <TextBlock Grid.Column="1" Text="Final command" Classes="stage-title" />
                           <TextBlock Grid.Column="2" Text="{Binding Session.TotalElapsedMs, StringFormat='{}{0} ms total'}" Classes="stage-status" />
                         </Grid>
@@ -582,7 +513,7 @@
                       IsVisible="{Binding Session.CanonicalCommand, Converter={x:Static StringConverters.IsNullOrEmpty}}"
                     >
                       <Grid ColumnDefinitions="Auto,*,Auto">
-                        <TextBlock Grid.Column="0" Text="⑥" Classes="stage-number" />
+                        <TextBlock Grid.Column="0" Text="⑤" Classes="stage-number" />
                         <TextBlock Grid.Column="1" Text="Final command" Classes="stage-title" Foreground="{DynamicResource SubtleTextBrush}" />
                         <TextBlock Grid.Column="2" Text="no command produced" Classes="stage-status" />
                       </Grid>

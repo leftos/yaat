@@ -756,22 +756,12 @@ public partial class MainViewModel
             return false;
         }
 
-        await SendSoloMappedCommandAsync(line, target, mappedCompound, historyCallsign, normalization.UsedLlmFallback);
+        await SendSoloMappedCommandAsync(line, target, mappedCompound, historyCallsign);
         return true;
     }
 
-    private Task<NaturalCommandNormalization?> NormalizeSoloNaturalCommandAsync(string input, SpeechContext context)
-    {
-        bool allowLlmFallback = _preferences.SpeechEnabled && _llmService.IsConfigured;
-        return NaturalCommandNormalizer.TryNormalizeAsync(
-            input,
-            context,
-            _ruleMapper,
-            allowLlmFallback ? _llmMapper : null,
-            allowLlmFallback ? _llmCallsignResolver : null,
-            CancellationToken.None
-        );
-    }
+    private Task<NaturalCommandNormalization?> NormalizeSoloNaturalCommandAsync(string input, SpeechContext context) =>
+        NaturalCommandNormalizer.TryNormalizeAsync(input, context, _ruleMapper, CancellationToken.None);
 
     /// <summary>The aircraft the mapped command goes to: the one it names, else the line's own target; null when neither resolves.</summary>
     private AircraftModel? ResolveSoloTarget(TypedLine line, NaturalCommandNormalization normalization, out string? historyCallsign)
@@ -786,13 +776,7 @@ public partial class MainViewModel
         return ResolveAircraft(normalization.Callsign, line.Sink);
     }
 
-    private async Task SendSoloMappedCommandAsync(
-        TypedLine line,
-        AircraftModel target,
-        CompoundParseResult mappedCompound,
-        string? historyCallsign,
-        bool usedLlmFallback
-    )
+    private async Task SendSoloMappedCommandAsync(TypedLine line, AircraftModel target, CompoundParseResult mappedCompound, string? historyCallsign)
     {
         SelectedAircraft = target;
 
@@ -809,7 +793,7 @@ public partial class MainViewModel
             string canonical = line.ForceOverride ? $"** {mappedCompound.CanonicalString}" : mappedCompound.CanonicalString;
             if (_log.IsEnabled(LogLevel.Information))
             {
-                _log.SoloNaturalCommandMappedLLMFallback(line.OriginalInput, target.Callsign, canonical, usedLlmFallback);
+                _log.SoloNaturalCommandMapped(line.OriginalInput, target.Callsign, canonical);
             }
 
             CommandResultDto result = await SubmitCommandAsync(target.Callsign, canonical);
@@ -926,17 +910,8 @@ internal static partial class MainViewModelTextSendLog
     )]
     internal static partial void SoloNaturalMappingDidNotProduce(this ILogger logger, string input, string mapped, string reason);
 
-    [LoggerMessage(
-        Level = LogLevel.Information,
-        Message = "Solo natural command mapped: {Input} -> {Callsign} {Canonical} (LLM fallback: {UsedLlmFallback})"
-    )]
-    internal static partial void SoloNaturalCommandMappedLLMFallback(
-        this ILogger logger,
-        string input,
-        string callsign,
-        string canonical,
-        bool usedLlmFallback
-    );
+    [LoggerMessage(Level = LogLevel.Information, Message = "Solo natural command mapped: {Input} -> {Callsign} {Canonical}")]
+    internal static partial void SoloNaturalCommandMapped(this ILogger logger, string input, string callsign, string canonical);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Solo natural command failed")]
     internal static partial void SoloNaturalCommandFailed(this ILogger logger, Exception ex);

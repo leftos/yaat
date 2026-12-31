@@ -227,7 +227,7 @@ N123AB climb and maintain five thousand
 N123AB cleared ILS runway two eight right approach
 ```
 
-YAAT tries normal command parsing first. If that fails in Solo Training, the natural-language mapper tries to convert the instruction into a canonical command. When exact command syntax matters, use the [Command Reference](COMMANDS.md).
+YAAT tries normal command parsing first. If that fails in Solo Training, the natural-language mapper tries to convert the instruction into a canonical command. An instruction it cannot convert is not sent, and the text stays in the command box. When exact command syntax matters, use the [Command Reference](COMMANDS.md).
 
 ## First Session Flow
 

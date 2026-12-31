@@ -1,6 +1,6 @@
 ---
 name: stt-pipeline-debugging
-description: Investigate and iterate on YAAT's speech-to-text pipeline. Auto-fires when a *.yaat-speech-sample.zip path appears in the conversation OR when the user provides a raw / paraphrased ATC transcript with an intent phrase like "why doesn't this match", "should this work", "what canonical would this produce", or "how do I make X recognize this". Walks the pipeline (callsign extract → rule mapper → LLM fallback), identifies the gap, and closes the loop with a TDD-driven fix (test → rule → verbalizer regression check → full suite).
+description: Investigate and iterate on YAAT's speech-to-text pipeline. Auto-fires when a *.yaat-speech-sample.zip path appears in the conversation OR when the user provides a raw / paraphrased ATC transcript with an intent phrase like "why doesn't this match", "should this work", "what canonical would this produce", or "how do I make X recognize this". Walks the pipeline (callsign extract → rule mapper), identifies the gap, and closes the loop with a TDD-driven fix (test → rule → verbalizer regression check → full suite).
 ---
 
 # STT Pipeline Debugging
@@ -9,7 +9,7 @@ When the user hands you a `.yaat-speech-sample.zip` bundle or a raw transcript a
 
 ## The pipeline at a glance
 
-Push-to-talk audio flows through five stages. Each one can drop the ball; the trace shows where.
+Push-to-talk audio flows through four stages. Each one can drop the ball; the trace shows where.
 
 ```
                     biasing prompt
@@ -33,14 +33,8 @@ Push-to-talk audio flows through five stages. Each one can drop the ball; the tr
         └──────────────────┬─────────────────────────────┘
                            │ null on miss
         ┌──────────────────▼─────────────────────────────┐
-   ④    │ LocalLlmCommandMapper.MapWithTraceAsync        │  canonical (or null)
-        │   – GBNF-constrained generation                │
-        │   – Verb + charset post-validation             │
-        └──────────────────┬─────────────────────────────┘
-                           │
-        ┌──────────────────▼─────────────────────────────┐
-   ⑤    │ LocalLlmCallsignResolver (callsign fallback)   │  final canonical +
-        │   + partial-result surfacing                   │  callsign
+   ④    │ partial-result surfacing                       │  final canonical (or
+        │   callsign + raw command text on a miss        │  raw text) + callsign
         └────────────────────────────────────────────────┘
 ```
 
@@ -51,8 +45,7 @@ Where each stage lives:
 | ① Whisper biasing + transcript | `src/Yaat.Client/Services/WhisperSttEngine.cs`, `src/Yaat.Sim/Speech/WhisperBiasingPrompt.cs` | `trace.whisperBiasingPrompt`, `trace.rawTranscript` |
 | ② Callsign extract | `src/Yaat.Client/Services/SpeechRecognitionService.cs:ExtractAndStripCallsign`, `src/Yaat.Sim/Speech/CallsignParser.cs`, `src/Yaat.Sim/Speech/NatoNearMissResolver.cs` | `trace.callsignStrippedTranscript`, `trace.callsignExtracted` |
 | ③ Rule mapper | `src/Yaat.Sim/Speech/PhraseologyMapper.cs`, `src/Yaat.Sim/Speech/PhraseologyRules.cs` | `trace.rule.normalizedTokens`, `trace.rule.matchedRulePatterns`, `trace.rule.outputCanonical`, `trace.rule.failureReason` |
-| ④ LLM fallback | `src/Yaat.Client/Services/LocalLlmCommandMapper.cs` | `trace.llm.{systemPrompt, userPrompt, rawOutput, normalizedOutput, failureReason}` (null when rule succeeded) |
-| ⑤ Orchestrator | `src/Yaat.Client/Services/SpeechRecognitionService.cs:MapTranscriptWithTraceAsync` | `session.canonicalCommand`, `session.usedLlmFallback` |
+| ④ Orchestrator | `src/Yaat.Client/Services/SpeechRecognitionService.cs:MapTranscriptWithTraceAsync` | `session.canonicalCommand`, `session.outcome` |
 
 ## Workflow
 
@@ -81,7 +74,6 @@ If you have a bundle, the trace is already in `session.json`. Pull out:
 - `rawTranscript`
 - `callsignExtracted` and `callsignStrippedTranscript`
 - `rule.{normalizedTokens, matchedRulePatterns, outputCanonical, failureReason}`
-- `llm` (null = rule succeeded; non-null = LLM ran, look at its prompts + output)
 - `activeCallsigns`, `availableRunwaysByAirport`, `taxiwayNames` — context that constrains the parsers
 
 If you only have a transcript, run it through `PhraseologyMapper.MapWithTrace` via a one-shot xunit test. The smallest harness:
@@ -105,7 +97,7 @@ Run with `pwsh tools/gate.ps1 -Log .tmp/stt-probe.log -TimeoutSeconds 30 -Slot h
 
 For callsign-extract investigation only, use `SpeechRecognitionService.ExtractAndStripCallsign(transcript, activeCallsigns)` from a probe in `tests/Yaat.Client.Tests/SpeechCallsignExtractionTests.cs`.
 
-For speech-to-text and the rule mapper on an actual audio file, use the existing tool. It runs the sandbox's default rasr model, not the reporter's engine, and no LLM; the gate runs it on a builder, so never pass `--local`:
+For speech-to-text and the rule mapper on an actual audio file, use the existing tool. It runs the sandbox's default rasr model, not the reporter's engine, and the gate runs it on a builder, so never pass `--local`:
 ```bash
 pwsh tools/gate.ps1 -Log .tmp/sandbox.log -TimeoutSeconds 600 -Slot heavy -- dotnet run --project tools/Yaat.SpeechSandbox -- --pipeline .tmp/stt-bundle/samples/*/audio.wav
 ```
@@ -131,10 +123,6 @@ Walk the stages in order and ask:
    - **Word-order gap** — the rule exists with the runway as suffix but the transcript has it as prefix (or vice versa). Recently fixed for CTO/CLAND/LUAW/TG/LAHSO/MLT/MRT/ELD/ERD/ELB/ERB. **Compound clauses with leading-runway + trailing-runway** ("runway 28R, cleared to land" twice in one transmission) are the common case to watch for.
    - **`failureReason = "runway not in scenario"`** — the `{rwy}` capture matched a token but the runway isn't in `MapContext.AvailableRunways`. Either the scenario context is wrong (check `MainViewModel.BuildSpeechContext`) or the captured token is a Whisper mishear `TryRecoverRunway` couldn't fix.
    - **`failureReason = "no rule matched"`** — there's no rule for this phraseology. Add one (see Step 3).
-
-5. **LLM fallback** — only runs when rule mapper returned null.
-   - `failureReason = "output failed canonical validation"` — model emitted something `NormalizeOutput` rejected (unknown verb, illegal characters, too long). Compare `llm.userPrompt` and `llm.rawOutput` in the trace.
-   - `failureReason = "LLM produced empty output"` — the GBNF grammar refused to produce anything matching the constraint. Probably means the canonical verb the user wanted doesn't exist in `CommandRegistry`.
 
 ### Step 3 — fix with TDD
 
@@ -189,7 +177,6 @@ Don't add rules in `PhraseologyRules.cs` without a failing test first.
 | `rule.matchedRulePatterns` is empty, transcript looks valid | No rule for this phraseology / word order | Add rule to `PhraseologyRules.cs` |
 | `rule.failureReason = "runway not in scenario"` | Captured runway isn't in `availableRunwaysByAirport` | Fix `BuildSpeechContext` runway derivation, or extend `TryRecoverRunway` for the Whisper mishear |
 | `rule.matchedRulePatterns` has one match but tokens were skipped | Compound transcript where one clause matched and the rest had no rule | Add the missing-clause rule, OR check if greedy match should have consumed more |
-| `llm.failureReason = "output failed canonical validation"` | LLM produced an unknown verb or malformed token | Inspect `llm.rawOutput`; probably the user meant a canonical that doesn't exist yet |
 | `activeCallsigns` has 16+ entries but only 3 aircraft are spawned | `BuildSpeechContext` not filtering delayed/unsupported | Already filtered by `!IsDelayed && (!IsUnsupported || IsGhostOverlay)` — verify the snapshot wasn't taken pre-fix |
 | `availableRunwaysByAirport` is `{}` despite a loaded scenario | Aircraft `Destination`/`Departure` not yet populated AND no `Ground.DomainLayout` | Ground-layout airport fallback covers this; verify a layout is actually loaded |
 
@@ -211,7 +198,6 @@ Don't add rules in `PhraseologyRules.cs` without a failing test first.
 - `src/Yaat.Sim/Speech/WhisperBiasingPrompt.cs` — static biasing vocabulary
 - `src/Yaat.Sim/Pilot/PhraseologyVerbalizer.cs` — inverse direction; first-declared rule wins on capture ties
 - `src/Yaat.Client/Services/SpeechRecognitionService.cs` — orchestrator, `ExtractAndStripCallsign`, `MapTranscriptWithTraceAsync`
-- `src/Yaat.Client/Services/LocalLlmCommandMapper.cs` — LLM fallback with GBNF + post-validation
 - `src/Yaat.Client/ViewModels/MainViewModel.cs:BuildSpeechContext` — builds `SpeechContext` (active callsigns, runways, taxiways, fixes)
 - `tests/Yaat.Sim.Tests/Speech/PhraseologyMapperTraceTests.cs` — rule mapper tests with trace assertions
 - `tests/Yaat.Sim.Tests/Pilot/PhraseologyVerbalizerTests.cs` — pilot-speech regression tests (run after every rule reorder)

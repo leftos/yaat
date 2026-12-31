@@ -47,9 +47,6 @@ publish/
 ## Local scenario snapshots (downloaded via the yaat-server repo's tools/validate-all-scenarios.py)
 tests/Yaat.Sim.Tests/TestData/Scenarios/
 
-## Opt-in LLM integration test models (see tests/Yaat.Client.Tests/TestData/llm/README.md)
-tests/Yaat.Client.Tests/TestData/llm/*.gguf
-
 ## Secrets
 .env
 *.private-key.pem

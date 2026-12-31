@@ -52,7 +52,6 @@ public static class SettingsSearchCatalog
     private const string WrnSound = "WRN sound";
     private static readonly string[] SoundCue = ["sound", "cue", "audio", "ding", "chime", "beep", "alert", "notification"];
     private const string WhisperModel = "Whisper Model (speech-to-text)";
-    private const string LlmModel = "LLM Model (command interpretation)";
     private const string Acceleration = "Acceleration";
     private const string PiperVoicePack = "Piper voice pack";
     private const string SoloPilotVoice = "Solo pilot voice";
@@ -370,14 +369,9 @@ public static class SettingsSearchCatalog
             Setting(s, "SelectedWhisperLmKitModel", WhisperModel, None),
             SettingWithin(s, "DownloadSelectedWhisperModelCommand", "Download now", WhisperModel, None),
             SettingWithin(s, "DeleteSelectedWhisperModelCommand", "Delete cached", WhisperModel, None),
-            Setting(s, "SelectedLlmLmKitModel", LlmModel, None),
-            SettingWithin(s, "DownloadSelectedLlmModelCommand", "Download now", LlmModel, None),
-            SettingWithin(s, "DeleteSelectedLlmModelCommand", "Delete cached", LlmModel, None),
-            SettingWithin(s, "BrowseLlmModelButton", "Browse...", LlmModel, None),
             SettingWithin(s, "InstallCudaBackendCommand", "Download CUDA 13 runtime", Acceleration, None),
             SettingWithin(s, "CancelCudaBackendInstallCommand", "Cancel", Acceleration, None),
             SettingWithin(s, "UninstallCudaBackendCommand", "Uninstall CUDA", Acceleration, None),
-            SettingWithin(s, "LlmGpuLayers", "LLM GPU layers:", Acceleration, None),
             SettingWithin(s, "StartPttKeyCaptureCommand", "Push-to-talk key", "Push-to-talk", KeyAliases(PushToTalkKey)),
             Link(s, "Microphone → Audio devices", SettingsSectionId.AudioDevices, Mic),
             SettingWithin(s, "SpeechTelemetryEnabled", "Automatically send my push-to-talk recordings to the YAAT developers", improve, None),

@@ -416,15 +416,6 @@ public partial class SettingsViewModel
                     vm.SelectedWhisperLmKitModel = LmKitModelCatalog.FindById(vm.WhisperLmKitModels, v);
                 }
             ),
-            Field(
-                "llmModelPath",
-                vm => vm.LlmModelPath,
-                (vm, v) =>
-                {
-                    vm.LlmModelPath = v;
-                    vm.SelectedLlmLmKitModel = LmKitModelCatalog.FindById(vm.LlmLmKitModels, v);
-                }
-            ),
             Field("autoFocusInputAfterSpeech", vm => vm.AutoFocusInputAfterSpeech, (vm, v) => vm.AutoFocusInputAfterSpeech = v),
             Field("speechSampleCacheMaxMb", vm => vm.SpeechSampleCacheMaxMb, (vm, v) => vm.SpeechSampleCacheMaxMb = v),
         ];

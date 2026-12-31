@@ -85,7 +85,7 @@ internal sealed partial class BundledPreferenceRule
     }
 
     // A curated id has no slash, so it is not a path, and no drive letter: "C:model.gguf" is a drive-relative path the
-    // speech engines load as a local file. A colon later in the id ("gemma4:e4b") is part of the id.
+    // speech engines load as a local file. A colon later in an id is part of the id; a Whisper size reads like "whisper-medium".
     private static bool IsCuratedModelId(string source) =>
         !string.IsNullOrWhiteSpace(source)
         && !source.Contains('/')

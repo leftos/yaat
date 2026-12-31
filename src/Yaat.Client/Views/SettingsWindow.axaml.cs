@@ -239,7 +239,6 @@ public sealed partial class SettingsWindow : Window, IDisposable
         };
         _verbs.ImportVerbsButton.Click += (_, _) => OpenImportExport([SettingsItemType.Verbs], ImportExportTab.Import, selectedMacros: null);
         _verbs.ExportVerbsButton.Click += (_, _) => OpenImportExport([SettingsItemType.Verbs], ImportExportTab.Export, selectedMacros: null);
-        _speech.BrowseLlmModelButton.Click += OnBrowseLlmModelClick;
         _speech.BenchmarkButton.Click += (_, _) => BenchmarkRequested?.Invoke();
     }
 
@@ -620,22 +619,6 @@ public sealed partial class SettingsWindow : Window, IDisposable
     }
 
     private static bool IsKeyCaptureButton(object? source) => (source is Button button) && button.Classes.Contains(KeyCaptureClass);
-
-    private async void OnBrowseLlmModelClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (DataContext is not SettingsViewModel vm)
-        {
-            return;
-        }
-
-        string? path = await _filePicker.OpenFileAsync(
-            new OpenFileOptions("Select LLM Model File (GGUF)", [new FilePickerFilter("GGUF Models", ["*.gguf"])])
-        );
-        if (!string.IsNullOrEmpty(path))
-        {
-            vm.LlmModelPath = path;
-        }
-    }
 
     private void OnOkClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {

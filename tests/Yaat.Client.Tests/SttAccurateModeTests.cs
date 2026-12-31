@@ -193,7 +193,7 @@ public sealed class SttAccurateModeTests
             hypotheses,
             new AccurateDecodeInput(room, DecoderSettings.Default),
             new SpeechContext(activeCallsigns, [], string.Empty),
-            new SpeechMappers(new PhraseologyCommandMapper(), null, null),
+            new PhraseologyCommandMapper(),
             CancellationToken.None
         );
 }

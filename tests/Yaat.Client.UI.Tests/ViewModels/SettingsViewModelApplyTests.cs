@@ -81,28 +81,6 @@ public class SettingsViewModelApplyTests
     }
 
     [AvaloniaFact(Timeout = 60_000)]
-    public void Apply_FlagsAnLlmPathChange()
-    {
-        var vm = new SettingsViewModel();
-
-        vm.LlmModelPath += ".other.gguf";
-        vm.ApplyCommand.Execute(null);
-
-        Assert.True(vm.LastApplyChangedSpeechModels);
-    }
-
-    [AvaloniaFact(Timeout = 60_000)]
-    public void Apply_FlagsAnLlmGpuLayersChange()
-    {
-        var vm = new SettingsViewModel();
-
-        vm.LlmGpuLayers += 1;
-        vm.ApplyCommand.Execute(null);
-
-        Assert.True(vm.LastApplyChangedSpeechModels);
-    }
-
-    [AvaloniaFact(Timeout = 60_000)]
     public void Apply_FlagsAWhisperSizeChangeOnlyWhileWhisperIsTheEngine()
     {
         SaveSttEngine(SttEngine.RasrV2Fp32);
@@ -125,12 +103,13 @@ public class SettingsViewModelApplyTests
     [AvaloniaFact(Timeout = 60_000)]
     public void Apply_WithNoSpeechChange_FlagsNothing()
     {
+        SaveSttEngine(SttEngine.Whisper);
         var vm = new SettingsViewModel();
 
         vm.ApplyCommand.Execute(null);
         Assert.False(vm.LastApplyChangedSpeechModels);
 
-        vm.LlmGpuLayers += 1;
+        vm.WhisperModelSize += "-other";
         vm.ApplyCommand.Execute(null);
         vm.ApplyCommand.Execute(null);
 
@@ -143,8 +122,6 @@ public class SettingsViewModelApplyTests
         preferences.SetSpeechSettings(
             preferences.SpeechEnabled,
             preferences.WhisperModelSize,
-            preferences.LlmModelPath,
-            preferences.LlmGpuLayers,
             preferences.AutoFocusInputAfterSpeech,
             engine,
             preferences.SttMode,

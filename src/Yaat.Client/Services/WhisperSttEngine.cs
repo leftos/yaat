@@ -11,8 +11,7 @@ using DeviceConfiguration = LMKit.Model.LM.DeviceConfiguration;
 namespace Yaat.Client.Services;
 
 /// <summary>
-/// Minimal settings surface needed by <see cref="WhisperSttEngine"/> — mirrors
-/// <see cref="ILlmRuntimeConfig"/> so production code passes a <see cref="UserPreferences"/>-backed
+/// Minimal settings surface needed by <see cref="WhisperSttEngine"/>: production code passes a <see cref="UserPreferences"/>-backed
 /// adapter while tools (e.g. the speech sandbox's <c>--stt whisper:</c> engine) pass an
 /// explicit model source without touching the user's saved preferences.
 /// </summary>
@@ -136,8 +135,7 @@ public sealed class WhisperSttEngine(IWhisperRuntimeConfig config) : IDisposable
                 // Use Segment.Text, NOT Segment.ToString(). ToString() formats the segment with a
                 // metadata prefix like "[00:00:00 → 00:00:04] (68.7%, lang=en)  <text>" which is
                 // useful for the Scratch probe console dump but completely breaks downstream
-                // parsing — the rule engine can't match a clause that starts with timestamps,
-                // and the LLM under grammar constraint can't emit a valid command from it either.
+                // parsing — the rule engine can't match a clause that starts with timestamps.
                 sb.Append(e.Segment.Text);
             }
             stt.OnNewSegment += OnSegment;
@@ -239,7 +237,7 @@ public sealed class WhisperSttEngine(IWhisperRuntimeConfig config) : IDisposable
     /// Whisper emits literal placeholder tokens like <c>[BLANK_AUDIO]</c>, <c>[MUSIC]</c>,
     /// <c>[SOUND]</c>, <c>[INAUDIBLE]</c>, or <c>(silence)</c> when an audio segment contains
     /// no speech. These are informational markers from the decoder, not user utterances —
-    /// treat them as empty transcripts so the mapping pipeline (rule engine + LLM fallback)
+    /// treat them as empty transcripts so the mapping pipeline
     /// doesn't waste cycles and log output on silence. Heuristic: a trimmed transcript that is
     /// entirely wrapped in matching brackets or parentheses is a marker, not speech. LM-Kit's
     /// SuppressHallucinations + SuppressNonSpeechTokens cover most of this internally, but we
@@ -300,7 +298,7 @@ public sealed class WhisperSttEngine(IWhisperRuntimeConfig config) : IDisposable
         {
             Log.LoadingLMKitWhisperModel(source);
 
-            // Source dispatch matches LocalLlmService: rooted file path → file constructor;
+            // Source dispatch: rooted file path → file constructor;
             // http/https URI → URI constructor (auto-downloads); bare string → LoadFromModelID
             // (LM-Kit's curated catalog like "whisper-base", "whisper-medium"). A config with no
             // layer count (production) hands LM-Kit a null DeviceConfiguration and the engine picks

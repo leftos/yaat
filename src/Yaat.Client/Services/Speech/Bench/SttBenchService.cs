@@ -58,21 +58,14 @@ public interface ISttEngineSuspender
     Task SuspendAsync(CancellationToken ct);
 
     /// <summary>Loads the engine the preferences name.</summary>
-    /// <param name="ct">Cancels the Whisper and LLM reloads; the engine rebuild, when one is due, ignores it.</param>
+    /// <param name="ct">Cancels the Whisper reload; the engine rebuild, when one is due, ignores it.</param>
     Task ResumeAsync(CancellationToken ct);
 }
 
-/// <summary>What frees and reloads the speech models that are not the push-to-talk engine itself.</summary>
+/// <summary>What frees and reloads the speech model that is not the push-to-talk engine itself.</summary>
 /// <param name="UnloadWhisper">Frees the Whisper model.</param>
 /// <param name="ReloadWhisper">Loads the Whisper model again, when it was loaded; completes when it has.</param>
-/// <param name="UnloadLlm">Frees the LLM fallback model and keeps it out until it is reloaded.</param>
-/// <param name="ReloadLlm">Loads the LLM fallback model again, when it was loaded; completes when it has.</param>
-public sealed record SttBenchSuspendedModels(
-    Func<CancellationToken, Task> UnloadWhisper,
-    Func<CancellationToken, Task> ReloadWhisper,
-    Func<CancellationToken, Task> UnloadLlm,
-    Func<CancellationToken, Task> ReloadLlm
-);
+public sealed record SttBenchSuspendedModels(Func<CancellationToken, Task> UnloadWhisper, Func<CancellationToken, Task> ReloadWhisper);
 
 /// <summary>Stands in for the speech-recognition engine during a benchmark run: it holds no model and refuses every transcription.</summary>
 public sealed class SttBenchStandInEngine : ISttEngine
@@ -101,7 +94,7 @@ public sealed class SttBenchStandInEngine : ISttEngine
 /// Builds an unchecked engine, for when <paramref name="rebuild"/> fails or leaves a stand-in in place, so push-to-talk does
 /// not stay refused after the run.
 /// </param>
-/// <param name="models">Frees and reloads the other speech models.</param>
+/// <param name="models">Frees and reloads the Whisper model.</param>
 /// <param name="isShuttingDown">Whether the app is closing, when nothing is worth loading again.</param>
 public sealed class SttEngineSuspender(
     SwappableSttEngine engine,
@@ -119,7 +112,6 @@ public sealed class SttEngineSuspender(
     // since a cancelled or failed one may already hold its model out.
     private volatile bool _engineSwapped;
     private volatile bool _whisperUnloadAsked;
-    private volatile bool _llmUnloadAsked;
 
     /// <summary>Whether engine builds give a stand-in.</summary>
     public bool IsSuspended => _suspended;
@@ -135,8 +127,6 @@ public sealed class SttEngineSuspender(
         await engine.WhenSwapsSettledAsync(ct).ConfigureAwait(false);
         _whisperUnloadAsked = true;
         await Task.Run(() => models.UnloadWhisper(ct), ct).ConfigureAwait(false);
-        _llmUnloadAsked = true;
-        await Task.Run(() => models.UnloadLlm(ct), ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -147,10 +137,8 @@ public sealed class SttEngineSuspender(
     {
         bool engineSwapped = _engineSwapped;
         bool whisperUnloadAsked = _whisperUnloadAsked;
-        bool llmUnloadAsked = _llmUnloadAsked;
         _engineSwapped = false;
         _whisperUnloadAsked = false;
-        _llmUnloadAsked = false;
         _suspended = false;
         if (isShuttingDown())
         {
@@ -166,10 +154,6 @@ public sealed class SttEngineSuspender(
         if (whisperUnloadAsked)
         {
             await ReloadAsync("Whisper", models.ReloadWhisper, ct).ConfigureAwait(false);
-        }
-        if (llmUnloadAsked)
-        {
-            await ReloadAsync("LLM", models.ReloadLlm, ct).ConfigureAwait(false);
         }
     }
 

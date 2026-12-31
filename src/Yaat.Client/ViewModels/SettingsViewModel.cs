@@ -757,9 +757,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _whisperModelSize = LmKitModelCatalog.RecommendedWhisperId;
 
-    [ObservableProperty]
-    private string _llmModelPath = "";
-
     /// <summary>
     /// Selected LM-Kit Whisper model. Bound to the ItemsSource <see cref="WhisperLmKitModels"/>.
     /// On change, the entry's <see cref="LmKitModelEntry.ModelId"/> is written to
@@ -769,18 +766,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty]
     private LmKitModelEntry? _selectedWhisperLmKitModel;
-
-    /// <summary>
-    /// Selected LM-Kit LLM model. Bound to the ItemsSource <see cref="LlmLmKitModels"/>. On
-    /// change, the entry's <see cref="LmKitModelEntry.ModelId"/> is written to
-    /// <see cref="LlmModelPath"/>. Stays null when the user has configured a custom GGUF path
-    /// (file or URI) not in the catalog — that's a valid state, not an error.
-    /// </summary>
-    [ObservableProperty]
-    private LmKitModelEntry? _selectedLlmLmKitModel;
-
-    [ObservableProperty]
-    private int _llmGpuLayers = -1;
 
     [ObservableProperty]
     private bool _autoFocusInputAfterSpeech = true;
@@ -842,7 +827,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private KeybindRow? _captureRow;
 
     /// <summary>
-    /// LM-Kit STT model catalog, built at runtime from <see cref="LMKit.Model.ModelCard.GetPredefinedModelCards"/>.
+    /// LM-Kit Whisper model catalog, built at runtime from <see cref="LMKit.Model.ModelCard.GetPredefinedModelCards"/>.
     /// Each entry is an <see cref="LmKitModelEntry"/> with observable download state so the
     /// per-row Download button + status text stays in sync without extra change-notification plumbing.
     /// </summary>
@@ -853,13 +838,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// </remarks>
     public ObservableCollection<LmKitModelEntry> WhisperLmKitModels { get; } = [];
 
-    /// <summary>LM-Kit LLM model catalog. Same shape as <see cref="WhisperLmKitModels"/> but filtered for instruction-following models.</summary>
-    public ObservableCollection<LmKitModelEntry> LlmLmKitModels { get; } = [];
-
     /// <summary>
     /// Snapshot of GPUs LM-Kit can see at the time the Settings window opened. Used by the
-    /// Acceleration panel to tell the user whether the heavy <see cref="LmKitModelTier.Best"/>
-    /// models will actually accelerate. Resolved by <see cref="LoadModelCatalogsAsync"/> rather than
+    /// Acceleration panel to tell the user whether the large Whisper models
+    /// will actually accelerate. Resolved by <see cref="LoadModelCatalogsAsync"/> rather than
     /// at construction: <see cref="LmKitGpuDetector.Detect"/> initializes the CUDA / Vulkan loader on
     /// first call, which is unbounded work that must stay off the UI thread.
     /// </summary>
@@ -1096,8 +1078,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         RecomputeKeybindClashes();
         _speechEnabled = _preferences.SpeechEnabled;
         _whisperModelSize = _preferences.WhisperModelSize;
-        _llmModelPath = _preferences.LlmModelPath;
-        _llmGpuLayers = _preferences.LlmGpuLayers;
         _autoFocusInputAfterSpeech = _preferences.AutoFocusInputAfterSpeech;
         _speechSampleCaptureEnabled = _preferences.SpeechSampleCaptureEnabled;
         _speechSampleCacheMaxMb = _preferences.SpeechSampleCacheMaxMb;
@@ -1210,7 +1190,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Populates the LM-Kit model pickers and the GPU acceleration panel. Started by the Settings
+    /// Populates the Whisper model picker and the GPU acceleration panel. Started by the Settings
     /// window right after construction and awaited directly by tests.
     ///
     /// Every LM-Kit call here runs inside <see cref="Task.Run(Action)"/>, and that placement is the
@@ -1221,7 +1201,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// whole app the moment Settings opens. On a thread pool thread there is no captured context, so
     /// the continuation runs freely.
     ///
-    /// Never throws: a catalog that fails to build leaves the pickers empty rather than taking the
+    /// Never throws: a catalog that fails to build leaves the picker empty rather than taking the
     /// window down, which matters because the window fires this without awaiting it.
     /// </summary>
     public async Task LoadModelCatalogsAsync()
@@ -1229,26 +1209,20 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         try
         {
             ObservableCollection<LmKitModelEntry> whisper = await Task.Run(LmKitModelCatalog.BuildWhisperCatalog).ConfigureAwait(true);
-            ObservableCollection<LmKitModelEntry> llm = await Task.Run(LmKitModelCatalog.BuildLlmCatalog).ConfigureAwait(true);
             LmKitGpuSnapshot gpus = await Task.Run(LmKitGpuDetector.Detect).ConfigureAwait(true);
 
             foreach (LmKitModelEntry? entry in whisper)
             {
                 WhisperLmKitModels.Add(entry);
             }
-            foreach (LmKitModelEntry? entry in llm)
-            {
-                LlmLmKitModels.Add(entry);
-            }
             LmKitGpuSnapshot = gpus;
 
-            // Resolve catalog selections from the saved preferences. FindById returns null when the
-            // user has typed a custom file path or URI not in the catalog — the selection handlers
-            // ignore null, so the dropdown stays unselected rather than silently overriding their
-            // choice. Selecting by id means the handlers write back the id we just matched on, which
+            // Resolve the catalog selection from the saved preference. FindById returns null when the
+            // user has typed a custom file path or URI not in the catalog — the selection handler
+            // ignores null, so the dropdown stays unselected rather than silently overriding their
+            // choice. Selecting by id means the handler writes back the id we just matched on, which
             // at most normalizes its casing to the catalog's.
             SelectedWhisperLmKitModel = LmKitModelCatalog.FindById(WhisperLmKitModels, WhisperModelSize);
-            SelectedLlmLmKitModel = LmKitModelCatalog.FindById(LlmLmKitModels, LlmModelPath);
         }
         catch (Exception ex)
         {
@@ -1401,20 +1375,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         // A manifest that could not be read leaves no rasr card to select; the saved engine then stays as it is.
         SttEngine sttEngine = SelectedSttModelCard?.Engine ?? _preferences.SttEngine;
         LastApplyChangedSttEngineOrMode = (sttEngine != _preferences.SttEngine) || (SelectedSttMode != _preferences.SttMode);
-        LastApplyChangedSpeechModels =
-            (LlmModelPath != _preferences.LlmModelPath)
-            || (LlmGpuLayers != _preferences.LlmGpuLayers)
-            || ((sttEngine == SttEngine.Whisper) && (WhisperModelSize != _preferences.WhisperModelSize));
-        _preferences.SetSpeechSettings(
-            SpeechEnabled,
-            WhisperModelSize,
-            LlmModelPath,
-            LlmGpuLayers,
-            AutoFocusInputAfterSpeech,
-            sttEngine,
-            SelectedSttMode,
-            SelectedSttDevice
-        );
+        LastApplyChangedSpeechModels = (sttEngine == SttEngine.Whisper) && (WhisperModelSize != _preferences.WhisperModelSize);
+        _preferences.SetSpeechSettings(SpeechEnabled, WhisperModelSize, AutoFocusInputAfterSpeech, sttEngine, SelectedSttMode, SelectedSttDevice);
         // The benchmark line's own figures follow the saved setting.
         RefreshBenchmark();
         // Before the sample settings: enabling telemetry there forces capture on, and writing capture
@@ -2232,17 +2194,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
-    partial void OnSelectedLlmLmKitModelChanged(LmKitModelEntry? value)
-    {
-        // Same pattern — write the LM-Kit ModelId into LlmModelPath. LocalLlmService's
-        // EnsureLoaded dispatches the value: rooted path → file constructor; URI → URI
-        // constructor; bare model ID → LoadFromModelID.
-        if (value is not null)
-        {
-            LlmModelPath = value.ModelId;
-        }
-    }
-
     /// <summary>
     /// Pre-downloads the currently selected Whisper model into LM-Kit's cache so the first real
     /// PTT press doesn't stall while the file streams off the network. Idempotent — if the model
@@ -2266,24 +2217,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// </summary>
     [RelayCommand]
     private void DeleteSelectedWhisperModel() => SelectedWhisperLmKitModel?.Delete();
-
-    /// <summary>
-    /// Pre-downloads the currently selected LLM into LM-Kit's cache. Same shape as the Whisper
-    /// download but routes through the LLM picker selection.
-    /// </summary>
-    [RelayCommand]
-    private async Task DownloadSelectedLlmModel()
-    {
-        if (SelectedLlmLmKitModel is null)
-        {
-            return;
-        }
-        await SelectedLlmLmKitModel.DownloadAsync(CancellationToken.None);
-    }
-
-    /// <summary>Deletes the currently selected LLM from LM-Kit's cache.</summary>
-    [RelayCommand]
-    private void DeleteSelectedLlmModel() => SelectedLlmLmKitModel?.Delete();
 
     /// <summary>
     /// Stages clearing the cards the Scenario Metrics window hides, so Apply shows every card again; Cancel discards it
@@ -2563,9 +2496,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         AutoFocusInputAfterSpeech = defaults.AutoFocusInputAfterSpeech;
         WhisperModelSize = defaults.WhisperModelSize;
         SelectedWhisperLmKitModel = LmKitModelCatalog.FindById(WhisperLmKitModels, WhisperModelSize);
-        LlmModelPath = defaults.LlmModelPath;
-        SelectedLlmLmKitModel = LmKitModelCatalog.FindById(LlmLmKitModels, LlmModelPath);
-        LlmGpuLayers = defaults.LlmGpuLayers;
         SelectedSttModelCard = SttModelCards.FirstOrDefault(c => c.Engine == defaults.SttEngine);
         SelectedSttMode = defaults.SttMode;
         SelectedSttDevice = defaults.SttDevice;
@@ -2919,8 +2849,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public bool LastApplyChangedSttEngineOrMode { get; private set; }
 
     /// <summary>
-    /// Whether the last Apply changed a model the speech pipeline has to load: the LLM's path or GPU layers, or the Whisper size
-    /// while Whisper is the engine. The window warms them with no engine swap.
+    /// Whether the last Apply changed a model the speech pipeline has to load with no engine swap: the Whisper size while
+    /// Whisper is the engine. The window warms it.
     /// </summary>
     public bool LastApplyChangedSpeechModels { get; private set; }
 
@@ -3269,7 +3199,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
 internal static partial class SettingsViewModelLog
 {
-    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to load the LM-Kit model catalogs for the Settings window")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to load the LM-Kit model catalog for the Settings window")]
     internal static partial void FailedToLoadTheLMKit(this ILogger logger, Exception ex);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to open speech-samples folder {Path}")]

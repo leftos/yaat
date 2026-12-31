@@ -247,22 +247,13 @@ public class SettingsViewModelResetSectionTests
             vm =>
             {
                 vm.PilotVoiceVolume = 30;
-                vm.LlmGpuLayers = 10;
                 vm.AutoFocusInputAfterSpeech = false;
                 vm.SelectedSttModelCard = vm.SttModelCards.Single(c => c.IsWhisper);
                 vm.SelectedSttMode = SttMode.Fast;
                 vm.SelectedSttDevice = SttDevice.Gpu;
             },
-            vm =>
-                (
-                    vm.PilotVoiceVolume,
-                    vm.LlmGpuLayers,
-                    vm.AutoFocusInputAfterSpeech,
-                    vm.SelectedSttModelCard?.Engine,
-                    vm.SelectedSttMode,
-                    vm.SelectedSttDevice
-                ),
-            p => (p.PilotVoiceVolume, p.LlmGpuLayers, p.AutoFocusInputAfterSpeech, (SttEngine?)p.SttEngine, p.SttMode, p.SttDevice)
+            vm => (vm.PilotVoiceVolume, vm.AutoFocusInputAfterSpeech, vm.SelectedSttModelCard?.Engine, vm.SelectedSttMode, vm.SelectedSttDevice),
+            p => (p.PilotVoiceVolume, p.AutoFocusInputAfterSpeech, (SttEngine?)p.SttEngine, p.SttMode, p.SttDevice)
         );
 
     [AvaloniaFact(Timeout = 60_000)]

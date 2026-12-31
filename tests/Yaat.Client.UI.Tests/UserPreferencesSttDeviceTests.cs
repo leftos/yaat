@@ -19,8 +19,6 @@ public class UserPreferencesSttDeviceTests
         prefs.SetSpeechSettings(
             prefs.SpeechEnabled,
             prefs.WhisperModelSize,
-            prefs.LlmModelPath,
-            prefs.LlmGpuLayers,
             prefs.AutoFocusInputAfterSpeech,
             prefs.SttEngine,
             prefs.SttMode,

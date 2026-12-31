@@ -3779,7 +3779,7 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         UserPreferences p = vm.Preferences;
         bool engineOrModeChanged = (engine != p.SttEngine) || (mode != p.SttMode);
-        p.SetSpeechSettings(p.SpeechEnabled, p.WhisperModelSize, p.LlmModelPath, p.LlmGpuLayers, p.AutoFocusInputAfterSpeech, engine, mode, device);
+        p.SetSpeechSettings(p.SpeechEnabled, p.WhisperModelSize, p.AutoFocusInputAfterSpeech, engine, mode, device);
         _settingsDialog?.ViewModel.ShowSavedSttChoice(engine, mode, device);
         if (engineOrModeChanged)
         {

@@ -6,9 +6,8 @@ namespace Yaat.Sim.Speech;
 
 /// <summary>
 /// Converts a natural-language ATC phraseology transcript into a canonical command string
-/// for the YAAT command pipeline. This is the rule-based layer of the hybrid NLU described in
-/// <c>docs/speech-recognition-pipeline.md</c>; if the rules don't match, the LLM fallback in
-/// <c>Yaat.Client.Services.LocalLlmCommandMapper</c> takes over.
+/// for the YAAT command pipeline. The pipeline is described in
+/// <c>docs/speech-recognition-pipeline.md</c>; if the rules don't match, the user corrects the text.
 /// </summary>
 /// <remarks>
 /// Pipeline per transcript:
@@ -60,8 +59,8 @@ public static partial class PhraseologyMapper
     // Capture names that hold a runway designator (e.g. "28R"). The runway-validation post-pass
     // in TryMatchRule cross-checks each capture against MapContext.AvailableRunways and fails
     // the rule if the captured token isn't a real runway in any scenario airport. This catches
-    // Whisper mishears like "288" (instead of "28R") so the rule mapper gives up cleanly and the
-    // LLM fallback gets a chance to recover the intended runway from scenario context.
+    // Whisper mishears like "288" (instead of "28R") so the rule mapper gives up cleanly
+    // rather than producing a command for a runway that does not exist.
     private static readonly HashSet<string> RunwayLikeCaptureNames = new(StringComparer.OrdinalIgnoreCase) { "rwy" };
 
     // Capture names that hold a spoken compass direction ("north", "southeast").
@@ -119,8 +118,7 @@ public static partial class PhraseologyMapper
     /// <summary>
     /// Words that can never be the garbled SID word after "climb via": the clearance's own
     /// keywords, the words that continue the same clearance, and the flight-level words. A
-    /// <c>{viaword}</c> capture landing on one of these is a mis-parse — the rule fails and the
-    /// LLM fallback gets the transcript. Numeric captures are rejected separately by
+    /// <c>{viaword}</c> capture landing on one of these is a mis-parse, so the rule fails. Numeric captures are rejected separately by
     /// <see cref="IsDigitString"/>.
     /// </summary>
     private static readonly HashSet<string> ClimbViaWordStopWords = new(StringComparer.OrdinalIgnoreCase)
@@ -168,8 +166,7 @@ public static partial class PhraseologyMapper
 
         // Step 2: strip filler, collapse custom fix names. Runway designator collapse
         // already happened inside AtcNumberParser.NormalizeDigits above so the canonical "28R"
-        // form is visible to both this rule engine and the LLM fallback in
-        // SpeechRecognitionService.MapTranscriptAsync.
+        // form is already in place here.
         var strippedFillers = tokens.Where(t => FillerWords.Contains(t)).ToList();
         if (strippedFillers.Count > 0)
         {
@@ -295,8 +292,8 @@ public static partial class PhraseologyMapper
         // can't be fuzzy-recovered (see TryMatchRule). When it holds, Map returns null — even if
         // some shorter rule still matched — because the user explicitly mentioned a runway and
         // downgrading to a runway-less rule (e.g. "ERD" instead of "ERD 28R") would silently strip
-        // that mention. Returning null lets the LLM fallback recover the intended runway from
-        // scenario context. A {rwy} capture with no digit ("runway", "for") is no runway mention:
+        // that mention. Returning null leaves the text for the user to correct.
+        // A {rwy} capture with no digit ("runway", "for") is no runway mention:
         // that rule simply does not match, so a shorter or longer rule may win and nothing escalates.
         //
         // Whenever pass 2 runs, ITS flag is authoritative — win or lose. Pass 2's de-fillered
@@ -433,7 +430,7 @@ public static partial class PhraseologyMapper
     /// <see cref="MapContext.AvailableRunways"/>. This signal escalates all the way to
     /// <see cref="Map"/> so a shorter runway-less rule cannot silently mask a misheard runway.
     /// A <c>{rwy}</c> capture with no digit is not a runway mention: the rule fails to match
-    /// without setting the flag, so another rule may win and no LLM escalation happens.
+    /// without setting the flag, so another rule may win and nothing escalates.
     /// </summary>
     private static bool TryMatchRule(
         PhraseologyRule rule,
@@ -471,10 +468,8 @@ public static partial class PhraseologyMapper
             // Post-pass: validate runway-like captures against the scenario runway list. Skipped
             // when context.AvailableRunways is empty (tests, headless, NavDb not yet loaded).
             // First try deterministic fuzzy recovery (TryRecoverRunway): catches the most common
-            // Whisper mishears like "288" → "28R" (trailing 8 is a misheard "right") without
-            // having to involve the LLM at all. If recovery fails, escalate runwayInvalid so Map
-            // returns null and the LLM fallback gets a chance to recover with full transcript
-            // context. Captures are stored case-sensitive ("28R") because runway tokens are
+            // Whisper mishears like "288" → "28R" (trailing 8 is a misheard "right").
+            // If recovery fails, escalate runwayInvalid so Map returns null. Captures are stored case-sensitive ("28R") because runway tokens are
             // emitted by AtcNumberParser.NormalizeDigits with intentional uppercase suffixes;
             // the membership check inside TryRecoverRunway is case-insensitive to be safe.
             if (context.AvailableRunways.Count > 0)
@@ -521,7 +516,7 @@ public static partial class PhraseologyMapper
 
             // Post-pass: rewrite cardinal-direction captures to their canonical letter form (N, SE).
             // Failing the rule (instead of emitting the raw word) lets the greedy matcher skip
-            // the nonsense combination and the LLM fallback get a shot at it.
+            // the nonsense combination.
             foreach (string name in CardinalCaptureNames)
             {
                 if (captures.TryGetValue(name, out string? rawValue))
@@ -569,7 +564,7 @@ public static partial class PhraseologyMapper
             // flight-level token ("climb via except maintain ..." and "climb via one zero thousand"
             // are not cab climb-via instructions), and when "departure" follows within two tokens —
             // the SID-name form ("climb via the OSHEN one departure") keeps its procedure validation
-            // and falls through to the LLM when the spoken name is not a known SID.
+            // and fails when the spoken name is not a known SID.
             if (captures.TryGetValue("viaword", out string? viaWord))
             {
                 int next = start + consumed;
@@ -586,7 +581,7 @@ public static partial class PhraseologyMapper
 
             // Post-pass: re-join parking / spot names and validate them against the loaded layout
             // (or, with no layout, against the shape of a real name). Anything else rejects the
-            // rule so the LLM fallback gets the transcript.
+            // rule.
             foreach (string name in DestinationNameCaptureNames)
             {
                 if (captures.TryGetValue(name, out string? rawValue))
@@ -606,8 +601,8 @@ public static partial class PhraseologyMapper
             // SidStarNameNormalizer collapses spoken procedure names into the canonical token
             // before rule matching; any {sid}/{star} capture that didn't come from that collapse
             // (raw token like "apple") would otherwise produce nonsense canonicals like "JARR APPLE"
-            // because ParseJarr doesn't validate the STAR ID. Rejecting the rule lets the LLM
-            // fallback recover from procedure mishears.
+            // because ParseJarr doesn't validate the STAR ID. Rejecting the rule
+            // leaves a misheard procedure for the user to correct.
             if (context.Procedures.Count > 0)
             {
                 foreach ((string? name, ProcedureKind expectedKind) in ProcedureLikeCaptureNames)
@@ -994,7 +989,7 @@ public static partial class PhraseologyMapper
     /// Try to deterministically snap a captured runway token to a real runway in
     /// <paramref name="availableRunways"/>. Returns the captured value unchanged if it's already
     /// real, the recovered value if a high-confidence fuzzy match is found, or null when no
-    /// recovery is possible (in which case the rule mapper escalates to the LLM fallback).
+    /// recovery is possible (in which case the rule mapper returns null).
     ///
     /// Recovery patterns, in order:
     /// <list type="number">
@@ -1011,7 +1006,7 @@ public static partial class PhraseologyMapper
     ///   <item><b>"N" (single digit, no suffix) → "0N".</b> Same as above for bare numbers.</item>
     /// </list>
     /// Designed to be conservative: returns null instead of making a low-confidence guess, so
-    /// the LLM fallback (which has the full transcript) can take over for ambiguous cases.
+    /// an ambiguous case is left for the user to correct.
     /// </summary>
     internal static string? TryRecoverRunway(string captured, IReadOnlyDictionary<string, IReadOnlyList<string>> availableRunways)
     {
@@ -1189,7 +1184,7 @@ public static partial class PhraseologyMapper
     /// Collapses split runway designator tokens into single canonical tokens: <c>["28", "right"]</c>
     /// → <c>["28R"]</c>, <c>["18", "left"]</c> → <c>["18L"]</c>, <c>["27", "center"]</c> → <c>["27C"]</c>.
     /// Internal so <see cref="AtcNumberParser.NormalizeDigits"/> can call this as part of its
-    /// pipeline; that way both the rule engine path and the LLM fallback see the canonical
+    /// pipeline; that way the rules, and the text a miss surfaces, carry the canonical
     /// runway form ("runway 28R") rather than the split form ("runway 28 right").
     /// </summary>
     internal static List<string> CollapseRunwayDesignators(List<string> tokens)

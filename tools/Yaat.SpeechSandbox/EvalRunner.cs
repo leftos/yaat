@@ -165,9 +165,6 @@ public sealed class EvalPipeline : IDisposable
     public string? SetupError { get; private set; }
     public PhraseologyCommandMapper RuleMapper { get; } = new();
 
-    /// <summary>The rule mapper alone, as accurate mode takes it.</summary>
-    internal SpeechMappers Mappers { get; }
-
     /// <summary>The device the engine runs on, as <see cref="CorpusSttEngines.DeviceText"/> records it.</summary>
     public string Device { get; }
 
@@ -196,7 +193,6 @@ public sealed class EvalPipeline : IDisposable
         PeakGpuBytes = _preLoadGpuBytes;
         _stt = createEngine(Choice);
         SttLabel = CorpusSttEngines.RecordedModel(Choice);
-        Mappers = new SpeechMappers(RuleMapper, Llm: null, CallsignResolver: null);
         SetupError = CombineSetupErrors(CorpusSttEngines.SetupError(Choice, _stt), (Accurate && (_repoRoot is null)) ? AccurateNeedsRepoError : null);
     }
 
@@ -817,15 +813,16 @@ public static class EvalRunner
     {
         if (room is null)
         {
-            (TranscriptMapResult mapped, RuleMapperTrace ruleTrace, _) = await SpeechRecognitionService
-                .MapTranscriptWithTraceAsync(transcript, ctx, pipeline.RuleMapper, llmMapper: null, callsignResolver: null, CancellationToken.None)
+            (TranscriptMapResult mapped, RuleMapperTrace ruleTrace) = await SpeechRecognitionService
+                .MapTranscriptWithTraceAsync(transcript, ctx, pipeline.RuleMapper, CancellationToken.None)
                 .ConfigureAwait(false);
             return new TrialMapping(mapped, ruleTrace.OutputCanonical, null, null);
         }
 
         var watch = Stopwatch.StartNew();
+        var decode = new AccurateDecodeInput(room, DecoderSettings.Default);
         HypothesesMapResult accurate = await SpeechRecognitionService
-            .MapHypothesesWithTraceAsync(hyps, new AccurateDecodeInput(room, DecoderSettings.Default), ctx, pipeline.Mappers, CancellationToken.None)
+            .MapHypothesesWithTraceAsync(hyps, decode, ctx, pipeline.RuleMapper, CancellationToken.None)
             .ConfigureAwait(false);
         watch.Stop();
         return new TrialMapping(accurate.Result, accurate.RuleTrace.OutputCanonical, accurate.Decode.State, watch.Elapsed.TotalMilliseconds);

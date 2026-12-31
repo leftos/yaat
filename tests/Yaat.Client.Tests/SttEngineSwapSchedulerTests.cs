@@ -217,10 +217,7 @@ public sealed class SttEngineSwapSchedulerTests
             preferences,
             audio,
             engine,
-            null,
             new PhraseologyCommandMapper(),
-            null,
-            null,
             () => new SpeechContext([], [], string.Empty),
             null,
             () => true

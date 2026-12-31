@@ -278,15 +278,13 @@ public class StatusBarMenuTests
 
     /// <summary>
     /// Puts the speech preferences into the state one test starts from, and restores them afterwards. Turning speech on
-    /// kicks a background prewarm, and a configured LLM model source makes that warm-up load a model (over the network)
-    /// before it ends, so the sources are blanked while the guard is alive.
+    /// kicks a background prewarm, and a configured Whisper model source could make that warm-up load a model (over the
+    /// network) before it ends, so the source is blanked while the guard is alive.
     /// </summary>
     private sealed class SpeechPrefsGuard : IDisposable
     {
         private readonly bool _speechEnabled;
         private readonly string _whisperModelSize;
-        private readonly string _llmModelPath;
-        private readonly int _llmGpuLayers;
         private readonly bool _autoFocusInputAfterSpeech;
         private readonly SttEngine _engine;
         private readonly SttMode _mode;
@@ -297,26 +295,15 @@ public class StatusBarMenuTests
             var prefs = new UserPreferences();
             _speechEnabled = prefs.SpeechEnabled;
             _whisperModelSize = prefs.WhisperModelSize;
-            _llmModelPath = prefs.LlmModelPath;
-            _llmGpuLayers = prefs.LlmGpuLayers;
             _autoFocusInputAfterSpeech = prefs.AutoFocusInputAfterSpeech;
             _engine = prefs.SttEngine;
             _mode = prefs.SttMode;
             _device = prefs.SttDevice;
-            prefs.SetSpeechSettings(false, "", "", _llmGpuLayers, _autoFocusInputAfterSpeech, _engine, _mode, _device);
+            prefs.SetSpeechSettings(false, "", _autoFocusInputAfterSpeech, _engine, _mode, _device);
         }
 
         public void Dispose() =>
-            new UserPreferences().SetSpeechSettings(
-                _speechEnabled,
-                _whisperModelSize,
-                _llmModelPath,
-                _llmGpuLayers,
-                _autoFocusInputAfterSpeech,
-                _engine,
-                _mode,
-                _device
-            );
+            new UserPreferences().SetSpeechSettings(_speechEnabled, _whisperModelSize, _autoFocusInputAfterSpeech, _engine, _mode, _device);
     }
 
     private static void LoadScenario(MainWindow main, MainViewModel vm)

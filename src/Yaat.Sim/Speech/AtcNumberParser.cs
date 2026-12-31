@@ -54,8 +54,7 @@ public static class AtcNumberParser
 
     // ATC uses "niner", "tree", "fife" to disambiguate from "nine", "three", "five" on poor
     // radios. Whisper may transcribe either form, so we accept both. We deliberately do NOT add
-    // every Whisper mistranscription (e.g. "diner" for "niner") here — the LLM callsign resolver
-    // handles disambiguation for noisy transcripts instead.
+    // every Whisper mistranscription (e.g. "diner" for "niner") here.
     private static readonly Dictionary<string, int> DigitWords = new(StringComparer.OrdinalIgnoreCase)
     {
         ["zero"] = 0,
@@ -238,10 +237,8 @@ public static class AtcNumberParser
         output = RecoverHeadingTwoMishears(output);
 
         // Collapse split runway designators ("28", "right" → "28R") AFTER number normalization
-        // so the canonical runway form is visible to both downstream consumers: the rule engine
-        // (which needs "28R" to match {rwy} captures) and the LLM fallback (which sees this
-        // string as the userPrompt and would otherwise have to guess that "28 right" means
-        // "28R"). Lives behind PhraseologyMapper.CollapseRunwayDesignators because that's where
+        // so the rule engine sees the canonical runway form, which it needs to match {rwy}
+        // captures. Lives behind PhraseologyMapper.CollapseRunwayDesignators because that's where
         // the IsDigitString helper is — the cross-file call is fine within Yaat.Sim.
         return PhraseologyMapper.CollapseRunwayDesignators(output);
     }

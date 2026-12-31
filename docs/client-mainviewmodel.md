@@ -124,9 +124,8 @@ rebuild. Apply the same coalesce pattern to any new per-aircraft handler that fa
 `MainViewModel(IFilePickerService)` (in `MainViewModel.cs`) wires things in a deliberate order:
 
 1. **Preferences mirror** — `_isSpeechEnabled`, `_sessionSoloTrainingMode`, etc. seeded from `_preferences`.
-2. **Speech pipeline** — order matters: `AudioCaptureService` → `LocalLlmService` → the two LLM
-   consumers (`LocalLlmCommandMapper`, `LocalLlmCallsignResolver`) → `SwappableSttEngine` (wrapping `SttEngineFactory.Create` for the
-   preferences' `SttEngine` and `SttMode`) → `SpeechRecognitionService` (needs all of them, plus an `isModelReady` check).
+2. **Speech pipeline** — order matters: `AudioCaptureService` → `SwappableSttEngine` (wrapping `SttEngineFactory.Create` for the
+   preferences' `SttEngine` and `SttMode`) → `SpeechRecognitionService` (needs both, plus an `isModelReady` check).
    `_speechService.StatusChanged`/`CommandReady` are hooked here, and a fire-and-forget `PrewarmSpeechAsync` runs when
    `SpeechEnabled` so the first PTT press doesn't stall on model load. With Accurate mode and the rasr model downloaded, the startup
    engine decodes greedily (building it makes no native call) and the first prewarm runs `ApplySttEngineAsync` under `Warming`, which
@@ -602,7 +601,7 @@ When `_isMainWindowClosing` is set, `OnClosing` also calls `MainWindow.Dispose`,
   pattern, not a direct reference.
 - **`BuildSpeechContext` degrades until both NavDb and a ground layout have loaded.** `GroundViewModel` owns the reconstructed domain ground layout (`Ground.DomainLayout`); `BuildSpeechContext` (`MainViewModel.cs`) borrows it for taxiway names and reads `NavigationDatabase.Instance` for runways / custom-fix patterns / procedures.
 
-  Until `InitializeNavDataAsync` completes **and** a ground layout has loaded, the taxiway / runway / procedure sets come back empty and the speech rule mapper + LLM fallback skip those checks.
+  Until `InitializeNavDataAsync` completes **and** a ground layout has loaded, the taxiway / runway / procedure sets come back empty and the speech rule mapper skips those checks.
 - **Pop-out persistence is asymmetric.** Only the student Strips/TDLS entry (index 0) and the three fixed views
   persist their popped-out flag; extra per-facility tabs are session-scoped and always start docked. Keep the
   `Subscribe*Entry` / `Unsubscribe*Entry` pairing balanced or handler subscriptions leak.

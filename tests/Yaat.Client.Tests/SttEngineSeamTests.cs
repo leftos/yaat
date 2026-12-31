@@ -27,12 +27,10 @@ public sealed class SttEngineSeamTests
         var ctx = new SpeechContext(["N346G"], [], string.Empty);
 
         SttHypotheses hyps = await engine.TranscribeAsync([0.1f, 0.2f], ctx.WhisperInitialPrompt, CancellationToken.None);
-        (TranscriptMapResult result, _, _) = await SpeechRecognitionService.MapTranscriptWithTraceAsync(
+        (TranscriptMapResult result, _) = await SpeechRecognitionService.MapTranscriptWithTraceAsync(
             hyps.Text!,
             ctx,
             new PhraseologyCommandMapper(),
-            null,
-            null,
             CancellationToken.None
         );
 

@@ -61,7 +61,7 @@ public partial class MainViewModel : ObservableObject
     private readonly PilotVoiceService _pilotVoice;
 
     // Speech recognition pipeline. All services are lazy/opt-in: they only touch real resources
-    // (PortAudio, Whisper weights, LLM weights) when SpeechEnabled is true AND the user holds the
+    // (PortAudio, speech model weights) when SpeechEnabled is true AND the user holds the
     // PTT key. When disabled, these sit dormant with zero cost.
     private readonly AudioCaptureService _audioCapture;
     private readonly WhisperSttEngine _whisperStt;
@@ -70,9 +70,6 @@ public partial class MainViewModel : ObservableObject
     // 1 while an engine built without loading its model decodes greedily in place of the accurate-mode beam the preferences
     // ask for, until the next prewarm probes the beam (PrewarmSpeechAsync).
     private int _sttBeamProbePending;
-    private readonly LocalLlmService _llmService;
-    private readonly LocalLlmCommandMapper _llmMapper;
-    private readonly LocalLlmCallsignResolver _llmCallsignResolver;
     private readonly PhraseologyCommandMapper _ruleMapper = new();
     private readonly SpeechRecognitionService _speechService;
     private readonly SpeechSampleStore _speechSampleStore;
@@ -1820,10 +1817,10 @@ public partial class MainViewModel : ObservableObject
     public Task SwapSttEngineAsync() => _preferences.SpeechEnabled ? _sttSwapScheduler.RequestAsync() : SwapInUnloadedSttEngineAsync();
 
     /// <summary>
-    /// Warms the live engine and the LLM for the current preferences, with no engine swap, after a Settings change of a model the
+    /// Warms the live engine for the current preferences, with no engine swap, after a Settings change of a model the
     /// engine in place reads when it warms. It waits for the mic to rest and runs under <see cref="SpeechStatus.Warming"/>
     /// (<see cref="SttEngineSwapScheduler"/>). With speech off it loads nothing. During a benchmark run it loads nothing either:
-    /// the stand-in engine has no model and the LLM is held.
+    /// the stand-in engine has no model.
     /// </summary>
     public Task WarmSpeechModelsAsync() => _preferences.SpeechEnabled ? _speechModelWarmScheduler.RequestAsync() : Task.CompletedTask;
 
@@ -1948,13 +1945,9 @@ public partial class MainViewModel : ObservableObject
         _soundCues = SoundCueService.CreateDefault(_preferences);
         _pilotVoice = new PilotVoiceService(_preferences);
 
-        // Speech pipeline wiring. The order here matters: LlmService must exist before
-        // LocalLlmCommandMapper, and SpeechRecognitionService needs all of them.
+        // Speech pipeline wiring. The order here matters: SpeechRecognitionService needs the services before it.
         _audioCapture = new AudioCaptureService(_preferences);
         _whisperStt = new WhisperSttEngine(new PreferencesWhisperRuntimeConfig(_preferences));
-        _llmService = new LocalLlmService(new PreferencesLlmRuntimeConfig(_preferences));
-        _llmMapper = new LocalLlmCommandMapper(_llmService);
-        _llmCallsignResolver = new LocalLlmCallsignResolver(_llmService);
         _speechSampleStore = new SpeechSampleStore(_preferences, a => Dispatcher.UIThread.Post(a));
         _speechTelemetryUploader = new SpeechTelemetryUploader(
             new HttpClient { Timeout = TimeSpan.FromSeconds(30) },
@@ -1969,10 +1962,7 @@ public partial class MainViewModel : ObservableObject
             _preferences,
             _audioCapture,
             _sttEngine,
-            _llmService,
             _ruleMapper,
-            _llmMapper,
-            _llmCallsignResolver,
             () => BuildSpeechContext(includeRoom: true),
             _speechSampleStore,
             () => SttEngineFactory.IsModelReady(_preferences.SttEngine, SttModelInstaller.InstallRootDefault, sttManifestPath)
@@ -1987,7 +1977,7 @@ public partial class MainViewModel : ObservableObject
             _sttEngine,
             SwapSttEngineAsync,
             () => SttEngineFactory.Create(_preferences.SttEngine, SttMode.Fast, SttModelInstaller.InstallRootDefault, () => _whisperStt),
-            new SttBenchSuspendedModels(_whisperStt.UnloadAsync, _whisperStt.ReloadAsync, _llmService.UnloadAsync, _llmService.ReloadAsync),
+            new SttBenchSuspendedModels(_whisperStt.UnloadAsync, _whisperStt.ReloadAsync),
             () => AppLifetime.IsShuttingDown
         );
         SttBench = new SttBenchService(
@@ -2002,7 +1992,7 @@ public partial class MainViewModel : ObservableObject
         _speechService.SessionRecorded += ShowSpeechErrorDuringBenchmark;
 
         // Fire-and-forget prewarm so the first PTT press after startup doesn't stall on
-        // multi-second Whisper/LLM model load. Guard on SpeechEnabled — disabled users pay
+        // multi-second speech model load. Guard on SpeechEnabled — disabled users pay
         // no startup cost. OnIsSpeechEnabledChanged also kicks prewarm when toggled on.
         if (_preferences.SpeechEnabled)
         {
@@ -2446,7 +2436,7 @@ public partial class MainViewModel : ObservableObject
         //   - unsupported entries that aren't ghost overlays (typed flight plans only — no body
         //     to issue commands to). Ghost overlays attached to a real scenario aircraft via
         //     AID+slew stay visible because the controller is talking to the underlying jet.
-        // Filtering here keeps the rule mapper, LLM fallback, and the speech-debug capture all
+        // Filtering here keeps the rule mapper and the speech-debug capture both
         // from advertising callsigns / runways for aircraft that aren't really "active".
         AircraftModel[] snapshot = [.. Aircraft.Where(a => !a.IsDelayed && (!a.IsUnsupported || a.IsGhostOverlay))];
         var callsigns = snapshot.Select(a => a.Callsign).Where(cs => !string.IsNullOrEmpty(cs)).ToList();
@@ -2484,9 +2474,8 @@ public partial class MainViewModel : ObservableObject
         NavigationDatabase? navDb = NavigationDatabase.InstanceOrNull;
         IReadOnlyList<CustomFixSpeechPattern> customFixPatterns = navDb?.CustomFixSpeechPatterns ?? [];
 
-        // Build the callsign → destination map from active aircraft flight plans. Used by the LLM
-        // fallback to correlate an in-transcript callsign with the right airport's runway list
-        // (e.g. "N9225L" → "KOAK" → KOAK runway list → recover misheard "288" as "28R").
+        // Build the callsign → destination map from active aircraft flight plans. Its airports
+        // scope the runway and procedure lists below.
         var aircraftDestinations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (AircraftModel? ac in snapshot)
         {
@@ -2500,8 +2489,7 @@ public partial class MainViewModel : ObservableObject
         // Scope (per the design plan): destinations of all active aircraft, plus the selected
         // aircraft's departure airport (so a controller talking to a still-on-the-ground departure
         // gets runway validation for that airport too). Falls back to empty when the NavDb hasn't
-        // finished loading — both the rule-engine validator and the LLM fallback skip their checks
-        // in that case.
+        // finished loading — the rule-engine validator skips its check in that case.
         var availableRunways = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
         var procedures = new List<ProcedurePattern>();
         if (navDb is not null)
@@ -2522,7 +2510,7 @@ public partial class MainViewModel : ObservableObject
             // For tower-cab scenarios at session start, aircraft may not have populated
             // Destination/Departure on their AircraftModel yet (the server pushes those
             // asynchronously after FP load), so the scenario's primary airport — which the user
-            // is staring at — is the obvious anchor for {rwy} validation and LLM runway recovery.
+            // is staring at — is the obvious anchor for {rwy} validation and runway recovery.
             // Primary-only by design: an extra Ground View window mirrors this layout, so there is no
             // second airport to consider.
             string? layoutAirportId = Ground.DomainLayout?.AirportId;
@@ -2542,7 +2530,7 @@ public partial class MainViewModel : ObservableObject
             {
                 // RunwayInfo is bidirectional — each entry represents one physical runway with
                 // two end designators (e.g. End1="28R", End2="10L"). Enumerate both ends so the
-                // validator/LLM see every designator the controller might issue. Distinct in case
+                // validator sees every designator the controller might issue. Distinct in case
                 // an airport's data has duplicate entries from both approach directions.
                 var rwys = new List<string>();
                 foreach (RunwayInfo rwy in navDb.GetRunways(airport))
@@ -2758,7 +2746,7 @@ public partial class MainViewModel : ObservableObject
             }
             else if (!string.IsNullOrWhiteSpace(result.Transcript))
             {
-                // Neither mapper produced a canonical command — surface the raw transcript so the
+                // The rules produced no canonical command — surface the raw transcript so the
                 // user sees what Whisper heard and can correct manually. Better than silently
                 // dropping the input.
                 CommandText = result.Transcript;

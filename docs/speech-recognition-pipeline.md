@@ -3,7 +3,7 @@
 Reference for how push-to-talk (PTT) speech recognition works in YAAT today —
 the controller-side STT input pipeline. Read this before changing anything under
 `src/Yaat.Sim/Speech/`, `src/Yaat.Client/Services/Speech/` (the `ISttEngine` seam and its engines),
-`src/Yaat.Client/Services/WhisperSttEngine.cs`, `src/Yaat.Client/Services/LocalLlm*`,
+`src/Yaat.Client/Services/WhisperSttEngine.cs`,
 `src/Yaat.Client/Services/SpeechRecognitionService.cs`, or
 `tools/Yaat.SpeechSandbox/`.
 
@@ -21,10 +21,8 @@ describes the **current** pipeline.
 User holds the PTT key. Audio is captured as 16 kHz mono float32, the
 preferred STT engine (a rasr model on sherpa-onnx by default, or Whisper via
 LM-Kit with a statically-built biasing prompt, the legacy engine; see STT Stage) transcribes it,
-spoken numbers are normalized to digits, a rule-based phraseology mapper
-tries first, and an LLM fallback (also via LM-Kit, grammar-constrained to
-the canonical command surface) runs if no rule matches. The final
-canonical command string is placed in the command input box — the user
+spoken numbers are normalized to digits, and a rule-based phraseology mapper
+maps them. The canonical command string (or, on a miss, the raw text; see "When No Rule Matches") is placed in the command input box — the user
 reviews it and presses Enter to dispatch. Nothing auto-sends.
 
 ```
@@ -45,16 +43,13 @@ PTT key down
                   │  ("288" → "28R", "100" → "10L")
                   ├─ match → MapResult
                   └─ no-match (or runway snap failed)
-                     → LocalLlmCommandMapper
-                       (grammar-constrained LLM fallback,
-                        sees AvailableRunways +
-                        AircraftDestinations in user prompt)
+                     → callsign + raw text, or the raw transcript
           └─ SpeechRecognitionService.CommandReady event
               └─ MainViewModel pushes canonical text into CommandText
 ```
 
 All NLU logic lives in **Yaat.Sim** (no UI deps, fully testable).
-Audio capture, STT, and LLM engines live in **Yaat.Client** because they
+Audio capture and the STT engines live in **Yaat.Client** because they
 depend on LM-Kit and PortAudio native libraries.
 
 ## Audio Capture & PTT
@@ -78,7 +73,7 @@ depend on LM-Kit and PortAudio native libraries.
   unless a user PTT raced it to another state. It first runs the caller's
   `prepareEngine` (a failure is logged and the engine in place warms up),
   and skips the STT warm-up when the chosen model is not downloaded. The boot prewarm runs only when `SpeechEnabled` is on.
-- **Warm after Settings Apply:** changing the LLM path, the LLM GPU layers, or the Whisper size while Whisper is the engine warms the models after Apply with no engine swap (`SettingsViewModel.LastApplyChangedSpeechModels`, `MainViewModel.WarmSpeechModelsAsync`). It goes through a second `SttEngineSwapScheduler` whose swap does nothing, so it waits for the mic to rest and runs under `Warming`; with speech off or a benchmark running it loads nothing.
+- **Warm after Settings Apply:** changing the Whisper size while Whisper is the engine warms the model after Apply with no engine swap (`SettingsViewModel.LastApplyChangedSpeechModels`, `MainViewModel.WarmSpeechModelsAsync`). It goes through a second `SttEngineSwapScheduler` whose swap does nothing, so it waits for the mic to rest and runs under `Warming`; with speech off or a benchmark running it loads nothing.
 - **Warm-up entry points:** the warm-up itself is `SpeechRecognitionService.WarmAsync`, entered with the status already `Warming`. `PrewarmAsync` sets `Warming` and calls it; `TryBeginWarming` is the other way in, moving the status to `Warming` only from `Idle`, `ModelMissing` or `Error`, atomically with the check, and returning false while the mic is busy. `SttEngineSwapScheduler.RequestAsync` always runs on the thread pool, since a warm can block for a whole native load. A swap queued while the mic is busy that finds speech off when it runs does an unloaded swap (`SttEngineSwapScheduler.ChooseBySpeechSetting`).
 
 ## STT Stage
@@ -200,8 +195,8 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
     accepts both `nine` and `niner` for digit 9, so pilot latitude on the
     air is normalized away. The runway
     suffix collapse runs as a post-pass via
-    `PhraseologyMapper.CollapseRunwayDesignators` so both the rule engine
-    and the LLM fallback see the canonical `"28R"` form.
+    `PhraseologyMapper.CollapseRunwayDesignators` so the rule engine,
+    and the text a miss surfaces, carry the canonical `"28R"` form.
   - `FlightNumberToWords` / `AltitudeToWords` are the reverse direction,
     used to seed the Whisper `initial_prompt` in natural-English forms
     pilots actually speak.
@@ -292,9 +287,8 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
 
   The VFR direction forms do not use the slot: "proceed northbound / northeastbound / eastbound / southeastbound / southbound / southwestbound / westbound / northwestbound" are `SttOnly` rules that map to `FH N` … `FH NW`, keeping the direction word rather than a numeric heading.
 - `src/Yaat.Sim/Speech/PhraseologyCommandMapper.cs` — thin
-  `ISpeechCommandMapper` adapter (line 10) so the mapper can sit behind
-  the same interface as the LLM fallback and the service can hold a
-  list of them.
+  `ISpeechCommandMapper` adapter, the interface the speech pipeline takes,
+  so a test can stand in for the rules.
 - `src/Yaat.Sim/Speech/PhoneticFixMatcher.cs` — post-processes any
   `{fix}` / `{current}` captures. Whisper tends to mangle fix names
   into English words (e.g. `CEPIN` → `"sea pin"`), and the matcher
@@ -321,8 +315,7 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
   value before template-filling. When recovery fails, the rule mapper
   sets a `runwayInvalid` flag that escalates all the way to `Map`,
   causing it to return `null` even if a shorter runway-less rule would
-  have matched — the LLM fallback then owns recovery for cases the
-  deterministic rules can't handle. Without this escalation, a longer
+  have matched, and the text is left for the user to correct. Without this escalation, a longer
   rule like `enter right downwind runway {rwy}` getting rejected by
   validation would silently fall back to the shorter `enter right
   downwind` rule, stripping the user's runway mention.
@@ -353,75 +346,17 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
   or more candidate extensions are ambiguous and keep the heard base.
   On a leading callsign the mangled token is deliberately **not** consumed: it stays in the command text, where the rule matcher's no-match advance skips it, rather than risking eating a real command word. On a trailing callsign (`TryParseTrailing`, and `TrafficCallsignNormalizer.TrafficTailStart`) the parse must reach the end of the transcript, so `CallsignParser.TryReachEnd` accepts up to `ParsedCallsign.SnapAddedLetters` leftover tokens, each alphabetic, not a NATO word, and starting with the letter the snap added at its position ("november 9225 lien" → N9225L, "november 514 rain mic" → N514RM); the trailing `TokensConsumed` covers them. "november 9225 immediately" is not a trailing callsign. Only the phonetic GA form sets `SnapAddedLetters`; the hybrid and bare-token forms never strip a following token.
 
-## LLM Fallback Mapper
+## When No Rule Matches
 
-- `src/Yaat.Client/Services/LocalLlmService.cs` — owns the LLM `LM` and
-  a `SingleTurnConversation` configured with
-  `Sampling = new GreedyDecoding()` (deterministic — don't swap for
-  `RandomSampling`) and a `Grammar` set from
-  `CanonicalCommandGrammar.Default`. Lazy-loads the model on first
-  `GenerateAsync` or `PrewarmAsync`.
-- `src/Yaat.Client/Services/LocalLlmCommandMapper.cs` —
-  `ISpeechCommandMapper` backed by `LocalLlmService`. Flow:
-  1. `BuildUserPrompt(transcript, context)` — wraps the normalized
-     transcript with scenario context. Currently emits up to three
-     optional blocks: programmed fixes, available runways grouped by
-     airport (with a directive line about snapping to closest valid
-     runway), and active aircraft → destination map. The flat callsign
-     listing is deliberately omitted because small instruct models
-     echoed callsigns back as `AT N314GT AT N346G ...`
-     condition-prefixed clauses.
-  2. `_llm.GenerateAsync(_systemPrompt, userPrompt,
-     CanonicalCommandGrammar.Default, ct)` — grammar-constrained inference.
-  3. `NormalizeOutput(raw)` — defence-in-depth validation against
-     condition prefixes (`AT`/`LV`), verb whitelist, and
-     `[A-Z0-9.+/-]` arg charset. Returns `null` and logs the raw output
-     if anything fails.
-  4. Returns `MapResult` on success, `null` otherwise.
-  - `BuildSystemPrompt()` derives few-shot examples from
-    `PhraseologyRules` at startup, so new rules automatically enrich
-    the LLM's priors. An override constructor takes a different prompt
-    without rebuilding the class.
-  - `GetDefaultSystemPrompt()` exposes the default as a starting
-    point for prompt edits.
-  - `BuildUserPromptForDebug()` and `MapWithPromptsAsync()` are
-    `internal` escape hatches to (a) preview
-    the assembled user prompt for the current inputs and (b) run the
-    LLM against a hand-edited override prompt without rebuilding from
-    inputs. Both are bypassed by the production `MapAsync` path.
-- **`MapContext` carries scenario context** beyond what the rule mapper
-  needs: `AvailableRunways` (airport → runway list, used by both the
-  fuzzy snap and the LLM user prompt) and `AircraftDestinations`
-  (callsign → destination, used by the LLM user prompt to correlate a
-  noisy callsign with the right airport's runway list). Populated by
-  `MainViewModel.BuildSpeechContext` from `NavigationDatabase.GetRunways`
-  and `AircraftState.Destination` / `AircraftState.Departure`.
-- `src/Yaat.Client/Services/LocalLlmCallsignResolver.cs` — LLM-based
-  disambiguation for noisy callsign transcripts where fuzzy-matching
-  inside `CallsignParser` doesn't pick a winner.
-- `src/Yaat.Sim/Speech/CanonicalCommandGrammar.cs` — GBNF built at
-  runtime from `CommandRegistry.AliasToCanonicType`:
-  - One or more comma-separated clauses.
-  - Each clause is an optional condition prefix (`AT FIX `, `LV ALT `)
-    + a verb + zero or more args.
-  - Verbs are sorted longest-first so multi-character verbs match
-    before single-letter prefixes (`RELL` beats `R`, `FPH` beats any
-    future `F`).
-  - Args restricted to `[A-Z0-9.+/-]` — exactly the set
-    `LocalLlmCommandMapper.NormalizeOutput`'s charset check allows.
-  - The grammar expands automatically as new aliases are added to
-    `CommandRegistry` — there is no second list to keep in sync.
-- **Model:** `gemma4:e4b` is the validated default (12/12
-  `LocalLlmPipelineIntegrationTests` pass; well-calibrated enough to
-  pick end-of-generation over inventing low-prior verbs when no valid
-  command is appropriate). The LLM integration tests take their model
-  from the `LMKIT_TEST_MODEL` env var.
-  Earlier Qwen3.5 4B models couldn't make the EOG-vs-invent decision
-  correctly.
+The rule mapper is the only mapper. On a miss, `SpeechRecognitionService.MapExtractedAsync` surfaces the extracted callsign with the raw command text (`TranscriptMapResult.IsRawTextFallback`), and with no callsign the canonical command is null, so `MainViewModel` puts the raw transcript in the command box. Either way the user corrects the line by hand.
+
+A typed solo-training line that does not map (`NaturalCommandNormalizer`) sends nothing and keeps the text.
+
+**`MapContext` carries scenario context** for the rule mapper: `AvailableRunways` (airport → runway list, used to validate and snap `{rwy}` captures) and `AircraftDestinations` (callsign → destination, also recorded on the session trace). `MainViewModel.BuildSpeechContext` populates both from `NavigationDatabase.GetRunways` and `AircraftState.Destination` / `AircraftState.Departure`.
 
 ## Context-Layer Decoder
 
-`src/Yaat.Sim/Speech/Context/` reads one transmission against its closed set: the room's aircraft and the airport's entities, each with its spoken forms. `ContextDecoder.Decode` returns the addressed callsign, the entities around it and a rewritten transcript, or a say-again with its best guess. `SpeechRecognitionService.MapHypothesesWithTraceAsync` is the accurate-mode mapping entry: it decodes the whole n-best, and a `Resolved` result gives the callsign and the command text (the decoder's rewritten transcript minus the callsign span, digit-normalized); `SayAgain` and `NoCallsign` fall back to `CallsignParser` (and the LLM callsign resolver) on the rewritten transcript, but `SpeechRecognitionService.AcceptUnresolvedCallsign` keeps a recovered callsign only when it equals the decoder's best guess (`SayAgain`) or is not one of the room's aircraft (`NoCallsign`; an aircraft with unknown telephony is not in the room and can be accepted). A press that accepts no callsign stages no canonical command: `SpeechResult.SayAgainText` carries the status `Say again: callsign unclear`, with `(best guess DAL34)` when the decoder has one, and the command box holds the raw transcript with its callsign words. The fast path is unchanged. The live PTT pipeline takes this path when the loaded engine is accurate (beam), the press carries a room snapshot and the n-best has entries; every other press, and one whose room build or decode throws, maps hypothesis 0 on the fast path. Rules and rulings: [`speech-context-decoder.md`](./speech-context-decoder.md).
+`src/Yaat.Sim/Speech/Context/` reads one transmission against its closed set: the room's aircraft and the airport's entities, each with its spoken forms. `ContextDecoder.Decode` returns the addressed callsign, the entities around it and a rewritten transcript, or a say-again with its best guess. `SpeechRecognitionService.MapHypothesesWithTraceAsync` is the accurate-mode mapping entry: it decodes the whole n-best, and a `Resolved` result gives the callsign and the command text (the decoder's rewritten transcript minus the callsign span, digit-normalized); `SayAgain` and `NoCallsign` fall back to `CallsignParser` on the rewritten transcript, but `SpeechRecognitionService.AcceptUnresolvedCallsign` keeps a recovered callsign only when it equals the decoder's best guess (`SayAgain`) or is not one of the room's aircraft (`NoCallsign`; an aircraft with unknown telephony is not in the room and can be accepted). A press that accepts no callsign stages no canonical command: `SpeechResult.SayAgainText` carries the status `Say again: callsign unclear`, with `(best guess DAL34)` when the decoder has one, and the command box holds the raw transcript with its callsign words. The fast path is unchanged. The live PTT pipeline takes this path when the loaded engine is accurate (beam), the press carries a room snapshot and the n-best has entries; every other press, and one whose room build or decode throws, maps hypothesis 0 on the fast path. Rules and rulings: [`speech-context-decoder.md`](./speech-context-decoder.md).
 
 Spoken forms come from the pilot-speech spelling plus the per-ARTCC pronunciation data in `NavigationDatabase` ([navigation-database.md](navigation-database.md)). `ContextEntityFactory.GroundEntities(airport, layout, nav)` adds each registered gate pronunciation as "gate p", "parking p" and a bare form, and each spot pronunciation as "spot p" and a bare form (a bare form only when the layout name has a letter and the form is not a taxiway's bare form). `AirportContextBuilder.Build` adds each named place (`GetGroundPlaces`: an FBO, ramp or bay) as a landmark entity valued `<airport>/<NAME>`, whether or not the layout is loaded; a caller-supplied landmark with the same value wins. SIDs and STARs are heard by every registered base-name pronunciation with the version ("nimitz five"), alone and with "departure" or "arrival", before the code-spelled form ("nimi five"), and include the ARTCC-fragment procedures the current cycle lacks.
 
@@ -495,7 +430,7 @@ Sample capture (`SpeechSampleStore`, `%LOCALAPPDATA%/yaat/speech-samples/<id>/au
 `tools/speech_telemetry.py` keeps everything under `.tmp/speech-telemetry/`. The admin password comes from the environment only (`YAAT_ADMIN_PASSWORD`), and `--server` defaults to `https://yaat1.leftos.dev`.
 
 1. `python tools/speech_telemetry.py pull` downloads new bundles into `raw/<date>/` and unpacks each sample into `cases/<cid>-<sampleId>/` (`audio.wav`, `session.json`, `meta.json`).
-2. `summary` prints the samples not yet reviewed, misses first: NoMappingFound, EmptyTranscript, Error, Cancelled, LLM fallback, then accepted. `--all` includes reviewed ones and `--json` gives machine output.
+2. `summary` prints the samples not yet reviewed, misses first: NoMappingFound, EmptyTranscript, Error, Cancelled, accepted with `usedLlmFallback` set (samples from a client that records it), then accepted. `--all` includes reviewed ones and `--json` gives machine output.
 3. `eval [--trials N] [case…]` runs the sandbox `--eval` over those cases through the gate. The first run writes an unreviewed `expected.json` stub into each case. Fix the labels, set `airport`, remove `"unreviewed"`, and run `eval` again to score them.
 4. `promote <case> [--name <slug>]` turns a labelled miss into a text-only regression entry in `tests/Yaat.Client.Tests/TestData/speech-transcripts/telemetry-regressions.json`: the raw transcript, the canonical and the scenario context.
    - It never copies audio, a CID or the session, because real users' recordings are not published.
@@ -592,9 +527,9 @@ No flag → the Avalonia window, which holds the speech synthesis view only (`Tt
 - **Rows run one child at a time through `SttBenchProcess`.** It writes `job.json` into a per-row folder `%LOCALAPPDATA%/yaat/stt-bench/<id>/`, starts the app's own exe with `--stt-bench-one`, and reads `result.json`; the folder exists only while the row runs and is deleted after. A child past 120 s (`SttBenchService.RowDeadline`) or a cancel has its whole process tree killed: the kill is registered on both tokens, fires once, and the row never waits on it, so a kill that blocks cannot hold the row. A child still alive after the kill wait is logged with its stderr, on a cancel as on a deadline. `SttBenchChildLauncher` is the real launcher; `ISttBenchLauncher` is the test seam.
 - **A row that left no result becomes a failed row**: `the benchmark process ended with code {code}` plus `: {first stderr line}` when the child wrote any, or `timed out after 120 s`. The client log gets `Benchmark row {failure}; the child's stderr:` and then every stderr line.
 - **A row running at Cancel shows `cancelled`** during the reload (`SpeechBenchmarkViewModel`), not `Measuring`; rows that never started stay `Waiting`.
-- **Every speech model is unloaded for the run, and the wait is visible.** `SttBenchService.State` goes `Idle`, `Unloading`, `Running`, `Reloading`, `Idle`, with `StatusMessage` naming the two wait phases so the window can show progress and disable itself. Both waits are awaited off the UI thread: no row starts until the sherpa engine, Whisper and the LLM are unloaded (`WhisperSttEngine.UnloadAsync`, `LocalLlmService.UnloadAsync`), and `RunAsync` ends only once what the suspend took out is back (Whisper and the LLM reload only when the suspend asked to unload them). Closing the app skips the reload.
+- **Every speech model is unloaded for the run, and the wait is visible.** `SttBenchService.State` goes `Idle`, `Unloading`, `Running`, `Reloading`, `Idle`, with `StatusMessage` naming the two wait phases so the window can show progress and disable itself. Both waits are awaited off the UI thread: no row starts until the sherpa engine, Whisper are unloaded (`WhisperSttEngine.UnloadAsync`), and `RunAsync` ends only once what the suspend took out is back (Whisper reloads only when the suspend asked to unload it). Closing the app skips the reload.
 
-**The app's own engine is unloaded for the run.** `SttEngineSuspender` swaps a stand-in (`SttBenchStandInEngine`, no model, every transcription refused with a faulted task) into the `SwappableSttEngine`, then waits for every engine build in flight (`SwappableSttEngine.WhenSwapsSettledAsync`, a superseded build still loading its model included) before it unloads Whisper and the LLM. `SttEngineFactory.CreateCheckedAsync` in `ApplySttEngineAsync` goes through `StandInWhileSuspended`, so a settings change during the run keeps the stand-in. At the end, on every way out (done, failed or cancelled), `ResumeAsync` waits for the swaps in flight and rebuilds the engine the preferences name only when the suspend swapped it out or a stand-in is still in place. A push-to-talk press during a run shows `Push-to-talk is off while the speech benchmark runs` in the status bar (`MainViewModel.ShowSpeechErrorDuringBenchmark`), and the mic line reads `mic: Error` until the run ends.
+**The app's own engine is unloaded for the run.** `SttEngineSuspender` swaps a stand-in (`SttBenchStandInEngine`, no model, every transcription refused with a faulted task) into the `SwappableSttEngine`, then waits for every engine build in flight (`SwappableSttEngine.WhenSwapsSettledAsync`, a superseded build still loading its model included) before it unloads Whisper. `SttEngineFactory.CreateCheckedAsync` in `ApplySttEngineAsync` goes through `StandInWhileSuspended`, so a settings change during the run keeps the stand-in. At the end, on every way out (done, failed or cancelled), `ResumeAsync` waits for the swaps in flight and rebuilds the engine the preferences name only when the suspend swapped it out or a stand-in is still in place. A push-to-talk press during a run shows `Push-to-talk is off while the speech benchmark runs` in the status bar (`MainViewModel.ShowSpeechErrorDuringBenchmark`), and the mic line reads `mic: Error` until the run ends.
 - **The last finished run is `%LOCALAPPDATA%/yaat/stt-benchmark.json`** (`SttBenchLastRun`, `SttBenchLastRunStore`): the figures are this machine's, so they are not in the preferences or the settings bundle. A cancelled run leaves the file alone; an unreadable file loads as no run, with a warning in the log.
 
 ### The Speech Benchmark window
@@ -613,9 +548,8 @@ No flag → the Avalonia window, which holds the speech synthesis view only (`Tt
   rows (`"pushback approved" → "PUSH"`,
   `"hold position" → "HOLD"`, etc.).
 - `tests/Yaat.Client.Tests/SpeechPipelineTranscriptIntegrationTests.cs`
-  — E2E rule-engine + LLM-fallback integration tests. Gated on the
-  LM-Kit model cache being warm; tests silently skip when the model
-  isn't available. **Do not interpret "no tests ran" as passing.**
+  — end-to-end mapping from a literal transcript through callsign
+  extraction and the rule mapper; no model is needed.
 - `tests/Yaat.Client.Tests/SpeechCallsignExtractionTests.cs` — callsign
   parser coverage.
 - **Audio fixtures:** `tests/Yaat.Client.Tests/TestData/audio/probe-*.wav`
@@ -676,7 +610,7 @@ No flag → the Avalonia window, which holds the speech synthesis view only (`Tt
 - `"exit left/right [at? {taxiway}]"` → `EL/ER [taxiway]`
 - `"exit at? {taxiway}"` → `EXIT {taxiway}`
 
-**Known gaps (LLM fallback or manual entry):**
+**Known gaps (manual entry):**
 
 - Alphanumeric taxiway names (`B6`, `A13`) — `"bravo six"` collides
   with `AtcNumberParser`'s digit pass before `NatoLetterNormalizer`
@@ -696,11 +630,7 @@ No flag → the Avalonia window, which holds the speech synthesis view only (`Tt
   NATO pushes NATO into the survival window at the expense of the
   number vocab — don't append; if you must add vocab, grow the
   sacrificial head or prune rule literals instead.
-- **`GreedyDecoding` is intentional** for command mapping. Don't swap
-  in `RandomSampling` — determinism is load-bearing for tests and user
-  trust.
-- **LM-Kit load failures return `null`** from the Whisper engine's `TranscribeAsync` and the LLM's
-  `GenerateAsync` (legacy Whisper, LLM fallback). Never assume non-null. The pipeline is designed to
+- **LM-Kit load failures return `null`** from the legacy Whisper engine's `TranscribeAsync`. Never assume non-null. The pipeline is designed to
   fall through cleanly (`SpeechSessionOutcome.EmptyTranscript` /
   `NoMappingFound`) when the model isn't loadable.
 - **Events fire on thread-pool.** `StatusChanged`, `CommandReady`, and
@@ -728,7 +658,7 @@ No flag → the Avalonia window, which holds the speech synthesis view only (`Tt
   taxi-to-spot rules, so the same `ResolveDestinationName` post-pass
   joins and validates it against `MapContext.DestinationNames` (the
   layout's parking/spot/helipad names, populated by `BuildSpeechContext`)
-  — a mis-transcribed number falls through to the LLM instead of arming
+  — a mis-transcribed number fails the rule instead of arming
   a hold the route never reaches. Empty set ⇒ shape check only.
 - **Runway validation escalates to the top of `Map`.** When a `{rwy}`
   capture fails `TryRecoverRunway`, the post-pass sets a `runwayInvalid`
@@ -736,21 +666,10 @@ No flag → the Avalonia window, which holds the speech synthesis view only (`Tt
   `Map` and forces a `null` return — even if a shorter runway-less rule
   (e.g. `enter right downwind` → `ERD`) would have matched at the same
   position. The reason: the user explicitly said a runway, and silently
-  downgrading to a runway-less rule would strip their intent. The LLM
-  fallback (which has the full transcript and the runway list) owns
-  recovery for these cases. If you add new runway-bearing rules, this
+  downgrading to a runway-less rule would strip their intent, so the
+  user corrects the surfaced text. If you add new runway-bearing rules, this
   behavior applies automatically.
-- **Pipe order after STT is `normalize → rule → LLM`.** The LLM
-  receives the normalized, filler-stripped transcript, not the raw
-  Whisper output. If you add a new normalization pass, make sure both
-  mappers see the same input.
-- **LLM system prompt rebuilds from `PhraseologyRules`** at startup.
-  Adding new rules automatically enriches the LLM's few-shot examples
-  — the mapper doesn't need a separate update.
-- **Integration tests silently skip** when the LM-Kit model cache is
-  cold. `dotnet test` exit-zero does not mean the LLM path is covered.
-  Check the test output for skip counts before claiming a change
-  lands cleanly.
+- **Pipe order after STT is `normalize → rule`.** A new normalization pass runs before the mapper.
 - **Commands are never auto-dispatched.** The pipeline always writes
   into `CommandText` for user review. Don't "shortcut" this — it's the
   designed safety valve.
@@ -794,20 +713,16 @@ non-obvious touchpoints beyond that line:
 
 Verify with `dotnet build -p:TreatWarningsAsErrors=true` (the NU1902 audit and
 the closed-source API-compatibility gate) and a client run that loads a
-Whisper and an LLM model (native load + STT/LLM API on cached models).
+Whisper model (native load + STT API on a cached model).
 
 ## Extension Points
 
-- **New command verb** → add to `CommandRegistry`; the GBNF grammar
-  expands automatically. Add a rule in the appropriate
-  `*Rules()` method (or rely on LLM fallback). Add tests.
+- **New command verb** → add to `CommandRegistry`, then add a rule in the appropriate
+  `*Rules()` method. Add tests.
 - **New phraseology for an existing verb** → add a `PhraseologyRule`
   row; add a unit test in the category's test file.
 - **New scenario-derived vocab** → extend `SpeechContext` + the
   `Func<SpeechContext>` provider. Do not touch `WhisperBiasingPrompt`.
-- **LLM prompt iteration** → use
-  `LocalLlmCommandMapper.GetDefaultSystemPrompt()` as a starting
-  point and feed a customized prompt via the override constructor.
 - **New Whisper model** → add it to the filter list in
   `LmKitModelCatalog`.
 
@@ -864,7 +779,7 @@ Services/
       SttReference.cs           # SttReference.Load(stt-reference.json): schema-1 reference WER and callsign recall per engine and mode; Find(engine, mode)
       SttBenchPlan.cs           # SttBenchPlanRow and SttBenchPlan: the rows of a run (each downloaded rasr model, CPU then GPU and on each device Accurate then Fast); a row that cannot run keeps its SkipReason (the public NoGpuRuntimeReason for a GPU row without the runtime); FromDownloadsAsync reads the downloads, the n-best check and the GPU check
       SttBenchProcess.cs        # SttBenchProcess (ISttBenchRowRunner): one row in a child of this exe under a per-row folder in %LOCALAPPDATA%/yaat/stt-bench/, killed with its tree at a deadline or cancel (one kill, never awaited by the row), a missing result turned into a failed row; SttBenchRowOutcome; SttBenchChildLauncher (the real ISttBenchLauncher)
-      SttBenchService.cs        # SttBenchService (MainViewModel.SttBench): State, Progress, Rows, LastRun, Changed, RunAsync, Cancel; SttBenchFolders; SttEngineSuspender swaps a SttBenchStandInEngine in for the run, waits for engine builds in flight, and after rebuilds the engine and reloads Whisper and the LLM only as far as the suspend took them out
+      SttBenchService.cs        # SttBenchService (MainViewModel.SttBench): State, Progress, Rows, LastRun, Changed, RunAsync, Cancel; SttBenchFolders; SttEngineSuspender swaps a SttBenchStandInEngine in for the run, waits for engine builds in flight, and after rebuilds the engine and reloads Whisper only as far as the suspend took them out
       SttBenchText.cs           # SttBenchText: the benchmark's figures and lines in invariant culture (load, ms, GB, WER, recall, device, RunCounts, LastRunLine, RunningLine, SettingsSummary for the Settings > Speech line as an SttBenchSummaryLine from an SttBenchSnapshot, CardMeasured for a model card's Measured row); a figure not measured shows a dash
       SttBenchLastRun.cs        # SttBenchLastRun and SttBenchLastRunStore: the last finished run in %LOCALAPPDATA%/yaat/stt-benchmark.json, outside the preferences and the settings bundle
     SttMeasurement.cs           # What a --corpus-wer arm records about speed and memory: CorpusWerTiming (load, p50/p90/max latency, working set, GPU bytes, device warning), CorpusWerMemory, CorpusWerLatency (nearest-rank percentiles, Summarize)
@@ -893,9 +808,8 @@ Speech/PhraseologyRules.Contact.cs  # ContactRules ("contact" / "monitor" rows),
 Speech/PhraseologyRules.ContactGuards.cs  # What keeps "contact" / "monitor" from being a transfer (IsTransferAt) and how a spoken VHF frequency is read
 Speech/PhraseologyRules.Traffic.cs  # PushApprovedFacingRules and IsTaxiwayInPath (a route word of a taxi said without "via")
 Speech/PhraseologyMapper.Clauses.cs  # Partial of PhraseologyMapper: the token walk (MatchTokens), the taxi that waits for traffic, JoinClauses
-Speech/PhraseologyCommandMapper.cs  # ISpeechCommandMapper adapter so the rule engine can sit alongside the LLM fallback in the speech pipeline list
-Speech/ISpeechCommandMapper.cs # Interface + MapContext record (active callsigns, programmed fixes, custom-fix patterns) shared by rule + LLM mappers
-Speech/CanonicalCommandGrammar.cs   # GBNF grammar generated from CommandRegistry.AliasToCanonicType; constrains LLM fallback output to valid canonical commands
+Speech/PhraseologyCommandMapper.cs  # ISpeechCommandMapper adapter over the rule engine, which the speech pipeline takes
+Speech/ISpeechCommandMapper.cs # Interface + MapContext record (active callsigns, programmed fixes, custom-fix patterns) the rule mapper takes
 Speech/AtcNumberParser.cs      # Bidirectional spoken-numbers ↔ digit conversion (NormalizeDigits, FlightNumberToWords, AltitudeToWords)
 Speech/SpokenTenThousand.cs    # "one zero zero zero": 10000 in an altitude slot, 1000 elsewhere; Restore marks a command text already in digits from MapContext.SpokenText
 Speech/SpokenPhraseRepair.cs   # Table of misheard and split phrases rewritten into the rules' words, each bound to its place; runs after condition extraction and before the NATO collapse

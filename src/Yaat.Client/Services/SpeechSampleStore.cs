@@ -257,8 +257,8 @@ public sealed class SpeechSampleStore
     /// Packages one or more samples as a portable bundle zip. Layout:
     /// <list type="bullet">
     ///   <item><c>manifest.json</c> — yaat version, export timestamp, schema version, and a
-    ///   <c>samples</c> array with per-sample metadata (id, capturedUtc, outcome, canonical,
-    ///   usedLlmFallback). Lets a reviewer skim the bundle without opening every session.json.</item>
+    ///   <c>samples</c> array with per-sample metadata (id, capturedUtc, outcome, canonical).
+    ///   Lets a reviewer skim the bundle without opening every session.json.</item>
     ///   <item><c>samples/{id}/audio.wav</c> — copy of each on-disk WAV.</item>
     ///   <item><c>samples/{id}/session.json</c> — full <see cref="SpeechSession"/> including its trace.</item>
     /// </list>
@@ -315,7 +315,6 @@ public sealed class SpeechSampleStore
                     Id: e.Id,
                     CapturedUtc: e.Session.TimestampUtc,
                     Outcome: e.Session.Outcome.ToString(),
-                    UsedLlmFallback: e.Session.UsedLlmFallback,
                     CanonicalCommand: e.Session.CanonicalCommand
                 )),
             ]
@@ -482,7 +481,7 @@ public sealed record SpeechSampleBundleManifest(
 );
 
 /// <summary>One sample's summary inside a bundle manifest. Lets a reviewer skim the bundle without opening every session.json.</summary>
-public sealed record SpeechSampleBundleEntry(string Id, DateTime CapturedUtc, string Outcome, bool UsedLlmFallback, string? CanonicalCommand);
+public sealed record SpeechSampleBundleEntry(string Id, DateTime CapturedUtc, string Outcome, string? CanonicalCommand);
 
 internal static partial class SpeechSampleStoreLog
 {

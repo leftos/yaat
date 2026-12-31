@@ -426,7 +426,7 @@ public static partial class SynthTemplates
         EvalExpectation e = rendered.Expectation;
         var ctx = e.ToSpeechContext();
         TranscriptMapResult mapped = await SpeechRecognitionService
-            .MapTranscriptAsync(e.Transcript!, ctx, new PhraseologyCommandMapper(), llmMapper: null, callsignResolver: null, CancellationToken.None)
+            .MapTranscriptAsync(e.Transcript!, ctx, new PhraseologyCommandMapper(), CancellationToken.None)
             .ConfigureAwait(false);
 
         string? reason =

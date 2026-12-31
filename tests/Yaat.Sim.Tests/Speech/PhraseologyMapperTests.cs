@@ -245,7 +245,7 @@ public class PhraseologyMapperTests
     public void ClimbVia_NumberWordAfterVia_IsNotCvia()
     {
         // "climb via one zero thousand" is not a climb-via: the {viaword} guard rejects a numeric
-        // capture, so no rule matches and the LLM fallback gets the transcript.
+        // capture, so no rule matches.
         MapResult? result = PhraseologyMapper.Map("climb via one zero thousand", NoContext);
         Assert.Null(result);
     }
@@ -254,7 +254,7 @@ public class PhraseologyMapperTests
     public void ClimbVia_UnknownSidName_FailsAndFallsThrough()
     {
         // The named-SID form keeps its procedure validation: with a scenario that knows only
-        // SUZAN2, "climb via the oshen one departure" is not a climb-via and falls to the LLM,
+        // SUZAN2, "climb via the oshen one departure" is not a climb-via,
         // exactly as StarUnknownName_FailsAndFallsThrough does for STARs.
         MapResult? result = PhraseologyMapper.Map("climb via the oshen one departure", ProcedureContext(Suzan2Sid));
         Assert.Null(result);
@@ -317,7 +317,7 @@ public class PhraseologyMapperTests
     public void StarUnknownName_FailsAndFallsThrough()
     {
         // "apple five arrival" has no matching procedure — the procedure-validation post-pass
-        // rejects the rule, returning null so the LLM fallback gets a shot.
+        // rejects the rule, returning null.
         MapResult? result = PhraseologyMapper.Map("descend via the apple five arrival", ProcedureContext(Eagul5Star));
         Assert.Null(result);
     }
@@ -424,7 +424,7 @@ public class PhraseologyMapperTests
     // "TURN LEFT/RIGHT (taxiway)" and "IF ABLE, TURN LEFT/RIGHT (taxiway)". The "if able"
     // preamble silently skips via the no-match advance; the new turn-left/right rules pick up
     // at the verb. TaxiwayNames validation rejects nonsense captures so "turn left harriet"
-    // falls through to the LLM rather than producing "EL harriet".
+    // matches no rule rather than producing "EL harriet".
 
     private static MapContext TaxiwayContext(params string[] taxiways) =>
         MapContext.Empty with
@@ -905,7 +905,7 @@ public class PhraseologyMapperTests
 
     [Fact]
     public void Taxi_ToParkingWithAnEnglishWord_IsRejected() =>
-        // "the ramp" is not a name a layout could resolve — reject so the LLM path gets the transcript.
+        // "the ramp" is not a name a layout could resolve.
         Assert.Null(PhraseologyMapper.Map("taxi to parking the ramp", NoContext));
 
     [Theory]
@@ -1126,8 +1126,8 @@ public class PhraseologyMapperTests
     //
     // PhraseologyMapper validates {rwy} captures against MapContext.AvailableRunways and fails
     // the rule when the captured token isn't a real runway in any scenario airport. This catches
-    // Whisper mishears like "288" so the LLM fallback gets a chance to recover the intended
-    // runway. When AvailableRunways is empty (the default for MapContext.Empty / NoContext), the
+    // Whisper mishears like "288" rather than naming a runway that
+    // does not exist. When AvailableRunways is empty (the default for MapContext.Empty / NoContext), the
     // validator is skipped — every existing test in this file exercises that path implicitly.
 
     /// <summary>
@@ -1155,8 +1155,7 @@ public class PhraseologyMapperTests
     public void RunwayCapture_InvalidRunway_NoFuzzyRecovery_FailsRule()
     {
         // A captured runway with no fuzzy-recovery signal (e.g. "274" — trailing 4 has no
-        // phonetic mapping) drops the rule match entirely so the LLM fallback gets a chance to
-        // recover with full transcript context. The 28R/28L/etc. variants ARE in the airport's
+        // phonetic mapping) drops the rule match entirely. The 28R/28L/etc. variants ARE in the airport's
         // list, so the only reason this fails is the absent phonetic snap for trailing 4.
         MapContext ctx = ContextWithRunways("KOAK", "28R", "28L", "10R", "10L", "30", "12", "33", "15");
         MapResult? result = PhraseologyMapper.Map("enter right downwind for runway 274", ctx);
@@ -1249,8 +1248,7 @@ public class PhraseologyMapperTests
     public void RunwayCapture_FuzzyRecovery_NoSignal_FailsRule()
     {
         // Trailing digits other than 8 and 0 have no phonetic mapping — TryRecoverRunway returns
-        // null, which escalates runwayInvalid and Map returns null. The LLM fallback (which
-        // doesn't run in this unit test) would then own recovery.
+        // null, which escalates runwayInvalid and Map returns null.
         MapContext ctx = ContextWithRunways("KOAK", "28R", "28L");
         MapResult? result = PhraseologyMapper.Map("enter right downwind runway 285", ctx);
         Assert.Null(result);
@@ -1320,7 +1318,7 @@ public class PhraseologyMapperTests
     public void TwoPassFiller_RunwayInvalidInBothPasses_StillFailsRule()
     {
         // Genuinely invalid runway: 18L isn't at the airport, so both passes fail validation.
-        // The invalid-runway guard must still drop the match so the LLM fallback owns recovery.
+        // The invalid-runway guard must still drop the match.
         MapContext ctx = ContextWithRunways("KOAK", "28R", "28L");
         MapResult? result = PhraseologyMapper.Map("cross runway for one eight left", ctx);
         Assert.Null(result);
@@ -1529,7 +1527,7 @@ public class PhraseologyMapperTests
         // taxi via tango uniform whiskey, November 346 Golf". Whisper doubled up the eight/right
         // homophone → "288 right" (which must collapse to "28R", not "288R"), and the callsign
         // trailed with a "for November..." leading filler that was a pilot-style signoff.
-        // Both mappers previously failed here; with the fix the rule engine handles it end-to-end.
+        // The rule engine handles this end-to-end.
         MapResult? result = PhraseologyMapper.Map("runway 288 right taxi via tango uniform whiskey november three four six golf", NoContext);
         Assert.NotNull(result);
         Assert.Equal("N346G", result!.Callsign);

@@ -81,10 +81,7 @@ public class SpeechDebugViewModelEngineLineTests
                 preferences,
                 new SilentAudio(),
                 engine,
-                null,
                 new PhraseologyCommandMapper(),
-                null,
-                null,
                 () => new SpeechContext([], [], string.Empty),
                 null,
                 () => true

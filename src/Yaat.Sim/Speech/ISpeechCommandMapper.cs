@@ -37,20 +37,11 @@ public sealed record MapContext(IReadOnlyCollection<string> ActiveCallsigns, IRe
     /// Airport code → list of runway designators (e.g. <c>"KOAK" → ["28R","28L","10R","10L","30","12","33","15"]</c>).
     /// Pulled from <c>NavigationDatabase.GetRunways</c> for the destinations + departures of every active aircraft
     /// in the scenario. <see cref="PhraseologyMapper"/> uses this to validate <c>{rwy}</c> captures so misheard
-    /// runways (Whisper "288" instead of "28R") fail the rule and fall through to the LLM fallback.
-    /// The LLM fallback also reads this to recover the intended runway from scenario knowledge.
-    /// Empty when no scenario state is available — both validators skip their checks in that case.
+    /// runways (Whisper "288" instead of "28R") are recovered, or fail the rule when they cannot be.
+    /// Empty when no scenario state is available — the validator skips its check in that case.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> AvailableRunways { get; init; } =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// ICAO callsign → destination airport code (e.g. <c>"N9225L" → "KOAK"</c>). Built from
-    /// <c>AircraftState.Destination</c> across the active scenario. The LLM fallback uses this to
-    /// correlate the in-transcript callsign with the right airport's runway list when recovering
-    /// from a Whisper mistranscription.
-    /// </summary>
-    public IReadOnlyDictionary<string, string> AircraftDestinations { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Set of taxiway names (uppercase, case-insensitive) for the airport currently relevant to
@@ -65,9 +56,8 @@ public sealed record MapContext(IReadOnlyCollection<string> ActiveCallsigns, IRe
     /// <summary>
     /// Parking, spot, and helipad names (uppercase, case-insensitive) of the currently-loaded ground
     /// layout. <see cref="PhraseologyMapper"/> validates a spoken taxi destination ("taxi to parking
-    /// cargo one") against it, so a misheard or invented name fails the rule and falls through to the
-    /// LLM fallback. Empty when no ground layout is loaded — the mapper then accepts any short
-    /// alphanumeric code instead.
+    /// cargo one") against it, so a misheard or invented name fails the rule. Empty when no
+    /// ground layout is loaded — the mapper then accepts any short alphanumeric code instead.
     /// </summary>
     public IReadOnlySet<string> DestinationNames { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -95,17 +85,12 @@ public sealed record MapContext(IReadOnlyCollection<string> ActiveCallsigns, IRe
 /// </summary>
 /// <param name="Callsign">Extracted ICAO callsign (e.g. "SWA123"), or null if none found.</param>
 /// <param name="CanonicalCommand">Comma-separated canonical commands (e.g. "CM 5000, FH 270").</param>
-/// <param name="MatchedRuleCount">How many clauses matched a rule. Useful as a confidence signal; LLM mappers report 1.</param>
+/// <param name="MatchedRuleCount">How many clauses matched a rule. Useful as a confidence signal.</param>
 public sealed record MapResult(string? Callsign, string CanonicalCommand, int MatchedRuleCount);
 
 /// <summary>
-/// Maps a natural-language ATC transcript to a canonical YAAT command string. Implementations:
-/// <list type="bullet">
-///   <item><description><see cref="PhraseologyCommandMapper"/> — rule-based, synchronous, 163 7110.65 patterns.</description></item>
-///   <item><description><c>Yaat.Client.Services.LocalLlmCommandMapper</c> — local GGUF LLM fallback via LLamaSharp.</description></item>
-/// </list>
-/// Mappers return null when the transcript doesn't map cleanly. The speech pipeline tries
-/// the rule-based mapper first and only falls through to the LLM when it returns null.
+/// Maps a natural-language ATC transcript to a canonical YAAT command string; the app's implementation is the rule-based
+/// <see cref="PhraseologyCommandMapper"/>. Returns null when the transcript doesn't map cleanly.
 /// </summary>
 public interface ISpeechCommandMapper
 {

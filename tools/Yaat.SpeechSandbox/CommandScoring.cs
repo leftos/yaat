@@ -32,7 +32,7 @@ public static class CommandScoring
     /// <param name="gold">The labeled canonical.</param>
     /// <param name="hypothesis">The canonical the pipeline produced, or null when nothing mapped.</param>
     /// <param name="rawTextFallback">
-    /// True when the hypothesis is the mapper's raw command text surfaced after both mappers failed:
+    /// True when the hypothesis is the raw command text surfaced after no rule matched:
     /// the user sees text, not an executed command, so every gold clause is rejected.
     /// </param>
     public static ClauseScore Score(string gold, string? hypothesis, bool rawTextFallback)

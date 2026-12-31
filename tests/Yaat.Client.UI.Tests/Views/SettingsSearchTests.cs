@@ -128,6 +128,13 @@ public class SettingsSearchTests
     public void TheScenarioBackupCount_IsFoundByItsWords(string query) =>
         Assert.Contains(Entry(SettingsSectionId.ScenarioEditor, "ScenarioBackupsKept"), Search(query).Matches);
 
+    /// <summary>Speech commands are mapped by rules alone, so Settings has no language model to choose or to load on a GPU.</summary>
+    [Theory]
+    [InlineData("llm")]
+    [InlineData("gpu layers")]
+    [InlineData("command interpretation")]
+    public void ALanguageModelQuery_FindsNothing(string query) => Assert.Empty(Search(query).Matches);
+
     private static SettingsSearchResult Search(string query) => SettingsSearch.Run(query, SettingsSearchCatalog.Entries);
 
     private static SettingsSearchEntry Entry(SettingsSectionId section, string bindingPath) =>

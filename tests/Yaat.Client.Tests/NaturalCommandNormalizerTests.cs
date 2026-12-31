@@ -18,8 +18,6 @@ public sealed class NaturalCommandNormalizerTests
             "southwest one two three descend and maintain five thousand",
             context,
             _ruleMapper,
-            llmMapper: null,
-            callsignResolver: null,
             CancellationToken.None
         );
 
@@ -39,11 +37,25 @@ public sealed class NaturalCommandNormalizerTests
             "hello there",
             context,
             _ruleMapper,
-            llmMapper: null,
-            callsignResolver: null,
             CancellationToken.None
         );
 
         Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task TryNormalizeAsync_UnmappedPhraseWithCallsign_KeepsTheCallsignAndTheText()
+    {
+        NaturalCommandNormalization? result = await NaturalCommandNormalizer.TryNormalizeAsync(
+            "southwest one two three turn left hitting bravo",
+            new SpeechContext(["SWA123"], [], string.Empty),
+            _ruleMapper,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(result);
+        Assert.Equal("SWA123", result.Callsign);
+        Assert.Equal("turn left hitting bravo", result.CanonicalCommand);
+        Assert.Null(CommandSchemeParser.ParseCompound(result.CanonicalCommand, CommandScheme.Default()));
     }
 }

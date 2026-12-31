@@ -151,6 +151,26 @@ public sealed class SpeechPipelineAccurateModeTests
         Assert.Equal("Say again: callsign unclear", result.SayAgainText);
     }
 
+    private const string NoRuleTakes = "southwest twenty four ninety five turn left hitting bravo";
+
+    /// <summary>A phrase no rule takes surfaces its callsign and its raw text to correct, the same way in both modes.</summary>
+    [AvaloniaTheory]
+    [InlineData(TranscriptionMode.Fast)]
+    [InlineData(TranscriptionMode.Accurate)]
+    public async Task ARuleMiss_StagesTheCallsignAndTheRawText(TranscriptionMode mode)
+    {
+        var nBest = new SttHypotheses([new SttHypothesis(NoRuleTakes, [], [], -1.0)], null, false);
+
+        (SpeechResult result, SpeechSession session) = await PressAsync(mode, nBest, Room("KOAK"));
+
+        SpeechSessionTrace trace = Assert.IsType<SpeechSessionTrace>(session.Trace);
+        Assert.Equal(mode, trace.Mode);
+        Assert.Null(trace.Rule.OutputCanonical);
+        Assert.Equal("SWA2495", result.Callsign);
+        Assert.Equal("turn left hitting bravo", result.CanonicalCommand);
+        Assert.Null(result.SayAgainText);
+    }
+
     private static void AssertFastTrace(SpeechSession session, bool decodeError)
     {
         SpeechSessionTrace trace = Assert.IsType<SpeechSessionTrace>(session.Trace);
@@ -184,7 +204,7 @@ public sealed class SpeechPipelineAccurateModeTests
         new(room is null ? ["SWA2495"] : [.. room.Aircraft.Select(aircraft => aircraft.Callsign)], [], string.Empty) { Room = room };
 
     private static Task<TranscriptMapResult> FastMappingAsync(string transcript) =>
-        SpeechRecognitionService.MapTranscriptAsync(transcript, Context(null), new PhraseologyCommandMapper(), null, null, CancellationToken.None);
+        SpeechRecognitionService.MapTranscriptAsync(transcript, Context(null), new PhraseologyCommandMapper(), CancellationToken.None);
 
     /// <summary>One push-to-talk press through the live pipeline, waited on until its result and its session are both out.</summary>
     private static async Task<(SpeechResult Result, SpeechSession Session)> PressAsync(
@@ -200,10 +220,7 @@ public sealed class SpeechPipelineAccurateModeTests
             preferences,
             new RecordingAudio(),
             engine,
-            null,
             new PhraseologyCommandMapper(),
-            null,
-            null,
             () => Context(room),
             null,
             () => true

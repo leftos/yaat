@@ -450,8 +450,6 @@ public sealed class SettingsViewModelSttTests : IDisposable
         preferences.SetSpeechSettings(
             preferences.SpeechEnabled,
             preferences.WhisperModelSize,
-            preferences.LlmModelPath,
-            preferences.LlmGpuLayers,
             preferences.AutoFocusInputAfterSpeech,
             engine,
             mode,

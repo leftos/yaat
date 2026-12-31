@@ -855,8 +855,8 @@ public static partial class PhraseologyRules
             new(["make", "right", "two", "seventy"], "R270", MakeRight270),
             new(["cancel", "the?", "two", "seventy"], "NO270", Cancel270),
             // Digit twins of the spoken 360/270 forms above: number normalization turns "three sixty" into 360 before
-            // matching, so the word rows above only feed the STT vocabulary (WhisperBiasingPrompt, NatoNearMissResolver,
-            // LocalLlmCommandMapper). The pilot's 360/270 readback is rendered by PhraseologyVerbalizer.RenderDirectClause.
+            // matching, so the word rows above only feed the STT vocabulary (WhisperBiasingPrompt,
+            // NatoNearMissResolver). The pilot's 360/270 readback is rendered by PhraseologyVerbalizer.RenderDirectClause.
             new(["make", "a?", "left", "360"], "L360", MakeLeft360, SttOnly: true),
             new(["make", "a?", "right", "360"], "R360", MakeRight360, SttOnly: true),
             new(["left", "360"], "L360", MakeLeft360, SttOnly: true),
@@ -943,7 +943,7 @@ public static partial class PhraseologyRules
     //     combined with a hold-short at the next runway
     //
     // Alphanumeric taxiway names ("B6", "A13") are deferred — "bravo six" normalization collides
-    // with AtcNumberParser's digit pass. Those transcripts fall through to the LLM fallback.
+    // with AtcNumberParser's digit pass. No rule takes those transcripts.
 
     /// <summary>
     /// Spoken nouns that introduce a parking / spot destination name in a taxi clearance. Shared with

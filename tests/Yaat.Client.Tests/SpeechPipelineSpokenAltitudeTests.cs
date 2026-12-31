@@ -36,8 +36,6 @@ public sealed class SpeechPipelineSpokenAltitudeTests
                 transcript,
                 Speech(["DAL512"]),
                 new PhraseologyCommandMapper(),
-                null,
-                null,
                 CancellationToken.None
             );
 
@@ -55,8 +53,6 @@ public sealed class SpeechPipelineSpokenAltitudeTests
             transcript,
             Speech(["UAL1000"]),
             new PhraseologyCommandMapper(),
-            null,
-            null,
             CancellationToken.None
         );
 
@@ -80,7 +76,7 @@ public sealed class SpeechPipelineSpokenAltitudeTests
             hypotheses,
             new AccurateDecodeInput(room, DecoderSettings.Default),
             Speech(["DAL512"]),
-            new SpeechMappers(new PhraseologyCommandMapper(), null, null),
+            new PhraseologyCommandMapper(),
             CancellationToken.None
         );
 

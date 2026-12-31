@@ -10,7 +10,7 @@ namespace Yaat.Client.Services;
 
 /// <summary>
 /// Recommendation tier for an <see cref="LmKitModelEntry"/>. Used to annotate entries in the
-/// Settings dropdowns so users can spot the YAAT-validated default without reading through the
+/// Settings dropdown so users can spot the YAAT-validated default without reading through the
 /// full LM-Kit catalog. Everything else in the filtered set stays available as a fallback.
 /// </summary>
 public enum LmKitModelTier
@@ -37,7 +37,7 @@ public sealed partial class LmKitModelEntry : ObservableObject
 
     /// <summary>
     /// Model source written into preferences when the user picks this entry: an LM-Kit curated
-    /// ID (e.g. <c>gemma4:e4b</c>) for predefined cards, or the explicit override for custom
+    /// ID (e.g. <c>whisper-medium</c>) for predefined cards, or the explicit override for custom
     /// URI-backed entries — <see cref="ModelCard"/>s built from a <see cref="Uri"/> have an empty
     /// <see cref="ModelCard.ModelID"/>, which would otherwise blank the preference on selection
     /// and break <see cref="LmKitModelCatalog.FindById"/> preselection.
@@ -57,13 +57,6 @@ public sealed partial class LmKitModelEntry : ObservableObject
 
     /// <summary>Recommendation tier; drives highlight state and default selection.</summary>
     public LmKitModelTier Tier { get; }
-
-    /// <summary>
-    /// True when the model is large enough that CPU inference will be painful and a discrete
-    /// GPU is strongly recommended. Heuristic: anything over 2 GB. Smaller models run fine on
-    /// CPU for the single-shot command-mapping workload YAAT uses the LLM for.
-    /// </summary>
-    public bool GpuRecommended { get; }
 
     /// <summary>Short one-liner shown under the dropdown when this entry is selected.</summary>
     public string Description { get; }
@@ -106,9 +99,7 @@ public sealed partial class LmKitModelEntry : ObservableObject
         // Resolve the network-capable metadata exactly once, here. Catalog construction runs off the
         // UI thread (see LmKitModelCatalog callers), so a remote-URI card's size resolve completes on
         // a thread pool thread where there is no SynchronizationContext to deadlock against.
-        long fileSize = card.FileSize;
-        ApproxSizeMb = (int)(fileSize / (1024 * 1024));
-        GpuRecommended = fileSize > 2L * 1024 * 1024 * 1024;
+        ApproxSizeMb = (int)(card.FileSize / (1024 * 1024));
         _isLocallyAvailable = card.IsLocallyAvailable;
         _statusMessage = _isLocallyAvailable ? "Ready" : $"Not downloaded (~{ApproxSizeMb} MB)";
     }
@@ -145,9 +136,9 @@ public sealed partial class LmKitModelEntry : ObservableObject
         }
         catch (IOException ex)
         {
-            // Most likely cause on Windows: another process (LocalLlmService / WhisperSttEngine
-            // running in the main app) still has the file mmapped. Surface the message so the
-            // user understands they need to close the feature before deleting.
+            // Most likely cause on Windows: another process (WhisperSttEngine running in the main
+            // app) still has the file mmapped. Surface the message so the user understands they need to close the
+            // feature before deleting.
             StatusMessage = $"Cannot delete: {ex.Message}";
             return false;
         }
@@ -220,22 +211,14 @@ public sealed partial class LmKitModelEntry : ObservableObject
 }
 
 /// <summary>
-/// Runtime catalog of LM-Kit STT and LLM models exposed to YAAT's Settings UI. Unlike a
-/// hand-rolled static list, this queries <see cref="ModelCard.GetPredefinedModelCards"/> at
-/// construction time so LM-Kit catalog additions automatically appear in YAAT without code
-/// changes. Filters:
-/// <list type="bullet">
-///   <item><description>STT entries: must have <see cref="ModelCapabilities.SpeechToText"/>.</description></item>
-///   <item><description>LLM entries: must have <see cref="ModelCapabilities.TextGeneration"/> AND
-///     <see cref="ModelCapabilities.Chat"/>; excluded if the model's primary focus is Vision /
-///     OCR / Translation (YAAT uses the LLM only for text-only canonical-command mapping); file
-///     size between 500 MB and 16 GB (below 500 MB the model is too small for grammar-constrained
-///     instruction following, above 16 GB it's impractical for typical dev boxes).</description></item>
-/// </list>
-/// The validated defaults (the ATC-fine-tuned Whisper medium for STT — a non-predefined URI
-/// entry, see <see cref="RecommendedWhisperId"/> — and <c>gemma4:e4b</c> for LLM) are flagged as
-/// <see cref="LmKitModelTier.Recommended"/>. The full filtered set stays available; the UI
-/// preselects the recommended entry when no user preference exists.
+/// Runtime catalog of LM-Kit's Whisper models exposed to YAAT's Settings UI. Unlike a hand-rolled
+/// static list, this queries <see cref="ModelCard.GetPredefinedModelCards"/> at construction time
+/// so LM-Kit catalog additions automatically appear in YAAT without code changes; an entry must
+/// have <see cref="ModelCapabilities.SpeechToText"/>.
+/// The validated default (the ATC-fine-tuned Whisper medium, a non-predefined URI entry, see
+/// <see cref="RecommendedWhisperId"/>) is flagged as <see cref="LmKitModelTier.Recommended"/>.
+/// The full filtered set stays available; the UI preselects the recommended entry when no user
+/// preference exists.
 /// </summary>
 public static class LmKitModelCatalog
 {
@@ -254,9 +237,6 @@ public static class LmKitModelCatalog
     public const string RecommendedWhisperId =
         "https://huggingface.co/borisdiakur/whisper-finetuned-for-ATC-ggml/resolve/main/whisper-medium-v3-finetuned-for-ATC-ggml.bin";
 
-    /// <summary>Validated default LLM model ID. Preselected in the picker.</summary>
-    public const string RecommendedLlmId = "gemma4:e4b";
-
     /// <summary>
     /// Builds the Whisper STT catalog, sorted by size ascending (tiny → large). The Whisper set
     /// is small (7 entries) and all share the "OpenAI Whisper" prefix, so size-order reads more
@@ -273,7 +253,6 @@ public static class LmKitModelCatalog
             predicate: card =>
                 card.Capabilities.HasFlag(ModelCapabilities.SpeechToText)
                 && !string.Equals(card.ModelID, "whisper-large-turbo3", StringComparison.OrdinalIgnoreCase),
-            recommendedId: RecommendedWhisperId,
             descriptionFor: DescribeWhisper,
             sorter: cards => cards.OrderBy(c => c.FileSize)
         );
@@ -305,45 +284,8 @@ public static class LmKitModelCatalog
         return catalog;
     }
 
-    /// <summary>
-    /// Builds the LLM catalog filtered for YAAT-relevant instruction-following models, sorted
-    /// alphabetically by family name then by size ascending within each family. This keeps
-    /// variants of the same model family (e.g. four Google Gemma 4 entries) grouped together in
-    /// the picker so the user can compare sizes without scrolling past unrelated entries.
-    /// </summary>
-    public static ObservableCollection<LmKitModelEntry> BuildLlmCatalog()
-    {
-        return BuildCatalog(
-            predicate: card =>
-            {
-                ModelCapabilities cap = card.Capabilities;
-                if (!cap.HasFlag(ModelCapabilities.TextGeneration) || !cap.HasFlag(ModelCapabilities.Chat))
-                {
-                    return false;
-                }
-                // Exclude OCR and Translation primaries — they're tuned for different workloads
-                // and bring no advantage for command mapping. We KEEP models that have Vision as
-                // a secondary capability (e.g. gemma3:4b) because their text generation is still
-                // good for our use case.
-                if (cap.HasFlag(ModelCapabilities.OCR) || cap.HasFlag(ModelCapabilities.Translation))
-                {
-                    return false;
-                }
-                // Size bounds: 500 MB floor (below this the model is too small for reliable
-                // grammar-constrained instruction following), 16 GB ceiling (too large for
-                // typical dev hardware).
-                long sizeMb = card.FileSize / (1024 * 1024);
-                return sizeMb is >= 500 and <= 16_384;
-            },
-            recommendedId: RecommendedLlmId,
-            descriptionFor: DescribeLlm,
-            sorter: cards => cards.OrderBy(c => c.ShortModelName ?? c.ModelID, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.FileSize)
-        );
-    }
-
     private static ObservableCollection<LmKitModelEntry> BuildCatalog(
         Func<ModelCard, bool> predicate,
-        string recommendedId,
         Func<ModelCard, string> descriptionFor,
         Func<IEnumerable<ModelCard>, IOrderedEnumerable<ModelCard>> sorter
     )
@@ -354,16 +296,13 @@ public static class LmKitModelCatalog
             List<ModelCard> cards = ModelCard.GetPredefinedModelCards();
             foreach (ModelCard card in sorter(cards.Where(predicate)))
             {
-                bool isRecommended = string.Equals(card.ModelID, recommendedId, StringComparison.OrdinalIgnoreCase);
-                LmKitModelTier tier = isRecommended ? LmKitModelTier.Recommended : LmKitModelTier.Standard;
                 string shortName = card.ShortModelName ?? card.ModelName ?? card.ModelID;
                 string? paramLabel = FormatParameterCount(card.ParameterCount);
-                // Parameter count disambiguates same-family variants (four "Google Gemma 4" entries
-                // at different sizes all share ShortModelName). The middle-dot separator keeps the
-                // format readable in the dropdown without looking like a code identifier.
-                string baseName = paramLabel is null ? shortName : $"{shortName} · {paramLabel}";
-                string displayName = isRecommended ? $"{baseName} ★ Recommended" : baseName;
-                result.Add(new LmKitModelEntry(card, displayName, tier, descriptionFor(card), modelIdOverride: null));
+                // Parameter count disambiguates same-family variants, which can share a ShortModelName. The
+                // middle-dot separator keeps the format readable in the dropdown without looking like a
+                // code identifier.
+                string displayName = paramLabel is null ? shortName : $"{shortName} · {paramLabel}";
+                result.Add(new LmKitModelEntry(card, displayName, LmKitModelTier.Standard, descriptionFor(card), modelIdOverride: null));
             }
         }
         catch (Exception ex)
@@ -403,26 +342,6 @@ public static class LmKitModelCatalog
         return $"{card.Publisher} · {card.License} · {card.ParameterCount / 1_000_000:N0} M parameters · {sizeMb:N0} MB";
     }
 
-    private static string DescribeLlm(ModelCard card)
-    {
-        long sizeMb = card.FileSize / (1024 * 1024);
-        var caps = new List<string>();
-        if (card.Capabilities.HasFlag(ModelCapabilities.Reasoning))
-        {
-            caps.Add("Reasoning");
-        }
-        if (card.Capabilities.HasFlag(ModelCapabilities.ToolsCall))
-        {
-            caps.Add("ToolsCall");
-        }
-        if (card.Capabilities.HasFlag(ModelCapabilities.Math))
-        {
-            caps.Add("Math");
-        }
-        string capStr = caps.Count > 0 ? $" · {string.Join(", ", caps)}" : string.Empty;
-        return $"{card.Publisher} · {card.License} · {card.ParameterCount / 1_000_000_000.0:F1} B parameters · {sizeMb:N0} MB{capStr}";
-    }
-
     /// <summary>
     /// Finds the entry in <paramref name="catalog"/> whose <see cref="LmKitModelEntry.ModelId"/>
     /// matches <paramref name="modelId"/> case-insensitively. Returns null when the stored
@@ -450,8 +369,7 @@ public sealed record LmKitGpuSnapshot(IReadOnlyList<LmKitGpuDevice> Devices, boo
     public bool HasGpu => Devices.Count > 0;
 
     /// <summary>
-    /// Free VRAM on the first detected GPU, in MB, or 0 when no GPU is detected. UI uses this
-    /// to flag heavy LLM catalog entries as too large for the user's hardware.
+    /// Free VRAM on the GPU with the most of it, in MB, or 0 when no GPU is detected.
     /// </summary>
     public int LargestFreeVramMb => Devices.Count == 0 ? 0 : Devices.Max(d => d.FreeMemoryMb);
 

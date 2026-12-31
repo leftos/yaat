@@ -176,7 +176,6 @@ public sealed partial class UserPreferences
         // curated id or a huggingface.co address (BundledPreferenceRule.ModelSource)
         ("speechEnabled", Flag),
         ("whisperModelSize", ModelSource),
-        ("llmModelPath", ModelSource),
         ("autoFocusInputAfterSpeech", Flag),
         ("speechSampleCacheMaxMb", IntRange(10, 500)),
     ];
@@ -194,7 +193,7 @@ public sealed partial class UserPreferences
         StringComparer.Ordinal
     );
 
-    private static readonly HashSet<string> ModelSourceKeys = new(["whisperModelSize", "llmModelPath"], StringComparer.Ordinal);
+    private static readonly HashSet<string> ModelSourceKeys = new(["whisperModelSize"], StringComparer.Ordinal);
 
     // Every preference key that does not travel in a bundle, with the reason. A key added to the preferences file
     // must be placed here or in BundledRules: SettingsBundlePreferencesTests fails until it is.
@@ -248,7 +247,6 @@ public sealed partial class UserPreferences
         ["audioInputDevice"] = "an audio device on this machine",
         ["audioOutputDevice"] = "an audio device on this machine",
         ["rendererMode"] = "a graphics backend choice for this machine",
-        ["llmGpuLayers"] = "depends on this machine's GPU",
         ["sttDevice"] = "depends on this machine's GPU and its installed CUDA set",
         ["sttEngine"] = "names a model downloaded on this machine, sized to its RAM",
         ["sttMode"] = "its latency depends on this machine's CPU or GPU",

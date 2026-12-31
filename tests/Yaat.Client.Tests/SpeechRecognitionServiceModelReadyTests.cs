@@ -15,7 +15,7 @@ public sealed class SpeechRecognitionServiceModelReadyTests
     public void StartPtt_ModelNotDownloaded_RefusesWithModelMissing()
     {
         using var engine = new CountingEngine();
-        using SpeechRecognitionService service = NewService(engine, () => false);
+        using SpeechRecognitionService service = NewService(engine, true, () => false);
         List<SpeechStatus> statuses = [];
         service.StatusChanged += statuses.Add;
 
@@ -31,7 +31,7 @@ public sealed class SpeechRecognitionServiceModelReadyTests
     {
         bool ready = false;
         using var engine = new CountingEngine();
-        using SpeechRecognitionService service = NewService(engine, () => ready);
+        using SpeechRecognitionService service = NewService(engine, true, () => ready);
         Assert.False(service.StartPtt());
 
         ready = true;
@@ -45,7 +45,7 @@ public sealed class SpeechRecognitionServiceModelReadyTests
     public async Task Prewarm_ModelNotDownloaded_SkipsTheSttWarmUp()
     {
         using var engine = new CountingEngine();
-        using SpeechRecognitionService service = NewService(engine, () => false);
+        using SpeechRecognitionService service = NewService(engine, true, () => false);
 
         await service.PrewarmAsync(() => Task.CompletedTask, TestContext.Current.CancellationToken);
 
@@ -57,7 +57,7 @@ public sealed class SpeechRecognitionServiceModelReadyTests
     public async Task Prewarm_ModelReady_WarmsTheEngineUp()
     {
         using var engine = new CountingEngine();
-        using SpeechRecognitionService service = NewService(engine, () => true);
+        using SpeechRecognitionService service = NewService(engine, true, () => true);
 
         await service.PrewarmAsync(() => Task.CompletedTask, TestContext.Current.CancellationToken);
 
@@ -65,18 +65,29 @@ public sealed class SpeechRecognitionServiceModelReadyTests
         Assert.Equal(SpeechStatus.Idle, service.Status);
     }
 
-    private static SpeechRecognitionService NewService(ISttEngine engine, Func<bool> isModelReady)
+    [Fact]
+    public async Task Prewarm_SpeechOff_LoadsNothingAndShowsNoWarmUp()
+    {
+        using var engine = new CountingEngine();
+        using SpeechRecognitionService service = NewService(engine, false, () => true);
+        List<SpeechStatus> statuses = [];
+        service.StatusChanged += statuses.Add;
+
+        await service.PrewarmAsync(() => Task.CompletedTask, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, engine.WarmUpCount);
+        Assert.Empty(statuses);
+    }
+
+    private static SpeechRecognitionService NewService(ISttEngine engine, bool speechEnabled, Func<bool> isModelReady)
     {
         var preferences = new UserPreferences();
-        preferences.SetSpeechEnabled(true);
+        preferences.SetSpeechEnabled(speechEnabled);
         return new SpeechRecognitionService(
             preferences,
             new StartingAudio(),
             engine,
-            null,
             new PhraseologyCommandMapper(),
-            null,
-            null,
             () => new SpeechContext([], [], string.Empty),
             null,
             isModelReady

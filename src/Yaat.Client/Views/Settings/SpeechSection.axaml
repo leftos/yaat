@@ -405,85 +405,6 @@
             </StackPanel>
           </StackPanel>
 
-          <TextBlock Text="LLM Model (command interpretation)" FontWeight="SemiBold" />
-          <StackPanel Spacing="4">
-            <ComboBox ItemsSource="{Binding LlmLmKitModels}" SelectedItem="{Binding SelectedLlmLmKitModel}" Width="420">
-              <ComboBox.ItemTemplate>
-                <DataTemplate>
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{Binding DisplayName}" />
-                    <TextBlock Text="{Binding ApproxSizeMb, StringFormat='({0} MB)'}" Foreground="{DynamicResource SubtleTextBrush}" />
-                    <TextBlock
-                      Text="GPU recommended"
-                      FontSize="{DynamicResource UiFontSizeSmall}"
-                      Foreground="{DynamicResource SubtleTextBrush}"
-                      IsVisible="{Binding GpuRecommended}"
-                    />
-                    <TextBlock
-                      Text="✓ cached"
-                      FontSize="{DynamicResource UiFontSizeSmall}"
-                      Foreground="{DynamicResource YaatSuccessBrush}"
-                      IsVisible="{Binding IsLocallyAvailable}"
-                    />
-                  </StackPanel>
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-            <TextBlock
-              Text="{Binding SelectedLlmLmKitModel.Description}"
-              TextWrapping="Wrap"
-              FontSize="{DynamicResource UiFontSizeSmall}"
-              Foreground="{DynamicResource SubtleTextBrush}"
-            />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button
-                Content="Download now"
-                Command="{Binding DownloadSelectedLlmModelCommand}"
-                IsEnabled="{Binding SelectedLlmLmKitModel.CanDownload, FallbackValue=False}"
-              />
-              <Button
-                Content="Delete cached"
-                Command="{Binding DeleteSelectedLlmModelCommand}"
-                IsEnabled="{Binding SelectedLlmLmKitModel.CanDelete, FallbackValue=False}"
-              />
-              <TextBlock
-                Text="{Binding SelectedLlmLmKitModel.StatusMessage}"
-                Foreground="{DynamicResource SubtleTextBrush}"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                VerticalAlignment="Center"
-              />
-            </StackPanel>
-            <ProgressBar
-              Minimum="0"
-              Maximum="1"
-              Value="{Binding SelectedLlmLmKitModel.DownloadProgress}"
-              IsVisible="{Binding SelectedLlmLmKitModel.IsDownloading}"
-              Height="8"
-            />
-            <TextBlock
-              Text="Takes effect at once; Cancel doesn't undo it."
-              TextWrapping="Wrap"
-              FontSize="{DynamicResource UiFontSizeSmall}"
-              Foreground="{DynamicResource SubtleTextBrush}"
-            />
-            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
-              <TextBlock
-                Text="Or use a custom GGUF:"
-                Foreground="{DynamicResource SubtleTextBrush}"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                VerticalAlignment="Center"
-              />
-              <Button x:Name="BrowseLlmModelButton" Content="Browse..." />
-            </StackPanel>
-            <TextBlock
-              Text="{Binding LlmModelPath, StringFormat='Source: {0}'}"
-              TextWrapping="Wrap"
-              Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="{DynamicResource UiFontSizeSmall}"
-              IsVisible="{Binding LlmModelPath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-            />
-          </StackPanel>
-
           <TextBlock Text="Acceleration" FontWeight="SemiBold" />
           <StackPanel Spacing="4">
             <TextBlock Text="{Binding LmKitGpuSnapshot.Summary}" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" />
@@ -524,17 +445,6 @@
                 TextWrapping="Wrap"
                 FontSize="{DynamicResource UiFontSizeSmall}"
                 Foreground="{DynamicResource SubtleTextBrush}"
-              />
-            </StackPanel>
-
-            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
-              <TextBlock Text="LLM GPU layers:" VerticalAlignment="Center" />
-              <NumericUpDown Value="{Binding LlmGpuLayers}" Minimum="-1" Maximum="100" Width="110" />
-              <TextBlock
-                Text="(-1 = auto, 0 = CPU only, N = offload N layers)"
-                Foreground="{DynamicResource SubtleTextBrush}"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                VerticalAlignment="Center"
               />
             </StackPanel>
           </StackPanel>
@@ -706,7 +616,7 @@
         TextWrapping="Wrap"
         Foreground="{DynamicResource SubtleTextBrush}"
         FontSize="{DynamicResource UiFontSizeSmall}"
-        Text="Speech recognition and language model inference powered by LM-Kit.NET (Community Edition, https://lm-kit.com/products/lm-kit-net/). LM-Kit handles GGUF model loading, GPU backend selection, and constrained generation."
+        Text="Whisper speech recognition powered by LM-Kit.NET (Community Edition, https://lm-kit.com/products/lm-kit-net/)."
       />
 
       <TextBlock

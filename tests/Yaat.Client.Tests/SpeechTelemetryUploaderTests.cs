@@ -101,7 +101,6 @@ public sealed class SpeechTelemetryUploaderTests
             AudioDurationSeconds: 0.3,
             Transcript: "fly heading 270",
             CanonicalCommand: "FH 270",
-            UsedLlmFallback: false,
             TranscribeElapsedMs: 200,
             MapElapsedMs: 5,
             TotalElapsedMs: 210,

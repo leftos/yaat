@@ -15,6 +15,8 @@
 
 ### Changed
 
+- Speech and typed solo commands no longer use a language model; when the rules miss, the command box keeps the callsign and your words to correct.
+- YAAT no longer downloads or uses a language model for speech; one downloaded earlier stays in the LM-Kit folder in your user data, and you can delete it.
 - TAXI is refused, naming the missing taxiway, when its first taxiway can only be reached by turning back over one the clearance leaves out.
 - After landing, TAXI never clears a later crossing of that runway, even over the same hold line; in solo, TAXI from a hold short crosses nothing.
 - In solo sessions, the session report says "Not graded", not an A, when you had traffic but gave no command and made no scope entry.

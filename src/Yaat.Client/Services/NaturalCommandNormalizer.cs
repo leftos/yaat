@@ -2,7 +2,7 @@ using Yaat.Sim.Speech;
 
 namespace Yaat.Client.Services;
 
-internal sealed record NaturalCommandNormalization(string? Callsign, string CanonicalCommand, bool UsedLlmFallback)
+internal sealed record NaturalCommandNormalization(string? Callsign, string CanonicalCommand)
 {
     public string CommandText => string.IsNullOrWhiteSpace(Callsign) ? CanonicalCommand : $"{Callsign} {CanonicalCommand}";
 }
@@ -13,8 +13,6 @@ internal static class NaturalCommandNormalizer
         string transcript,
         SpeechContext context,
         ISpeechCommandMapper ruleMapper,
-        ISpeechCommandMapper? llmMapper,
-        LocalLlmCallsignResolver? callsignResolver,
         CancellationToken cancellationToken
     )
     {
@@ -24,11 +22,9 @@ internal static class NaturalCommandNormalizer
         }
 
         TranscriptMapResult result = await SpeechRecognitionService
-            .MapTranscriptAsync(transcript, context, ruleMapper, llmMapper, callsignResolver, cancellationToken)
+            .MapTranscriptAsync(transcript, context, ruleMapper, cancellationToken)
             .ConfigureAwait(false);
 
-        return string.IsNullOrWhiteSpace(result.Canonical)
-            ? null
-            : new NaturalCommandNormalization(result.Callsign, result.Canonical, result.UsedLlmFallback);
+        return string.IsNullOrWhiteSpace(result.Canonical) ? null : new NaturalCommandNormalization(result.Callsign, result.Canonical);
     }
 }

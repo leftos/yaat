@@ -40,10 +40,8 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.0" />
     <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
-    <!-- LM-Kit.NET is the single inference engine for both LLM (LocalLlmService) and Whisper STT
-         (WhisperSttEngine). Replaced LLamaSharp + Whisper.net in 2026-04 after LLamaSharp 0.26.0's
-         vendored llama.cpp couldn't load Gemma 4 architectures and Scratch probe confirmed LM-Kit's
-         SpeechToText.Prompt provides the contextual biasing we need. Community Edition; attribution
+    <!-- LM-Kit.NET is the inference engine of Whisper STT (WhisperSttEngine); its SpeechToText.Prompt
+         provides the contextual biasing we need. Community Edition; attribution
          required on the YAAT product page (see About dialog).
          The Cuda13.Windows backend used to live here but bundled ~700 MB of native CUDA libraries
          directly into the single-file exe, which pushed the Velopack installer past 2 GB. It's now

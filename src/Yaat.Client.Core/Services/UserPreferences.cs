@@ -1376,8 +1376,6 @@ public sealed partial class UserPreferences
     public bool IsRundownsWindowOpen => _data.IsRundownsWindowOpen;
     public bool SpeechEnabled => _data.SpeechEnabled;
     public string WhisperModelSize => _data.WhisperModelSize;
-    public string LlmModelPath => _data.LlmModelPath;
-    public int LlmGpuLayers => _data.LlmGpuLayers;
     public string PttKey => _data.PttKey;
     public string AudioInputDevice => _data.AudioInputDevice;
     public string AudioOutputDevice => _data.AudioOutputDevice;
@@ -2263,8 +2261,6 @@ public sealed partial class UserPreferences
     public void SetSpeechSettings(
         bool enabled,
         string whisperModelSize,
-        string llmModelPath,
-        int llmGpuLayers,
         bool autoFocusInputAfterSpeech,
         SttEngine sttEngine,
         SttMode sttMode,
@@ -2273,8 +2269,6 @@ public sealed partial class UserPreferences
     {
         _data.SpeechEnabled = enabled;
         _data.WhisperModelSize = whisperModelSize;
-        _data.LlmModelPath = llmModelPath;
-        _data.LlmGpuLayers = llmGpuLayers;
         _data.AutoFocusInputAfterSpeech = autoFocusInputAfterSpeech;
         _data.SttEngine = sttEngine.ToString();
         _data.SttMode = sttMode.ToString();
@@ -4099,26 +4093,18 @@ public sealed partial class UserPreferences
         // Discarded for commands typed while no scenario is active.
         public Dictionary<string, List<CommandHistoryEntry>> ScenarioCommandHistory { get; set; } = [];
 
-        // Speech recognition. With the LM-Kit engine swap, WhisperModelSize and LlmModelPath
-        // hold LM-Kit model sources — curated IDs (e.g. "whisper-medium", "gemma4:e4b"),
-        // absolute file paths, or http(s) URIs. The previous values like "base.en" (Whisper.net
-        // ggml suffix) and explicit GGUF paths still resolve correctly through the same
-        // dispatch logic in WhisperSttEngine.EnsureLoaded / LocalLlmService.EnsureLoaded.
-        // LlmGpuLayers: -1 = auto, 0 = CPU only, N = offload N layers.
+        // Speech recognition. WhisperModelSize holds an LM-Kit model source: a curated ID (e.g.
+        // "whisper-medium"), an absolute file path, or an http(s) URI. An older value like "base.en"
+        // still resolves through the same dispatch in WhisperSttEngine.EnsureLoaded.
         //
-        // The model defaults must stay equal to LmKitModelCatalog.RecommendedWhisperId /
-        // RecommendedLlmId (literals here because Yaat.Client.Core cannot reference the catalog;
-        // SpeechModelDefaultsTests enforces the equality). The Whisper default is jacktol's
-        // ATC-domain medium fine-tune (ggml conversion, loaded via the engine's URI path) —
-        // it beat whisper-large-turbo3 on both accuracy and warm latency in the real-mic eval
-        // corpus. gemma4:e4b is the model the grammar-constrained fallback was validated
-        // against — qwen3.5:4b emitted end-of-generation for every input under the
-        // canonical-command grammar.
+        // The default must stay equal to LmKitModelCatalog.RecommendedWhisperId (a literal here
+        // because Yaat.Client.Core cannot reference the catalog; SpeechModelDefaultsTests enforces
+        // the equality). It is jacktol's ATC-domain medium fine-tune (ggml conversion, loaded via the
+        // engine's URI path), which beat whisper-large-turbo3 on both accuracy and warm latency in
+        // the real-mic eval corpus.
         public bool SpeechEnabled { get; set; }
         public string WhisperModelSize { get; set; } =
             "https://huggingface.co/borisdiakur/whisper-finetuned-for-ATC-ggml/resolve/main/whisper-medium-v3-finetuned-for-ATC-ggml.bin";
-        public string LlmModelPath { get; set; } = "gemma4:e4b";
-        public int LlmGpuLayers { get; set; } = -1;
 
         // Opt-in speech-sample capture. When true, every push-to-talk session is persisted as
         // {audio.wav + session.json} under %LOCALAPPDATA%/yaat/speech-samples/, FIFO-evicted to

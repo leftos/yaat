@@ -433,10 +433,10 @@ public sealed class SttBenchServiceTests : IDisposable
         var suspender = new SttEngineSuspender(holder, () => Task.CompletedTask, () => new FakeEngine(), hooks.Models, () => false);
 
         await suspender.SuspendAsync(CancellationToken.None);
-        Assert.Equal(["unload whisper", "unload llm"], hooks.Calls);
+        Assert.Equal(["unload whisper"], hooks.Calls);
         await suspender.ResumeAsync(CancellationToken.None);
 
-        Assert.Equal(["unload whisper", "unload llm", "reload whisper", "reload llm"], hooks.Calls);
+        Assert.Equal(["unload whisper", "reload whisper"], hooks.Calls);
     }
 
     [Fact]
@@ -455,7 +455,7 @@ public sealed class SttBenchServiceTests : IDisposable
 
         await suspender.ResumeAsync(CancellationToken.None);
 
-        Assert.Equal(["unload whisper", "unload llm", "reload whisper", "reload llm"], hooks.Calls);
+        Assert.Equal(["unload whisper", "reload whisper"], hooks.Calls);
     }
 
     [Fact]
@@ -490,7 +490,7 @@ public sealed class SttBenchServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Resume_AfterACancelDuringTheWhisperUnload_ReloadsWhisperAndNotTheLlm()
+    public async Task Resume_AfterACancelDuringTheWhisperUnload_ReloadsWhisper()
     {
         using var holder = new SwappableSttEngine(new FakeEngine());
         var hooks = new ModelHooks { HoldWhisperUnload = true };
@@ -541,7 +541,7 @@ public sealed class SttBenchServiceTests : IDisposable
         await suspender.ResumeAsync(CancellationToken.None);
 
         Assert.False(rebuilt);
-        Assert.Equal(["unload whisper", "unload llm"], hooks.Calls);
+        Assert.Equal(["unload whisper"], hooks.Calls);
         Assert.IsType<SttBenchStandInEngine>(holder.Current);
     }
 
@@ -558,8 +558,6 @@ public sealed class SttBenchServiceTests : IDisposable
                 realDisposedAtUnload = real.Disposed;
                 return Task.CompletedTask;
             },
-            _ => Task.CompletedTask,
-            _ => Task.CompletedTask,
             _ => Task.CompletedTask
         );
         var suspender = new SttEngineSuspender(holder, () => Task.CompletedTask, () => new FakeEngine(), models, () => false);
@@ -780,7 +778,7 @@ public sealed class SttBenchServiceTests : IDisposable
 
         public TaskCompletionSource WhisperUnloadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public SttBenchSuspendedModels Models => new(WhisperUnload, Hook("reload whisper"), Hook("unload llm"), Hook("reload llm"));
+        public SttBenchSuspendedModels Models => new(WhisperUnload, Hook("reload whisper"));
 
         private Task WhisperUnload(CancellationToken ct)
         {
