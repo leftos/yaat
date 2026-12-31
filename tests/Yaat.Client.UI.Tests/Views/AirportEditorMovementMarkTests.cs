@@ -658,7 +658,8 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
     // The warning for TE marked as YAAT already judges it: there, and the form that matches whether a notice shows too.
     private static void AssertSameAsInferredWarning(AirportEditorMarkPanel panel, bool withNotice)
     {
-        string? Form(bool notice) => AirportEditorMarkText.SameAsInferred("TE", MovementAreaMark.NonMovement, MovementAreaRule.GateOffLane, notice);
+        static string? Form(bool notice) =>
+            AirportEditorMarkText.SameAsInferred("TE", MovementAreaMark.NonMovement, MovementAreaRule.GateOffLane, notice);
 
         Assert.NotNull(panel.Warning);
         Assert.NotEqual(Form(true), Form(false));
