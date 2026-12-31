@@ -85,6 +85,7 @@
     - [ ] YAAT-4663 San Francisco: an arrival between the 28s at D for a south-side gate goes round by C, Z and B · ships when ready
     - [ ] YAAT-4700 San Francisco: a north-side arrival off 28L leaves right to be crossed by Tower, or left and round the west end, by the traffic on 28R
       - [ ] YAAT-4715 AI Ground asks Local for San Francisco's west end when the 28s depart · ships when ready
+        - [ ] YAAT-4744 AI Ground holds aircraft short of the west end and AI Local lets them through · ships when ready
       - [ ] YAAT-4716 Tower picks the exit side off 28L by the gap on 28R · ships when ready
   - [ ] YAAT-4577 AI Ground routes San Francisco traffic by the 19/10, 19/19 and 10/10 flows
   - [ ] YAAT-4578 AI Ground at San Francisco always holds west-end traffic short of B1, holds a line for an A380, and stays off the ramps it does not own
@@ -283,6 +284,7 @@
 - [ ] YAAT-3445 Line-up route start node can land on another taxiway: cap the virtual approach or require a connected start node
 - [ ] YAAT-4588 TAXI C2 from A2 at Colorado Springs drives along runway 17R/35L to get there
 - [ ] YAAT-4590 An aircraft parked on OLD1 at Oakland shuts OLD2 behind it, both ways
+- [ ] YAAT-4736 TAXIAUTO off a runway looks for a way ahead before it says there is no room to turn
 
 ## Ground commands: grammar and readbacks
 
@@ -339,7 +341,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (29/54 done)
+### 1 Defects (30/61 done)
 - [ ] YAAT-1341 Reject a CROSS whose runway the aircraft has already crossed instead of answering OK · release vNext+1
 - [ ] YAAT-4315 Cause: Hold-short stop and fouling judged by nose only, centre, or different bars · release vNext+1
   - [ ] YAAT-410 Start-node hold aims the centre, not the nose; ILS/approach holds; firm taxi stop rate
@@ -386,6 +388,12 @@
   - [ ] YAAT-1890 Decide where a jet rests after crossing COS 35L at A2 with HS A (tail 65 ft back over the runway)
 - [ ] YAAT-4531 TAXI after landing also clears the later crossing back over the same runway · release vNext
   - [ ] YAAT-4566 An arrival told to taxi back over its landing runway gets clear of it before it holds or turns about · release vNext
+    - [ ] YAAT-4730 Taxi back 2: the navigator flies out past the hold line, turns about there and comes back to it · release vNext
+    - [ ] YAAT-4731 Taxi back 3: an arrival whose type can turn gets clear of its runway before it turns back · release vNext
+    - [ ] YAAT-4732 Taxi back 4: an arrival that has no room to turn back says so once and still taxis clear of the runway · release vNext
+    - [ ] YAAT-4733 Taxi back 5: an aircraft crossing a runway finishes the crossing before it turns back · release vNext
+    - [ ] YAAT-4734 Taxi back 6: a crosser with its nose barely over the line turns back on the near side · release vNext
+    - [ ] YAAT-4735 Taxi back 7: HOLD, traffic ahead and a restored snapshot while an aircraft taxis clear · release vNext
   - [ ] YAAT-4725 Auto-cross does not take a following aircraft across a runway · release vNext
 - [ ] YAAT-4548 Auto-cross of inactive runways clears every crossing when no active runway is listed
 - [ ] YAAT-4553 FOLLOWG pairs a runway's hold-short bars by order, not by side
@@ -1015,7 +1023,7 @@
   - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
   - [ ] YAAT-2113 Catch a hold-short stub swallowed by a later push sample
 
-### 2 Refinements and rulings (23/53 done)
+### 2 Refinements and rulings (23/54 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1041,7 +1049,9 @@
   - [ ] YAAT-4175 Same-edge head-on: the path that leaves the shared edge first goes
 - [ ] YAAT-4158 Unstarted repositioning tow waits for a routed taxier instead of the callsign tie-break
 - [ ] YAAT-4247 Investigate PUSH for a taxiing aircraft: a tug arrives and pushes it back along the taxiway · release vNext
-  - [ ] YAAT-4674 PUSHP for a taxiing aircraft: a solo student's score pays for it, and the ground view offers it · release vNext
+  - [ ] YAAT-4674 A ground standoff costs a solo student points, and the ground view offers PUSHP to a stopped taxiing aircraft · release vNext
+    - [ ] YAAT-4741 A ground standoff costs a solo student points · release vNext
+    - [ ] YAAT-4742 The ground view offers a push back to an aircraft stopped on a taxiway · release vNext
 - [ ] YAAT-3391 PUSHP: refuse a too-sharp turn and a search-limit miss with their own reasons, not "A ends before we clear X" (sub-issue of YAAT-4381)
 - [ ] YAAT-3755 PUSHP on a densely drawn curve: the all-stub fallback chord can end the tow ~30° off the centreline (sub-issue of YAAT-4381)
 - [ ] YAAT-2113 Catch a hold-short stub swallowed by a later push sample (sub-issue of YAAT-4384)
@@ -1221,6 +1231,7 @@
 - [ ] YAAT-1746 Publish the line-up's straight-segment speed, not the arc speed, on non-arc segments
 - [ ] YAAT-4267 A held aircraft in fillet playback still turns its nose; clamping the step trips the teleport check
 - [ ] YAAT-4478 A taxi clearance to an SFO A gate drives a loop over M2 instead of the router's own way (TAXI A M1 M5 @A2, 3,300 ft longer)
+- [ ] YAAT-4745 An aircraft creeping at just over 3 kt rolls on past a bar it is not cleared past
 
 ## Runway exits and landing rollout
 
@@ -1292,6 +1303,7 @@
 ### No milestone
 - [ ] YAAT-2215 LineUpPhase faults at an airport with no ground layout
 - [ ] YAAT-3733 Send an arrival around for an exiting leader commanded to stop with a part inside the runway band · release vNext+1
+- [ ] YAAT-4737 An arrival can choose an exit that a taxiing aircraft still blocks
 
 ## Pilot readbacks and phraseology
 
@@ -1504,8 +1516,6 @@
 - [ ] YAAT-1595 Context decoder: a CTAF 'airport traffic' station call refuses the callsign after it
 - [ ] YAAT-1594 Context decoder: a wake-turbulence advisory's trailing heavy may read as the addressee · release vNext+1
 - [ ] YAAT-1585 Drop the retracted entity after a spoken correction
-- [ ] YAAT-1574 Remove LM-Kit.NET from the client and sandbox · release vNext
-  - [ ] YAAT-4687 LM-Kit's package, licence key and CUDA runtime are gone from the build, the installer and the disk · release vNext
 - [ ] YAAT-1572 Add missing callsign telephonies heard on KOAK/KSFO frequencies (skyshare, big shark, chp, horizon short form)
 - [ ] YAAT-1563 Honour Retry-After and Gemini retryDelay in the sandbox cloud STT engine
 - [ ] YAAT-1560 Score fix names against navdata in --corpus-wer (fix-resolved WER and fix recall)
@@ -2482,13 +2492,14 @@
 - [ ] YAAT-4486 A bookmark or flag about a LADD-listed aircraft exports its real callsign
 - [ ] YAAT-4510 Distance to a taxiway segment is off by up to a foot because GeoMath projects and measures with different Earth sizes
 - [ ] YAAT-4675 The app's UI text reads clearly and in one voice: fix what the prose-critic pass finds · release vNext
-  - [ ] YAAT-4679 UI text: the scenario authoring windows and their checks · release vNext
-    - [ ] YAAT-4706 UI text: the Airport Editor and its issue list · release vNext
   - [ ] YAAT-4681 UI text: the user guide's screenshots are taken again with the new texts · release vNext
   - [ ] YAAT-4692 Failures the app hides or words wrongly: speech model download, weather profiles, approaches, live traffic
   - [ ] YAAT-4702 Settings at the largest interface size cuts off two boxes and a button; Always on top is written two ways
   - [ ] YAAT-4727 Scenario windows: raw JSON in the merge window, and cut or overlapping labels
 - [ ] YAAT-4676 The map menu sends an aircraft into a real holding pattern at the clicked fix or point · release vNext
+  - [ ] YAAT-4738 HOLDP takes a fix-radial-distance · release vNext
+  - [ ] YAAT-4739 The map menu offers a hold at the clicked point, with a flyout · release vNext
+  - [ ] YAAT-4740 A right-click near a drawn fix takes the fix · release vNext
 - [ ] YAAT-4682 The error for several matching half-strips names the bay and counts its rack from 1
 - [ ] YAAT-4691 TowerCab's height above ground is measured from the runway under the aircraft, not the field elevation
 - [ ] YAAT-4718 A pilot sent to the other SFO_GND (124.25) stays on the student's frequency
@@ -2538,8 +2549,8 @@
   YAAT-3068, YAAT-3069, YAAT-3070, YAAT-3071, YAAT-3072, YAAT-3073, YAAT-3074, YAAT-3075, YAAT-3076, YAAT-3077, YAAT-3078, YAAT-3079, YAAT-3080
 - [stt-rule-gaps.md](stt-rule-gaps.md) — STT tuning
 - [taxi-append.md](taxi-append.md) — Taxi append
+- [taxi-back-pull-clear.md](taxi-back-pull-clear.md) — YAAT-4566, YAAT-4730, YAAT-4731, YAAT-4732, YAAT-4733, YAAT-4734, YAAT-4735, YAAT-4736, YAAT-4737
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458
-- [ui-text/report-3-authoring.md](ui-text/report-3-authoring.md) — YAAT-4679, YAAT-4706
 - [ui-text/report-5-authoring-checks.md](ui-text/report-5-authoring-checks.md) — YAAT-4682
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
 - [yaatedit/README.md](yaatedit/README.md) — YAAT-3086, YAATEdit in YAAT
