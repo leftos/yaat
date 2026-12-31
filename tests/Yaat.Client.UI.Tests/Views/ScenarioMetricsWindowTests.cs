@@ -92,13 +92,13 @@ public class ScenarioMetricsWindowTests
             ItemsControl cards = metrics.FindControl<ItemsControl>("CardList")!;
             int total = viewModel.Result.Summary.Total;
             Assert.Equal(11, cards.ItemCount);
-            Assert.Contains($"Total: {total} | In Air: ", metrics.FindControl<TextBlock>("SummaryText")!.Text);
+            Assert.StartsWith($"Total: {total} ", metrics.FindControl<TextBlock>("SummaryText")!.Text, StringComparison.Ordinal);
 
             window.Editor.Aircraft!.AddAircraftCommand.Execute(null);
             MainWindowHost.Pump();
 
             Assert.Equal(total + 1, viewModel.Result.Summary.Total);
-            Assert.Contains($"Total: {total + 1} | In Air: ", metrics.FindControl<TextBlock>("SummaryText")!.Text);
+            Assert.StartsWith($"Total: {total + 1} ", metrics.FindControl<TextBlock>("SummaryText")!.Text, StringComparison.Ordinal);
         }
         finally
         {

@@ -60,10 +60,10 @@ public sealed partial class ScenarioAircraftViewModel
     }
 
     /// <summary>
-    /// What Assign Gate ranks the selected aircraft with: the scenario, the aircraft, the navdata's sidecars (none while
+    /// What Assign gate ranks the selected aircraft with: the scenario, the aircraft, the navdata's sidecars (none while
     /// navdata loads) and the draw; null when the picker is not offered (<see cref="CanPickParking"/>).
     /// </summary>
-    /// <param name="random">The draw for the Random and In area modes.</param>
+    /// <param name="random">The draw for the Anywhere and In area modes.</param>
     /// <returns>The ranking context, or null.</returns>
     public GateAssignContext? CreateGateAssignContext(Random random) => CreateGateAssignContext(random, NavigationDatabase.InstanceOrNull);
 
@@ -118,20 +118,20 @@ public sealed partial class ScenarioAircraftViewModel
     private static string? NonBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }
 
-/// <summary>One Assign Gate draw: the stand drawn and the ranking it was drawn from.</summary>
+/// <summary>One Assign gate draw: the stand drawn and the ranking it was drawn from.</summary>
 /// <param name="Stand">The drawn stand's name, or null when no free stand fits.</param>
 /// <param name="Ranked">Every stand in scope with its reason (<see cref="GateRanking.Rank"/>).</param>
 public sealed record GateAssignment(string? Stand, IReadOnlyList<GateCandidate> Ranked);
 
 /// <summary>
-/// What Assign Gate ranks one scenario aircraft's stands with (<see cref="GateRanking.Rank"/>), and the words the picker
+/// What Assign gate ranks one scenario aircraft's stands with (<see cref="GateRanking.Rank"/>), and the words the picker
 /// shows for each reason.
 /// </summary>
 /// <param name="Scenario">The scenario whose other aircraft may hold stands.</param>
 /// <param name="Aircraft">The aircraft a stand is wanted for.</param>
 /// <param name="Sidecars">The sidecars supplying the airport's parking areas; empty while navdata loads.</param>
 /// <param name="NavdataLoading">Whether navdata is still loading, so the ranking has no areas or airline tags.</param>
-/// <param name="Random">The draw for the Random and In area modes.</param>
+/// <param name="Random">The draw for the Anywhere and In area modes.</param>
 public sealed record GateAssignContext(
     Scenario Scenario,
     ScenarioAircraft Aircraft,
@@ -141,7 +141,7 @@ public sealed record GateAssignContext(
 )
 {
     /// <summary>The note the picker shows while navdata loads.</summary>
-    public const string NavdataLoadingText = "Navdata loading; ranking without airline tags";
+    public const string NavdataLoadingText = "Navdata is still loading, so airlines' own gates are not known yet";
 
     /// <summary>The status line when no free stand fits.</summary>
     public const string NoFitText = "No free stand fits; parking unchanged";

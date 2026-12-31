@@ -96,7 +96,7 @@ public sealed partial class ApplyRouteViewModel : ObservableObject, IDisposable
     /// <summary>Gets the readable stamp profiles, by name.</summary>
     public ObservableCollection<StampProfile> Profiles { get; } = [];
 
-    /// <summary>Gets one "Couldn't read {file}: {reason}" line per profile file that is not readable.</summary>
+    /// <summary>Gets one "Could not read {file}: {reason}" line per profile file that is not readable.</summary>
     public ObservableCollection<string> ProfileProblems { get; } = [];
 
     /// <summary>Gets the library routes of the scenario's ARTCC, or of every ARTCC with <see cref="ShowAllArtccs"/> on.</summary>
@@ -122,7 +122,7 @@ public sealed partial class ApplyRouteViewModel : ObservableObject, IDisposable
         ProfileProblems.Clear();
         foreach (StoreProblem problem in listing.Problems)
         {
-            ProfileProblems.Add($"Couldn't read {problem.FileName}: {problem.Reason}");
+            ProfileProblems.Add($"Could not read {problem.FileName}: {problem.Reason}");
         }
 
         SelectedProfile = Profiles.FirstOrDefault(p => string.Equals(p.Id, selectedId, StringComparison.OrdinalIgnoreCase));

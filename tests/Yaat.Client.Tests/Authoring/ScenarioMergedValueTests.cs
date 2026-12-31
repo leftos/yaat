@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Scenarios;
 using Yaat.Sim.Testing;
 
 namespace Yaat.Client.Tests.Authoring;
@@ -101,7 +102,7 @@ public sealed class ScenarioMergedValueTests : IDisposable
         editor.Text = "XYZZY 42";
         editor.CommitText();
 
-        Assert.StartsWith("The command does not parse: ", editor.Error, StringComparison.Ordinal);
+        Assert.EndsWith(": " + PresetParseReason("XYZZY 42"), editor.Error, StringComparison.Ordinal);
         Assert.True(editor.KeepCommand.CanExecute(null));
     }
 
@@ -358,5 +359,13 @@ public sealed class ScenarioMergedValueTests : IDisposable
             scenario["aircraft"]![1]!["presetCommands"] = new JsonArray(new JsonObject { ["id"] = PresetId, ["command"] = command });
             return scenario;
         }
+    }
+
+    // Why the validator refuses a command on an aircraft with no flight plan.
+    private static string PresetParseReason(string command)
+    {
+        var aircraft = new ScenarioAircraft { PresetCommands = [new PresetCommand { Command = command }] };
+        return ScenarioValidator.Validate(new Scenario { Aircraft = [aircraft] }).Failures[0].Reason
+            ?? throw new InvalidOperationException("The validator gave no reason.");
     }
 }

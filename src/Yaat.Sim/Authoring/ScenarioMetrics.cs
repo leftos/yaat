@@ -106,15 +106,7 @@ public static class ScenarioMetrics
 
     /// <summary>The stored start kind as the Start kind card shows it, logging a kind the model does not know.</summary>
     private static string StartKindLabel(string? kind) =>
-        kind switch
-        {
-            StartingConditionKinds.Parking => "Parking",
-            StartingConditionKinds.OnRunway => "On runway",
-            StartingConditionKinds.OnFinal => "On final",
-            StartingConditionKinds.Coordinates => "Coordinates",
-            StartingConditionKinds.FixOrFrd => "Fix or FRD",
-            _ => UnknownKind(kind),
-        };
+        ((kind is not null) && StartingConditionKinds.Kinds.Contains(kind)) ? StartingConditionKinds.LabelOf(kind) : UnknownKind(kind);
 
     private static string UnknownKind(string? kind)
     {

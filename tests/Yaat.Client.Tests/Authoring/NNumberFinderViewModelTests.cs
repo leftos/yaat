@@ -196,7 +196,7 @@ public sealed class NNumberFinderViewModelTests : IDisposable
         Assert.True(editor.Session!.Edit("Unknown airport", s => s.PrimaryAirportId = "ZZZ9"));
         NNumberFinderViewModel finder = await FinderAsync(editor, await BuiltCacheAsync(new StubRegistryHandler()));
 
-        Assert.Equal("No position for airport ZZZ9.", finder.AirportMessage);
+        Assert.Contains("ZZZ9", finder.AirportMessage, StringComparison.Ordinal);
         Assert.Empty(finder.Rows);
     }
 

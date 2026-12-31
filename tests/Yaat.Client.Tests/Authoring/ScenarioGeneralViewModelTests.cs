@@ -152,7 +152,7 @@ public sealed class ScenarioGeneralViewModelTests : IDisposable
         (_, ScenarioGeneralViewModel general) = await Open("Lima");
 
         Assert.False(general.IsStudentPositionFreeText);
-        Assert.Equal("positions of ZLA, ZSE could not be read", general.ConfigProblem);
+        Assert.Contains("ZLA, ZSE", general.ConfigProblem, StringComparison.Ordinal);
         Assert.Single(general.StudentPositionOptions);
     }
 

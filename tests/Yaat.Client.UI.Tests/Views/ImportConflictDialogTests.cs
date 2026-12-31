@@ -117,14 +117,14 @@ public class ImportConflictDialogTests
     }
 
     [AvaloniaTheory]
-    [InlineData(ScenarioIdConflict.WorkingCopy, "replaces your working copy")]
-    [InlineData(ScenarioIdConflict.Both, "replaces your working copy")]
-    [InlineData(ScenarioIdConflict.Mirror, "becomes the working copy of this server scenario")]
+    [InlineData(ScenarioIdConflict.WorkingCopy, ImportConflictDialog.KeepIdReplacesText)]
+    [InlineData(ScenarioIdConflict.Both, ImportConflictDialog.KeepIdReplacesText)]
+    [InlineData(ScenarioIdConflict.Mirror, ImportConflictDialog.KeepIdAdoptsText)]
     public void KeepIdWording_FollowsTheClash(ScenarioIdConflict conflict, string wording)
     {
         var dialog = new ImportConflictDialog(Question(conflict, remaining: 0));
 
-        Assert.Contains(wording, dialog.FindControl<TextBlock>("KeepIdText")!.Text, StringComparison.Ordinal);
+        Assert.Equal(wording, dialog.FindControl<TextBlock>("KeepIdText")!.Text);
     }
 
     [AvaloniaFact]

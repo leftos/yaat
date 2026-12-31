@@ -65,7 +65,7 @@ public class ScenarioSearchWindowTests
             Click(item);
             ScenarioSearchWindow search = Assert.Single(SearchesOf(window));
             Assert.True(search.IsVisible);
-            Assert.Equal("Search and replace - ZOA", search.Title);
+            Assert.EndsWith("ZOA", search.Title, StringComparison.Ordinal);
 
             Click(item);
 

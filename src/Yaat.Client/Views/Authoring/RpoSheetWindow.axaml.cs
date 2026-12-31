@@ -30,7 +30,7 @@ public partial class RpoSheetWindow : Window
         _picker = filePickerFactory(this);
         _geometry = new WindowGeometryHelper(this, preferences, GeometryKey, 560, 560);
         _geometry.Restore();
-        Title = (viewModel is null) ? "Export RPO sheet" : $"Export RPO sheet - {viewModel.ArtccId}";
+        Title = (viewModel is null) ? "Export RPO sheet" : $"Export RPO sheet — {viewModel.ArtccId}";
         DataContext = viewModel;
     }
 

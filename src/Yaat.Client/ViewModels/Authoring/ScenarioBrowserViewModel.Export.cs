@@ -227,7 +227,7 @@ public sealed partial class ScenarioBrowserViewModel
         (ScenarioExportSource? source, string? readFailure) = await TryStepAsync(
                 job.Notices,
                 job.Row.Name,
-                "reading the copy of",
+                "read the copy of",
                 () => _services.Store.ReadExportSource(job.Artcc, job.Row.Id)
             )
             .ConfigureAwait(false);
@@ -239,7 +239,7 @@ public sealed partial class ScenarioBrowserViewModel
         (ExportResult? result, string? failure) = await TryStepAsync(
                 job.Notices,
                 job.Row.Name,
-                "preparing the export of",
+                "prepare the export of",
                 () => export.Prepare(job.Artcc, job.Row.Id, job.Kind, source)
             )
             .ConfigureAwait(false);
@@ -264,7 +264,7 @@ public sealed partial class ScenarioBrowserViewModel
         Action write = zip
             ? () => export.WriteZip(job.Artcc, job.Row.Id, prepared.Result, path, prepared.Source)
             : () => export.Write(job.Artcc, job.Row.Id, prepared.Result, path, prepared.Source);
-        if (await TryStepAsync(job.Notices, job.Row.Name, "exporting", write).ConfigureAwait(false) is { } failure)
+        if (await TryStepAsync(job.Notices, job.Row.Name, "export", write).ConfigureAwait(false) is { } failure)
         {
             return failure;
         }

@@ -47,7 +47,7 @@ internal static class ScenarioBrowserRows
         {
             Log.ListingTheScenariosOfFailed(ex, artccId);
 
-            return new ScenarioBrowserSnapshot(artccId, [], [], [$"{artccId}: {ex.Message}"]);
+            return new ScenarioBrowserSnapshot(artccId, [], [], [$"Could not read the scenarios of {artccId}: {ex.Message}"]);
         }
 
         MirrorListing[] mirrorList = [.. listing.Mirrors.DistinctBy(m => m.Mirror.Id, StringComparer.Ordinal)];

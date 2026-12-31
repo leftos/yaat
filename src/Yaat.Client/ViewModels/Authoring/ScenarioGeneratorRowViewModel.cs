@@ -21,10 +21,11 @@ public abstract partial class ScenarioGeneratorRowViewModel<T> : ObservableObjec
     where T : class, IGeneratorConfig
 {
     /// <summary>The Enabled box's tooltip for a generator unset or set off.</summary>
-    public const string EnabledTip = "Checked runs the generator between its start and stop times; unchecked turns it off.";
+    public const string EnabledTip = "Ticked: the generator runs between its start and stop times. Unticked: it is off.";
 
     /// <summary>The Enabled box's tooltip for a generator set on, which ignores its start and stop times.</summary>
-    public const string EnabledAlwaysOnTip = "On from the start, ignoring its start and stop times (an older setting). Untick to turn it off.";
+    public const string EnabledAlwaysOnTip =
+        "Runs from the start of the scenario and ignores its start and stop times (an older setting). " + "Untick to turn it off.";
 
     private static readonly ILogger Log = AppLog.CreateLogger<ScenarioGeneratorRowViewModel<T>>();
 
@@ -110,6 +111,9 @@ public abstract partial class ScenarioGeneratorRowViewModel<T> : ObservableObjec
     /// <summary>Gets whether this kind is a YAAT extension the vNAS scenario format does not have.</summary>
     public abstract bool IsYaatOnly { get; }
 
+    /// <summary>Gets the General tab section the kind is listed in, which its field names are looked up by.</summary>
+    protected abstract string Section { get; }
+
     /// <summary>Gets the item the row was built over, as the document held it then.</summary>
     protected T Item { get; }
 
@@ -144,10 +148,17 @@ public abstract partial class ScenarioGeneratorRowViewModel<T> : ObservableObjec
     /// </summary>
     /// <typeparam name="TValue">The field's value type.</typeparam>
     /// <param name="kind">How the field reads and shows its text.</param>
+    /// <param name="member">The field's JSON member name, whose label leads its error.</param>
     /// <param name="text">The field's text.</param>
     /// <param name="show">Sets the field's text and error.</param>
     /// <param name="write">Writes the value to the document's item.</param>
-    private protected void CommitField<TValue>(ScenarioFieldKind<TValue> kind, string text, Action<string, string?> show, Action<T, TValue> write)
+    private protected void CommitField<TValue>(
+        ScenarioFieldKind<TValue> kind,
+        string member,
+        string text,
+        Action<string, string?> show,
+        Action<T, TValue> write
+    )
     {
         if (IsStale())
         {
@@ -156,7 +167,7 @@ public abstract partial class ScenarioGeneratorRowViewModel<T> : ObservableObjec
 
         if (!kind.TryParse(text, out TValue value))
         {
-            show(text, kind.ErrorText);
+            show(text, $"{ScenarioSections.FieldLabel(Section, member)}: {char.ToLowerInvariant(kind.ErrorText[0])}{kind.ErrorText[1..]}");
             return;
         }
 
@@ -233,15 +244,27 @@ public abstract partial class ScenarioGeneratorRowViewModel<T> : ObservableObjec
 
     [RelayCommand]
     private void CommitStartTimeOffset() =>
-        CommitField(ScenarioFieldText.Time, StartTimeOffsetText, (t, e) => (StartTimeOffsetText, StartTimeOffsetError) = (t, e), SetStartTimeOffset);
+        CommitField(
+            ScenarioFieldText.Time,
+            "startTimeOffset",
+            StartTimeOffsetText,
+            (t, e) => (StartTimeOffsetText, StartTimeOffsetError) = (t, e),
+            SetStartTimeOffset
+        );
 
     [RelayCommand]
     private void CommitMaxTime() =>
-        CommitField(ScenarioFieldText.OptionalTime, MaxTimeText, (t, e) => (MaxTimeText, MaxTimeError) = (t, e), SetMaxTime);
+        CommitField(ScenarioFieldText.OptionalTime, "maxTime", MaxTimeText, (t, e) => (MaxTimeText, MaxTimeError) = (t, e), SetMaxTime);
 
     [RelayCommand]
     private void CommitIntervalTime() =>
-        CommitField(ScenarioFieldText.Time, IntervalTimeText, (t, e) => (IntervalTimeText, IntervalTimeError) = (t, e), SetIntervalTime);
+        CommitField(
+            ScenarioFieldText.Time,
+            "intervalTime",
+            IntervalTimeText,
+            (t, e) => (IntervalTimeText, IntervalTimeError) = (t, e),
+            SetIntervalTime
+        );
 
     partial void OnRandomizeIntervalChanged(bool value) => WriteIfCurrent(g => SetRandomizeInterval(g, value));
 

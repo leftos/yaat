@@ -145,6 +145,37 @@ public sealed class ScenarioFindingsTests : IDisposable
     }
 
     [Fact]
+    public async Task ChecksTip_CountsEachSeverityUnderItsOwnName_AndFollowsAnEdit()
+    {
+        ScenarioEditorViewModel editor = await OpenAsync(
+            "Lima",
+            $"\"minimumRating\": \"Z9\", \"aircraft\": [{Airborne}, {NoStand}], "
+                + $"\"vfrArrivalGenerators\": [{BadVfrGenerator}, {BadVfrAltitudes}], \"overflightGenerators\": [{BadOverflight}]"
+        );
+        int[] counts = [editor.ChecksErrorCount, editor.ChecksWarningCount, editor.ChecksInfoCount];
+        Assert.Equal(3, counts.Distinct().Count());
+        AssertTipHolds(editor);
+        string before = editor.ChecksTip;
+        bool raised = false;
+        editor.PropertyChanged += (_, e) => raised |= e.PropertyName == nameof(ScenarioEditorViewModel.ChecksTip);
+
+        editor.General!.RemoveVfrArrivalGeneratorCommand.Execute(editor.General.VfrArrivalGenerators[0]);
+        await SettleAsync(editor);
+
+        Assert.True(raised);
+        Assert.NotEqual(before, editor.ChecksTip);
+        AssertTipHolds(editor);
+    }
+
+    [Fact]
+    public void CountOf_OneIsSingular_EveryOtherCountPlural()
+    {
+        Assert.Equal("1 " + ScenarioEditorViewModel.NoteNoun, ScenarioEditorViewModel.CountOf(1, ScenarioEditorViewModel.NoteNoun));
+        Assert.Equal("0 " + ScenarioEditorViewModel.NoteNoun + "s", ScenarioEditorViewModel.CountOf(0, ScenarioEditorViewModel.NoteNoun));
+        Assert.Equal("2 " + ScenarioEditorViewModel.NoteNoun + "s", ScenarioEditorViewModel.CountOf(2, ScenarioEditorViewModel.NoteNoun));
+    }
+
+    [Fact]
     public async Task Badge_IgnoresNotChecked()
     {
         ScenarioEditorViewModel editor = await OpenAsync("S1-OAK Taxi", $"{ArwyTrigger}, \"aircraft\": [{Airborne}, {TaxiAtOak}]");
@@ -184,13 +215,14 @@ public sealed class ScenarioFindingsTests : IDisposable
         Assert.Contains(rows, r => (r.FieldPath == "Generators › VFR arrival 1") && (r.Severity == ScenarioEditIssueSeverity.Warning));
         Assert.Contains(rows, r => (r.FieldPath == "Initialization triggers") && (r.Severity == ScenarioEditIssueSeverity.Info));
         Assert.Contains(rows, r => (r.FieldPath == "Settings › Name") && (r.Severity == ScenarioEditIssueSeverity.Info));
-        Assert.Equal($"{rows.Count} checks for Lima", editor.ChecksHeaderText);
+        Assert.StartsWith($"{rows.Count} ", editor.ChecksHeaderText, StringComparison.Ordinal);
+        Assert.EndsWith(" Lima", editor.ChecksHeaderText, StringComparison.Ordinal);
 
         Assert.Equal("ATC positions › row 2", PathOf(ScenarioEditFields.AtcPosition(1)));
         Assert.Equal("Generators › Overflight 1", PathOf(ScenarioEditFields.OverflightGenerator(0)));
         Assert.Equal("Settings › Primary airport", PathOf(ScenarioEditFields.PrimaryAirport));
         Assert.Equal("Settings › Student position", PathOf(ScenarioEditFields.StudentPosition));
-        Assert.Equal("Settings › Student lowest position", PathOf(ScenarioEditFields.StudentLowestPosition));
+        Assert.Equal($"Settings › {ScenarioGeneralViewModel.LowestPositionLabel}", PathOf(ScenarioEditFields.StudentLowestPosition));
         Assert.Equal("Aircraft tab", PathOf(ScenarioEditFields.Aircraft));
         Assert.Equal("Scenario", PathOf(ScenarioEditFields.Scenario));
     }
@@ -250,6 +282,18 @@ public sealed class ScenarioFindingsTests : IDisposable
         Assert.NotNull(editor.General.NameIssue);
         await SettleAsync(editor);
         Assert.Equal("Initial distance is beyond max distance.", editor.General.VfrArrivalGenerators[0].Issue?.Text);
+    }
+
+    private static void AssertTipHolds(ScenarioEditorViewModel editor)
+    {
+        string tip = editor.ChecksTip;
+        Assert.Contains(ScenarioEditorViewModel.CountOf(editor.ChecksErrorCount, ScenarioEditorViewModel.ErrorNoun), tip, StringComparison.Ordinal);
+        Assert.Contains(
+            ScenarioEditorViewModel.CountOf(editor.ChecksWarningCount, ScenarioEditorViewModel.WarningNoun),
+            tip,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(ScenarioEditorViewModel.CountOf(editor.ChecksInfoCount, ScenarioEditorViewModel.NoteNoun), tip, StringComparison.Ordinal);
     }
 
     private static string PathOf(string field) =>

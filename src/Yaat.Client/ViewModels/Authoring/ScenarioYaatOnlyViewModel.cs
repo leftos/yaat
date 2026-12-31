@@ -20,7 +20,7 @@ public sealed partial class ScenarioYaatOnlyViewModel : ObservableObject
     public const string CompatibleText = "ATCTrainer-compatible";
 
     /// <summary>The line under the list's header.</summary>
-    public const string HintText = "Remove these to make the scenario ATCTrainer-compatible. Click one to go to it.";
+    public const string HintText = "Remove these to make the scenario ATCTrainer-compatible. Click the tab name beside one to go to it.";
 
     private readonly ScenarioEditSession _session;
     private readonly Action<ScenarioYaatOnlyRow> _goTo;
@@ -131,7 +131,7 @@ public sealed record ScenarioYaatOnlyRow(string Setting, string Detail, string P
         {
             WorkingCopyExporter.VfrArrivalGeneratorKind => new("VFR arrival generator", part.Name, General, target),
             WorkingCopyExporter.OverflightGeneratorKind => new("Overflight generator", part.Name, General, target),
-            WorkingCopyExporter.GeneratorEnabledKind => new("Arrival generator Enabled", part.Name, General, target),
+            WorkingCopyExporter.GeneratorEnabledKind => new("Arrival generator on/off", part.Name, General, target),
             WorkingCopyExporter.AircraftYaatFieldKind => AircraftRow(part, scenario),
             WorkingCopyExporter.LiveSessionKind => new("Live session", "", General, new YaatOnlyTarget(SettingsList, 0, null, LiveSessionField)),
             _ => new(part.Kind, part.Name, General, null),
@@ -152,7 +152,7 @@ public sealed record ScenarioYaatOnlyRow(string Setting, string Detail, string P
         if (settings.StudentLowestPosition is { } level)
         {
             yield return new ScenarioYaatOnlyRow(
-                "Student lowest position",
+                ScenarioGeneralViewModel.LowestPositionLabel,
                 AtcPositionLevels.Code(level),
                 General,
                 new YaatOnlyTarget(SettingsList, 0, null, LowestPositionField)

@@ -45,7 +45,7 @@
       <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="Margin" Value="0,12,0,0" />
     </Style>
-    <!-- The preset row the Flight Strip Editor's "Edit in Preset Commands" link selected. -->
+    <!-- The preset row the Flight Strip Editor's "Edit in Preset commands" link selected. -->
     <Style Selector="Border.preset">
       <Setter Property="BorderBrush" Value="{DynamicResource YaatBorderBrush}" />
     </Style>
@@ -269,10 +269,10 @@
           </Grid>
 
           <TextBlock Classes="head" Text="Starting conditions" />
-          <!-- The kind's fields flow in three columns right of Kind, aligned with the General grid's columns. -->
+          <!-- The kind's fields flow in three columns right of Start kind, aligned with the General grid's columns. -->
           <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
             <StackPanel Grid.Column="0">
-              <TextBlock Classes="lbl" Text="Kind" />
+              <TextBlock Classes="lbl" Text="Start kind" />
               <ComboBox
                 x:Name="StartKindPicker"
                 HorizontalAlignment="Stretch"
@@ -296,18 +296,32 @@
                   x:Name="PickParkingButton"
                   Grid.Column="2"
                   Content="Pick on map"
+                  ToolTip.ShowOnDisabled="True"
                   Padding="9,3"
                   IsEnabled="{Binding CanPickParking}"
                   Click="OnPickParkingClick"
-                />
+                >
+                  <Button.Styles>
+                    <Style Selector="Button:disabled">
+                      <Setter Property="ToolTip.Tip" Value="Set the aircraft's airport first." />
+                    </Style>
+                  </Button.Styles>
+                </Button>
                 <Button
                   x:Name="AssignGateButton"
                   Grid.Column="4"
-                  Content="Assign Gate"
+                  Content="Assign gate"
+                  ToolTip.ShowOnDisabled="True"
                   Padding="9,3"
                   IsEnabled="{Binding CanPickParking}"
                   Click="OnAssignGateClick"
-                />
+                >
+                  <Button.Styles>
+                    <Style Selector="Button:disabled">
+                      <Setter Property="ToolTip.Tip" Value="Set the aircraft's airport first." />
+                    </Style>
+                  </Button.Styles>
+                </Button>
               </Grid>
               <TextBlock
                 x:Name="ParkingIssueText"
@@ -433,7 +447,7 @@
             IsVisible="{Binding HasFlightPlan}"
           >
             <StackPanel Grid.Row="0" Grid.Column="0">
-              <TextBlock Classes="lbl" Text="Rules" />
+              <TextBlock Classes="lbl" Text="Flight rules" />
               <ComboBox
                 x:Name="FlightRulesPicker"
                 HorizontalAlignment="Stretch"
@@ -485,7 +499,7 @@
                       StrokeLineCap="Round"
                       Data="M 11.2,7 A 4.2,4.2 0 1 1 2.8,7 A 4.2,4.2 0 1 1 11.2,7 M 10.2,10.2 L 13.8,13.8"
                     />
-                    <TextBlock x:Name="FindRouteText" VerticalAlignment="Center" Text="Find Route…" />
+                    <TextBlock x:Name="FindRouteText" VerticalAlignment="Center" Text="Find route…" />
                   </StackPanel>
                   <Button.Flyout>
                     <Flyout Placement="LeftEdgeAlignedTop" FlyoutPresenterClasses="routeFinder">
@@ -498,8 +512,8 @@
                   Grid.Column="2"
                   Margin="4,6,0,2"
                   Padding="8,2"
-                  Content="Apply Route…"
-                  ToolTip.Tip="Stamp a library or found route and a profile onto this aircraft"
+                  Content="Apply route…"
+                  ToolTip.Tip="Fill in this aircraft from a saved or found route and a profile"
                   Click="OnApplyRouteClick"
                 />
                 <Button

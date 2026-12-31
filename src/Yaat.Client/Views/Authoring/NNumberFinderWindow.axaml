@@ -26,7 +26,7 @@
         <!-- Bounds are UserPreferences.NNumberFinderMinRadiusNm (1) and NNumberFinderMaxRadiusNm (250). -->
         <NumericUpDown x:Name="RadiusBox" Value="{Binding RadiusNm}" Minimum="1" Maximum="250" Increment="5" FormatString="0" Width="110" />
         <TextBlock
-          Text="Rows:"
+          Text="Max rows:"
           FontSize="{DynamicResource UiFontSizeSmall}"
           Foreground="{DynamicResource SubtleTextBrush}"
           VerticalAlignment="Center"
@@ -54,7 +54,7 @@
       </StackPanel>
       <StackPanel x:Name="StalePanel" Orientation="Horizontal" Spacing="10" IsVisible="{Binding ShowsStale}">
         <TextBlock Text="{Binding StaleText}" Foreground="{DynamicResource YaatWarningBrush}" VerticalAlignment="Center" />
-        <Button x:Name="RebuildButton" Content="Rebuild" Command="{Binding DownloadCommand}" Padding="8,3" />
+        <Button x:Name="RebuildButton" Content="Download again" Command="{Binding DownloadCommand}" Padding="8,3" />
       </StackPanel>
       <StackPanel x:Name="BuildingPanel" Orientation="Horizontal" Spacing="10" IsVisible="{Binding ShowsBuilding}">
         <ProgressBar

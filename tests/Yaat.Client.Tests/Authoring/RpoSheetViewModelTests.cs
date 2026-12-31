@@ -142,7 +142,8 @@ public sealed class RpoSheetViewModelTests : IDisposable
 
         await vm.ExportCommand.ExecuteAsync(null);
 
-        Assert.Equal($"Wrote 1 scenario to {Path.GetFileName(OutputPath)}; skipped unreadable: {nameB}", vm.StatusText);
+        Assert.StartsWith(RpoSheetViewModel.WroteText(1, Path.GetFileName(OutputPath)), vm.StatusText, StringComparison.Ordinal);
+        Assert.EndsWith(RpoSheetViewModel.NotReadText([nameB]), vm.StatusText, StringComparison.Ordinal);
         using var workbook = new XLWorkbook(OutputPath);
         Assert.Equal([RpoSheet.SummarySheetName, expected], workbook.Worksheets.Select(w => w.Name));
     }
@@ -172,7 +173,8 @@ public sealed class RpoSheetViewModelTests : IDisposable
 
         await vm.ExportCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("Couldn't write the RPO sheet: ", vm.StatusText, StringComparison.Ordinal);
+        Assert.StartsWith(RpoSheetViewModel.WriteFailedLead, vm.StatusText, StringComparison.Ordinal);
+        Assert.Contains("a-folder.xlsx", vm.StatusText, StringComparison.Ordinal);
         Assert.False(File.Exists(folder));
     }
 

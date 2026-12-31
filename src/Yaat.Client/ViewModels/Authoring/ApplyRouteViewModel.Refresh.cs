@@ -10,7 +10,7 @@ using Yaat.Sim.Scenarios;
 namespace Yaat.Client.ViewModels.Authoring;
 
 /// <summary>
-/// Refresh callsigns and routes: the window's other mode, over the Aircraft tab's selection with the chosen profile and route.
+/// Update callsigns and routes: the window's other mode, over the Aircraft tab's selection with the chosen profile and route.
 /// Callsigns re-rolls each aircraft's type and callsign from the profile's pools, Routes writes the rest of the stamp, each on
 /// its own. Preview lists every selected aircraft with its callsign and route now and after, ticked when the refresh changes
 /// it, greyed with the reason when it does not; Refresh writes the ticked ones as one undo step, re-stamped from the kept
@@ -34,7 +34,7 @@ public sealed partial class ApplyRouteViewModel
     private readonly List<StampSeeds> _refreshSeeds = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MainButtonText))]
+    [NotifyPropertyChangedFor(nameof(MainButtonText), nameof(MainButtonNeeds))]
     private bool _isRefreshMode;
 
     [ObservableProperty]
@@ -52,14 +52,20 @@ public sealed partial class ApplyRouteViewModel
     /// <summary>Gets the number of aircraft selected in the Aircraft tab.</summary>
     public int SelectionCount => _aircraft.SelectedIds.Count;
 
-    /// <summary>Gets the mode switch's Refresh label, "Refresh the selection ({n})".</summary>
-    public string RefreshModeText => $"Refresh the selection ({SelectionCount})";
+    /// <summary>Gets the mode switch's Refresh label, "Update the selection ({n})".</summary>
+    public string RefreshModeText => $"Update the selection ({SelectionCount})";
 
-    /// <summary>Gets the Refresh mode's heading, "Refresh {n} aircraft".</summary>
-    public string RefreshHeading => $"Refresh {SelectionCount} aircraft";
+    /// <summary>Gets the Refresh mode's heading, "Update {n} aircraft".</summary>
+    public string RefreshHeading => $"Update {SelectionCount} aircraft";
 
-    /// <summary>Gets the main button's text: "Refresh" in Refresh mode, else "Apply".</summary>
-    public string MainButtonText => IsRefreshMode ? "Refresh" : "Apply";
+    /// <summary>Gets the main button's text: "Update" in Refresh mode, else "Apply".</summary>
+    public string MainButtonText => IsRefreshMode ? "Update" : "Apply";
+
+    /// <summary>Gets what the main button needs, shown while it is grayed: a preview to apply, or a ticked aircraft to update.</summary>
+    public string MainButtonNeeds =>
+        IsRefreshMode
+            ? "Preview the update first, then tick an aircraft it changes."
+            : "Preview a route and a profile that change this aircraft first.";
 
     // Previews the refresh of every selected aircraft: draws each one's pool and id seeds, in document order, and one time.
     private void PreviewSelection()

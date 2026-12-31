@@ -143,8 +143,8 @@ public sealed partial class RouteFinderViewModel : ObservableObject, IDisposable
     /// <summary>Gets the aircraft's callsign.</summary>
     public string Callsign => _target.Aircraft.AircraftId ?? "";
 
-    /// <summary>Gets the flyout's title: Find Route and the callsign.</summary>
-    public string Title => "Find Route \u00b7 " + Callsign;
+    /// <summary>Gets the flyout's title: Find route and the callsign.</summary>
+    public string Title => "Find route \u00b7 " + Callsign;
 
     /// <summary>Gets the departure airport, from the flight plan.</summary>
     public string DepartureText => Shown(Query.Departure);
@@ -158,7 +158,7 @@ public sealed partial class RouteFinderViewModel : ObservableObject, IDisposable
         + Shown(_target.Aircraft.FlightPlan?.AircraftType)
         + " and the airline of callsign "
         + Shown(Callsign)
-        + "; each can be overridden.";
+        + ". You can change all but From and To.";
 
     /// <summary>Gets the Show all button's text: how many routes only navdata offers.</summary>
     public string ShowAllNavdataText => string.Create(CultureInfo.InvariantCulture, $"Show all {NavdataRouteCount} navdata routes");
@@ -434,7 +434,7 @@ public sealed partial class RouteFinderViewModel : ObservableObject, IDisposable
     private void ShowFailure(string message)
     {
         Failures.Clear();
-        Failures.Add("Find Route failed: " + message);
+        Failures.Add("Could not search for routes: " + message);
         _found = [];
         NavdataRouteCount = 0;
         SourcePills.Clear();

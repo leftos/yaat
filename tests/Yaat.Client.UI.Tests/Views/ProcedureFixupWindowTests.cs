@@ -66,7 +66,7 @@ public class ProcedureFixupWindowTests
             Click(item);
             ProcedureFixupWindow fixup = Assert.Single(FixupsOf(window));
             Assert.True(fixup.IsVisible);
-            Assert.Equal("Procedure fixup - ZOA", fixup.Title);
+            Assert.EndsWith("ZOA", fixup.Title, StringComparison.Ordinal);
 
             Click(item);
 

@@ -133,7 +133,7 @@ public partial class ScenarioAircraftView : UserControl
         );
     }
 
-    /// <summary>Raised when the detail panel's Apply Route… button is clicked, for the window to open Apply Route on the shown aircraft.</summary>
+    /// <summary>Raised when the detail panel's Apply route… button is clicked, for the window to open Apply Route on the shown aircraft.</summary>
     public event EventHandler? ApplyRouteRequested;
 
     /// <summary>
@@ -144,7 +144,7 @@ public partial class ScenarioAircraftView : UserControl
 
     /// <summary>
     /// Gets or sets a value indicating whether only the selected aircraft's detail panel shows: the toolbar (Add, Duplicate,
-    /// Remove), Apply Route… and the grid are hidden, as the merge window's MERGED AIRCRAFT strip hosts the view. Off by default.
+    /// Remove), Apply route… and the grid are hidden, as the merge window's MERGED AIRCRAFT strip hosts the view. Off by default.
     /// </summary>
     public bool IsDetailOnly
     {
@@ -289,7 +289,7 @@ public partial class ScenarioAircraftView : UserControl
         vm.CloseRouteFinder();
     }
 
-    // Apply Route…: the window hosting the view opens Apply Route on the shown (the selected) aircraft.
+    // Apply route…: the window hosting the view opens Apply Route on the shown (the selected) aircraft.
     private void OnApplyRouteClick(object? sender, RoutedEventArgs e) => ApplyRouteRequested?.Invoke(this, EventArgs.Empty);
 
     // Flight Strip Editor…: the window hosting the view opens the editor on the shown (the selected) aircraft.
@@ -305,7 +305,7 @@ public partial class ScenarioAircraftView : UserControl
         }
     }
 
-    // Assign Gate: the same picker ranking the stands for the aircraft, its draw written as Pick on map writes a pick.
+    // Assign gate: the same picker ranking the stands for the aircraft, its draw written as Pick on map writes a pick.
     private async void OnAssignGateClick(object? sender, RoutedEventArgs e)
     {
         if ((DataContext is ScenarioAircraftViewModel vm) && (vm.CreateGateAssignContext(new Random()) is { } ranking))

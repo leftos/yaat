@@ -130,6 +130,35 @@ public class ScenarioMetricsViewModelTests
     }
 
     [Fact]
+    public void RateCards_KeepTheirStoredKeys()
+    {
+        // The keys earlier versions wrote; preferences.json holds them, so they never follow a title.
+        string[] stored = ["Hourly Rate", "Rate Per Interval"];
+        string[] titles = [ScenarioMetricsViewModel.HourlyRateTitle, ScenarioMetricsViewModel.RatePerIntervalTitle];
+        var preferences = new UserPreferences();
+        preferences.SetScenarioMetricsHiddenCards(stored);
+        var viewModel = new ScenarioMetricsViewModel(Session(0, 60), preferences);
+        try
+        {
+            Assert.Equal(titles, viewModel.Cards.Where(c => !c.IsShown).Select(c => c.Title).Order(StringComparer.Ordinal));
+
+            viewModel.ShowAllCards();
+            Assert.Empty(preferences.ScenarioMetricsHiddenCards);
+            foreach (MetricCardViewModel card in viewModel.Cards.Where(c => titles.Contains(c.Title)))
+            {
+                card.IsShown = false;
+            }
+
+            Assert.Equal(stored, preferences.ScenarioMetricsHiddenCards);
+        }
+        finally
+        {
+            viewModel.Dispose();
+            preferences.SetScenarioMetricsHiddenCards([]);
+        }
+    }
+
+    [Fact]
     public void AToggleAfterAReset_DoesNotRestoreTheResetCards()
     {
         ScenarioEditSession session = Session(0, 60);

@@ -16,7 +16,7 @@ namespace Yaat.Client.Views.Authoring;
 /// returns its name, a double-click returns it at once; Esc or Cancel returns null. The map is fetched and parsed off the
 /// UI thread; when there is none (vNAS has no map, or cannot be reached and none is cached) the status line says so.
 ///
-/// <para>Given a ranking (<see cref="GateAssignContext"/>) it is Assign Gate: every ranked stand is coloured and listed with
+/// <para>Given a ranking (<see cref="GateAssignContext"/>) it is Assign gate: every ranked stand is coloured and listed with
 /// its reason, and a mode draws the stand OK returns. Random draws a free, fitting stand; In area draws one within the
 /// chosen parking area; From map leaves the choice to a click, and a stand that is too small, taken or another airline's
 /// is still chosen, its status line naming the reason. When nothing free fits, nothing is selected and the status line
@@ -27,7 +27,7 @@ public sealed partial class ParkingPickerWindow : Window, IDisposable
     /// <summary>The key the window's position and size are kept under.</summary>
     public const string GeometryKey = "ParkingPicker";
 
-    private const string FromMapText = "Click a stand, then OK, or double-click it. A stand that does not fit is assigned anyway.";
+    private const string FromMapText = "Click a stand, then OK, or double-click it. You can pick a stand that does not fit.";
 
     private static readonly ILogger Log = AppLog.CreateLogger<ParkingPickerWindow>();
 
@@ -54,7 +54,7 @@ public sealed partial class ParkingPickerWindow : Window, IDisposable
     /// <param name="airportId">The airport whose stands are offered.</param>
     /// <param name="currentParking">The aircraft's parking value now, ringed when the map lists it; null for none.</param>
     /// <param name="preferences">Keeps the window's position and size.</param>
-    /// <param name="ranking">The aircraft and scenario Assign Gate ranks the stands for, or null for the plain picker.</param>
+    /// <param name="ranking">The aircraft and scenario Assign gate ranks the stands for, or null for the plain picker.</param>
     public ParkingPickerWindow(string airportId, string? currentParking, UserPreferences preferences, GateAssignContext? ranking)
         : this(airportId, currentParking, preferences, (id, ct) => SharedDownloader.Value.GetLayoutAsync(id, ct), ranking) { }
 
@@ -63,7 +63,7 @@ public sealed partial class ParkingPickerWindow : Window, IDisposable
     /// <param name="currentParking">The aircraft's parking value now, ringed when the map lists it; null for none.</param>
     /// <param name="preferences">Keeps the window's position and size.</param>
     /// <param name="loadLayout">Loads the airport's layout, or null when there is no map; run off the UI thread.</param>
-    /// <param name="ranking">The aircraft and scenario Assign Gate ranks the stands for, or null for the plain picker.</param>
+    /// <param name="ranking">The aircraft and scenario Assign gate ranks the stands for, or null for the plain picker.</param>
     public ParkingPickerWindow(
         string airportId,
         string? currentParking,
@@ -168,7 +168,7 @@ public sealed partial class ParkingPickerWindow : Window, IDisposable
         }
     }
 
-    // Assign Gate's controls over a loaded ranking: the modes, the areas of the airport's stands, the note while navdata
+    // Assign gate's controls over a loaded ranking: the modes, the areas of the airport's stands, the note while navdata
     // loads, and the current mode's draw.
     private void ShowRanking(PickerLoad loaded)
     {
@@ -238,7 +238,7 @@ public sealed partial class ParkingPickerWindow : Window, IDisposable
         catch (Exception ex)
         {
             Log.ParkingPickerRankingTheStandsOf(ex, area, _airportId);
-            ClearDraw(ranking, $"Could not rank stands: {ex.Message}");
+            ClearDraw(ranking, $"Could not rank the stands: {ex.Message}");
             return;
         }
 
@@ -278,7 +278,7 @@ public sealed partial class ParkingPickerWindow : Window, IDisposable
         }
 
         string reason = ranking.ReasonText(candidate);
-        return candidate.IsFit ? $"{candidate.Stand}: {reason}" : $"{candidate.Stand}: {reason}; assigned anyway";
+        return candidate.IsFit ? $"{candidate.Stand}: {reason}" : $"{candidate.Stand}: {reason}; OK assigns it anyway";
     }
 
     private static GateCandidate? Find(IReadOnlyList<GateCandidate> ranked, string name) =>

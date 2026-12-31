@@ -12,7 +12,7 @@
 >
   <StackPanel Margin="18,14,18,16">
     <TextBlock
-      Text="This id is already in use"
+      Text="A scenario with this id already exists"
       FontSize="{DynamicResource UiFontSizeHeader}"
       FontWeight="SemiBold"
       Foreground="{DynamicResource YaatTextBrush}"
@@ -29,7 +29,7 @@
     <CheckBox x:Name="ApplyToRemainingCheckBox" IsChecked="True" Margin="0,0,0,14" />
     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
       <Button x:Name="CompareButton" Content="Compare…" MinWidth="74" IsDefault="True" Classes="accent" />
-      <Button x:Name="NewIdButton" Content="New id" MinWidth="74" />
+      <Button x:Name="NewIdButton" Content="Import as a new copy" MinWidth="74" />
       <Button x:Name="KeepIdButton" Content="Keep id" MinWidth="74" />
       <Button x:Name="SkipButton" Content="Skip" MinWidth="74" IsCancel="True" />
     </StackPanel>

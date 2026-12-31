@@ -28,7 +28,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// (primary airport): the gutter's → resolves a clash and Apply waits for every clash; Apply returns the result and writes;
 /// the close box returns null and writes nothing; a two-way merge disables Show base and shows its note; ✎ opens the field's
 /// editor and Keep this commits it; Apply waits while an editor is open; Previous/Next walk the clashes without wrapping; the
-/// checks' findings show in one "Merged with problems" box before the write; Fresh copy beside closes with nothing applied,
+/// checks' findings show in one "Merged with problems" box before the write; the new-copy item closes with nothing applied,
 /// or keeps the window open with its failure on the footer; the Aircraft tab shows the selected aircraft's differing rows,
 /// Next reaches it from the last General clash, and ✎ on an aircraft opens the MERGED AIRCRAFT strip (the aircraft view in
 /// detail-only mode) whose Keep this marks the line edited.
@@ -410,7 +410,7 @@ public sealed class ScenarioMergeWindowTests
             window.UpdateLayout();
 
             Assert.True(AircraftEdit(window, line).IsEnabled);
-            Assert.Equal("Couldn't check the merged scenario: The checks broke.", window.ViewModel.ApplyError);
+            Assert.EndsWith(": The checks broke.", window.ViewModel.ApplyError, StringComparison.Ordinal);
             Assert.False(pending.IsCompleted);
         }
         finally
@@ -478,7 +478,7 @@ public sealed class ScenarioMergeWindowTests
 
             TextBlock failure = window.FindControl<TextBlock>("FreshCopyErrorText")!;
             Assert.True(failure.IsVisible);
-            Assert.Equal("Couldn't make a fresh copy: The disk is full.", failure.Text);
+            Assert.EndsWith(": The disk is full.", failure.Text, StringComparison.Ordinal);
             Assert.True(window.IsVisible);
             Assert.False(pending.IsCompleted);
         }

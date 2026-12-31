@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using MsBox.Avalonia.Dto;
 using SkiaSharp;
 using Xunit;
 using Yaat.Client.Services;
@@ -267,6 +268,22 @@ public sealed class RouteComposerWindowTests : IDisposable
         {
             window.Close();
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Bay tour")]
+    [InlineData("")]
+    public void UnsavedRouteBox_ButtonsSaveDiscardAndStopInOrder_AndTheQuestionSaysWhatDiscardDoes(string routeName)
+    {
+        MessageBoxCustomParams box = RouteComposerWindow.UnsavedRouteParams(routeName);
+
+        string[] names = [.. box.ButtonDefinitions.Select(b => b.Name)];
+        Assert.Equal(
+            [UnsavedChangesChoice.Save, UnsavedChangesChoice.Discard, UnsavedChangesChoice.Cancel],
+            names.Select(RouteComposerWindow.UnsavedChoiceOf)
+        );
+        Assert.Equal(ScenarioBrowserPrompts.DiscardButton, names[1]);
+        Assert.Contains(names[1], box.ContentMessage, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

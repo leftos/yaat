@@ -179,16 +179,47 @@
         <MenuItem x:Name="ExportAllUnexportedMenuBarItem" Header="Export all unexported…" Command="{Binding ExportAllUnexportedCommand}" />
       </MenuItem>
       <MenuItem x:Name="ToolsMenu" Header="Tools" x:DataType="vm:ScenarioEditorViewModel">
-        <MenuItem x:Name="SpawnPlannerMenuItem" Header="Spawn planner…" IsEnabled="{Binding IsOpen}" />
-        <MenuItem x:Name="RouteComposerMenuItem" Header="Route composer…" IsEnabled="{Binding IsOpen}" />
+        <MenuItem x:Name="SpawnPlannerMenuItem" Header="Spawn planner…" IsEnabled="{Binding IsOpen}" ToolTip.ShowOnDisabled="True">
+          <MenuItem.Styles>
+            <Style Selector="MenuItem:disabled">
+              <Setter Property="ToolTip.Tip" Value="Open a scenario first." />
+            </Style>
+          </MenuItem.Styles>
+        </MenuItem>
+        <MenuItem x:Name="RouteComposerMenuItem" Header="Route composer…" IsEnabled="{Binding IsOpen}" ToolTip.ShowOnDisabled="True">
+          <MenuItem.Styles>
+            <Style Selector="MenuItem:disabled">
+              <Setter Property="ToolTip.Tip" Value="Open a scenario first." />
+            </Style>
+          </MenuItem.Styles>
+        </MenuItem>
         <MenuItem
           x:Name="ApplyRouteMenuItem"
-          Header="Apply Route…"
+          Header="Apply route…"
+          ToolTip.ShowOnDisabled="True"
           IsEnabled="{Binding Aircraft.Selected, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
-        />
-        <MenuItem x:Name="MetricsMenuItem" Header="Scenario metrics…" IsEnabled="{Binding IsOpen}" />
+        >
+          <MenuItem.Styles>
+            <Style Selector="MenuItem:disabled">
+              <Setter Property="ToolTip.Tip" Value="Select an aircraft first." />
+            </Style>
+          </MenuItem.Styles>
+        </MenuItem>
+        <MenuItem x:Name="MetricsMenuItem" Header="Scenario metrics…" IsEnabled="{Binding IsOpen}" ToolTip.ShowOnDisabled="True">
+          <MenuItem.Styles>
+            <Style Selector="MenuItem:disabled">
+              <Setter Property="ToolTip.Tip" Value="Open a scenario first." />
+            </Style>
+          </MenuItem.Styles>
+        </MenuItem>
         <MenuItem x:Name="RpoSheetMenuItem" Header="Export RPO sheet…" />
-        <MenuItem x:Name="NNumberFinderMenuItem" Header="N-number finder…" IsEnabled="{Binding IsOpen}" />
+        <MenuItem x:Name="NNumberFinderMenuItem" Header="N-number finder…" IsEnabled="{Binding IsOpen}" ToolTip.ShowOnDisabled="True">
+          <MenuItem.Styles>
+            <Style Selector="MenuItem:disabled">
+              <Setter Property="ToolTip.Tip" Value="Open a scenario first." />
+            </Style>
+          </MenuItem.Styles>
+        </MenuItem>
         <MenuItem x:Name="SearchReplaceMenuItem" Header="Search and replace…" />
         <MenuItem x:Name="ProcedureFixupMenuItem" Header="Procedure fixup…" />
       </MenuItem>
@@ -240,7 +271,13 @@
         <Button x:Name="NewButton" Content="New" Command="{Binding NewCommand}" />
         <Button x:Name="DuplicateButton" Content="Duplicate" Command="{Binding DuplicateCommand}" />
         <Border Classes="vsep" />
-        <Button x:Name="TestInRoomButton" Content="Test in Room" Command="{Binding TestInRoomCommand}" />
+        <Button x:Name="TestInRoomButton" Content="Test in Room" Command="{Binding TestInRoomCommand}" ToolTip.ShowOnDisabled="True">
+          <Button.Styles>
+            <Style Selector="Button:disabled">
+              <Setter Property="ToolTip.Tip" Value="{x:Static vm:ScenarioBrowserViewModel.TestInRoomNeeds}" />
+            </Style>
+          </Button.Styles>
+        </Button>
         <Border Classes="vsep" />
         <Button x:Name="RefreshButton" Command="{Binding RefreshCommand}">
           <StackPanel Orientation="Horizontal" Spacing="4">
@@ -400,7 +437,7 @@
                 x:Name="YaatOnlyChip"
                 Classes="yaatchip"
                 IsVisible="{Binding !IsCompatible}"
-                ToolTip.Tip="YAAT-only settings: click for the list"
+                ToolTip.Tip="Settings only YAAT reads: click for the list"
                 ToolTip.Placement="Top"
                 ToolTip.VerticalOffset="-4"
               >
@@ -469,7 +506,7 @@
               x:Name="ChecksBadge"
               Classes="checks"
               IsVisible="{Binding ChecksHasFindings}"
-              ToolTip.Tip="Live checks: click for the list"
+              ToolTip.Tip="{Binding ChecksTip}"
               ToolTip.Placement="Top"
               ToolTip.VerticalOffset="-4"
             >
@@ -609,7 +646,7 @@
       </Panel>
       <Panel x:Name="PlaceholderPanel" Grid.Column="2">
         <TextBlock
-          Text="Open a scenario from the list to edit it."
+          Text="Double-click a scenario in the list to edit it."
           IsVisible="{Binding HasArtcc}"
           Foreground="{DynamicResource SubtleTextBrush}"
           FontSize="13"

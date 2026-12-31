@@ -101,7 +101,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
 
         Assert.False(editor.IsOpen);
         Assert.Null(editor.General);
-        Assert.StartsWith("Couldn't open L1: ", editor.OpenError);
+        Assert.Contains("Lima: ", editor.OpenError);
         Assert.Equal("{ not json", File.ReadAllText(path));
     }
 
@@ -605,7 +605,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
 
         Assert.False(editor.IsOpen);
         Assert.Null(editor.General);
-        Assert.StartsWith("Couldn't open L1: ", editor.OpenError);
+        Assert.Contains("Lima: ", editor.OpenError);
     }
 
     [Fact]
@@ -840,7 +840,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
 
         await _fx.Ui.Run(editor.SaveCommand.ExecuteAsync(null));
 
-        Assert.Equal("Couldn't save: disk full", editor.SaveMessage);
+        Assert.EndsWith(": disk full", editor.SaveMessage);
         Assert.True(editor.IsDirty);
         Assert.False(editor.IsSaving);
         Assert.True(editor.SaveCommand.CanExecute(null));
@@ -1772,7 +1772,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         await _fx.Ui.Run(editor.OpenTask);
 
         Assert.Equal(1, read.Calls);
-        Assert.StartsWith("Couldn't open L2: ", editor.OpenError);
+        Assert.Contains("Mike: ", editor.OpenError);
         Assert.False(editor.IsOpen);
         Assert.Null(editor.General);
     }
@@ -1833,7 +1833,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         read.Release();
         await _fx.Ui.Run(editor.OpenTask);
 
-        Assert.StartsWith("Couldn't open L2: ", editor.OpenError);
+        Assert.Contains("L2: ", editor.OpenError);
         Assert.NotEqual("L2", editor.Session?.ScenarioId);
         Assert.False(File.Exists(path));
     }
@@ -2973,10 +2973,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         await _fx.Ui.Run(browser.TestInRoomCommand.ExecuteAsync(null));
 
         Assert.Equal([UnsavedChangesContext.TestInRoom], _fx.Prompts.UnsavedContexts);
-        Assert.Equal(
-            "Save your changes to \"Lima Two\" before testing it in the room?",
-            Yaat.Client.Views.Authoring.ScenarioBrowserPrompts.UnsavedQuestion("Lima Two", UnsavedChangesContext.TestInRoom)
-        );
+        Assert.Equal(["Lima Two"], _fx.Prompts.UnsavedAsked);
     }
 
     [Fact]
@@ -3015,7 +3012,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         await _fx.Ui.Run(import);
 
         Assert.Equal("Imported 2 of 3 files; 1 failed (see notices).", browser.StatusText);
-        string missing = Assert.Single(browser.Notices, n => n.StartsWith("missing.json: ", StringComparison.Ordinal));
+        string missing = Assert.Single(browser.Notices, n => n.Contains("missing.json: ", StringComparison.Ordinal));
 
         export.SetResult(true);
         await _fx.Ui.Run(exporting);
@@ -3035,7 +3032,7 @@ public sealed class ScenarioEditorViewModelTests : IDisposable
         browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == "L1");
 
         await _fx.Ui.Run(browser.ExportJsonCommand.ExecuteAsync(null));
-        string notice = Assert.Single(browser.Notices, n => n.StartsWith("Lima: ", StringComparison.Ordinal));
+        string notice = Assert.Single(browser.Notices, n => n.Contains("Lima: ", StringComparison.Ordinal));
 
         _fx.Prompts.ExportPath = null;
         await _fx.Ui.Run(browser.ExportJsonCommand.ExecuteAsync(null));

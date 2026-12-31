@@ -525,7 +525,10 @@ public sealed partial class ScenarioEditorViewModel
         return false;
     }
 
-    // A write failure keeps the session dirty with "Couldn't save: …"; any other failure clears "Saving…" and is rethrown
+    // The lead of the save message for a save that failed; the failure's message follows.
+    internal const string SaveFailedLead = "Could not save: ";
+
+    // A write failure keeps the session dirty with "Could not save: …"; any other failure clears "Saving…" and is rethrown
     // unlogged, as before the save left the UI thread, for whoever runs the save to report. A sidecar written before the
     // copy's write failed keeps its new stamp, so the next Save finishes the move.
     private bool FailSave(ScenarioEditSession session, ScenarioSaveTicket ticket, Exception failure)
@@ -539,7 +542,7 @@ public sealed partial class ScenarioEditorViewModel
         }
 
         LogFailure(failure, "saving " + session.ScenarioId);
-        SaveMessage = $"Couldn't save: {failure.Message}";
+        SaveMessage = SaveFailedLead + failure.Message;
         NotifyState();
         return false;
     }

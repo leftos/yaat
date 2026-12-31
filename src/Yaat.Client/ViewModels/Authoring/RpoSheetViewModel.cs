@@ -148,6 +148,15 @@ public sealed partial class RpoSheetViewModel : ObservableObject
         return true;
     }
 
+    // The lead of the status line for a workbook that could not be written; the failure's message follows.
+    internal const string WriteFailedLead = "Could not write the RPO sheet: ";
+
+    // The status line's part on what was written.
+    internal static string WroteText(int written, string fileName) => $"Wrote {written} {((written == 1) ? "scenario" : "scenarios")} to {fileName}";
+
+    // The status line's part on the ticked copies that were left out.
+    internal static string NotReadText(IReadOnlyList<string> names) => $"could not read: {string.Join(", ", names)}";
+
     // The status line once the workbook is written, or why it was not; the read and write run off the UI thread.
     private async Task<string> WriteAsync(List<RpoSheetCopyViewModel> chosen, string path)
     {
@@ -159,14 +168,14 @@ public sealed partial class RpoSheetViewModel : ObservableObject
                 return $"Nothing written: no ticked copy could be read ({string.Join(", ", skipped)})";
             }
 
-            string text = $"Wrote {written} {((written == 1) ? "scenario" : "scenarios")} to {Path.GetFileName(path)}";
-            return (skipped.Count == 0) ? text : $"{text}; skipped unreadable: {string.Join(", ", skipped)}";
+            string text = WroteText(written, Path.GetFileName(path));
+            return (skipped.Count == 0) ? text : $"{text}; {NotReadText(skipped)}";
         }
         catch (Exception ex)
         {
             Log.WritingTheRPOSheetForTo(ex, ArtccId, path);
 
-            return $"Couldn't write the RPO sheet: {ex.Message}";
+            return WriteFailedLead + ex.Message;
         }
     }
 

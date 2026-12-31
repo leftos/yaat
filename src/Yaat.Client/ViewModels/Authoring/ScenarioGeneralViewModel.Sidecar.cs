@@ -21,7 +21,10 @@ public sealed partial class ScenarioGeneralViewModel
     /// <summary>The start of an active-runways box's watermark when a start-time ARWY trigger sets its airport's runways.</summary>
     public const string ArwyWatermarkPrefix = "From ARWY trigger: ";
 
-    private static readonly ScenarioPickOption NoLowestPosition = new("", "(none)");
+    /// <summary>The name of the setting that holds the lowest position the student works, wherever the editor names it.</summary>
+    public const string LowestPositionLabel = "Lowest position worked";
+
+    private static readonly ScenarioPickOption NoLowestPosition = new("", "None");
 
     private readonly ObservableCollection<ScenarioActiveRunwaysRowViewModel> _activeRunwayRows = [];
     private readonly ObservableCollection<ScenarioActiveRunwaysRowViewModel> _mainActiveRunwayRows = [];
@@ -59,7 +62,7 @@ public sealed partial class ScenarioGeneralViewModel
     public void RefreshActiveRunways() => RebuildActiveRunwayRows(keepTyped: true);
 
     /// <summary>
-    /// Gets the student lowest position picker's options: "(none)", then DEL up to the student position's level (DEL to CTR
+    /// Gets the lowest position picker's options: "None", then DEL up to the student position's level (DEL to CTR
     /// when its level is unknown), plus the value held when it is above the student, so it shows until it is changed.
     /// </summary>
     public IReadOnlyList<ScenarioPickOption> LowestPositionOptions => _lowestPositionOptions;
@@ -84,8 +87,8 @@ public sealed partial class ScenarioGeneralViewModel
     }
 
     /// <summary>
-    /// Gets or sets the student lowest position picker's selection; the user's pick is committed as one undo step, and
-    /// "(none)" removes the setting. Null, the value held, and any pick while sidecar writing is off write nothing.
+    /// Gets or sets the lowest position picker's selection; the user's pick is committed as one undo step, and
+    /// "None" removes the setting. Null, the value held, and any pick while sidecar writing is off write nothing.
     /// </summary>
     public ScenarioPickOption? LowestPositionSelection
     {
@@ -100,7 +103,7 @@ public sealed partial class ScenarioGeneralViewModel
             _lowestPosition = value.Value;
             OnPropertyChanged(nameof(LowestPositionSelection));
             AtcPositionLevel? level = AtcPositionLevels.TryParse(value.Value, out AtcPositionLevel parsed) ? parsed : null;
-            ApplySidecarOnly("Edit student lowest position", _session.SidecarOnly.WithLowestPosition(level));
+            ApplySidecarOnly("Edit lowest position worked", _session.SidecarOnly.WithLowestPosition(level));
             RebuildLowestPositionOptions();
         }
     }

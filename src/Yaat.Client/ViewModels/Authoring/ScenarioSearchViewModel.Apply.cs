@@ -3,7 +3,7 @@ using Yaat.Sim.Authoring;
 
 namespace Yaat.Client.ViewModels.Authoring;
 
-/// <summary>Apply checked and Revert last apply.</summary>
+/// <summary>Apply ticked and Revert last apply.</summary>
 public sealed partial class ScenarioSearchViewModel
 {
     /// <summary>The outcome of a copy none of whose changes still applies.</summary>
@@ -34,8 +34,8 @@ public sealed partial class ScenarioSearchViewModel
         ShowWritten(written, names);
         int saved = written.Copies.Where(c => c.Outcome == ScenarioCopyWriteOutcome.Saved).Sum(c => c.Applied);
         StatusText =
-            $"Last apply {_context.Clock.GetLocalNow():HH:mm}: saved {saved}, skipped {routeSkipped} (route check), "
-            + $"{appliedInEditor} left as an unsaved undo step in the editor";
+            $"Last apply {_context.Clock.GetLocalNow():HH:mm}: {saved} {((saved == 1) ? "change" : "changes")} saved, "
+            + $"{routeSkipped} skipped by the route check, {appliedInEditor} made in the open scenario and not saved yet";
         bool anything = (editorCopy is not null) || written.Copies.Any(c => c.Outcome == ScenarioCopyWriteOutcome.Saved);
         SetLastApply(anything ? new LastApply(written, editorCopy, names) : null);
         ClearRows();
@@ -109,6 +109,7 @@ public sealed partial class ScenarioSearchViewModel
     private void SetLastApply(LastApply? last)
     {
         _lastApply = last;
+        OnPropertyChanged(nameof(ShowsPreviewHeader));
         OnPropertyChanged(nameof(CanRevert));
         RevertCommand.NotifyCanExecuteChanged();
     }
@@ -131,7 +132,7 @@ public sealed partial class ScenarioSearchViewModel
         copy.Outcome switch
         {
             ScenarioRevertOutcome.Restored => "restored",
-            ScenarioRevertOutcome.Deleted => "deleted the working copy made from the server scenario",
+            ScenarioRevertOutcome.Deleted => "deleted the working copy made from the server version",
             _ => $"not reverted: {copy.Reason}",
         };
 

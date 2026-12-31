@@ -86,15 +86,15 @@ internal static class ScenarioFieldLabels
             ("autoTrackAirportIds", "Auto-track airports")
         ),
         ["Initialization triggers"] = Map(("timeOffset", "Time"), ("command", "Command")),
-        ["Generators"] = GeneratorFields(("intervalDistance", "Spacing (nm)"), ("randomizeWeightCategory", "Randomize weight")),
-        ["VFR arrival generators"] = GeneratorFields(
+        [ScenarioSections.ArrivalGenerators] = GeneratorFields(("intervalDistance", "Spacing (nm)"), ("randomizeWeightCategory", "Randomize weight")),
+        [ScenarioSections.VfrArrivalGenerators] = GeneratorFields(
             ("bearingFrom", "Bearing from (°M)"),
             ("bearingTo", "Bearing to (°M)"),
             ("directTo", "Direct to"),
             ("initialVsFpm", "Initial VS (fpm)"),
             ("descendToAltitude", "Descend to (ft)")
         ),
-        ["Overflight generators"] = GeneratorFields(
+        [ScenarioSections.OverflightGenerators] = GeneratorFields(
             ("fromBearingFrom", "Entry bearing from (°M)"),
             ("fromBearingTo", "Entry bearing to (°M)"),
             ("toBearingFrom", "Exit bearing from (°M)"),
@@ -132,6 +132,13 @@ internal static class ScenarioFieldLabels
         string last = labelPath[(labelPath.LastIndexOf('/') + 1)..];
         return last.EndsWith("[]", StringComparison.Ordinal) ? last[..^2] : last;
     }
+
+    /// <summary>The label of a field the table lists.</summary>
+    /// <exception cref="KeyNotFoundException">The table has no such section, or no such field on it.</exception>
+    public static string KnownLabel(string section, string labelPath) =>
+        (Fields.TryGetValue(section, out Dictionary<string, string>? fields) && fields.TryGetValue(labelPath, out string? label))
+            ? label
+            : throw new KeyNotFoundException($"The scenario editor has no label for the field '{labelPath}' of the section '{section}'.");
 
     private static Dictionary<string, string> Map(params (string Path, string Label)[] entries) =>
         entries.ToDictionary(e => e.Path, e => e.Label, StringComparer.Ordinal);

@@ -81,7 +81,7 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
     public const string NameRequiredText = "A route needs a name.";
 
     /// <summary>What Save says for a colour that is not #RRGGBB.</summary>
-    public const string ColorInvalidText = "The colour must be #RRGGBB.";
+    public const string ColorInvalidText = "The color must be six hex digits after a #, such as #00FF80.";
 
     /// <summary>The colour a route is drawn in when it names none.</summary>
     public const string DefaultColor = "#4FC3F7";
@@ -333,7 +333,7 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
 
         if (data is null)
         {
-            MessageText = $"The video map {layer.Name} is not cached; it needs one online open.";
+            MessageText = $"The video map {layer.Name} is not on this PC yet. Connect to the internet and tick it again.";
             layer.IsEnabled = false;
             return;
         }
@@ -481,7 +481,7 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
         {
             Log.RouteComposerSwitchingToRouteFailed(ex, picked.Id);
             SelectWithoutLoading(LoadedRow());
-            MessageText = $"Couldn't switch routes: {ex.Message}";
+            MessageText = $"Could not switch routes: {ex.Message}";
         }
     }
 
@@ -548,7 +548,7 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.RouteComposerCouldNotRoute(ex, verb, name);
-            MessageText = $"Couldn't {verb} {name}: {ex.Message}";
+            MessageText = $"Could not {verb} {name}: {ex.Message}";
             return false;
         }
     }
@@ -563,7 +563,7 @@ public sealed partial class RouteComposerViewModel : ObservableObject, IDisposab
         _corruptShown = true;
         string names = string.Join(", ", corruptFiles);
         Log.RouteComposerCouldNotReadRoute(names);
-        MessageText = $"Couldn't read route files: {names}";
+        MessageText = $"Could not read route files: {names}";
     }
 
     private void SelectWithoutLoading(SavedRoute? route)

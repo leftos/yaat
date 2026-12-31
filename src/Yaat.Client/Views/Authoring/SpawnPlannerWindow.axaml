@@ -59,13 +59,13 @@
         <Button x:Name="ApplyButton" Content="Apply" MinWidth="74" Classes="accent" Command="{Binding ApplyCommand}" />
       </StackPanel>
     </Grid>
-    <ScrollViewer DockPanel.Dock="Left" Width="360" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer DockPanel.Dock="Left" Width="370" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="4" Margin="0,0,14,0">
         <TextBlock Classes="section" Text="Filter" Margin="0,0,0,4" />
-        <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
+        <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
           <TextBlock Classes="label" Text="Flight rules" />
           <TextBox Grid.Column="1" x:Name="FlightRulesBox" Text="{Binding FlightRules}" PlaceholderText="any" />
-          <TextBlock Grid.Row="1" Classes="label" Text="Start kind" />
+          <TextBlock Grid.Row="1" Classes="label" Text="Traffic" />
           <ComboBox
             Grid.Row="1"
             Grid.Column="1"
@@ -80,9 +80,9 @@
           <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Destination}" PlaceholderText="any" />
           <TextBlock Grid.Row="4" Classes="label" Text="Approach" />
           <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Approach}" PlaceholderText="any" />
-          <TextBlock Grid.Row="5" Classes="label" Text="Not departing" />
+          <TextBlock Grid.Row="5" Classes="label" Text="Leave out departures from" />
           <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding ExcludeDeparture}" />
-          <TextBlock Grid.Row="6" Classes="label" Text="Not arriving" />
+          <TextBlock Grid.Row="6" Classes="label" Text="Leave out arrivals at" />
           <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding ExcludeDestination}" />
           <TextBlock Grid.Row="7" Classes="label" Text="Leave out callsigns" />
           <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding ExcludeCallsigns}" />
@@ -97,18 +97,18 @@
           SelectedItem="{Binding Mode}"
         />
         <StackPanel x:Name="BandsPanel" Spacing="4" IsVisible="{Binding Mode, Converter={x:Static local:SpawnPlannerWindow.IsBands}}">
-          <Grid ColumnDefinitions="*,*,*,*,*,64" ColumnSpacing="4" Margin="0,6,0,0">
+          <Grid ColumnDefinitions="62*,50*,48*,61*,61*,64" ColumnSpacing="4" Margin="0,6,0,0">
             <TextBlock Classes="label" Text="From (min)" />
             <TextBlock Grid.Column="1" Classes="label" Text="To (min)" />
             <TextBlock Grid.Column="2" Classes="label" Text="Interval" />
-            <TextBlock Grid.Column="3" Classes="label" Text="+ s" />
-            <TextBlock Grid.Column="4" Classes="label" Text="− s" />
+            <TextBlock Grid.Column="3" Classes="label" Text="Jitter + (s)" />
+            <TextBlock Grid.Column="4" Classes="label" Text="Jitter − (s)" />
           </Grid>
           <ItemsControl x:Name="BandList" ItemsSource="{Binding Bands}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:SpawnBandRowViewModel">
                 <StackPanel Spacing="2" Margin="0,0,0,4">
-                  <Grid ColumnDefinitions="*,*,*,*,*,64" ColumnSpacing="4">
+                  <Grid ColumnDefinitions="62*,50*,48*,61*,61*,64" ColumnSpacing="4">
                     <TextBox Text="{Binding FromText}" />
                     <TextBox Grid.Column="1" Text="{Binding ToText}" />
                     <TextBox Grid.Column="2" Text="{Binding IntervalText}" />
@@ -146,7 +146,7 @@
             <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding MaxIntervalSec}" />
             <TextBlock Grid.Row="4" Classes="label" Text="Jitter (s)" />
             <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding JitterSec}" />
-            <TextBlock Grid.Row="5" Classes="label" Text="Graph bucket (s)" />
+            <TextBlock Grid.Row="5" Classes="label" Text="Graph step (s)" />
             <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding BucketSizeSec}" />
           </Grid>
           <CheckBox Content="Place every matched aircraft" IsChecked="{Binding DistributeAllMatched}" />
@@ -189,7 +189,12 @@
           <TextBlock Classes="label" Text="Gap (s)" />
           <TextBox Grid.Column="1" x:Name="MinGapBox" Text="{Binding MinGapSec}" />
         </Grid>
-        <TextBlock x:Name="GapGuidanceText" Classes="help" Text="{x:Static vm:SpawnPlannerViewModel.GapGuidance}" />
+        <TextBlock
+          x:Name="GapGuidanceText"
+          Classes="help"
+          Text="{x:Static vm:SpawnPlannerViewModel.GapGuidance}"
+          ToolTip.Tip="{x:Static vm:SpawnPlannerViewModel.GapGuidanceTip}"
+        />
 
         <TextBlock Classes="section" Text="Order" />
         <CheckBox x:Name="RandomOrderBox" Content="Random order" IsChecked="{Binding RandomOrder}" />
@@ -205,7 +210,7 @@
           <TextBox Grid.Column="1" x:Name="PlanningLengthBox" Text="{Binding PlanningLengthMinutes}" />
           <TextBlock Grid.Row="1" Classes="label" Text="Working time after the last spawn (min)" TextWrapping="Wrap" />
           <TextBox Grid.Row="1" Grid.Column="1" x:Name="WorkingTimeBox" Text="{Binding WorkingTimeMinutes}" />
-          <TextBlock Grid.Row="2" Classes="label" Text="Past the length" />
+          <TextBlock Grid.Row="2" Classes="label" Text="If spawns run past it" />
           <ComboBox
             Grid.Row="2"
             Grid.Column="1"
@@ -222,7 +227,19 @@
           </ComboBox>
         </Grid>
         <TextBlock x:Name="WorkingTimeHelpText" Classes="help" Text="{x:Static vm:SpawnPlannerViewModel.WorkingTimeHelp}" />
-        <Button x:Name="ExtendButton" Content="Extend" Command="{Binding ExtendCommand}" HorizontalAlignment="Left" />
+        <Button
+          x:Name="ExtendButton"
+          Content="Extend planning length"
+          Command="{Binding ExtendCommand}"
+          HorizontalAlignment="Left"
+          ToolTip.ShowOnDisabled="True"
+        >
+          <Button.Styles>
+            <Style Selector="Button:disabled">
+              <Setter Property="ToolTip.Tip" Value="Needs a preview whose last spawn leaves less than the working time." />
+            </Style>
+          </Button.Styles>
+        </Button>
       </StackPanel>
     </ScrollViewer>
     <Grid RowDefinitions="220,Auto,*,Auto,Auto">

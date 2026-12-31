@@ -10,25 +10,27 @@ public sealed record ScenarioSearchFieldOption(ScenarioSearchField Field, string
     /// <summary>Gets every searchable field, in the pickers' order.</summary>
     public static IReadOnlyList<ScenarioSearchFieldOption> All { get; } =
     [
-        new(ScenarioSearchField.Callsign, "Callsign"),
-        new(ScenarioSearchField.AircraftType, "Aircraft type"),
-        new(ScenarioSearchField.Transponder, "Transponder"),
-        new(ScenarioSearchField.Difficulty, "Difficulty"),
-        new(ScenarioSearchField.Airport, "Airport"),
-        new(ScenarioSearchField.StartKind, "Start kind"),
-        new(ScenarioSearchField.StartDetail, "Start detail"),
-        new(ScenarioSearchField.NavigationPath, "Nav path"),
-        new(ScenarioSearchField.FlightPlanDeparture, "Departure"),
-        new(ScenarioSearchField.FlightPlanDestination, "Destination"),
-        new(ScenarioSearchField.FlightPlanAircraftType, "FP aircraft type"),
-        new(ScenarioSearchField.FlightPlanRoute, "Route"),
-        new(ScenarioSearchField.FlightPlanRules, "Rules"),
-        new(ScenarioSearchField.PresetCommands, "Preset commands"),
-        new(ScenarioSearchField.AutoTrackPosition, "Auto-track position"),
-        new(ScenarioSearchField.AutoTrackScratchPad, "Auto-track scratchpad"),
-        new(ScenarioSearchField.SpawnTime, "Spawn time"),
-        new(ScenarioSearchField.ScenarioName, "Scenario name"),
+        Option(ScenarioSearchField.Callsign),
+        Option(ScenarioSearchField.AircraftType),
+        Option(ScenarioSearchField.Transponder),
+        Option(ScenarioSearchField.Difficulty),
+        Option(ScenarioSearchField.Airport),
+        Option(ScenarioSearchField.StartKind),
+        Option(ScenarioSearchField.StartDetail),
+        Option(ScenarioSearchField.NavigationPath),
+        Option(ScenarioSearchField.FlightPlanDeparture),
+        Option(ScenarioSearchField.FlightPlanDestination),
+        Option(ScenarioSearchField.FlightPlanAircraftType),
+        Option(ScenarioSearchField.FlightPlanRoute),
+        Option(ScenarioSearchField.FlightPlanRules),
+        Option(ScenarioSearchField.PresetCommands),
+        Option(ScenarioSearchField.AutoTrackPosition),
+        Option(ScenarioSearchField.AutoTrackScratchPad),
+        Option(ScenarioSearchField.SpawnTime),
+        Option(ScenarioSearchField.ScenarioName),
     ];
+
+    private static ScenarioSearchFieldOption Option(ScenarioSearchField field) => new(field, ScenarioSearchFields.LabelOf(field));
 
     /// <summary>Gets every field a replacement can write: all but the scenario name.</summary>
     public static IReadOnlyList<ScenarioSearchFieldOption> Replaceable { get; } = [.. All.Where(o => o.Field != ScenarioSearchField.ScenarioName)];

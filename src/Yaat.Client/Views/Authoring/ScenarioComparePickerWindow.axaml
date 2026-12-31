@@ -12,7 +12,7 @@
   <DockPanel Margin="12">
     <TextBlock
       DockPanel.Dock="Top"
-      Text="Mine is the working copy Apply writes. Theirs is the scenario it is compared with."
+      Text="Mine: the working copy your choices are saved to. Theirs: the scenario to compare it with."
       TextWrapping="Wrap"
       Foreground="{DynamicResource SubtleTextBrush}"
       Margin="0,0,0,8"

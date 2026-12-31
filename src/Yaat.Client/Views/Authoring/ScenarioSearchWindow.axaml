@@ -56,7 +56,7 @@
                 <ComboBox Width="140" ItemsSource="{x:Static vm:ScenarioSearchOperatorOption.All}" SelectedItem="{Binding Operator}" />
                 <TextBox Width="200" Classes="mono" Text="{Binding Value}" />
                 <CheckBox Content="Regex" IsChecked="{Binding IsRegex}" />
-                <Button Content="remove" Command="{Binding RemoveCommand}" Padding="6,2" />
+                <Button Content="Remove" Command="{Binding RemoveCommand}" Padding="6,2" />
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -77,7 +77,7 @@
                 <TextBlock Text="→" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
                 <TextBlock Classes="lab" Text="Replace with" />
                 <TextBox Width="150" Classes="mono" Text="{Binding ReplaceWith}" />
-                <Button Content="remove" Command="{Binding RemoveCommand}" Padding="6,2" Foreground="{DynamicResource YaatLinkBrush}" />
+                <Button Content="Remove" Command="{Binding RemoveCommand}" Padding="6,2" Foreground="{DynamicResource YaatLinkBrush}" />
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -126,6 +126,7 @@
         <TextBlock
           x:Name="PreviewHeader"
           Text="{x:Static vm:ScenarioSearchViewModel.PreviewHeaderText}"
+          IsVisible="{Binding ShowsPreviewHeader}"
           FontSize="{DynamicResource UiFontSizeSmall}"
           FontWeight="SemiBold"
           Foreground="{DynamicResource SubtleTextBrush}"
@@ -231,9 +232,11 @@
                     Background="{DynamicResource YaatToggleOnFillBrush}"
                     BorderBrush="{DynamicResource YaatAccentBrush}"
                     IsVisible="{Binding IsOpenCopy}"
+                    ToolTip.Tip="{x:Static vm:ScenarioSearchViewModel.OpenCopyBadgeText}"
                   >
                     <TextBlock
                       Text="{x:Static vm:ScenarioSearchViewModel.OpenCopyBadgeText}"
+                      TextWrapping="Wrap"
                       FontSize="{DynamicResource UiFontSizeSmall}"
                       Foreground="{DynamicResource YaatAccentBrush}"
                     />

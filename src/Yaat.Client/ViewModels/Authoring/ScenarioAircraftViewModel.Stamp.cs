@@ -8,10 +8,10 @@ namespace Yaat.Client.ViewModels.Authoring;
 public sealed partial class ScenarioAircraftViewModel
 {
     /// <summary>The undo description of an Apply Route write.</summary>
-    public const string ApplyRouteStep = "Apply Route";
+    public const string ApplyRouteStep = "Apply route";
 
-    /// <summary>The undo description of a Refresh callsigns and routes write.</summary>
-    public const string RefreshStep = "Refresh callsigns and routes";
+    /// <summary>The undo description of an Update callsigns and routes write.</summary>
+    public const string RefreshStep = "Update callsigns and routes";
 
     /// <summary>The selected aircraft as the document holds it now, with its index in the document.</summary>
     /// <returns>The index and the aircraft; null with nothing selected or the selected aircraft gone from the document.</returns>
@@ -37,7 +37,7 @@ public sealed partial class ScenarioAircraftViewModel
     }
 
     /// <summary>
-    /// Replaces the aircraft at <paramref name="documentIndex"/> with its stamped copy as one undo step "Apply Route", the rows
+    /// Replaces the aircraft at <paramref name="documentIndex"/> with its stamped copy as one undo step "Apply route", the rows
     /// rebuilt and <see cref="Edited"/> raised; nothing when that index no longer holds the aircraft the copy was made from.
     /// </summary>
     /// <param name="documentIndex">The aircraft's index in the document.</param>
@@ -70,7 +70,7 @@ public sealed partial class ScenarioAircraftViewModel
     }
 
     /// <summary>
-    /// Replaces each aircraft at its index with its stamped copy, all as one undo step "Refresh callsigns and routes", the rows
+    /// Replaces each aircraft at its index with its stamped copy, all as one undo step "Update callsigns and routes", the rows
     /// rebuilt and <see cref="Edited"/> raised once; a copy whose index no longer holds the aircraft it was made from is
     /// skipped (logged), and nothing is written when every copy is.
     /// </summary>

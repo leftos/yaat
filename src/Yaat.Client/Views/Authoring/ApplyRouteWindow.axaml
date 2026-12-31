@@ -76,10 +76,16 @@
         Classes="err"
         TextWrapping="Wrap"
         IsVisible="False"
-        Text="A warning above starts with Error:; fix the profile or the route before applying."
+        Text="Fix the line marked Error above, in the profile or the route, then preview again."
       />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
-        <Button x:Name="ApplyButton" Classes="accent" Content="{Binding MainButtonText}" IsEnabled="False" />
+        <Button x:Name="ApplyButton" Classes="accent" Content="{Binding MainButtonText}" IsEnabled="False" ToolTip.ShowOnDisabled="True">
+          <Button.Styles>
+            <Style Selector="Button:disabled">
+              <Setter Property="ToolTip.Tip" Value="{Binding MainButtonNeeds}" />
+            </Style>
+          </Button.Styles>
+        </Button>
         <Button x:Name="CancelButton" Content="Cancel" />
       </StackPanel>
     </StackPanel>
@@ -95,7 +101,7 @@
             <TextBlock Classes="section" Text="Route" />
             <Grid ColumnDefinitions="*,Auto">
               <CheckBox x:Name="AllArtccsBox" Content="All ARTCCs" IsChecked="{Binding ShowAllArtccs}" />
-              <Button x:Name="FindRouteButton" Grid.Column="1" Content="Find Route…" Padding="8,2">
+              <Button x:Name="FindRouteButton" Grid.Column="1" Content="Find route…" Padding="8,2">
                 <Button.Flyout>
                   <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="routeFinder">
                     <local:RouteFinderView x:Name="FinderView" />
@@ -169,7 +175,7 @@
           <Grid ColumnDefinitions="170,*,*">
             <TextBlock Classes="label" Text="Field" />
             <TextBlock Grid.Column="1" Classes="label" Text="Now" />
-            <TextBlock Grid.Column="2" Classes="label" Text="After Apply" />
+            <TextBlock Grid.Column="2" Classes="label" Text="After" />
           </Grid>
           <ItemsControl x:Name="PreviewList" ItemsSource="{Binding PreviewRows}">
             <ItemsControl.ItemTemplate>
@@ -196,7 +202,7 @@
           </StackPanel>
           <Grid ColumnDefinitions="28,120,*">
             <TextBlock Grid.Column="1" Classes="label" Text="Aircraft" />
-            <TextBlock Grid.Column="2" Classes="label" Text="Callsign · Route (now → after Refresh)" />
+            <TextBlock Grid.Column="2" Classes="label" Text="Callsign and route (now → after)" />
           </Grid>
           <ItemsControl x:Name="RefreshList" ItemsSource="{Binding RefreshRows}">
             <ItemsControl.ItemTemplate>
@@ -240,7 +246,13 @@
               <Button x:Name="NewProfileButton" Content="New" />
               <Button x:Name="SaveProfileButton" Classes="accent" Content="Save" />
               <Button x:Name="DuplicateProfileButton" Content="Duplicate" />
-              <Button x:Name="DeleteProfileButton" Content="Delete" IsEnabled="False" />
+              <Button x:Name="DeleteProfileButton" Content="Delete" IsEnabled="False" ToolTip.ShowOnDisabled="True">
+                <Button.Styles>
+                  <Style Selector="Button:disabled">
+                    <Setter Property="ToolTip.Tip" Value="Select a saved profile first." />
+                  </Style>
+                </Button.Styles>
+              </Button>
             </StackPanel>
             <TextBlock
               x:Name="ProfileMessageText"
@@ -260,7 +272,7 @@
 
                 <TextBlock Classes="section" Text="Starting conditions" />
                 <CheckBox x:Name="StartingApplyBox" Content="Apply starting conditions" IsChecked="{Binding StartingApply}" />
-                <TextBlock Classes="label" Text="Kind" />
+                <TextBlock Classes="label" Text="Start kind" />
                 <TextBox x:Name="StartingTypeBox" Text="{Binding StartingType}" />
                 <TextBlock Classes="label" Text="Altitude (ft)" />
                 <TextBox x:Name="StartingAltitudeBox" Text="{Binding StartingAltitude, Converter={x:Static local:ApplyRouteWindow.Number}}" />
@@ -287,8 +299,8 @@
               <StackPanel Grid.Column="2" Spacing="2">
                 <TextBlock Classes="section" Text="Flight plan" />
                 <CheckBox x:Name="FlightPlanApplyBox" Content="Apply the flight plan" IsChecked="{Binding FlightPlanApply}" />
-                <CheckBox x:Name="FlightPlanRouteBox" Content="Write the route" IsChecked="{Binding FlightPlanApplyRoute}" />
-                <TextBlock Classes="label" Text="Rules" />
+                <CheckBox x:Name="FlightPlanRouteBox" Content="Apply the route" IsChecked="{Binding FlightPlanApplyRoute}" />
+                <TextBlock Classes="label" Text="Flight rules" />
                 <TextBox x:Name="FlightPlanRulesBox" Text="{Binding FlightPlanRules}" />
                 <TextBlock Classes="label" Text="Departure" />
                 <TextBox x:Name="FlightPlanDepartureBox" Text="{Binding FlightPlanDeparture}" />

@@ -74,6 +74,9 @@ public sealed partial class ScenarioArrivalGeneratorRowViewModel : ScenarioGener
     /// <inheritdoc/>
     public override bool IsYaatOnly => false;
 
+    /// <inheritdoc/>
+    protected override string Section => ScenarioSections.ArrivalGenerators;
+
     /// <summary>Gets the engine types offered, plus the document's when unlisted.</summary>
     public IReadOnlyList<string> EngineTypeOptions { get; }
 
@@ -152,6 +155,7 @@ public sealed partial class ScenarioArrivalGeneratorRowViewModel : ScenarioGener
     private void CommitInitialDistance() =>
         CommitField(
             ScenarioFieldText.Number,
+            "initialDistance",
             InitialDistanceText,
             (t, e) => (InitialDistanceText, InitialDistanceError) = (t, e),
             (g, v) => g.InitialDistance = v
@@ -159,12 +163,19 @@ public sealed partial class ScenarioArrivalGeneratorRowViewModel : ScenarioGener
 
     [RelayCommand]
     private void CommitMaxDistance() =>
-        CommitField(ScenarioFieldText.Number, MaxDistanceText, (t, e) => (MaxDistanceText, MaxDistanceError) = (t, e), (g, v) => g.MaxDistance = v);
+        CommitField(
+            ScenarioFieldText.Number,
+            "maxDistance",
+            MaxDistanceText,
+            (t, e) => (MaxDistanceText, MaxDistanceError) = (t, e),
+            (g, v) => g.MaxDistance = v
+        );
 
     [RelayCommand]
     private void CommitIntervalDistance() =>
         CommitField(
             ScenarioFieldText.Number,
+            "intervalDistance",
             IntervalDistanceText,
             (t, e) => (IntervalDistanceText, IntervalDistanceError) = (t, e),
             (g, v) => g.IntervalDistance = v

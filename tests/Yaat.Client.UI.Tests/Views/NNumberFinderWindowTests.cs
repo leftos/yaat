@@ -94,7 +94,7 @@ public sealed class NNumberFinderWindowTests : IDisposable
             Click(item);
             NNumberFinderWindow finder = Assert.Single(FindersOf(window));
             Assert.True(finder.IsVisible);
-            Assert.StartsWith("N-number finder - ", finder.Title, StringComparison.Ordinal);
+            Assert.StartsWith("N-number finder ", finder.Title, StringComparison.Ordinal);
 
             Click(item);
 

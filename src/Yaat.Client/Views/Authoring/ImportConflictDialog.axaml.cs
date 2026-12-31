@@ -28,9 +28,9 @@ public partial class ImportConflictDialog : Window
         AutomationGate.ApplyShowActivated(this);
         this.FindControl<TextBlock>("FileText")!.Text = question.FileName;
         this.FindControl<TextBlock>("MessageText")!.Text =
-            $"The scenario “{question.ScenarioName}” has the id {question.ScenarioId}, which {HolderText(question.Conflict)}.";
+            $"The scenario \"{question.ScenarioName}\" has the id {question.ScenarioId}, which {HolderText(question.Conflict)}.";
         this.FindControl<TextBlock>("CompareText")!.Text = "Compare… shows this file beside the scenario that has the id, to merge them.";
-        this.FindControl<TextBlock>("NewIdText")!.Text = "New id imports it as a separate local copy with a fresh id.";
+        this.FindControl<TextBlock>("NewIdText")!.Text = "Import as a new copy imports it as a separate working copy with a new id.";
         this.FindControl<TextBlock>("KeepIdText")!.Text = KeepIdWording(question.Conflict);
         this.FindControl<TextBlock>("SkipText")!.Text = "Skip leaves this file out.";
         _applyToRemaining = this.FindControl<CheckBox>("ApplyToRemainingCheckBox")!;
@@ -51,19 +51,23 @@ public partial class ImportConflictDialog : Window
         await DialogPresenter.ShowModalAsync<ImportConflictAnswer>(this, owner)
         ?? new ImportConflictAnswer(ImportIdChoice.Skip, ApplyToRemaining: false, Compare: false);
 
+    /// <summary>What Keep id does while no working copy holds the id, only a server version.</summary>
+    public const string KeepIdAdoptsText = "Keep id makes this file the working copy of that server version.";
+
+    /// <summary>What Keep id does while a working copy holds the id.</summary>
+    public const string KeepIdReplacesText = "Keep id replaces your working copy with this file.";
+
     /// <summary>What Keep id does, by what holds the id.</summary>
     /// <param name="conflict">What holds the id.</param>
     /// <returns>The Keep id line.</returns>
     public static string KeepIdWording(ScenarioIdConflict conflict) =>
-        conflict == ScenarioIdConflict.Mirror
-            ? "Keep id: this file becomes the working copy of this server scenario."
-            : "Keep id replaces your working copy with this file.";
+        (conflict == ScenarioIdConflict.Mirror) ? KeepIdAdoptsText : KeepIdReplacesText;
 
     private static string HolderText(ScenarioIdConflict conflict) =>
         conflict switch
         {
-            ScenarioIdConflict.Mirror => "a server scenario already uses",
-            ScenarioIdConflict.Both => "your working copy and a server scenario already use",
+            ScenarioIdConflict.Mirror => "a server version already uses",
+            ScenarioIdConflict.Both => "your working copy and a server version already use",
             _ => "your working copy already uses",
         };
 

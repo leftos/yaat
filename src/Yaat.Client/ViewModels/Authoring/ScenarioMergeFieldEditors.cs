@@ -529,7 +529,7 @@ public static class ScenarioMergeFieldEditors
 
         var scenario = new Scenario { Aircraft = [aircraft] };
         PresetParseFailure? failure = ScenarioValidator.Validate(scenario).Failures.FirstOrDefault();
-        return (failure is null) ? null : $"The command does not parse: {failure.Reason ?? "no reason given"}";
+        return (failure is null) ? null : $"YAAT can't read this command: {failure.Reason ?? "no reason given"}";
     }
 
     private static string FormatJson(JsonNode? value) => (value is null) ? "null" : value.ToJsonString(Indented);

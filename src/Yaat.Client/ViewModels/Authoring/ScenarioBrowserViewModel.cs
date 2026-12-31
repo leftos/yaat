@@ -17,7 +17,7 @@ namespace Yaat.Client.ViewModels.Authoring;
 public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDisposable
 {
     /// <summary>The empty-state text when the server lists no ARTCC to edit.</summary>
-    public const string NoServerArtccsText = "No ARTCCs to edit on this server.";
+    public const string NoServerArtccsText = "This YAAT server lists no ARTCC you may edit.";
 
     /// <summary>The empty-state text when nothing is known: no cached list and no Settings ARTCC.</summary>
     public const string OfflineNoArtccText = "Offline. Connect, or set your ARTCC in Settings.";
@@ -1075,7 +1075,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
     }
 
     // A local row's name, or the id when the rows do not list it.
-    private string LocalNameOf(string id) => LocalRows.FirstOrDefault(r => r.Id == id)?.Name ?? id;
+    internal string LocalNameOf(string id) => LocalRows.FirstOrDefault(r => r.Id == id)?.Name ?? id;
 
     private void ApplyRows(ScenarioBrowserSnapshot snapshot, RowSelection? select)
     {
@@ -1280,7 +1280,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         catch (Exception ex)
         {
             LogFailure(ex, "re-reading the rows before asking about unexported changes");
-            AddNotice($"Unexported changes: {ex.Message}");
+            AddNotice($"Could not check for unexported changes: {ex.Message}");
             return false;
         }
     }
@@ -1338,7 +1338,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         catch (Exception ex)
         {
             LogFailure(ex, "asking about unsaved and unexported changes");
-            AddNotice($"Unexported changes: {ex.Message}");
+            AddNotice($"Could not check for unexported changes: {ex.Message}");
             return UnsavedAndUnexportedChoice.Cancel;
         }
     }
@@ -1466,7 +1466,7 @@ public sealed partial class ScenarioBrowserViewModel : ObservableObject, IDispos
         catch (Exception ex)
         {
             LogFailure(ex, "asking about unexported changes");
-            await OnUiAsync(() => AddNotice($"Unexported changes: {ex.Message}")).ConfigureAwait(false);
+            await OnUiAsync(() => AddNotice($"Could not check for unexported changes: {ex.Message}")).ConfigureAwait(false);
             return UnexportedChangesChoice.Cancel;
         }
     }

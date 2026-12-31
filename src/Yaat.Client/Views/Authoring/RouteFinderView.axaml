@@ -228,7 +228,7 @@
           Content="{Binding ShowAllNavdataText}"
           Command="{Binding ShowAllNavdataRoutesCommand}"
           IsVisible="{Binding HasHiddenNavdata}"
-          ToolTip.Tip="Show all navdata routes"
+          ToolTip.Tip="Also list the routes only the navdata offers"
         />
       </StackPanel>
     </Border>
@@ -251,7 +251,6 @@
     <StackPanel Orientation="Horizontal" Spacing="6">
       <Button x:Name="ApplyButton" Classes="accent" Content="Apply" Command="{Binding ApplyCommand}" />
       <Button x:Name="CancelButton" Content="Cancel" Command="{Binding CancelCommand}" />
-      <TextBlock VerticalAlignment="Center" Classes="cap" Text="Closes on Apply, Esc or a click outside." />
     </StackPanel>
   </StackPanel>
 </UserControl>

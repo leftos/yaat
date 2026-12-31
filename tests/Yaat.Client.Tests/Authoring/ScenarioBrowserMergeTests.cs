@@ -52,7 +52,7 @@ public sealed class ScenarioBrowserMergeTests : IDisposable
 
         ScenarioMergeRequest request = Assert.Single(_fx.Prompts.MergeRequests);
         Assert.Null(request.Texts.Base);
-        Assert.Equal("This copy has no saved base version, so every difference is yours to choose.", request.Captions.TwoWayNote);
+        Assert.Equal(ScenarioBrowserViewModel.MergeTwoWayNote, request.Captions.TwoWayNote);
     }
 
     [Fact]

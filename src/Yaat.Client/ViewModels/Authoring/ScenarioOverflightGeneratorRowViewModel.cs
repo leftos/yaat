@@ -104,6 +104,9 @@ public sealed partial class ScenarioOverflightGeneratorRowViewModel : ScenarioGe
     /// <inheritdoc/>
     public override bool IsYaatOnly => true;
 
+    /// <inheritdoc/>
+    protected override string Section => ScenarioSections.OverflightGenerators;
+
     /// <summary>Gets the engine types offered, plus the document's when unlisted.</summary>
     public IReadOnlyList<string> EngineTypeOptions { get; }
 
@@ -143,6 +146,7 @@ public sealed partial class ScenarioOverflightGeneratorRowViewModel : ScenarioGe
     private void CommitFromBearingFrom() =>
         CommitField(
             ScenarioFieldText.Number,
+            "fromBearingFrom",
             FromBearingFromText,
             (t, e) => (FromBearingFromText, FromBearingFromError) = (t, e),
             (g, v) => g.FromBearingFrom = v
@@ -152,6 +156,7 @@ public sealed partial class ScenarioOverflightGeneratorRowViewModel : ScenarioGe
     private void CommitFromBearingTo() =>
         CommitField(
             ScenarioFieldText.Number,
+            "fromBearingTo",
             FromBearingToText,
             (t, e) => (FromBearingToText, FromBearingToError) = (t, e),
             (g, v) => g.FromBearingTo = v
@@ -161,6 +166,7 @@ public sealed partial class ScenarioOverflightGeneratorRowViewModel : ScenarioGe
     private void CommitToBearingFrom() =>
         CommitField(
             ScenarioFieldText.Number,
+            "toBearingFrom",
             ToBearingFromText,
             (t, e) => (ToBearingFromText, ToBearingFromError) = (t, e),
             (g, v) => g.ToBearingFrom = v
@@ -168,12 +174,19 @@ public sealed partial class ScenarioOverflightGeneratorRowViewModel : ScenarioGe
 
     [RelayCommand]
     private void CommitToBearingTo() =>
-        CommitField(ScenarioFieldText.Number, ToBearingToText, (t, e) => (ToBearingToText, ToBearingToError) = (t, e), (g, v) => g.ToBearingTo = v);
+        CommitField(
+            ScenarioFieldText.Number,
+            "toBearingTo",
+            ToBearingToText,
+            (t, e) => (ToBearingToText, ToBearingToError) = (t, e),
+            (g, v) => g.ToBearingTo = v
+        );
 
     [RelayCommand]
     private void CommitInitialDistance() =>
         CommitField(
             ScenarioFieldText.Number,
+            "initialDistance",
             InitialDistanceText,
             (t, e) => (InitialDistanceText, InitialDistanceError) = (t, e),
             (g, v) => g.InitialDistance = v
@@ -181,20 +194,39 @@ public sealed partial class ScenarioOverflightGeneratorRowViewModel : ScenarioGe
 
     [RelayCommand]
     private void CommitMaxDistance() =>
-        CommitField(ScenarioFieldText.Number, MaxDistanceText, (t, e) => (MaxDistanceText, MaxDistanceError) = (t, e), (g, v) => g.MaxDistance = v);
+        CommitField(
+            ScenarioFieldText.Number,
+            "maxDistance",
+            MaxDistanceText,
+            (t, e) => (MaxDistanceText, MaxDistanceError) = (t, e),
+            (g, v) => g.MaxDistance = v
+        );
 
     [RelayCommand]
     private void CommitAltitudeMin() =>
-        CommitField(ScenarioFieldText.Number, AltitudeMinText, (t, e) => (AltitudeMinText, AltitudeMinError) = (t, e), (g, v) => g.AltitudeMin = v);
+        CommitField(
+            ScenarioFieldText.Number,
+            "altitudeMin",
+            AltitudeMinText,
+            (t, e) => (AltitudeMinText, AltitudeMinError) = (t, e),
+            (g, v) => g.AltitudeMin = v
+        );
 
     [RelayCommand]
     private void CommitAltitudeMax() =>
-        CommitField(ScenarioFieldText.Number, AltitudeMaxText, (t, e) => (AltitudeMaxText, AltitudeMaxError) = (t, e), (g, v) => g.AltitudeMax = v);
+        CommitField(
+            ScenarioFieldText.Number,
+            "altitudeMax",
+            AltitudeMaxText,
+            (t, e) => (AltitudeMaxText, AltitudeMaxError) = (t, e),
+            (g, v) => g.AltitudeMax = v
+        );
 
     [RelayCommand]
     private void CommitExitDistance() =>
         CommitField(
             ScenarioFieldText.OptionalNumber,
+            "exitDistance",
             ExitDistanceText,
             (t, e) => (ExitDistanceText, ExitDistanceError) = (t, e),
             (g, v) => g.ExitDistance = v

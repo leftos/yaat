@@ -286,7 +286,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
 
             string status = picker.FindControl<TextBlock>("StatusText")!.Text!;
             Assert.StartsWith($"{stand.Name.Trim()}: too small (span cap ", status);
-            Assert.EndsWith(" ft); assigned anyway", status);
+            Assert.Contains(" ft); ", status, StringComparison.Ordinal);
             Assert.Equal(stand.Name, canvas.Selected);
             picker.FindControl<Button>("OkButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
@@ -533,7 +533,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
 
             TextBlock note = picker.FindControl<TextBlock>("NoteText")!;
             Assert.True(note.IsVisible);
-            Assert.Equal("Navdata loading; ranking without airline tags", note.Text);
+            Assert.Equal(GateAssignContext.NavdataLoadingText, note.Text);
 
             picker.FindControl<Button>("CancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();

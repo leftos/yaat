@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Windows.Input;
 using Xunit;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Sim.Authoring;
@@ -125,7 +126,7 @@ public sealed class ScenarioGeneratorRowsTests : IDisposable
         string before = session.Document.Write();
         row.InitialDistanceText = "abc";
         row.CommitInitialDistanceCommand.Execute(null);
-        Assert.Equal("Enter a number.", row.InitialDistanceError);
+        AssertNamesTheField(ScenarioSections.ArrivalGenerators, "initialDistance", ScenarioFieldText.NumberErrorText, row.InitialDistanceError);
         Assert.Equal("abc", row.InitialDistanceText);
         Assert.Equal(before, session.Document.Write());
         Assert.True(session.Undo());
@@ -168,7 +169,7 @@ public sealed class ScenarioGeneratorRowsTests : IDisposable
 
         row.InitialVsFpmText = "1.5";
         row.CommitInitialVsFpmCommand.Execute(null);
-        Assert.Equal("Enter a whole number.", row.InitialVsFpmError);
+        AssertNamesTheField(ScenarioSections.VfrArrivalGenerators, "initialVsFpm", ScenarioFieldText.WholeNumberErrorText, row.InitialVsFpmError);
         Assert.Equal(before, session.Document.Write());
 
         row.InitialVsFpmText = "-500";
@@ -202,7 +203,7 @@ public sealed class ScenarioGeneratorRowsTests : IDisposable
         string before = session.Document.Write();
         row.IntervalTimeText = "abc";
         row.CommitIntervalTimeCommand.Execute(null);
-        Assert.Equal("Enter a time like 1:30, 1:02:30 or 130.", row.IntervalTimeError);
+        AssertNamesTheField(ScenarioSections.OverflightGenerators, "intervalTime", ScenarioFieldText.TimeErrorText, row.IntervalTimeError);
         Assert.Equal("abc", row.IntervalTimeText);
         Assert.Equal(300, Generator().IntervalTime);
         Assert.Equal(before, session.Document.Write());
@@ -316,6 +317,35 @@ public sealed class ScenarioGeneratorRowsTests : IDisposable
     }
 
     [Theory]
+    [InlineData(ScenarioSections.ArrivalGenerators)]
+    [InlineData(ScenarioSections.VfrArrivalGenerators)]
+    [InlineData(ScenarioSections.OverflightGenerators)]
+    public async Task EveryFieldThatReportsAnError_LeadsItWithItsOwnLabel(string section)
+    {
+        (_, ScenarioGeneralViewModel general) = await Open();
+        general.AddArrivalGeneratorCommand.Execute(null);
+        general.AddVfrArrivalGeneratorCommand.Execute(null);
+        general.AddOverflightGeneratorCommand.Execute(null);
+        object row = section switch
+        {
+            ScenarioSections.ArrivalGenerators => general.ArrivalGenerators[0],
+            ScenarioSections.VfrArrivalGenerators => general.VfrArrivalGenerators[0],
+            _ => general.OverflightGenerators[0],
+        };
+        string[] fields = [.. row.GetType().GetProperties().Where(p => p.Name.EndsWith("Error", StringComparison.Ordinal)).Select(p => p.Name[..^5])];
+        Assert.NotEmpty(fields);
+
+        foreach (string field in fields)
+        {
+            row.GetType().GetProperty(field + "Text")!.SetValue(row, "not a value");
+            Assert.IsType<ICommand>(row.GetType().GetProperty($"Commit{field}Command")!.GetValue(row), exactMatch: false).Execute(null);
+
+            string label = ScenarioSections.FieldLabel(section, JsonNamingPolicy.CamelCase.ConvertName(field));
+            Assert.StartsWith(label + ": ", (string?)row.GetType().GetProperty(field + "Error")!.GetValue(row), StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
     [InlineData("NaN")]
     [InlineData("Infinity")]
     [InlineData("1e400")]
@@ -329,7 +359,7 @@ public sealed class ScenarioGeneratorRowsTests : IDisposable
         row.MaxDistanceText = text;
         row.CommitMaxDistanceCommand.Execute(null);
 
-        Assert.Equal("Enter a number.", row.MaxDistanceError);
+        AssertNamesTheField(ScenarioSections.ArrivalGenerators, "maxDistance", ScenarioFieldText.NumberErrorText, row.MaxDistanceError);
         Assert.Equal(text, row.MaxDistanceText);
         Assert.Equal(before, session.Document.Write());
         Assert.Equal("Add arrival generator", session.UndoDescription);
@@ -585,4 +615,11 @@ public sealed class ScenarioGeneratorRowsTests : IDisposable
         Func<IReadOnlyList<string>> Ids,
         Func<int> RowCount
     );
+
+    // An error is the field's label, then the kind's own error text.
+    private static void AssertNamesTheField(string section, string member, string errorText, string? shown)
+    {
+        Assert.StartsWith(ScenarioSections.FieldLabel(section, member) + ": ", shown, StringComparison.Ordinal);
+        Assert.EndsWith(errorText[1..], shown, StringComparison.Ordinal);
+    }
 }

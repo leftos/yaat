@@ -419,7 +419,7 @@ public sealed class ScenarioUnexportedGuardTests : IDisposable
         await _fx.Ui.Run(answer);
 
         Assert.False(await answer);
-        Assert.Contains("Unexported changes: the box failed", browser.Notices);
+        Assert.Contains(browser.Notices, n => n.EndsWith(": the box failed", StringComparison.Ordinal));
         Assert.True(editor.IsDirty);
         Assert.Equal("Lima", _fx.CopyJsonString("L1", "name"));
     }
@@ -470,7 +470,7 @@ public sealed class ScenarioUnexportedGuardTests : IDisposable
 
         Assert.False(await answer);
         Assert.Single(_fx.Prompts.UnexportedAsked);
-        Assert.Contains("Unexported changes: the box failed", browser.Notices);
+        Assert.Contains(browser.Notices, n => n.EndsWith(": the box failed", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -484,7 +484,7 @@ public sealed class ScenarioUnexportedGuardTests : IDisposable
 
         Assert.True(answer.IsCompletedSuccessfully);
         Assert.False(await answer);
-        Assert.Contains("Unexported changes: the disk failed", browser.Notices);
+        Assert.Contains(browser.Notices, n => n.EndsWith(": the disk failed", StringComparison.Ordinal));
         Assert.Empty(_fx.Prompts.UnexportedAsked);
     }
 

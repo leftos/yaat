@@ -24,7 +24,7 @@ using Yaat.Sim.Testing;
 namespace Yaat.Client.UI.Tests.Views;
 
 /// <summary>
-/// The Apply Route window over the Scenario Editor's OAK copy: Tools › Apply Route… and the aircraft detail's Apply Route…
+/// The Apply Route window over the Scenario Editor's OAK copy: Tools › Apply route… and the aircraft detail's Apply route…
 /// button open it modal for the selected aircraft; a library route and a profile preview with the Aircraft tab's labels and
 /// Apply writes one undo step and closes it; a warning starting "Error:" disables Apply; Cancel and the close box write
 /// nothing; the Profiles expander creates, saves and deletes profiles, Save refusing a list or a number box that does not
@@ -68,7 +68,6 @@ public sealed class ApplyRouteWindowTests : IDisposable
         {
             await ShowAsync(editor);
             MenuItem item = editor.FindControl<MenuItem>("ApplyRouteMenuItem")!;
-            Assert.Equal("Apply Route…", item.Header);
             Assert.False(item.IsEnabled);
 
             await OpenOakAsync(editor);

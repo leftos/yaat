@@ -14,20 +14,22 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// </summary>
 public sealed partial class ScenarioMetricsViewModel : ObservableObject, IDisposable
 {
-    /// <summary>The rate-per-interval card's title, which is also its key among the hidden cards.</summary>
-    public const string RatePerIntervalTitle = "Rate Per Interval";
+    // The keys of the two rate cards among the hidden cards. They are stored in the user's preferences, so they stay as they
+    // are when a title is reworded.
+    private const string RatePerIntervalKey = "Rate Per Interval";
+    private const string HourlyRateKey = "Hourly Rate";
 
-    /// <summary>The hourly-rate card's title, which is also its key among the hidden cards.</summary>
-    public const string HourlyRateTitle = "Hourly Rate";
+    /// <summary>The rate-per-interval card's title.</summary>
+    public const string RatePerIntervalTitle = "Rate per interval";
+
+    /// <summary>The hourly-rate card's title.</summary>
+    public const string HourlyRateTitle = "Hourly rate";
 
     /// <summary>The text a rate card shows when the scenario has no aircraft.</summary>
     public const string NoAircraftText = "(no aircraft)";
 
     /// <summary>The text an hourly-rate row shows when its aircraft share one effective time.</summary>
-    public const string NoSpanText = "(no span)";
-
-    /// <summary>The window's subtitle: departures are timed by taxi time when set, else by spawn delay.</summary>
-    public const string Subtitle = "(departures by taxi time when set)";
+    public const string NoSpanText = "(all at one time)";
 
     private readonly ScenarioEditSession _session;
     private readonly UserPreferences _preferences;
@@ -62,7 +64,7 @@ public sealed partial class ScenarioMetricsViewModel : ObservableObject, IDispos
     public ScenarioMetricsResult Result { get; private set; }
 
     /// <summary>Gets the summary line: the total, in air and on ground counts.</summary>
-    public string SummaryText => $"Total: {Result.Summary.Total} | In Air: {Result.Summary.InAir} | On Ground: {Result.Summary.OnGround}";
+    public string SummaryText => $"Total: {Result.Summary.Total} · In the air: {Result.Summary.InAir} · On the ground: {Result.Summary.OnGround}";
 
     /// <summary>Gets the cards the window shows, in order: every card that is shown.</summary>
     public IReadOnlyList<MetricCardViewModel> VisibleCards => [.. Cards.Where(card => card.IsShown)];
@@ -130,8 +132,8 @@ public sealed partial class ScenarioMetricsViewModel : ObservableObject, IDispos
             AddCard(cards, existing, (card.Key, card.Title), [.. card.Entries.Select(entry => $"{entry.Label}: {entry.Count}")]);
         }
 
-        AddCard(cards, existing, (RatePerIntervalTitle, RatePerIntervalTitle), IntervalLines());
-        AddCard(cards, existing, (HourlyRateTitle, HourlyRateTitle), HourlyLines());
+        AddCard(cards, existing, (RatePerIntervalKey, RatePerIntervalTitle), IntervalLines());
+        AddCard(cards, existing, (HourlyRateKey, HourlyRateTitle), HourlyLines());
         Cards = cards;
     }
 

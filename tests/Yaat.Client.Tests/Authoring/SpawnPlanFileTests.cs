@@ -136,7 +136,8 @@ public sealed class SpawnPlanFileTests : IDisposable
         bool ok = vm.LoadPlanFile(Path.Combine(_dir, "absent.json"));
 
         Assert.False(ok);
-        Assert.StartsWith("Cannot read the plan file", vm.PlanError, StringComparison.Ordinal);
+        Assert.StartsWith(SpawnPlanFile.ReadFailedLead, vm.PlanError, StringComparison.Ordinal);
+        Assert.Contains("absent.json", vm.PlanError, StringComparison.Ordinal);
         Assert.Equal(before, SpawnPlanFile.Serialize(vm.ToPlan()));
     }
 
@@ -168,7 +169,8 @@ public sealed class SpawnPlanFileTests : IDisposable
         bool ok = vm.SavePlan(Path.Combine(_dir, "no-such-folder", "plan.json"));
 
         Assert.False(ok);
-        Assert.StartsWith("Cannot write the plan file", vm.PlanError, StringComparison.Ordinal);
+        Assert.StartsWith(SpawnPlanFile.WriteFailedLead, vm.PlanError, StringComparison.Ordinal);
+        Assert.Contains("no-such-folder", vm.PlanError, StringComparison.Ordinal);
     }
 
     private static string[] BandTexts(SpawnBandRowViewModel row) => [row.FromText, row.ToText, row.IntervalText, row.PlusText, row.MinusText];

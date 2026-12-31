@@ -62,7 +62,7 @@ public sealed partial class ProcedureFixupViewModel : ObservableObject, IDisposa
     public const string NoOpenCopyText = "No scenario of this ARTCC is open in the editor.";
 
     /// <summary>The badge of the copy open in the editor.</summary>
-    public const string OpenCopyBadgeText = "open in editor (undo step, unsaved)";
+    public const string OpenCopyBadgeText = "open in the editor: changed there, not saved";
 
     /// <summary>The result of a copy written to disk.</summary>
     public const string WrittenText = "written";
@@ -115,7 +115,7 @@ public sealed partial class ProcedureFixupViewModel : ObservableObject, IDisposa
     public string ArtccId => _context.ArtccId;
 
     /// <summary>Gets the window title.</summary>
-    public string Title => $"Procedure fixup - {ArtccId}";
+    public string Title => $"Procedure fixup — {ArtccId}";
 
     /// <summary>Gets the whole-ARTCC scope's text.</summary>
     public string AllScopeText => $"All working copies in {ArtccId}";
@@ -475,7 +475,7 @@ public sealed class ProcedureFixupScenarioViewModel
         ArgumentNullException.ThrowIfNull(copy);
         if (copy.Plan is not { } plan)
         {
-            return new ProcedureFixupScenarioViewModel(copy, $"Could not be analysed: {copy.Reason}", isOpenCopy, []);
+            return new ProcedureFixupScenarioViewModel(copy, $"Could not check this scenario: {copy.Reason}", isOpenCopy, []);
         }
 
         if (plan.Refusal is { } refusal)
@@ -529,6 +529,18 @@ public sealed class ProcedureFixupAircraftViewModel(string aircraftId, string ca
 /// <param name="row">The finding; the row starts ticked when it is an AUTO rewrite.</param>
 public sealed partial class ProcedureFixupRowViewModel(string copyId, ProcedureFixupRow row) : ObservableObject
 {
+    /// <summary>The action of a rewrite that starts ticked.</summary>
+    public const string RenameText = "Rename";
+
+    /// <summary>The action of a rewrite the author must tick.</summary>
+    public const string SuggestedText = "Suggested";
+
+    /// <summary>The action of a finding the author fixes in the editor.</summary>
+    public const string ByHandText = "By hand";
+
+    /// <summary>The action of a finding the fixup does not touch.</summary>
+    public const string LeftAsIsText = "Left as is";
+
     [ObservableProperty]
     private bool _isSelected = (row.Action == ProcedureFixupAction.Auto) && row.IsRewrite;
 
@@ -541,8 +553,16 @@ public sealed partial class ProcedureFixupRowViewModel(string copyId, ProcedureF
     /// <summary>Gets whether the row offers a rewrite and so can be ticked (AUTO and SUGGEST).</summary>
     public bool CanSelect => Row.IsRewrite;
 
-    /// <summary>Gets the action: AUTO, SUGGEST, LIST or REFUSE.</summary>
-    public string ActionText => Row.Action.ToString().ToUpperInvariant();
+    /// <summary>Gets the action: Rename, Suggested, By hand or Left as is.</summary>
+    public string ActionText =>
+        Row.Action switch
+        {
+            ProcedureFixupAction.Auto => RenameText,
+            ProcedureFixupAction.Suggest => SuggestedText,
+            ProcedureFixupAction.List => ByHandText,
+            ProcedureFixupAction.Refuse => LeftAsIsText,
+            _ => throw new InvalidOperationException($"No label for the procedure fixup action {Row.Action}."),
+        };
 
     /// <summary>Gets SID or STAR.</summary>
     public string KindText => (Row.Kind == ProcedureFixupKind.Sid) ? "SID" : "STAR";
@@ -552,7 +572,7 @@ public sealed partial class ProcedureFixupRowViewModel(string copyId, ProcedureF
         Row.Field switch
         {
             ProcedureFixupField.Route => "Route",
-            ProcedureFixupField.NavigationPath => "Nav path",
+            ProcedureFixupField.NavigationPath => ScenarioSearchFields.LabelOf(ScenarioSearchField.NavigationPath),
             ProcedureFixupField.Preset => $"Preset {Row.ItemIndex + 1}",
             _ => $"Trigger {Row.ItemIndex + 1}",
         };
@@ -564,7 +584,7 @@ public sealed partial class ProcedureFixupRowViewModel(string copyId, ProcedureF
     public string Reason => Row.Reason;
 
     /// <summary>Gets the choices the author may pick from by hand; null when there are none.</summary>
-    public string? CandidatesText => (Row.Candidates.Count == 0) ? null : $"Candidates: {string.Join(", ", Row.Candidates)}";
+    public string? CandidatesText => (Row.Candidates.Count == 0) ? null : $"Choose from: {string.Join(", ", Row.Candidates)}";
 
     partial void OnIsSelectedChanged(bool value)
     {

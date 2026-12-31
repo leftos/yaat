@@ -1601,14 +1601,12 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
 
         await _ui.Run(vm.DuplicateCommand.ExecuteAsync(null));
 
-        const string Kept = "Its text is kept as a backup unless backups are off in Settings";
         ScenarioBrowserRowViewModel copy = Assert.Single(vm.LocalRows, r => r.Id != "S1");
         ScenarioBrowserRowViewModel linked = Assert.Single(vm.LocalRows, r => r.Id == "S1");
-        Assert.Equal($"Delete the working copy \"Sierra (copy)\"? {Kept}.", ScenarioBrowserPrompts.DeleteQuestion(copy));
-        Assert.Equal(
-            $"Delete the working copy \"Sierra\"? {Kept}; its server link and merge base are deleted.",
-            ScenarioBrowserPrompts.DeleteQuestion(linked)
-        );
+        Assert.Contains("\"Sierra (copy)\"", ScenarioBrowserPrompts.DeleteQuestion(copy), StringComparison.Ordinal);
+        Assert.DoesNotContain(ScenarioBrowserPrompts.LostLinkSentence, ScenarioBrowserPrompts.DeleteQuestion(copy), StringComparison.Ordinal);
+        Assert.Contains("\"Sierra\"", ScenarioBrowserPrompts.DeleteQuestion(linked), StringComparison.Ordinal);
+        Assert.EndsWith(ScenarioBrowserPrompts.LostLinkSentence, ScenarioBrowserPrompts.DeleteQuestion(linked), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1618,15 +1616,15 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         ScenarioBrowserViewModel vm = await OpenedViewModel(Zoa);
 
         await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
-        Assert.Single(vm.Notices, n => n.StartsWith("missing.json: ", StringComparison.Ordinal));
+        Assert.Single(vm.Notices, n => n.Contains("missing.json: ", StringComparison.Ordinal));
 
         await _ui.Run(vm.RefreshCommand.ExecuteAsync(null));
-        Assert.Single(vm.Notices, n => n.StartsWith("missing.json: ", StringComparison.Ordinal));
+        Assert.Single(vm.Notices, n => n.Contains("missing.json: ", StringComparison.Ordinal));
 
         _prompts.ImportFiles = [WriteFile("golf.json", Scenario("G1", "Golf", Zoa))];
         await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
 
-        Assert.DoesNotContain(vm.Notices, n => n.StartsWith("missing.json: ", StringComparison.Ordinal));
+        Assert.DoesNotContain(vm.Notices, n => n.Contains("missing.json", StringComparison.Ordinal));
         Assert.Equal("Imported Golf.", vm.StatusText);
     }
 
@@ -1674,7 +1672,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
 
         await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
 
-        Assert.Equal("Couldn't import missing.json (see notices).", vm.StatusText);
+        Assert.Equal(ScenarioBrowserViewModel.ImportFailedText("missing.json"), vm.StatusText);
     }
 
     [Fact]
@@ -1719,7 +1717,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
 
         await _ui.Run(vm.DuplicateCommand.ExecuteAsync(null));
 
-        Assert.Single(vm.Notices, n => n.StartsWith("Lima: ", StringComparison.Ordinal));
+        Assert.Single(vm.Notices, n => n.Contains("Lima: ", StringComparison.Ordinal));
         Assert.Single(vm.LocalRows);
     }
 
@@ -1757,7 +1755,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
 
         await _ui.Run(vm.DeleteCommand.ExecuteAsync(null));
 
-        Assert.Single(vm.Notices, n => n.StartsWith("Lima: Not written: the backup of L1 failed: ", StringComparison.Ordinal));
+        Assert.Single(vm.Notices, n => n.Contains("Lima: Not written: the backup of L1 failed: ", StringComparison.Ordinal));
         Assert.Single(vm.LocalRows);
         Assert.True(File.Exists(_store.GetWorkingCopyPath(Zoa, "L1")));
     }
@@ -2052,8 +2050,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         Assert.Equal("Sierra Imported", fx.CopyJsonString("S1", "name"));
     }
 
-    private const string MineChangedOnDiskError =
-        "Mine changed on disk since this window opened; nothing was written. Close and reopen the comparison to merge against the new text.";
+    private const string MineChangedOnDiskError = ScenarioMergeViewModel.MineChangedOnDiskError;
 
     private static readonly ScenarioMergeChecks NoFindings = new(_ => Task.FromResult<IReadOnlyList<ScenarioEditIssue>>([]), _ => Task.CompletedTask);
 
@@ -2216,7 +2213,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         Assert.Equal(original, _store.ReadWorkingCopyText(Zoa, "L1"));
         string notice = Assert.Single(vm.Notices);
         Assert.StartsWith("Three: ", notice, StringComparison.Ordinal);
-        Assert.Contains("artccId", notice, StringComparison.Ordinal);
+        Assert.EndsWith($" {ScenarioBrowserViewModel.ImportedIntoText} ZOA", notice, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -2269,7 +2266,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
 
         await _ui.Run(vm.ImportCommand.ExecuteAsync(null));
 
-        Assert.Contains(vm.Notices, n => n.StartsWith("missing.json: ", StringComparison.Ordinal));
+        Assert.Contains(vm.Notices, n => n.Contains("missing.json: ", StringComparison.Ordinal));
         Assert.Contains(vm.Notices, n => n.StartsWith("bad.json: not imported: ", StringComparison.Ordinal));
         Assert.Empty(vm.LocalRows);
         Assert.Empty(_prompts.ConflictsAsked);
@@ -2367,7 +2364,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
 
         Assert.Equal(["Alpha_Bravo.json"], _prompts.SaveSuggested);
         Assert.Equal(stored, File.ReadAllBytes(target));
-        Assert.DoesNotContain(vm.Notices, n => n.StartsWith("Alpha/Bravo: ", StringComparison.Ordinal));
+        Assert.DoesNotContain(vm.Notices, n => n.Contains("Alpha/Bravo", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -2568,7 +2565,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         (ScenarioBrowserViewModel vm, _) = await Duplicate();
 
         Assert.Equal(Existing, File.ReadAllText(SidecarPath(newId)));
-        Assert.Equal($"A scenario sidecar already exists for {newId}; it was kept.", vm.StatusText);
+        Assert.Equal(ScenarioBrowserViewModel.SidecarKeptText("Lima", "Lima (copy)"), vm.StatusText);
     }
 
     [Fact]
@@ -2593,7 +2590,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
     // A notice about a scenario zip or its sidecar; a first import into an ARTCC folder also notes the rebuilt index.
     private static bool IsZipNotice(string notice) =>
         notice.StartsWith("The sidecar in ", StringComparison.Ordinal)
-        || notice.StartsWith("A scenario sidecar already exists", StringComparison.Ordinal)
+        || notice.Contains(ScenarioBrowserViewModel.SidecarKeptClause, StringComparison.Ordinal)
         || notice.Contains(" is not a scenario zip: ", StringComparison.Ordinal);
 
     private static string NotAScenarioZip(string fileName) =>

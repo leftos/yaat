@@ -18,6 +18,8 @@ public sealed partial class StampProfileEditorViewModel : ObservableObject
 {
     private const string NewProfileName = "New profile";
 
+    internal const string SaveVerb = "save";
+    internal const string DeleteVerb = "delete";
     private const string CopySuffix = " (copy)";
 
     private static readonly ILogger Log = AppLog.CreateLogger<StampProfileEditorViewModel>();
@@ -280,12 +282,12 @@ public sealed partial class StampProfileEditorViewModel : ObservableObject
 
         if (!LocalScenarioStore.IsValidId(Id))
         {
-            Message = $"The profile id \"{Id}\" can't be used as a file name.";
+            Message = $"This profile can't be saved: its id \"{Id}\" is not a valid file name.";
             return;
         }
 
         StampProfile profile = Build();
-        if (TryWrite("save", Id, () => _store.Save(profile)))
+        if (TryWrite(SaveVerb, Id, () => _store.Save(profile)))
         {
             Saved?.Invoke(profile);
         }
@@ -302,7 +304,7 @@ public sealed partial class StampProfileEditorViewModel : ObservableObject
         }
 
         StampProfile copy = Build() with { Id = Guid.NewGuid().ToString("N"), Name = Name.Trim() + CopySuffix };
-        if (TryWrite("save", copy.Id, () => _store.Save(copy)))
+        if (TryWrite(SaveVerb, copy.Id, () => _store.Save(copy)))
         {
             Saved?.Invoke(copy);
         }
@@ -315,12 +317,12 @@ public sealed partial class StampProfileEditorViewModel : ObservableObject
         string id = Id;
         if (!LocalScenarioStore.IsValidId(id))
         {
-            Message = $"The profile id \"{id}\" can't be used as a file name.";
+            Message = $"This profile can't be deleted: its id \"{id}\" is not a valid file name.";
             return;
         }
 
         bool deleted = false;
-        if (!TryWrite("delete", id, () => deleted = _store.Delete(id)))
+        if (!TryWrite(DeleteVerb, id, () => deleted = _store.Delete(id)))
         {
             return;
         }
@@ -337,6 +339,9 @@ public sealed partial class StampProfileEditorViewModel : ObservableObject
         Deleted?.Invoke(id);
     }
 
+    // The lead of the message for a store write that failed, by its verb; the failure's message follows.
+    internal static string WriteFailedLead(string verb) => $"Could not {verb} the profile: ";
+
     // A store write that fails (a locked file, a folder it may not write) leaves the editor as it was and says why.
     private bool TryWrite(string verb, string id, Action write)
     {
@@ -349,7 +354,7 @@ public sealed partial class StampProfileEditorViewModel : ObservableObject
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.StampProfileEditorCouldNotProfile(ex, verb, id);
-            Message = $"Couldn't {verb} the profile: {ex.Message}";
+            Message = WriteFailedLead(verb) + ex.Message;
             return false;
         }
     }

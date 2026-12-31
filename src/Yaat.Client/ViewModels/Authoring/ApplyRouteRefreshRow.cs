@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace Yaat.Client.ViewModels.Authoring;
 
 /// <summary>
-/// One aircraft in Refresh callsigns and routes' tick list: its callsign and route now and after the refresh, whether it is
+/// One aircraft in Update callsigns and routes' tick list: its callsign and route now and after the refresh, whether it is
 /// ticked (by default when it can be), why it is left unchanged when it cannot be ticked, and the warnings the refresh raised.
 /// </summary>
 /// <param name="aircraftId">The aircraft's document id.</param>

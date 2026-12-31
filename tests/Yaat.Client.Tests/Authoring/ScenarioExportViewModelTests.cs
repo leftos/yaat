@@ -194,7 +194,7 @@ public sealed class ScenarioExportViewModelTests : IDisposable
 
         await _fx.Ui.Run(browser.ExportJsonCommand.ExecuteAsync(null));
 
-        Assert.StartsWith("Lima: ", Assert.Single(browser.Notices), StringComparison.Ordinal);
+        Assert.Contains("Lima: ", Assert.Single(browser.Notices), StringComparison.Ordinal);
         Assert.Equal(["a-file"], Directory.GetFileSystemEntries(_out).Select(Path.GetFileName));
         Assert.True(Marked(browser, "L1"));
     }
@@ -385,7 +385,7 @@ public sealed class ScenarioExportViewModelTests : IDisposable
 
         Assert.False(File.Exists(target));
         string notice = Assert.Single(browser.Notices);
-        Assert.StartsWith("Lima: ", notice, StringComparison.Ordinal);
+        Assert.Contains("Lima: ", notice, StringComparison.Ordinal);
         Assert.Contains("vNAS cache", notice, StringComparison.Ordinal);
         Assert.True(Marked(browser, "L1"));
     }
@@ -606,7 +606,7 @@ public sealed class ScenarioExportViewModelTests : IDisposable
         await _fx.Ui.Run(browser.ExportAllUnexportedCommand.ExecuteAsync(null));
 
         Assert.Equal(["Alpha-A1.json"], Directory.GetFiles(_out).Select(Path.GetFileName));
-        Assert.Contains(browser.Notices, n => n.StartsWith("Bravo: There is no working copy A2 at", StringComparison.Ordinal));
+        Assert.Contains(browser.Notices, n => n.Contains("Bravo: There is no working copy A2 at", StringComparison.Ordinal));
         Assert.Equal("Exported 1 of 2 scenarios to " + _out + ".", browser.StatusText);
     }
 

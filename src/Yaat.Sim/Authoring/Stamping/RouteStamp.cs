@@ -36,7 +36,7 @@ public static class RouteStamp
     public static StampResult Apply(ScenarioAircraft aircraft, StampRoute route, StampProfile profile, StampContext context) =>
         Apply(aircraft, route, profile, context, StampScope.Whole);
 
-    /// <summary>Stamps only the parts <paramref name="scope"/> names, as Refresh callsigns and routes does.</summary>
+    /// <summary>Stamps only the parts <paramref name="scope"/> names, as Update callsigns and routes does.</summary>
     /// <remarks>
     /// <see cref="StampScope.Callsigns"/> re-rolls the type and callsign from the pools; <see cref="StampScope.Routes"/> writes
     /// everything else. With <see cref="StampScope.RequireFreeCallsign"/> and callsigns in scope, no free callsign in 100 tries

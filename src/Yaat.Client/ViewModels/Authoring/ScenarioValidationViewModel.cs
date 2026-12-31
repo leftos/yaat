@@ -90,7 +90,7 @@ public sealed record ScenarioFindingRow(ScenarioEditIssueSeverity Severity, stri
             ScenarioEditFields.MinimumRating => "Settings › Minimum rating",
             ScenarioEditFields.PrimaryAirport => "Settings › Primary airport",
             ScenarioEditFields.StudentPosition => "Settings › Student position",
-            ScenarioEditFields.StudentLowestPosition => "Settings › Student lowest position",
+            ScenarioEditFields.StudentLowestPosition => $"Settings › {ScenarioGeneralViewModel.LowestPositionLabel}",
             ScenarioEditFields.Triggers => "Initialization triggers",
             ScenarioEditFields.Aircraft => "Aircraft tab",
             _ => "Scenario",
@@ -303,7 +303,7 @@ public sealed partial class ScenarioValidationViewModel(
                     null,
                     ScenarioEditFields.Scenario,
                     null,
-                    $"The live checks failed: {ex.Message}"
+                    $"The checks stopped with an error, so this scenario is not checked: {ex.Message}"
                 ),
             ];
             runIssue = issues[0].Message;

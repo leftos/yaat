@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Sim.Authoring;
+using Yaat.Sim.Scenarios;
 using Yaat.Sim.Testing;
 
 namespace Yaat.Client.Tests.Authoring;
@@ -110,7 +111,7 @@ public class ScenarioMergeFieldEditorsTests
         ScenarioMergeParsed bare = editor.Parse("CFIX CFBMS 1400");
         ScenarioMergeParsed planned = editor.Parse("CFIX CFBMS 1400", new ScenarioMergeCommandContext("", "KBCT", "KOAK"));
 
-        Assert.StartsWith("The command does not parse: ", bare.Error, StringComparison.Ordinal);
+        Assert.EndsWith(": " + PresetParseReason("CFIX CFBMS 1400"), bare.Error, StringComparison.Ordinal);
         Assert.Null(planned.Error);
     }
 
@@ -205,4 +206,12 @@ public class ScenarioMergeFieldEditorsTests
                 )
             )!
             .AsObject();
+
+    // Why the validator refuses a command on an aircraft with no flight plan.
+    private static string PresetParseReason(string command)
+    {
+        var aircraft = new ScenarioAircraft { PresetCommands = [new PresetCommand { Command = command }] };
+        return ScenarioValidator.Validate(new Scenario { Aircraft = [aircraft] }).Failures[0].Reason
+            ?? throw new InvalidOperationException("The validator gave no reason.");
+    }
 }

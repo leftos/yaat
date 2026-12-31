@@ -7,7 +7,7 @@ public interface IRouteComposerPrompts
 {
     /// <summary>
     /// Asks what to do with the route's unsaved edits before New or picking another route drops them:
-    /// <c>The route "{name}" has unsaved changes.</c>, or <c>This route has unsaved changes.</c> when it has no name.
+    /// <see cref="RouteComposerPromptText.UnsavedChanges"/>.
     /// </summary>
     /// <param name="routeName">The route's name, trimmed; empty when it has none.</param>
     /// <returns>Save them first, drop them, or keep the route as it is.</returns>
@@ -18,11 +18,12 @@ public interface IRouteComposerPrompts
 public static class RouteComposerPromptText
 {
     /// <summary>
-    /// The unsaved-changes question: <c>The route "{name}" has unsaved changes.</c>, or
-    /// <c>This route has unsaved changes.</c> when <paramref name="routeName"/> is empty.
+    /// The unsaved-changes question, naming the route, or "this route" when <paramref name="routeName"/> is empty. What Discard
+    /// changes loses is worded so that it also holds for a route that was never saved.
     /// </summary>
     /// <param name="routeName">The route's name, trimmed.</param>
     /// <returns>The question.</returns>
     public static string UnsavedChanges(string routeName) =>
-        (routeName.Length == 0) ? "This route has unsaved changes." : $"The route \"{routeName}\" has unsaved changes.";
+        $"Save your changes to {((routeName.Length == 0) ? "this route" : $"the route \"{routeName}\"")} before leaving it? "
+        + "Discard changes drops everything since the last save.";
 }

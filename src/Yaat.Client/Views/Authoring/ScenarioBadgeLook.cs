@@ -21,7 +21,12 @@ public sealed record ScenarioBadgeLook(Geometry Icon, string? StrokeKey, string?
     public static ScenarioBadgeLook For(ScenarioBadge badge, string? problem) =>
         badge switch
         {
-            ScenarioBadge.Modified => new(ScenarioEditorIcons.Dot, null, ScenarioEditorIcons.Amber, "You changed this copy since it was downloaded."),
+            ScenarioBadge.Modified => new(
+                ScenarioEditorIcons.Dot,
+                null,
+                ScenarioEditorIcons.Amber,
+                "You changed this copy since you started it from the server version."
+            ),
             ScenarioBadge.ServerChanged => new(
                 ScenarioEditorIcons.CloudArrow,
                 ScenarioEditorIcons.Blue,
@@ -32,14 +37,14 @@ public sealed record ScenarioBadgeLook(Geometry Icon, string? StrokeKey, string?
                 ScenarioEditorIcons.CloudCrossed,
                 ScenarioEditorIcons.Grey,
                 null,
-                "This scenario is no longer on the server. Your downloaded copy is kept."
+                "The server no longer lists this scenario. Your copy is kept."
             ),
             ScenarioBadge.Corrupt => new(ScenarioEditorIcons.Warning, ScenarioEditorIcons.Red, null, CorruptTip(problem)),
             ScenarioBadge.LocalOnly => new(
                 ScenarioEditorIcons.Laptop,
                 ScenarioEditorIcons.Green,
                 null,
-                "Exists only on this PC; it is not linked to a server scenario."
+                "Exists only on this PC; it is not linked to a server version."
             ),
             ScenarioBadge.Unexported => new(ExportArrow, ScenarioEditorIcons.Amber, null, "Has changes not yet exported as JSON."),
             _ => throw new UnreachableException($"No look for the badge {badge}."),

@@ -6,7 +6,7 @@ namespace Yaat.Client.Views.Authoring;
 
 /// <summary>
 /// The Search and replace window over one ARTCC: the filter and replace rows, the preview list with its include ticks and
-/// route checks, Apply checked, Revert last apply and the last apply's outcome. Closing it disposes the view model.
+/// route checks, Apply ticked, Revert last apply and the last apply's outcome. Closing it disposes the view model.
 /// </summary>
 public partial class ScenarioSearchWindow : Window
 {

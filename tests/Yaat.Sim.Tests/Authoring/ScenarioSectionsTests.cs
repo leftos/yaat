@@ -87,4 +87,18 @@ public class ScenarioSectionsTests
             Assert.Equal(row.Label, ScenarioSections.FieldLabel(key));
         }
     }
+
+    [Fact]
+    public void FieldLabel_OfASection_IsTheRowLabel_AndAnUnknownNameThrows()
+    {
+        const string Mine = """{"aircraftGenerators": [{"id": "G1", "maxTime": 60}]}""";
+        const string Theirs = """{"aircraftGenerators": [{"id": "G1"}]}""";
+        ScenarioMergePlan plan = ScenarioMerge.Plan(null, Mine, Theirs);
+        MergeRow row = Assert.Single(plan.Rows, candidate => candidate.Path.EndsWith("/maxTime", StringComparison.Ordinal));
+
+        Assert.Equal(row.Label, ScenarioSections.FieldLabel(ScenarioSections.ArrivalGenerators, "maxTime"));
+        Assert.Throws<KeyNotFoundException>(() => ScenarioSections.FieldLabel(ScenarioSections.ArrivalGenerators, "maxTimes"));
+        Assert.Throws<KeyNotFoundException>(() => ScenarioSections.FieldLabel(ScenarioSections.ArrivalGenerators, "bearingFrom"));
+        Assert.Throws<KeyNotFoundException>(() => ScenarioSections.FieldLabel("No such section", "maxTime"));
+    }
 }

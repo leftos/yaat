@@ -20,6 +20,7 @@
 - YAAT no longer downloads or uses a language model for speech; one downloaded earlier stays in the LM-Kit folder in your user data, and you can delete it.
 - A new TAXI drops any CROSS not given in the same line.
 - Auto-cross clears every runway crossing, the landing runway's too, and releases aircraft already waiting at one; only HS still holds them.
+- The scenario windows use one name for each field, and grayed controls say what they need.
 - TAXI is refused, naming the missing taxiway, when its first taxiway can only be reached by turning back over one the clearance leaves out.
 - After landing, TAXI never clears a later crossing of that runway, even over the same hold line; in solo, TAXI from a hold short crosses nothing.
 - In solo sessions, the session report says "Not graded", not an A, when you had traffic but gave no command and made no scope entry.
@@ -40,6 +41,7 @@
 ### Fixed
 
 - PUSH, PUSHM, PUSHP and WARPG name a stored clearance they drop, and an arrival pushed back before its taxi call still makes it.
+- The unsaved-changes question in the scenario windows says that discarding loses the edits; its No used to do so without saying it.
 - A full scenario export says which of YAAT's own parts are in the file and which stay in the scenario sidecar; it used to call them all kept.
 - TAXI onto a taxiway straight across a runway, such as TAXI F from D at OAK, crosses there instead of turning back.
 - Aircraft can taxi to and from stands whose lead-in line splits off beside a neighbouring stand's, such as SFO E3T.

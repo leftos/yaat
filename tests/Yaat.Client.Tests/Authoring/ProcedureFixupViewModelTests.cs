@@ -246,7 +246,31 @@ public sealed class ProcedureFixupViewModelTests : IDisposable
         (_, ScenarioEditorViewModel editor) = await _fx.OpenEditor();
         ProcedureFixupViewModel vm = Assert.IsType<ProcedureFixupViewModel>(editor.CreateProcedureFixup());
         Assert.Equal(Zoa, vm.ArtccId);
-        Assert.Equal("Procedure fixup - ZOA", vm.Title);
+        Assert.EndsWith("ZOA", vm.Title, StringComparison.Ordinal);
         return vm;
+    }
+
+    [Theory]
+    [InlineData(ProcedureFixupAction.Auto, ProcedureFixupRowViewModel.RenameText)]
+    [InlineData(ProcedureFixupAction.Suggest, ProcedureFixupRowViewModel.SuggestedText)]
+    [InlineData(ProcedureFixupAction.List, ProcedureFixupRowViewModel.ByHandText)]
+    [InlineData(ProcedureFixupAction.Refuse, ProcedureFixupRowViewModel.LeftAsIsText)]
+    public void ActionText_EachActionHasItsOwn(ProcedureFixupAction action, string expected)
+    {
+        var row = new ProcedureFixupRow
+        {
+            AircraftId = "01KAAL1",
+            Callsign = "AAL1",
+            Field = ProcedureFixupField.Route,
+            TokenIndex = 0,
+            Old = CndelOld,
+            Action = action,
+            Class = ProcedureFixupClass.RenameOnly,
+            Kind = ProcedureFixupKind.Sid,
+            Reason = "out of date",
+            Airport = "KOAK",
+        };
+
+        Assert.Equal(expected, new ProcedureFixupRowViewModel(CopyA, row).ActionText);
     }
 }

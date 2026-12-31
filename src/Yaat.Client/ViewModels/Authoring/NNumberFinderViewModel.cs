@@ -67,7 +67,7 @@ public sealed partial class NNumberFinderViewModel : ObservableObject, IDisposab
     public const string AttributionText = "Aircraft registry data: FAA. ZIP code centroids: GeoNames (CC BY 4.0).";
 
     /// <summary>The text the window shows when the copy has no primary airport.</summary>
-    public const string NoPrimaryAirportText = "The scenario has no primary airport.";
+    public const string NoPrimaryAirportText = "The scenario has no primary airport. Set one on the General tab.";
 
     private const double BytesPerMegabyte = 1_048_576.0;
 
@@ -527,7 +527,7 @@ public sealed partial class NNumberFinderViewModel : ObservableObject, IDisposab
         else
         {
             _airport = null;
-            AirportMessage = $"No position for airport {id}.";
+            AirportMessage = $"YAAT doesn't know where airport {id} is. Check the primary airport on the General tab.";
         }
     }
 
