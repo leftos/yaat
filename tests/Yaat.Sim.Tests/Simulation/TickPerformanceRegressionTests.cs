@@ -115,10 +115,27 @@ public class TickPerformanceRegressionTests
     }
 
     /// <summary>
+    /// A filled room for the measured pass, built only after another one has been ticked through the whole window: that
+    /// first pass fills the process-wide caches the window touches, so the measured pass never pays for them, whatever
+    /// ran before it in the process. Null when <see cref="FillRoom"/> is null.
+    /// </summary>
+    private static SimulationEngine? BuildWarmRoom()
+    {
+        SimulationEngine? primer = FillRoom();
+        if (primer is null)
+        {
+            return null;
+        }
+
+        AiTestFixture.Tick(primer, WindowSeconds);
+        return FillRoom();
+    }
+
+    /// <summary>
     /// Loads the room with AI Ground and AI Local on, ticks until at least <see cref="MinActiveAircraft"/> aircraft are in the
     /// world, then <see cref="WarmUpSeconds"/> more for the JIT. Null when the ZOA config or the scenario is missing.
     /// </summary>
-    private static SimulationEngine? BuildWarmRoom()
+    private static SimulationEngine? FillRoom()
     {
         ArtccConfigRoot? zoa = TestArtccConfig.LoadZoa();
         if (zoa is null || !File.Exists(ScenarioPath))

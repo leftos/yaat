@@ -146,7 +146,7 @@ public static class MagneticDeclination
         return declination;
     }
 
-    // Each WMM evaluation allocates ~100 KB of working arrays inside the Geo library, and every
+    // Each WMM evaluation allocates ~921 KB of working arrays inside the Geo library, and every
     // aircraft re-evaluates each time it moves ~1 nm (FlightPhysics' per-aircraft gate). Aircraft in
     // a pattern or on the ground keep crossing the same few cells, so share results on a grid of
     // the same 0.02° (~1.2 nm) size the per-aircraft gate already treats as "no visible change"
