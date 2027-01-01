@@ -319,7 +319,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (32/65 done)
+### 1 Defects (34/65 done)
 - [ ] YAAT-1341 Reject a CROSS whose runway the aircraft has already crossed instead of answering OK
 - [ ] YAAT-4315 Cause: Hold-short stop and fouling judged by nose only, centre, or different bars
   - [ ] YAAT-410 Start-node hold aims the centre, not the nose; ILS/approach holds; firm taxi stop rate
@@ -367,9 +367,7 @@
 - [ ] YAAT-4660 TAXIAUTO from a stop on San Francisco 1L runs over two uncleared runway hold lines
 - [ ] YAAT-4726 An HS given inside a CROSS is said and then lost when a TAXI follows in the same line
 - [ ] YAAT-4755 FOLLOWG right after auto-cross releases a runway bar leaves the follower stuck there
-- [/] YAAT-4765 HOLD and then CROSS at a runway bar: the pilot reads the crossing back and never moves · release vNext
 - [ ] YAAT-4767 A refused LUAW at a taxiway hold short releases the aircraft
-- [/] YAAT-4771 HS and CROSS to a follower with an unused crossing: the other runway's CROSS is lost, and after a HOLD the old CROSS stays · release vNext
 - [ ] YAAT-4783 CROSS of a second runway still lands on a follower's stale taxi route in two rare states
 - [ ] YAAT-4789 CROSS of another runway to a follower at a bar is read back and lost on its stale taxi route
 
@@ -389,7 +387,6 @@
 - [ ] YAAT-1748 A CROSS refused with 'No crossing route found' leaves route crossings pre-cleared
 - [ ] YAAT-1805 OAK 33: judge the layout's runway pavement past the navdata end (165-288 ft stretch on C reads clear)
 - [ ] YAAT-2201 Judge a rollout TAXI's taxiway hold short at arming when the exit completes
-- [ ] YAAT-3586 CROSS given after a HOLD at a runway hold short leaves the HOLD standing
 - [ ] YAAT-944 Add the 10 ft margin to every runway crossing's tail clearance
 - [ ] YAAT-1620 Follow-ups from the straight-over crossing reviews: OAK D nose stops short, repeated layout warning, unflyable-chord reply
 - [ ] YAAT-1808 G8 stub gate refinements: negative cut, unnamed joiners, curved stubs, unbounded off-end strip
@@ -934,7 +931,7 @@
   - [ ] YAAT-2113 Catch a hold-short stub swallowed by a later push sample
 - [ ] YAAT-4782 PUSHP past a taxiway that leaves at a shallow angle tows far beyond it (SFO A past AY1: 1,895 ft)
 
-### 2 Refinements and rulings (23/56 done)
+### 2 Refinements and rulings (24/56 done)
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
 - [ ] YAAT-2108 Give the push outline's fuselage its half-width
@@ -960,7 +957,6 @@
   - [ ] YAAT-4674 A ground standoff costs a solo student points, and the ground view offers PUSHP to a stopped taxiing aircraft · release vNext+1
     - [ ] YAAT-4741 A ground standoff costs a solo student points · release vNext+1
     - [ ] YAAT-4742 The ground view offers a push back to an aircraft stopped on a taxiway · release vNext
-      - [/] YAAT-4768 Push back past 1: the simulation lists the points behind a stopped aircraft that PUSHP takes, and the menu host asks it · release vNext
       - [/] YAAT-4769 Push back past 2: the two menu items, the quick lists and the preferences migration · release vNext
       - [ ] YAAT-4770 Push back past 3: the tow and its end are drawn while a row is pointed at · release vNext
 - [ ] YAAT-4784 In a ground standoff RES is refused and names the traffic, and PUSHP starts when its path leads away · release vNext+1
@@ -1490,7 +1486,7 @@
 - [ ] YAAT-1228 Fill missing airline telephonies (JSX Big Stripe) from JO 7340.2 ch. 3
 - [ ] YAAT-1581 Run airport-keyed auto-track scratchpad rules after the handoff plan is filed
 
-### 3 Hygiene and tests (3/11 done)
+### 3 Hygiene and tests (4/11 done)
 - [ ] YAAT-2363 Bring ArrivalRouteResolver.AppendStarRunwayTransition under complexity 8
 - [ ] YAAT-1999 Split ApplyAutoTrackConditions under the 100-line limit
 - [ ] YAAT-4273 Sweep every vNAS training scenario headless with no AI and name each load or spawn failure · ships when ready
@@ -1498,10 +1494,10 @@
   - [ ] YAAT-4670 Scenario sweep: the sweep command, its parallel and resumable runs, the committed report and a pilot run on ZOA · ships when ready
     - [ ] YAAT-4786 Scenario sweep: refused track and strip presets and dropped command parts are logged, and the sweep names them · ships when ready
     - [ ] YAAT-4787 Scenario sweep: the sweep command with parallel, resumable runs, and the pilot run on ZOA · ships when ready
-    - [/] YAAT-4788 Scenario sweep: result files, the committed tables and their diff · ships when ready
 
 ### No milestone
 - [ ] YAAT-3838 Check whether a scenario initialization trigger other than ARWY or a squawk command should run (ADD does nothing today)
+- [ ] YAAT-4807 Write a balanced IFR and VFR version of the training scenario S2-OAK-5
 
 ## Live traffic
 
@@ -1591,7 +1587,6 @@
 - [ ] YAAT-2284 Treat squawk 1276 as a special-purpose code in the client's mismatch check
 - [ ] YAAT-3823 Add CNCLALT and an at-or-above floor field to the pattern-entry and CVA menus
 - [ ] YAAT-4764 The context menu offers CTO and LUAW to an aircraft still taxiing to its runway, whenever the terminal would take them · release vNext
-  - [/] YAAT-4772 CTO with a runway still to cross warns the RPO and costs a solo student points · release vNext
 
 ## YAATEdit in YAAT
 
@@ -2031,9 +2026,8 @@
 ### 1 Defects (3/4 done)
 - [ ] YAAT-3820 Route test-all to Windows when the yaat files the Windows-only server test projects compile from change
 
-### 2 Refinements and rulings (1/4 done)
+### 2 Refinements and rulings (2/4 done)
 - [ ] YAAT-4759 Profile the test suites of both repos and land the fixes that make test-all faster · ships when ready
-  - [/] YAAT-4761 Suite speed B: the SFO and chord-chain test classes share their replay prefixes · ships when ready
   - [ ] YAAT-4762 Suite speed C: split the longest test classes and refresh the collection weights · ships when ready
 
 ### 3 Hygiene and tests (25/25 done)
@@ -2252,7 +2246,7 @@
 - [stt-rule-gaps.md](stt-rule-gaps.md) — STT tuning
 - [taxi-append.md](taxi-append.md) — Taxi append
 - [taxi-back-pull-clear.md](taxi-back-pull-clear.md) — YAAT-4566, YAAT-4731, YAAT-4732, YAAT-4733, YAAT-4734, YAAT-4735, YAAT-4736, YAAT-4737
-- [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458, YAAT-4759, YAAT-4761, YAAT-4762
+- [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458, YAAT-4759, YAAT-4762
 - [ui-text/report-5-authoring-checks.md](ui-text/report-5-authoring-checks.md) — YAAT-4682
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
 - [yaatedit/README.md](yaatedit/README.md) — YAATEdit in YAAT
