@@ -4345,31 +4345,7 @@ public static partial class GroundConflictDetector
             return null;
         }
 
-        if (FollowingPhase.DrivenRouteOf(target) is not { } targetRoute)
-        {
-            noStopReason = "the traffic has no route";
-            return null;
-        }
-
-        (int NodeId, double ToStopFt)? first = null;
-        foreach (GiveWayJunction junction in UnclearedCrossings(held, target))
-        {
-            List<DirectionalEdge> track = TrackThroughRouteNode(targetRoute, junction.TrafficNodeIndex);
-            if (StopShortOfTrackFt(held, heldRoute, junction.NodeId, track, target, double.PositiveInfinity) is not { } toStopFt)
-            {
-                throw new InvalidOperationException(
-                    $"{held.Callsign}: shared node {junction.NodeId} with {target.Callsign} is not on what is left of its route"
-                );
-            }
-
-            if ((first is not { } nearest) || (toStopFt < nearest.ToStopFt))
-            {
-                first = (junction.NodeId, toStopFt);
-            }
-        }
-
-        noStopReason = (first is null) ? "no node shared with the traffic's route that the traffic has still to clear" : null;
-        return first;
+        return GiveWayStop(held, heldRoute, target, out noStopReason);
     }
 
     /// <summary>
@@ -4423,19 +4399,7 @@ public static partial class GroundConflictDetector
         IReadOnlyList<DirectionalEdge> track,
         AircraftState target,
         double lookaheadFt
-    )
-    {
-        bool faaSpans = RequiredLateralClearanceFt(held, target) is not null;
-        double heldHalfSpanFt = HalfSpanFt(held.AircraftType, faaSpans);
-        double targetHalfSpanFt = HalfSpanFt(target.AircraftType, faaSpans);
-        var clearance = new GiveWayClearance(
-            track,
-            heldHalfSpanFt + targetHalfSpanFt + GroundOutlineSweep.WingtipBufferFt,
-            targetHalfSpanFt + GroundOutlineSweep.WingtipBufferFt,
-            AircraftLength.ResolveFt(held.AircraftType) / 2.0
-        );
-        return DistanceToTrackClearanceFt(held, heldRoute, nodeId, clearance, lookaheadFt);
-    }
+    ) => DistanceToTrackClearanceFt(held, heldRoute, nodeId, RoomLeftFor(held, target, track), lookaheadFt);
 
     /// <summary>The route's edges into and out of its node <paramref name="nodeIndex"/> (<see cref="RouteNodeId"/>), whichever it has.</summary>
     private static List<DirectionalEdge> TrackThroughRouteNode(TaxiRoute route, int nodeIndex)
@@ -4650,14 +4614,14 @@ public static partial class GroundConflictDetector
     }
 
     /// <summary>
-    /// Every node where <paramref name="traffic"/>'s route meets <paramref name="held"/>'s across it that the traffic has still to
+    /// Every node where <paramref name="traffic"/>'s route meets <paramref name="heldRoute"/> across it that the traffic has still to
     /// clear, in its route's order from behind it: those it has passed whose clearance its tail has not yet made, back to the
     /// nearest it has cleared, then every one ahead. Empty when <see cref="GiveWayJunctionOf"/> finds none to clear.
     /// </summary>
-    private static List<GiveWayJunction> UnclearedCrossings(AircraftState held, AircraftState traffic)
+    private static List<GiveWayJunction> UnclearedCrossings(AircraftState held, AircraftState traffic, TaxiRoute heldRoute)
     {
         var uncleared = new List<GiveWayJunction>();
-        if (GiveWayRoutes.Of(held, traffic) is not { } routes)
+        if (GiveWayRoutes.Of(held, traffic, heldRoute) is not { } routes)
         {
             return uncleared;
         }

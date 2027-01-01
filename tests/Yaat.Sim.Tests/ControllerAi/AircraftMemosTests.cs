@@ -183,7 +183,7 @@ public class AircraftMemosTests
         memo.MarkIssued(request, now, 15);
         Assert.Null(Seen());
 
-        memo.IssuedTaxi = new IssuedTaxi(issued, TaxiDestination.ToRunway("28R"), now, null);
+        memo.IssuedTaxi = new IssuedTaxi(issued, TaxiDestination.ToRunway("28R"), now, null, null);
         Assert.Same(issued, Seen());
 
         memo.ForgetInstalledTaxi(other);
@@ -196,7 +196,7 @@ public class AircraftMemosTests
         other.Ground.AssignedTaxiRoute = null;
         Assert.Null(Seen());
 
-        memo.IssuedTaxi = new IssuedTaxi(issued, TaxiDestination.ToRunway("28R"), now, null);
+        memo.IssuedTaxi = new IssuedTaxi(issued, TaxiDestination.ToRunway("28R"), now, null, null);
         Assert.Same(issued, Seen());
         memo.ForgetRefused(request.Number);
         Assert.Null(memo.IssuedTaxi);
@@ -225,12 +225,14 @@ public class AircraftMemosTests
         const double now = 100;
         AiAircraftMemo memo = probe.Scope([asker, other], now).MemoFor(other);
         memo.MarkIssued(new AiCommandRequest(1, ground, other.Callsign, Canonical, new AiIntent("probe", "memo test"), null), now, 15);
-        var held = new IssuedTaxi(issued, TaxiDestination.ToRunway("28R"), now, null);
+        var held = new IssuedTaxi(issued, TaxiDestination.ToRunway("28R"), now, null, null);
         memo.IssuedTaxi = held;
         memo.GroundLayout = null;
         var replacement = new TaxiRoute { Segments = [.. issued.Segments], HoldShortPoints = [] };
 
-        Assert.Throws<InvalidOperationException>(() => memo.IssuedTaxi = new IssuedTaxi(replacement, TaxiDestination.ToRunway("30"), now + 1, null));
+        Assert.Throws<InvalidOperationException>(() =>
+            memo.IssuedTaxi = new IssuedTaxi(replacement, TaxiDestination.ToRunway("30"), now + 1, null, null)
+        );
 
         Assert.Same(held, memo.IssuedTaxi);
         Assert.Same(issued, Assert.Single(TaxiRouteConflicts.TrafficFor(probe.Scope([asker, other], now), asker, layout)).Route);
@@ -252,7 +254,7 @@ public class AircraftMemosTests
         memos.ByCallsign[AiTestFixture.Callsign] = memo;
         AiCommandRequest older = Accept(1, "HP");
         AiCommandRequest taxi = Accept(2, Canonical);
-        var issued = new IssuedTaxi(RouterRoutes.StandToRunway(layout), TaxiDestination.ToRunway("28R"), 2, null);
+        var issued = new IssuedTaxi(RouterRoutes.StandToRunway(layout), TaxiDestination.ToRunway("28R"), 2, null, null);
         memo.IssuedTaxi = issued;
         Accept(3, "STBY");
 

@@ -12,6 +12,19 @@ public sealed record DepartureRunway(string RunwayEnd, string Why);
 /// <param name="Why">Why that one, or why none, for the developer.</param>
 public sealed record ArrivalStand(string? Stand, string Why);
 
+/// <summary>A taxi about to be issued that meets one other aircraft, for the host to say how the asker could wait for it.</summary>
+/// <param name="AircraftId">The id of the aircraft that asks to taxi.</param>
+/// <param name="Ticket">The host's number for the route in words.</param>
+/// <param name="TrafficId">The id of the aircraft it meets.</param>
+/// <param name="Leg">
+/// The index of the leg the conflict is about: the one that enters the place both pass, or the first one driven the other way.
+/// </param>
+/// <param name="LastLeg">
+/// The index of the last leg driven the other way in that one stretch; <paramref name="Leg"/> where they are not head-on.
+/// </param>
+/// <param name="IsHeadOn">They meet head-on; false where their routes cross or merge.</param>
+public sealed record ConditionQuery(string AircraftId, int Ticket, string TrafficId, int Leg, int LastLeg, bool IsHeadOn);
+
 /// <summary>
 /// What the host answers while a taxi request is served. Each is asked only when the answer needs it, and an aircraft's goal before
 /// any route to it: the host may keep its first answer of a tick, so the order of the questions is part of the contract.
@@ -36,4 +49,12 @@ public interface ITaxiAnswerHost
     /// <param name="goal">Where it is to taxi.</param>
     /// <returns>The route, none of it driven; null when there is none.</returns>
     FieldRoute? RoughRoute(string aircraftId, TaxiGoal goal);
+
+    /// <summary>
+    /// How the asker can be told to wait for the traffic, so that the host lets it go on once the traffic has passed that very place and
+    /// the asker waits clear of the traffic's path.
+    /// </summary>
+    /// <param name="query">The taxi and the traffic.</param>
+    /// <returns>The form; null when no condition would do that.</returns>
+    TrafficConditionForm? ConditionFor(ConditionQuery query);
 }

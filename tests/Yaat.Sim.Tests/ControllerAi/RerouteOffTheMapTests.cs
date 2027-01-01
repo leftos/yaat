@@ -258,6 +258,9 @@ public class RerouteOffTheMapTests
         LatLon behind = stage.Layout.Nodes[110].Position;
         LatLon onward = stage.Layout.Nodes[111].Position;
         AircraftState arrival = Holding(stage, Asker, new LatLon((behind.Lat + onward.Lat) / 2.0, (behind.Lon + onward.Lon) / 2.0), onward);
+        arrival.Phases = new PhaseList();
+        arrival.Phases.Add(new HoldingAfterExitPhase());
+        arrival.Phases.Start(CommandDispatcher.BuildMinimalContext(arrival, ActiveRunways.Empty, stage.Layout));
         AircraftState departure = Holding(stage, Departure, Crossing(stage, "V", "T"), Crossing(stage, "W", "V"));
         CommandIsAccepted(stage, departure, "TAXI V W 30");
         TaxiInRequested(arrival, "29", stage.Engine.Scenario!.ElapsedSeconds);

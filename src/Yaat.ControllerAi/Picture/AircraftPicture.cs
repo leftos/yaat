@@ -99,11 +99,14 @@ public sealed record MapNode(int Number, FieldPoint Point);
 /// <summary>Why an aircraft waits for another.</summary>
 public enum HoldCause
 {
-    /// <summary>It gives way, or keeps its distance behind, by itself.</summary>
+    /// <summary>It gives way by itself, or has stopped in line behind it.</summary>
     Yields,
 
     /// <summary>It was told to give way and holds for it.</summary>
     ToldToGiveWay,
+
+    /// <summary>It rolls on in line behind it and only keeps its distance.</summary>
+    InTrail,
 }
 
 /// <summary>An aircraft another one waits for.</summary>

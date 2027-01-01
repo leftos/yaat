@@ -19,6 +19,12 @@ public sealed record RouteLeg(int To, double EndFt)
 
     /// <summary>The straight distance from the leg's start to that corner, in feet; null on a leg that cuts none.</summary>
     public double? CornerFt { get; init; }
+
+    /// <summary>The place it ends at is off the movement area: no movement-area taxiway or runway passes it.</summary>
+    public bool EndsOffMovementArea { get; init; }
+
+    /// <summary>The corner it cuts is off the movement area, as <see cref="EndsOffMovementArea"/>; false on a leg that cuts none.</summary>
+    public bool CornerOffMovementArea { get; init; }
 }
 
 /// <summary>A bar at the end of a leg.</summary>

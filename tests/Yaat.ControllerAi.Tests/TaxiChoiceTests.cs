@@ -13,7 +13,7 @@ namespace Yaat.ControllerAi.Tests;
 /// The answer to a taxi request, over a search that answers from a table. The asker starts at place 1 and its first choice runs east;
 /// the reroute runs north, away from everything on the first. Aircraft taxi at 20 ft/s.
 /// </summary>
-public class TaxiChoiceTests
+public partial class TaxiChoiceTests
 {
     private const string Asker = "SWA1";
     private const string Blocker = "UAL1";
@@ -110,7 +110,7 @@ public class TaxiChoiceTests
     [Fact]
     public void HeadOn_WithATaxiIssuedAsWell_ForbidsBothOfItsRoutes()
     {
-        _issued[Blocker] = new IssuedRoute(Route((60, 5000, 0), (61, 6000, 0)), Now, InFlight: true);
+        _issued[Blocker] = new IssuedRoute(Route((60, 5000, 0), (61, 6000, 0)), Now, InFlight: true, WaitsFor: null);
 
         Choose(Driving(Blocker, Against));
 
@@ -124,10 +124,6 @@ public class TaxiChoiceTests
 
         AssertReroutedAround((3, 4), (4, 3));
     }
-
-    [Fact]
-    public void Junction_BlocksNothing() =>
-        AssertIssued(_routes.First, "", Choose(Driving(Blocker, Route((5, 1000, 1000), (2, 1000, 0), (6, 1000, -1000)))));
 
     [Theory]
     [InlineData(true, false)]
@@ -493,6 +489,7 @@ public class TaxiChoiceTests
             IssuedTo = IssuedTo,
             Waits = _waits,
             EntersReservedAlley = route => _reservedTickets.Contains(route.Ticket),
+            ConditionFor = ConditionFor,
         };
     }
 
@@ -525,6 +522,7 @@ public class TaxiChoiceTests
         TaxiChoice.Issue issue = Assert.IsType<TaxiChoice.Issue>(choice);
         Assert.Same(route, issue.Route);
         Assert.Equal(why, issue.Why);
+        Assert.Null(issue.Condition);
     }
 
     /// <summary>The reroute is issued, or the asker stands by for the one blocker of its first choice in a wait that ends.</summary>

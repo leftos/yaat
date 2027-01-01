@@ -154,7 +154,7 @@ internal static class TaxiChooser
         if ((reply.Route is { } route) && (issued.Instruction is Instruction.Taxi taxi))
         {
             TaxiRoute given = host.RouteOf(route.Ticket);
-            ask.Memo.IssuedTaxi = IssuedOf(given, new TaxiDestination(taxi.Goal.RunwayEnd, taxi.Goal.Stand), scope, ask);
+            ask.Memo.IssuedTaxi = IssuedOf(given, taxi, scope, ask);
             ask.Memo.StretchHold =
                 (taxi.HoldShortOf is null)
                     ? null
@@ -163,8 +163,16 @@ internal static class TaxiChooser
     }
 
     /// <summary>What to remember of an issued taxi; null when it has nothing to drive, the aircraft already standing where it goes.</summary>
-    private static IssuedTaxi? IssuedOf(TaxiRoute route, TaxiDestination to, AiRuleScope scope, TaxiAsk ask) =>
-        (route.Segments.Count == 0) ? null : new IssuedTaxi(route, to, scope.Now, ask.Aircraft.Ground.AssignedTaxiRoute);
+    private static IssuedTaxi? IssuedOf(TaxiRoute route, Instruction.Taxi taxi, AiRuleScope scope, TaxiAsk ask) =>
+        (route.Segments.Count == 0)
+            ? null
+            : new IssuedTaxi(
+                route,
+                new TaxiDestination(taxi.Goal.RunwayEnd, taxi.Goal.Stand),
+                scope.Now,
+                ask.Aircraft.Ground.AssignedTaxiRoute,
+                taxi.Condition?.AircraftId
+            );
 
     /// <summary>
     /// The reason the crew hears with the answer's instruction: for a held push it is worded now, for any other standby it is the one kept

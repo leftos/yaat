@@ -1,4 +1,6 @@
+using Yaat.ControllerAi;
 using Yaat.ControllerAi.Picture;
+using Yaat.ControllerAi.Routes;
 using Yaat.ControllerAi.Rules;
 using Yaat.ControllerAi.Services;
 using Yaat.Sim.ControllerAi.Rules;
@@ -60,6 +62,47 @@ internal sealed class TaxiAnswerHost(AiRuleScope scope) : ITaxiAnswerHost
         );
     }
 
+    public TrafficConditionForm? ConditionFor(ConditionQuery query)
+    {
+        AircraftState asker = AircraftOf(query.AircraftId);
+        AircraftState traffic = AircraftOf(query.TrafficId);
+        TaxiRoute route = _routes.RouteOf(query.Ticket);
+        if (
+            (GroundConflictDetector.GiveWayRouteVerdictOf(asker, traffic, route) is not { Clear: false } verdict)
+            || !PlacesOf(route, query).Contains(verdict.Junction.NodeId)
+            || !GroundConflictDetector.ClearsGiveWayWhereItStops(asker, route, traffic)
+            || (StopFt(asker, traffic, route, query.IsHeadOn) is not { } toStopFt)
+            || !GroundConflictDetector.LeavesRoomStoppedAt(asker, route, toStopFt, traffic)
+        )
+        {
+            return null;
+        }
+
+        return (toStopFt > 0) ? TrafficConditionForm.GiveWay : TrafficConditionForm.Behind;
+    }
+
+    /// <summary>
+    /// How far the asker may move up before it waits for the traffic; 0 where it stands, as for a head-on, whose stretch it must not
+    /// enter; null when the give-way has nowhere to stop it.
+    /// </summary>
+    private static double? StopFt(AircraftState asker, AircraftState traffic, TaxiRoute route, bool isHeadOn) =>
+        isHeadOn ? 0 : GroundConflictDetector.GiveWayStop(asker, route, traffic, out _)?.ToStopFt;
+
+    /// <summary>
+    /// The nodes that are the conflict's own place: the one its leg enters and the corner that leg cuts; for a head-on every node of the
+    /// stretch both drive, and the corner cut on the way there. The release names the first of them the traffic has still to clear: the
+    /// far end while it is on its way to the stretch, the near end once it is on it.
+    /// </summary>
+    private static IEnumerable<int> PlacesOf(TaxiRoute route, ConditionQuery query)
+    {
+        int from = query.IsHeadOn ? Math.Max(query.Leg - 1, 0) : query.Leg;
+        IEnumerable<TaxiRouteSegment> legs = route.Segments[from..(query.LastLeg + 1)];
+        IEnumerable<int> entered = legs.SelectMany(leg =>
+            ((leg.Edge.Edge is GroundArc arc) && (arc.Corner() is { } corner)) ? new[] { corner.Node.Id, leg.ToNodeId } : [leg.ToNodeId]
+        );
+        return query.IsHeadOn ? entered.Append(route.Segments[query.Leg].FromNodeId) : entered;
+    }
+
     /// <summary>The taxi route a ticket of <see cref="Routes"/> was given for.</summary>
     internal TaxiRoute RouteOf(int ticket) => _routes.RouteOf(ticket);
 
@@ -74,10 +117,12 @@ internal sealed class TaxiAnswerHost(AiRuleScope scope) : ITaxiAnswerHost
             CanTransmit = scope.Pacing.CanTransmit(scope.Now),
             Reservations = scope.Reservations.Core,
             Waits = scope.Waits.Core,
-            YieldsOf = callsign => GroundWaitGraph.YieldTargetsOf(callsign, scope.Tick.Snapshot),
-            IssuedTo = id => scope.Memos.GetValueOrDefault(id)?.Memory.IssuedRoute,
+            YieldsOf = callsign => GroundWaitGraph.YieldTargetsOf(callsign, scope.Tick.Snapshot).Concat(IssuedTo(callsign)?.WaitsNotYetSeen ?? []),
+            IssuedTo = IssuedTo,
             Host = this,
         };
+
+    private IssuedRoute? IssuedTo(string aircraftId) => scope.Memos.GetValueOrDefault(aircraftId)?.Memory.IssuedRoute;
 
     private AircraftState AircraftOf(string aircraftId) =>
         scope.Tick.Snapshot.FirstOrDefault(aircraft => string.Equals(aircraft.Callsign, aircraftId, StringComparison.Ordinal))

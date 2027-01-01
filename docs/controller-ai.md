@@ -30,6 +30,8 @@ An aircraft waits for another when it yields to it by itself, holds after an ord
 - a command in the pilot's reaction delay: what the block that applies when the delay ends names, the first after the leading contact and squawk blocks. A `BEHIND` condition on that block counts; a `GIVEWAY` in it counts when the block has no condition; no later block counts;
 - a command behind a `WAIT` or a distance: nothing of it until it fires.
 
+A conditional taxi AI Ground has just issued (`GIVEWAY`, `BEHIND`) counts too, before the command shows the order.
+
 Orders in the command queue are not read.
 
 The picture the core decides from, the wait graph (`GroundWaitGraph.Reach`), the soak runner's circles of waits (`GroundStandstill`) and the crossing check (`GroundWaitChain.WaitsOn`) all read these from the aircraft's commands and holds; none of them is stored apart. The crossing check counts a deferred order only while the aircraft stands still.

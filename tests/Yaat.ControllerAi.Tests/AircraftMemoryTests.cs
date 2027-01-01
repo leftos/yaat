@@ -237,7 +237,7 @@ public class AircraftMemoryTests
     [InlineData(0, 0, false)]
     [InlineData(0, 1, true)]
     public void IssuedTaxi_IsInstalled_OnceTheAircraftHasAnotherRoute(int before, int now, bool isInstalled) =>
-        Assert.Equal(isInstalled, new RememberedTaxi(NoLegs, before, 5).IsInstalled(now));
+        Assert.Equal(isInstalled, new RememberedTaxi(NoLegs, before, 5, null).IsInstalled(now));
 
     /// <summary>The instruction in flight is the issued taxi's only when both were given at one time, and only until it is reported on.</summary>
     [Theory]
@@ -246,14 +246,14 @@ public class AircraftMemoryTests
     [InlineData(5, true, false)]
     public void IssuedRoute_IsInFlight_WhileItsOwnInstructionIs(double instructedAt, bool isReported, bool isInFlight)
     {
-        var memory = new AircraftMemory { IssuedTaxi = new RememberedTaxi(NoLegs, 0, 5) };
+        var memory = new AircraftMemory { IssuedTaxi = new RememberedTaxi(NoLegs, 0, 5, null) };
         memory.MarkIssued(1, instructedAt, 15, false);
         if (isReported)
         {
             memory.Settle(Report(1, ReportKind.Carried), 7);
         }
 
-        Assert.Equal(new IssuedRoute(NoLegs, 5, isInFlight), memory.IssuedRoute);
+        Assert.Equal(new IssuedRoute(NoLegs, 5, isInFlight, null), memory.IssuedRoute);
     }
 
     [Fact]

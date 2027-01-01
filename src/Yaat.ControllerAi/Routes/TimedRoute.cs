@@ -7,7 +7,8 @@ namespace Yaat.ControllerAi.Routes;
 /// <param name="EnteredFrom">The number of the place it is entered from.</param>
 /// <param name="AlongFt">How far along the route it lies, from where the aircraft is.</param>
 /// <param name="Leg">The index of the leg that enters it, or cuts its corner.</param>
-internal readonly record struct NodePass(int Node, int EnteredFrom, double AlongFt, int Leg);
+/// <param name="OffMovementArea">Whether it lies off the movement area.</param>
+internal readonly record struct NodePass(int Node, int EnteredFrom, double AlongFt, int Leg, bool OffMovementArea);
 
 /// <summary>A route from where its aircraft is now, with the distance and the time at each of its places.</summary>
 internal sealed class TimedRoute
@@ -93,10 +94,10 @@ internal sealed class TimedRoute
             RouteLeg leg = Legs[i];
             if (leg.CornerNode is { } corner)
             {
-                yield return new NodePass(corner, leg.From, StartFt(i) + ToCornerFt(i), i);
+                yield return new NodePass(corner, leg.From, StartFt(i) + ToCornerFt(i), i, leg.CornerOffMovementArea);
             }
 
-            yield return new NodePass(leg.To, leg.From, _endFt[i], i);
+            yield return new NodePass(leg.To, leg.From, _endFt[i], i, leg.EndsOffMovementArea);
         }
     }
 

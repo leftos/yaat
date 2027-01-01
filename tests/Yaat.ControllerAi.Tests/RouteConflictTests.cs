@@ -83,13 +83,16 @@ public class RouteConflictTests
         Assert.Equal(isConflict, Find(Driving("UAL1", route, startsInSeconds: 900)).Count == 1);
     }
 
-    /// <summary>The asker is at place 2 after 50 s, and so is the traffic when both start now.</summary>
+    /// <summary>
+    /// The asker is at place 2 after 50 s, and so is the traffic when both start now. The asker's 100 ft take 5 s to pull clear, and 30 s
+    /// more are left: 35 s ahead of the traffic, and 60 s behind it.
+    /// </summary>
     [Theory]
-    [InlineData(0, 59.9, true)]
-    [InlineData(0, 60.1, false)]
+    [InlineData(0, 34.9, true)]
+    [InlineData(0, 35.1, false)]
     [InlineData(59.9, 0, true)]
     [InlineData(60.1, 0, false)]
-    public void Junction_CountsWithin60SecondsOfEachOther(double askerStarts, double trafficStarts, bool isConflict)
+    public void Junction_CountsUntilTheAskerIsClearAhead_AndWithin60SecondsBehind(double askerStarts, double trafficStarts, bool isConflict)
     {
         IReadOnlyList<RouteConflict> found = RouteConflicts.Find(Asker, Candidate, [Driving("UAL1", Across(), trafficStarts)], askerStarts);
 
@@ -103,11 +106,48 @@ public class RouteConflictTests
         }
     }
 
-    /// <summary>800 ft take 40 s to pull clear, and 30 s more are left: 70 s behind a long aircraft, and still 60 s ahead of it.</summary>
+    /// <summary>The asker is at place 2 50 s after it starts, and the traffic 50 s after it does. A head-on counts however far off it is.</summary>
+    [Theory]
+    [InlineData(70, true)]
+    [InlineData(70.1, false)]
+    public void Junction_CountsOnlyWhereTheAskerIsWithin120Seconds(double startsInSeconds, bool isConflict)
+    {
+        RouteTraffic across = Driving("UAL1", Across(), startsInSeconds);
+        RouteTraffic against = Driving("UAL1", Route((3, 2000, 0), (2, 1000, 0)), 1000);
+
+        Assert.Equal(isConflict, RouteConflicts.Find(Asker, Candidate, [across], startsInSeconds).Count == 1);
+        AssertOne(RouteConflictKind.HeadOn, 1000, RouteConflicts.Find(Asker, Candidate, [against], 1000));
+    }
+
+    /// <summary>
+    /// The asker takes the curve from place 2 to 4 that cuts the corner at 9, and the traffic, already past 2, goes over the corner. Ahead
+    /// of the asker on the same way in and out it only leads; on to another place it crosses, and so it does from another side into the
+    /// last place both pass before they meet again, which is the corner where the asker's curve names one.
+    /// </summary>
+    [Theory]
+    [InlineData("same way", true, false)]
+    [InlineData("same way", false, false)]
+    [InlineData("came from elsewhere", true, false)]
+    [InlineData("came from elsewhere", false, true)]
+    [InlineData("leaves elsewhere", true, true)]
+    [InlineData("leaves elsewhere", false, true)]
+    public void TrafficThatTakesTheSquareCornerOfTheAskersCurve_OnlyLeads(string how, bool cornerIsNamed, bool isConflict)
+    {
+        FieldRoute candidate = Route((1, 0, 0), (2, 1000, 0), (4, 1100, -100), (5, 1100, -1000));
+        candidate = cornerIsNamed ? WithCorner(candidate, leg: 1) : candidate;
+        (int Node, double EastFt, double NorthFt) before = (how == "came from elsewhere") ? (7, 1000, 1000) : (1, 0, 0);
+        (int Node, double EastFt, double NorthFt) after = (how == "leaves elsewhere") ? (8, 2000, -100) : (5, 1100, -1000);
+        FieldRoute squareCorner = Route(before, (2, 1000, 0), (9, 1100, 0), (4, 1100, -100), after) with { LegsDriven = 1 };
+
+        Assert.Equal(isConflict, Find(candidate, Driving("UAL1", squareCorner)).Count == 1);
+    }
+
+    /// <summary>800 ft take 40 s to pull clear, and 30 s more are left: 70 s behind a long aircraft, and still 35 s ahead of it.</summary>
     [Theory]
     [InlineData(true, false, 69.9, true)]
     [InlineData(true, false, 70.1, false)]
-    [InlineData(false, true, 69.9, false)]
+    [InlineData(false, true, 34.9, true)]
+    [InlineData(false, true, 35.1, false)]
     public void Junction_LeavesALongAircraftTheTimeToPullClear(bool askerIsLong, bool trafficIsLong, double trafficStarts, bool isConflict)
     {
         AircraftPicture asker = askerIsLong ? Long(Asker) : Asker;
@@ -115,6 +155,21 @@ public class RouteConflictTests
         other = trafficIsLong ? other with { Aircraft = Long(other.Aircraft) } : other;
 
         Assert.Equal(isConflict, RouteConflicts.Find(asker, Candidate, [other], 0).Count == 1);
+    }
+
+    /// <summary>The ramp is no controller's to sort out; the next place both pass counts.</summary>
+    [Fact]
+    public void Junction_OffTheMovementArea_IsNoConflict()
+    {
+        FieldRoute offAtTwo = Candidate with { Legs = [Candidate.Legs[0] with { EndsOffMovementArea = true }, .. Candidate.Legs.Skip(1)] };
+        FieldRoute corner = WithCorner(Candidate, leg: 1);
+        FieldRoute offAtTheCorner = corner with { Legs = [.. corner.Legs.Select(leg => leg with { CornerOffMovementArea = true })] };
+        RouteTraffic overTheCorner = Driving("UAL1", Route((5, 1100, 1100), (9, 1100, 0), (6, 1100, -1000)));
+        RouteTraffic overBoth = Driving("UAL1", Route((5, 1000, 1000), (2, 1000, 0), (6, 1500, 500), (3, 2000, 0), (7, 2000, -1000)));
+
+        Assert.Empty(Find(offAtTwo, Driving("UAL1", Across())));
+        Assert.Empty(Find(offAtTheCorner, overTheCorner));
+        AssertOne(RouteConflictKind.Junction, 2000, Find(offAtTwo, overBoth));
     }
 
     [Fact]
@@ -136,7 +191,7 @@ public class RouteConflictTests
     public void CurvedFirstLeg_MeasuresTheCornerFromTheAircraft()
     {
         FieldRoute candidate = WithCorner(Candidate, leg: 0);
-        RouteTraffic other = Driving("UAL1", Route((5, 100, 1000), (9, 100, 0), (6, 100, -1000)));
+        RouteTraffic other = Driving("UAL1", Route((5, 100, 500), (9, 100, 0), (6, 100, -1000)));
 
         AssertOne(RouteConflictKind.Junction, 40, Find(candidate with { CornerLeftFt = 40 }, other));
         Assert.Throws<ArgumentException>(() => Find(candidate, other));
@@ -317,7 +372,7 @@ public class RouteConflictTests
     {
         AircraftPicture parked = Parked("UAL1");
 
-        RouteTraffic entry = Assert.Single(TrafficOf(new IssuedRoute(Across(), issuedAt, InFlight: true), parked));
+        RouteTraffic entry = Assert.Single(TrafficOf(new IssuedRoute(Across(), issuedAt, InFlight: true, WaitsFor: null), parked));
 
         Assert.Equal(Across().Legs.Select(leg => leg.To), entry.Route!.Legs.Select(leg => leg.To));
         Assert.Equal(startsIn, entry.Route.StartsInSeconds);
@@ -326,7 +381,7 @@ public class RouteConflictTests
     [Fact]
     public void IssuedRoute_Reported_CountsOnlyWhileATaxiOfTheAisIsDeferred()
     {
-        var issued = new IssuedRoute(Across(), 995, InFlight: false);
+        var issued = new IssuedRoute(Across(), 995, InFlight: false, WaitsFor: null);
         AircraftPicture parked = Parked("UAL1");
         var taxi = new PendingOrder(OrderKind.Taxi, null, FromAi: true);
 
@@ -338,7 +393,7 @@ public class RouteConflictTests
     [Fact]
     public void IssuedRoute_ThatGivesWay_HasNoStart()
     {
-        var issued = new IssuedRoute(Across(), 995, InFlight: false);
+        var issued = new IssuedRoute(Across(), 995, InFlight: false, WaitsFor: null);
         var givesWay = new PendingOrder(OrderKind.Taxi, "DAL9", FromAi: true);
         var free = new PendingOrder(OrderKind.Taxi, null, FromAi: true);
 
@@ -354,7 +409,7 @@ public class RouteConflictTests
     {
         FieldRoute stored = WithCorner(Across(), leg: 0) with { LegLeftFt = leftWhenIssuedFt, CornerLeftFt = leftWhenIssuedFt };
 
-        IReadOnlyList<RouteTraffic> traffic = TrafficOf(new IssuedRoute(stored, 900, InFlight: true), At("UAL1", 1000, leftNowFt));
+        IReadOnlyList<RouteTraffic> traffic = TrafficOf(new IssuedRoute(stored, 900, InFlight: true, WaitsFor: null), At("UAL1", 1000, leftNowFt));
 
         Assert.Equal(isConflict, Find([.. traffic]).Count == 1);
     }
@@ -364,7 +419,7 @@ public class RouteConflictTests
     {
         AircraftPicture driving = At("UAL1", 1500, 0) with { Route = Candidate with { StartsInSeconds = 0 } };
 
-        IReadOnlyList<RouteTraffic> traffic = TrafficOf(new IssuedRoute(Across(), 995, InFlight: true), driving);
+        IReadOnlyList<RouteTraffic> traffic = TrafficOf(new IssuedRoute(Across(), 995, InFlight: true, WaitsFor: null), driving);
 
         Assert.Equal([0.0, 5.0], traffic.Select(entry => entry.Route!.StartsInSeconds));
         Assert.Same(Candidate.Legs, traffic[0].Route!.Legs);

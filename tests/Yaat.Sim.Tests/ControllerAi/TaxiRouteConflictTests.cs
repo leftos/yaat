@@ -216,7 +216,7 @@ public class TaxiRouteConflictTests
         var probe = new RuleProbe(oak.Engine, oak.Ground);
         AiRuleScope scope = probe.Scope([asker, other], oak.Engine.Scenario!.ElapsedSeconds);
         TaxiRoute old = Resolve(scope, other, oak.Layout, "TAXI W U TE @29");
-        scope.MemoFor(other).IssuedTaxi = new IssuedTaxi(old, TaxiDestination.ToParking("29"), scope.Now - 1000.0, null);
+        scope.MemoFor(other).IssuedTaxi = new IssuedTaxi(old, TaxiDestination.ToParking("29"), scope.Now - 1000.0, null, null);
         CompoundCommand typed = CommandParser.ParseCompound("TAXI W W1 30").Value!;
         other.DeferredDispatches.Add(new DeferredDispatch(5.0, typed) { IsReactionDelay = true });
 

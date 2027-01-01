@@ -352,6 +352,8 @@ public class AnswerTaxiTests
 
         public FieldRoute? RoughRoute(string aircraftId, TaxiGoal goal) => Note("rough", aircraftId, Rough);
 
+        public TrafficConditionForm? ConditionFor(ConditionQuery query) => Note<TrafficConditionForm?>("condition", query.AircraftId, null);
+
         public RouteInMind? Find(RouteQuery query) =>
             Note("find", query.AircraftId, (query.BetweenEndsOf is null) ? new RouteInMind(Worded.Ticket, Worded.Route) : null);
 

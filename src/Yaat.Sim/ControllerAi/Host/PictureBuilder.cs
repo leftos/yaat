@@ -229,7 +229,7 @@ internal static class PictureBuilder
         var heldUpBy = new List<HeldUp>();
         if (aircraft.Ground.AutoYieldTarget is { Length: > 0 } yieldsTo)
         {
-            heldUpBy.Add(new HeldUp(yieldsTo, HoldCause.Yields));
+            heldUpBy.Add(new HeldUp(yieldsTo, RouteRows.RollsInTrail(aircraft) ? HoldCause.InTrail : HoldCause.Yields));
         }
 
         if (aircraft.Ground.Hold?.YieldTarget is { Length: > 0 } givesWayTo)
@@ -248,7 +248,10 @@ internal static class PictureBuilder
         return deferral.AircraftWaitedFor.DefaultIfEmpty().Select(waitedFor => new PendingOrder(kind, waitedFor, deferral.IsControllerAi));
     }
 
-    private static bool IsRolling(AircraftState aircraft) => aircraft.IsOnGround && (aircraft.GroundSpeed > GroundRequestQueue.MovingGroundSpeedKts);
+    /// <summary>Whether the aircraft is on the ground and moves (<see cref="AircraftPicture.Rolling"/>).</summary>
+    /// <param name="aircraft">The aircraft.</param>
+    /// <returns>True over the speed of a walking creep.</returns>
+    public static bool IsRolling(AircraftState aircraft) => aircraft.IsOnGround && (aircraft.GroundSpeed > GroundRequestQueue.MovingGroundSpeedKts);
 
     /// <summary>A heading as the core compares directions.</summary>
     /// <param name="heading">The heading.</param>

@@ -2331,7 +2331,7 @@ public partial class GroundRulesTests
         (second.Ground.Layout, second.Ground.LayoutAirportId, second.AirportId) = (null, null, "");
         for (int t = 3; t <= 20; t++)
         {
-            AiRuleScope scope = probe.Scope(probe.World, now + t);
+            AiRuleScope scope = probe.Scope([second], now + t);
             Assert.True(scope.GroundQueue.Holds(second, QueuedRequestKind.TaxiOut), $"{second.Callsign} left the queue");
             rule.Evaluate(scope);
             DispatchStandby(engine, probe);
@@ -2341,7 +2341,7 @@ public partial class GroundRulesTests
         second.Phases.AssignedRunway = null;
         for (int t = 21; t <= 40; t++)
         {
-            rule.Evaluate(probe.Scope(probe.World, now + t));
+            rule.Evaluate(probe.Scope([second], now + t));
             DispatchStandby(engine, probe);
         }
 
@@ -2367,7 +2367,7 @@ public partial class GroundRulesTests
         (SimulationEngine engine, RuleProbe probe, AnswerTaxiOutRule rule, AircraftState second, double now) = PassedOverTaxiRequest(_zoa);
         for (int t = 3; t <= 20; t++)
         {
-            rule.Evaluate(probe.Scope(probe.World, now + t));
+            rule.Evaluate(probe.Scope([second], now + t));
             DispatchStandby(engine, probe);
         }
 

@@ -142,9 +142,9 @@ would obscure v1 signal.
 
   The route the words give is compared with what is left of every other ground aircraft's route (`RouteConflicts`), an AI taxi issued but not yet driven included. An aircraft landing, lining up or taking off is not traffic; one stopped on its runway exit is.
 
-  Two things keep a route from being issued. A **head-on** is pavement both drive in opposite directions within `HeadOnMarginSeconds` of each other, overlap assumed when the traffic's time is unknown.
+  Three things keep a route from being issued plain. A **head-on** is pavement both drive in opposite directions within `HeadOnMarginSeconds` of each other, overlap assumed when the traffic's time is unknown.
 
-  The other is an aircraft standing on the route: one on the movement area facing against it, or a pushed one (pushing or holding after its push) on any pavement, ramp included, whichever way it faces, within wingtip distance of the route ahead. A pushed one does not count while it waits for the asker or when it is behind the point the asker sets out from. Junction conflicts are found but nothing acts on them.
+  The other is an aircraft standing on the route: one on the movement area facing against it, or a pushed one (pushing or holding after its push) on any pavement, ramp included, whichever way it faces, within wingtip distance of the route ahead. A pushed one does not count while it waits for the asker or when it is behind the point the asker sets out from. The third is a **junction** on the movement area that both reach at about the same time, within 120 s of the asker setting out; traffic in trail that only took another way between two places of the asker's route is none.
 
   Ground then issues a reroute, worded the same way, if a clear route costs no more than `RerouteBounds.MaxExtraSeconds` over the first choice or `RerouteBounds.MaxFactor` times it (either bound) and, off a stand, does not start by turning about, more than 100 degrees off its nose (`RerouteBounds.TurnsAbout`).
 
@@ -154,7 +154,9 @@ would obscure v1 signal.
 
   An RPO's `GIVEWAY` or `BEHIND` naming the asker counts as such a wait. Traffic under one stands where it is until the asker has passed, so it blocks only a route that runs into it.
 
-  Otherwise the crew stands by and `UnansweredPilotRequest` opens, held open until the request is answered. Conditional clearances (`BEHIND`, `GIVEWAY`) and a route check for pushes are not built (YAAT-4432, YAAT-4433, YAAT-4434).
+  Otherwise, when exactly one aircraft is in the way, rolling on the movement area with nothing to wait for, the first choice is issued as `TAXI …, GIVEWAY X` or `BEHIND X TAXI …` (always `BEHIND` head-on; `Rules/ConditionalTaxi`, 7110.65 3-7-1.a), provided the traffic clears the meeting place before its next stop by itself.
+
+  Failing that the crew stands by and `UnansweredPilotRequest` opens, held open until the request is answered. Re-judging a wait that never ends (YAAT-4433), `BEHIND` in a pushback approval (YAAT-4434) and a route check for pushes are not built.
 - **Rule 1** — `AnswerTaxiOutRule`: an open ready-to-taxi request (`PendingPilotRequest` Taxi with no `ParkingName`) from a parked or
   pushed-back aircraft ⇒ a taxi to the runway (a `TAXI` naming the taxiways, through the taxi route check). The runway comes from `AiControllerService.RunwayInUse` (`RunwayInUseState`, one decision
   per airport, held until the weather profile changes): the `ControllerAiConfig.RunwayInUse` override for the primary airport, else

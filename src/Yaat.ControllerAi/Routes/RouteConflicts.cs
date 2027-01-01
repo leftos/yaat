@@ -31,13 +31,24 @@ internal sealed record RouteTraffic(AircraftPicture Aircraft, FieldRoute? Route)
 /// The index of the leg it is about: the first one driven the other way, the one the standing aircraft is nearest, or the one that
 /// enters the place both pass.
 /// </param>
-internal sealed record RouteConflict(string AircraftId, RouteConflictKind Kind, double AlongFt, int Leg);
+/// <param name="LastLeg">
+/// The index of the last leg driven the other way in that one stretch; <paramref name="Leg"/> where they are not head-on.
+/// </param>
+internal sealed record RouteConflict(string AircraftId, RouteConflictKind Kind, double AlongFt, int Leg, int LastLeg);
 
 /// <summary>A taxi the controller issued, as long as it may not be the route the aircraft drives.</summary>
 /// <param name="Route">The route issued, none of it driven; each leg with its shape. How far the aircraft is from it is not read.</param>
 /// <param name="IssuedAtSeconds">When it was issued, on the host's clock.</param>
 /// <param name="InFlight">Nothing has been reported on that very instruction yet.</param>
-internal sealed record IssuedRoute(FieldRoute Route, double IssuedAtSeconds, bool InFlight);
+/// <param name="WaitsFor">The id of the aircraft the taxi says has to pass first; null for a plain taxi.</param>
+internal sealed record IssuedRoute(FieldRoute Route, double IssuedAtSeconds, bool InFlight, string? WaitsFor)
+{
+    /// <summary>
+    /// The one aircraft the taxi waits for while the picture does not show it yet; none once a report has come, since the order or the hold
+    /// then shows who is waited for.
+    /// </summary>
+    public IEnumerable<string> WaitsNotYetSeen => (InFlight && (WaitsFor is { } waitsFor)) ? [waitsFor] : [];
+}
 
 /// <summary>
 /// Compares a taxi route about to be issued with what is left of every other ground aircraft's route. Times are distance over the
@@ -45,11 +56,17 @@ internal sealed record IssuedRoute(FieldRoute Route, double IssuedAtSeconds, boo
 /// </summary>
 internal static class RouteConflicts
 {
-    /// <summary>Two aircraft reaching a junction within this many seconds of each other conflict there.</summary>
+    /// <summary>An asker that reaches a junction within this many seconds behind the other aircraft conflicts with it there.</summary>
     private const double JunctionWindowSeconds = 60;
 
     /// <summary>Margin past the time the first aircraft needs to pull its own length clear of a junction, seconds.</summary>
     private const double JunctionClearMarginSeconds = 30;
+
+    /// <summary>
+    /// A junction the asker reaches later than this many seconds from now is no conflict: by then the field looks different. The figure is
+    /// a judgement call, no publication gives one.
+    /// </summary>
+    private const double JunctionLookAheadSeconds = 120;
 
     /// <summary>Two opposite passages of one stretch less than this many seconds apart overlap.</summary>
     private const double HeadOnMarginSeconds = 60;
@@ -120,6 +137,14 @@ internal static class RouteConflicts
                 .ThenBy(conflict => conflict.AircraftId, StringComparer.Ordinal),
         ];
     }
+
+    /// <summary>Whether what is left of the traffic's route runs any leg of the candidate the other way, at whatever time.</summary>
+    /// <param name="asker">The aircraft the candidate is for.</param>
+    /// <param name="candidate">The route it would drive from where it stands.</param>
+    /// <param name="entry">The other aircraft.</param>
+    /// <returns>False for one that stands with no route.</returns>
+    public static bool RunsAgainst(AircraftPicture asker, FieldRoute candidate, RouteTraffic entry) =>
+        (TimedRoute.OfTraffic(entry) is { } traffic) && (OpposingLegs(TimedRoute.OfCandidate(asker, candidate, 0), traffic).Count > 0);
 
     /// <summary>How long the aircraft takes to drive the route from where it stands.</summary>
     /// <param name="aircraft">The aircraft.</param>
@@ -215,7 +240,7 @@ internal static class RouteConflicts
             (double In, double Out) askerSeconds = (asker.SecondsAtFt(alongFt), asker.SecondsAtFt(asker.StartFt(stretch.AskerLast + 1)));
             if (Overlap(askerSeconds, (traffic.SecondsAtStart(stretch.TrafficFirst), traffic.SecondsAtStart(stretch.TrafficLast + 1))))
             {
-                return new RouteConflict(entry.Aircraft.Id, RouteConflictKind.HeadOn, alongFt, stretch.AskerFirst);
+                return new RouteConflict(entry.Aircraft.Id, RouteConflictKind.HeadOn, alongFt, stretch.AskerFirst, stretch.AskerLast);
             }
         }
 
@@ -331,7 +356,7 @@ internal static class RouteConflicts
         ((asker.Kind.WingspanFt + other.Kind.WingspanFt) / 2) + WingtipBufferFt;
 
     private static RouteConflict OccupiedAt(TimedRoute asker, AircraftPicture other, int leg) =>
-        new(other.Id, RouteConflictKind.Occupied, asker.StartFt(leg), leg);
+        new(other.Id, RouteConflictKind.Occupied, asker.StartFt(leg), leg, leg);
 
     /// <summary>
     /// Whether the line's start is its nearest point to the position, which lies more than a right angle off the way from the line's
@@ -373,7 +398,11 @@ internal static class RouteConflicts
     /// <summary>The way from one point to another, its length the distance between them in feet.</summary>
     private static FieldDirection Toward(FieldPoint from, FieldPoint to) => new(to.EastFt - from.EastFt, to.NorthFt - from.NorthFt);
 
-    /// <summary>The first place both pass at about the same time, each entering it from its own side, with no head-on there.</summary>
+    /// <summary>
+    /// The first place on the movement area both pass at about the same time, each entering it from its own side, with no head-on there,
+    /// unless the traffic only leads there (<see cref="RejoinsInTrail"/>) or the asker comes to it after
+    /// <see cref="JunctionLookAheadSeconds"/>. Off it, the ramp is the crews' and its operator's to sort out (7110.65 3-7-2 NOTE 2).
+    /// </summary>
     private static RouteConflict? Junction(TimedRoute asker, RouteTraffic entry)
     {
         if (TimedRoute.OfTraffic(entry) is not { } traffic)
@@ -382,34 +411,73 @@ internal static class RouteConflicts
         }
 
         HashSet<int> opposed = [.. OpposingLegs(asker, traffic).SelectMany(pair => new[] { asker.Legs[pair.Asker].From, asker.Legs[pair.Asker].To })];
-        var passes = new Dictionary<int, (int EnteredFrom, double? Seconds)>();
+        var legsInto = new Dictionary<int, int>();
         for (int j = traffic.First; j < traffic.Legs.Count; j++)
         {
-            passes.TryAdd(traffic.Legs[j].To, (traffic.Legs[j].From, traffic.SecondsAtStart(j + 1)));
+            legsInto.TryAdd(traffic.Legs[j].To, j);
         }
 
-        foreach (NodePass pass in asker.NodePasses().Where(pass => !opposed.Contains(pass.Node)))
+        foreach (NodePass pass in asker.NodePasses().Where(pass => !pass.OffMovementArea && !opposed.Contains(pass.Node)))
         {
-            if (
-                passes.TryGetValue(pass.Node, out (int EnteredFrom, double? Seconds) other)
-                && (other.EnteredFrom != pass.EnteredFrom)
-                && (other.Seconds is { } trafficSeconds)
-                && MeetsAt(asker, asker.SecondsAtFt(pass.AlongFt), traffic, trafficSeconds)
-            )
+            if (legsInto.TryGetValue(pass.Node, out int leg) && CrossesAt(asker, pass, traffic, leg) && !RejoinsInTrail(asker, pass, traffic, leg))
             {
-                return new RouteConflict(entry.Aircraft.Id, RouteConflictKind.Junction, pass.AlongFt, pass.Leg);
+                return new RouteConflict(entry.Aircraft.Id, RouteConflictKind.Junction, pass.AlongFt, pass.Leg, pass.Leg);
             }
         }
 
         return null;
     }
 
-    private static bool MeetsAt(TimedRoute asker, double askerSeconds, TimedRoute traffic, double trafficSeconds)
+    /// <summary>
+    /// Whether the traffic, whose leg <paramref name="leg"/> enters the place the asker passes, enters it from another side and at about
+    /// the same time, and the asker comes there soon enough to count.
+    /// </summary>
+    private static bool CrossesAt(TimedRoute asker, NodePass pass, TimedRoute traffic, int leg)
     {
-        TimedRoute first = (askerSeconds <= trafficSeconds) ? asker : traffic;
-        double clearSeconds = first.Aircraft.Kind.LengthFt / first.FeetPerSecond;
-        return Math.Abs(askerSeconds - trafficSeconds) <= Math.Max(JunctionWindowSeconds, clearSeconds + JunctionClearMarginSeconds);
+        double askerSeconds = asker.SecondsAtFt(pass.AlongFt);
+        return (askerSeconds <= JunctionLookAheadSeconds)
+            && (traffic.Legs[leg].From != pass.EnteredFrom)
+            && (traffic.SecondsAtStart(leg + 1) is { } trafficSeconds)
+            && MeetsAt(asker, askerSeconds, traffic, trafficSeconds);
     }
+
+    /// <summary>
+    /// Whether the traffic, in trail ahead of the asker, only took another way between two places of the asker's route (the square corner
+    /// where the asker takes the curve): it leaves the place for the one the asker leaves it for, and the last place before it that both
+    /// share, driven by the traffic already or not, is one the asker reaches first and both enter from the same place. The simulation's
+    /// release of a give-way leaves the same place out, so no condition on it could be released there.
+    /// </summary>
+    private static bool RejoinsInTrail(TimedRoute asker, NodePass pass, TimedRoute traffic, int leg)
+    {
+        int next = LegEndedBy(asker, pass) + 1;
+        bool leavesTheSameWay = (next < asker.Legs.Count) && (leg + 1 < traffic.Legs.Count) && (asker.Legs[next].To == traffic.Legs[leg + 1].To);
+        if (!leavesTheSameWay)
+        {
+            return false;
+        }
+
+        ILookup<int, NodePass> passes = asker.NodePasses().ToLookup(each => each.Node);
+        int shared = Enumerable.Range(0, leg).LastOrDefault(each => passes.Contains(traffic.Legs[each].To), -1);
+        return (shared >= 0)
+            && (passes[traffic.Legs[shared].To].First() is var before)
+            && (LegEndedBy(asker, before) < LegEndedBy(asker, pass))
+            && (before.EnteredFrom == traffic.Legs[shared].From);
+    }
+
+    /// <summary>The index of the leg that ends at the place passed; of the one before the curve for the corner a curve cuts.</summary>
+    private static int LegEndedBy(TimedRoute asker, NodePass pass) => (asker.Legs[pass.Leg].To == pass.Node) ? pass.Leg : pass.Leg - 1;
+
+    /// <summary>
+    /// Whether the two conflict at a place they reach at these times: an asker there first, until it is clear with the margin to spare
+    /// when the traffic comes; one there second, within the window or until the traffic is clear, whichever is longer.
+    /// </summary>
+    private static bool MeetsAt(TimedRoute asker, double askerSeconds, TimedRoute traffic, double trafficSeconds) =>
+        (askerSeconds <= trafficSeconds)
+            ? trafficSeconds - askerSeconds <= ClearSeconds(asker)
+            : askerSeconds - trafficSeconds <= Math.Max(JunctionWindowSeconds, ClearSeconds(traffic));
+
+    /// <summary>The time an aircraft needs to pull its own length clear of a place, and the margin.</summary>
+    private static double ClearSeconds(TimedRoute route) => (route.Aircraft.Kind.LengthFt / route.FeetPerSecond) + JunctionClearMarginSeconds;
 
     /// <summary>A run of pavement both drive, in opposite directions: its first and last leg on each route.</summary>
     private readonly record struct Stretch(int AskerFirst, int AskerLast, int TrafficFirst, int TrafficLast);

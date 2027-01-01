@@ -185,6 +185,10 @@ After a rewind, or when you gave the hold short yourself, AI Ground does not kno
 
 AI Ground says one hold short at a time. The taxi names the first place the aircraft must stop at, and the release names the next: `continue taxiing, hold short of runway 1L`.
 
+AI Ground does not send a taxi into other traffic: one met head-on, one stopped in the way, or one whose route crosses or joins it on the movement area at about the same time, up to two minutes ahead. It takes a clear way round that costs little more, and may answer `STBY` until there is one.
+
+When exactly one taxiing aircraft is in the way, it may issue the taxi with a condition instead. With `TAXI … , GIVEWAY {callsign}` the aircraft starts at once and stops short of where the routes meet. With `BEHIND {callsign} TAXI …` it waits where it stands until the other has passed, as it always does when the two would meet head-on.
+
 The **Why** chip hides the reasons, and the **SAY** chip hides what pilots and AI controllers say. The **Filter...** box keeps or hides a reason together with its command, and copying leaves out the indent.
 
 #### Timestamp Mode

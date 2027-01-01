@@ -17,17 +17,29 @@ internal static class InstructionWords
             Instruction.Contact contact => $"CT {contact.Position}",
             Instruction.Cross cross => $"CROSS {cross.RunwayEnd}",
             Instruction.Resume => "RES",
-            Instruction.Taxi taxi => TaxiInstruction.CanonicalOf(
-                taxi.Taxiways,
-                new TaxiDestination(taxi.Goal.RunwayEnd, taxi.Goal.Stand),
-                taxi.HoldShortOf
-            ),
+            Instruction.Taxi taxi => ForTaxi(taxi),
             Instruction.Standby => throw new ArgumentException(
                 $"A standby is worded with the reason the crew hears: use {nameof(ForStandby)}",
                 nameof(instruction)
             ),
             _ => throw new ArgumentOutOfRangeException(nameof(instruction), instruction, "No words for this kind of instruction"),
         };
+
+    /// <summary>
+    /// A taxi's text. The comma keeps the GIVEWAY a clause of its own: without one the parser splits it off only when the callsign holds a
+    /// digit, and takes one of letters alone for a taxiway.
+    /// </summary>
+    private static string ForTaxi(Instruction.Taxi taxi)
+    {
+        string plain = TaxiInstruction.CanonicalOf(taxi.Taxiways, new TaxiDestination(taxi.Goal.RunwayEnd, taxi.Goal.Stand), taxi.HoldShortOf);
+        return taxi.Condition switch
+        {
+            null => plain,
+            { Form: TrafficConditionForm.Behind, AircraftId: var ahead } => $"BEHIND {ahead} {plain}",
+            { Form: TrafficConditionForm.GiveWay, AircraftId: var passing } => $"{plain}, GIVEWAY {passing}",
+            _ => throw new ArgumentOutOfRangeException(nameof(taxi), taxi.Condition.Form, "No words for this condition"),
+        };
+    }
 
     /// <summary>A standby's canonical text, with the words of the reason it carries.</summary>
     /// <param name="standby">The instruction.</param>

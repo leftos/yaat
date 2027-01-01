@@ -138,10 +138,18 @@ internal static class RouteRows
         };
     }
 
+    /// <summary>
+    /// Whether the aircraft yields by itself only to keep its distance from the one ahead in its line, and rolls on.
+    /// </summary>
+    /// <param name="aircraft">The aircraft.</param>
+    /// <returns>False for one that yields to nobody, and for one stopped in the line.</returns>
+    public static bool RollsInTrail(AircraftState aircraft) =>
+        !string.IsNullOrEmpty(aircraft.Ground.AutoYieldTarget) && aircraft.Ground.AutoYieldIsFollowing && PictureBuilder.IsRolling(aircraft);
+
     /// <summary>Whether something holds the aircraft where it is, so that nothing says when it drives on.</summary>
     private static bool IsStopped(AircraftState aircraft) =>
         (aircraft.Ground.Hold is not null)
-        || !string.IsNullOrEmpty(aircraft.Ground.AutoYieldTarget)
+        || (!string.IsNullOrEmpty(aircraft.Ground.AutoYieldTarget) && !RollsInTrail(aircraft))
         || (aircraft.Phases?.CurrentPhase is HoldingShortPhase);
 
     private static PlaceKind KindOf(AircraftState aircraft) =>
@@ -176,6 +184,7 @@ internal static class RouteRows
         }
 
         var frame = FieldFrame.Of(layout);
+        var area = MovementAreaClassification.For(layout);
         var legs = new List<RouteLeg>(route.Segments.Count);
         double endNm = 0;
         foreach (TaxiRouteSegment segment in route.Segments)
@@ -190,6 +199,8 @@ internal static class RouteRows
                     Shape = geometry.Shape,
                     CornerNode = geometry.CornerNode,
                     CornerFt = geometry.CornerFt,
+                    EndsOffMovementArea = IsOffMovementArea(segment.Edge.ToNode, area),
+                    CornerOffMovementArea = (CornerOf(segment.Edge) is { } corner) && IsOffMovementArea(corner, area),
                 }
             );
         }
@@ -197,6 +208,13 @@ internal static class RouteRows
         LegsByRoute.AddOrUpdate(route, legs);
         return legs;
     }
+
+    /// <summary>
+    /// Whether no movement-area taxiway or runway passes the node. A curve is no evidence: one into a ramp lane carries both names as far
+    /// as its end inside the ramp.
+    /// </summary>
+    private static bool IsOffMovementArea(GroundNode node, MovementAreaClassification area) =>
+        !node.Edges.OfType<GroundEdge>().Any(edge => area.IsMovementArea(edge.TaxiwayName));
 
     private static LegGeometry GeometryOf(DirectionalEdge edge, FieldFrame frame)
     {

@@ -1592,6 +1592,9 @@ An airport where nobody works Local, so Ground works the runway itself and there
 **Commitment**:
 How readily an AI position's plan revises what it has already set in motion, in named steps (Frozen, Firm, Flexible, Fluid); no step unlocks a revision 7110.65 lacks (docs/plans/controller-ai/13-plan-layer.md).
 
+**Conditional taxi (controller AI)**:
+A taxi AI Ground issues with the one aircraft in its way named: give way short of where the routes meet, or wait in place behind it (`TrafficCondition`, `Rules/ConditionalTaxi`).
+
 **Conductor**:
 The list of a position's rules in the order they run, which the core is to hold: Local's is there (`LocalConductor`), while `GroundBrain` still conducts in `Yaat.Sim` (docs/plans/controller-ai/15-shared-core.md).
 
@@ -1656,7 +1659,7 @@ The trace of an AI position's plan versions, steps, repairs and the runner-up it
 An AI action outside the plan that runs first each tick on its own path (a safety go-around, a cancelled takeoff, a safety alert, a traffic advisory).
 
 **Route conflict (controller AI)**:
-Where a taxi route about to be issued meets another aircraft: a head-on, an occupied taxiway or a junction reached at about the same time (`RouteConflictKind`, `Routes/RouteConflicts`).
+Where a taxi route about to be issued meets another aircraft: a head-on, an occupied taxiway or a junction on the movement area reached at about the same time (`RouteConflictKind`, `Routes/RouteConflicts`).
 
 **Route number**:
 The name the picture gives the taxi route an aircraft is assigned, which may be another than the one it drives: kept while the route is, extensions included, 0 for none, and compared for equality only (`AircraftPicture.RouteNumber`, `RouteRows.NumberOf`).
@@ -1689,7 +1692,7 @@ One aircraft's use of a runway's surface as a departure from that runway or an a
 The AI Tower's check of whether a departure may be cleared for takeoff now, giving every reason it may not and when each ends (docs/plans/controller-ai/14-tower-gates.md).
 
 **Taxi choice**:
-The core's answer to a taxi request: a route to issue, a standby, or a wait for a reserved alley (`TaxiChoice`).
+The core's answer to a taxi request: a route to issue, perhaps with a **Conditional taxi**'s condition, a standby, or a wait for a reserved alley (`TaxiChoice`).
 
 **Ticket** (controller AI):
 The number the route service gives a route it found, good only with the service that gave it, so within one tick, and never saved or given twice (`RouteInMind.Ticket`).

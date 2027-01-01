@@ -6,9 +6,13 @@ The core, `src/Yaat.ControllerAi/`, and how `Yaat.Sim` hosts it: its decisions, 
 
 The core, `src/Yaat.ControllerAi/`, decides from a plain picture of the traffic (`TrafficPicture`, `RunwayPicture` for a runway, `TakeoffQuestion` for a takeoff, `LandingQuestion` for a landing, `PushQuestion` for the choice among a stand's push targets, graded by the host's `IPushCheck`) and answers with structured instructions given at a position's desk (`Desk`), for a crossing with a `CrossingAnswer`, for Ground's crossing of a `CrossingAsk` with a `CrossingServed` (which may carry a `Finding`), for a stretch another position owns with a `StretchServed`, between positions with `CoordinationSaid` or `StretchSaid`, for a takeoff or a landing with a `GateResult`, for a push with a `PushChoice`, or for a taxi request with a `TaxiServed` (a standby, or a `TaxiReply`). It references nothing of `Yaat.Sim`.
 
-The core asks the host for taxi routes through `IRouteSearch`, which `Host/RouteService` answers for one tick. The core's choice of taxi (`Rules/TaxiChoice`) asks through it, and `Rules/TaxiAnswer` gives what it chooses at the desk as an `Instruction.Taxi` or an `Instruction.Standby`. The two rules that answer taxi requests (`Rules/AnswerTaxiOut` and `Rules/AnswerTaxiIn`, over `Rules/TaxiRequestRule`) find the goal, apply the reserved hold and call that answer.
+The core asks the host for taxi routes through `IRouteSearch`, which `Host/RouteService` answers for one tick. The core's choice of taxi (`Rules/TaxiChoice`) asks through it.
 
-While they serve a request they ask the host through `ITaxiAnswerHost`, which `Host/TaxiAnswerHost` answers: the runway in use, the stand, the rough route and the route search, each only when the answer needs it. `TaxiChooser` is the shell AI Ground runs those rules through: it sends what they decide in the words of `Host/InstructionWords`.
+`Rules/TaxiAnswer` gives what it chooses at the desk as an `Instruction.Taxi`, which may carry a `TrafficCondition`, or an `Instruction.Standby`.
+
+The two rules that answer taxi requests (`Rules/AnswerTaxiOut` and `Rules/AnswerTaxiIn`, over `Rules/TaxiRequestRule`) find the goal, apply the reserved hold and call that answer.
+
+While they serve a request they ask the host through `ITaxiAnswerHost`, which `Host/TaxiAnswerHost` answers: the runway in use, the stand, the rough route, the route search and how the asker could wait for an aircraft its route meets, each only when the answer needs it. `TaxiChooser` is the shell AI Ground runs those rules through: it sends what they decide in the words of `Host/InstructionWords`.
 
 The first choice is the router's route (`Host/TaxiFlow`). When that route drives a stretch against the one-way flow of a runway in use ([facility-ops-knowledge.md](../facility-ops-knowledge.md)), the same ends on the map are searched once more with the stretches' cost added. The router's route is kept when that search finds none, and when the route found would turn the aircraft about as it sets out and the router's would not (one on a stand is exempt: its tug turns it); a Debug line says which.
 
@@ -22,7 +26,7 @@ A held push judges an arrival, and a departure, by the same choice (`ReservedTax
 
 An aircraft may stand between map nodes, so that its route starts off the map. The flow search, and a reroute of such a route, set out as `Host/SearchStart` says: from a map node, with the leg from the aircraft put back in front of the route found, unless `TaxiApproachLeg.Prepend` refuses that leg for the way the route leaves the node.
 
-An aircraft standing mid-way along a taxiway is never turned back over the pavement behind it: where the router's route starts at the end behind it (a light type it means to turn about), the search runs from the end ahead. A route found that would still turn an aircraft standing off a map node about (halfway round a fillet, say) counts as none, so a reroute becomes a stand by.
+An aircraft standing mid-way along a taxiway is never turned back over the pavement behind it: where the router's route starts at the end behind it (a light type it means to turn about), the search runs from the end ahead. A route found that would still turn an aircraft standing off a map node about (halfway round a fillet, say) counts as none, so there is no reroute.
 
 The host is `Yaat.Sim`: `ControllerAi/Host/` builds the picture, keeps the desk's memory of each aircraft in the memos, and words each instruction.
 
@@ -40,13 +44,25 @@ The rules for a borrowed stretch ([facility-ops-knowledge.md](../facility-ops-kn
 
 `GroundReservations` is one over the core's `Reservations`, which judges who may hold an alley reservation, whether an aircraft stands in the alley, whether a route enters it and which reservation is taken first.
 
-The picture says of each aircraft on the ground whether it is rolling (faster than one knot). Of a rolling one, like one the route check may judge where it stands, it says whether it is on the movement area, worked out only when a rule reads it; a runway user has no answer. What an aircraft was told lists each aircraft an order waits for now ([controller-ai.md](../controller-ai.md#what-counts-as-a-wait)).
+The picture says of each aircraft on the ground whether it is rolling (faster than one knot). Of a rolling one, like one the route check may judge where it stands, it says whether it is on the movement area, worked out only when a rule reads it; a runway user has no answer.
 
-An aircraft told to wait for the asker stands where it is for the route check once it holds, or while its order has not begun and it does not roll. One still rolling keeps the route it drives in the check, without any taxi issued to it after that. The circle rule follows the same test: an order of a rolling aircraft is no wait in a circle, while whatever holds it up counts, rolling or not.
+One that only keeps its distance behind the aircraft ahead and still rolls is held up `InTrail`, and its route is timed as a moving one's. What an aircraft was told lists each aircraft an order waits for now ([controller-ai.md](../controller-ai.md#what-counts-as-a-wait)).
+
+An aircraft told to wait for the asker stands where it is for the route check once it holds, or while its order has not begun and it does not roll. One still rolling keeps the route it drives in the check, without any taxi issued to it after that. The circle rule follows the same test: an order of a rolling aircraft is no wait in a circle, while whatever holds it up counts, rolling or not. A conditional taxi just issued is such an order until a report comes (`IssuedRoute.WaitsNotYetSeen`).
 
 The picture carries what a route check needs, and the core finds route conflicts from it (`Routes/RouteConflicts`). `TaxiRouteConflicts` puts those answers in terms of aircraft and taxi routes; only tests read it. The taxi issued but not yet driven, the held taxi request and the wait that never ends are kept in the core's `AircraftMemory`.
 
-A head-on, or an aircraft standing on a route's pavement, keeps the route from being issued. A standing aircraft counts when it is on the movement area, faces against the route and has nothing saying when it moves.
+A head-on, a junction both reach at about the same time, or an aircraft standing on a route's pavement, keeps the route from being issued plain. A standing aircraft counts when it is on the movement area, faces against the route and has nothing saying when it moves.
+
+A junction counts on the movement area only (7110.65 §3-7-2 NOTE 2), and only when the asker reaches it within 120 seconds. Traffic in trail ahead that merely took another way between two places of the asker's route (a square corner against a curve) is none. The reroute also keeps out of a junction the way the first choice enters it.
+
+When no reroute is within bounds, the first choice is issued with a condition (`Rules/ConditionalTaxi`) instead of a standby, if exactly one aircraft is in the way, head-on or at a junction.
+
+That aircraft must be rolling on the movement area under a taxi clearance, with nothing ahead of it but in-trail spacing, no order to come, no taxi just issued to it and no part in a runway's use (7110.65 §3-7-1.a). The wait must also not close a circle, and a `BEHIND` asker's route must meet no third aircraft head-on.
+
+The host names the form (`ITaxiAnswerHost.ConditionFor`). `GIVEWAY` lets the asker taxi up to short of the meeting place; `BEHIND` keeps it where it stands, as a head-on always does. The host gives none unless the traffic clears the place before its next stop by itself (the first uncleared bar with its setback, else its route's end), and the asker waiting there leaves it room along all that is left of its route.
+
+An asker with its tail inside a runway is held at no junction and told to wait for nobody. One stopped on its runway exit with its tail clear takes the condition before any reroute when a junction is in the way; when none can be given, junctions do not hold it. When a blocker waits on the asker, junctions hold nobody.
 
 A pushed aircraft, one pushing or holding where its push ended, counts on any pavement, the ramp included, whichever way it faces, when nothing says when it moves and it is within wingtip distance (half of both spans and a buffer) of the route ahead. It does not count while it waits for the asker, or when it is behind the point the asker sets out from. A circle of waits never drives the asker up to it.
 
@@ -62,12 +78,12 @@ BannedSymbols.txt        # What the core may not call: clocks, random draws, mat
 Desks/Desk.cs            # One position's desk for its life: tick start, settling of reports and deadlines, MemoryOf / CanAct / IsStanding / MarkSeen / Notice / NoticeThoughtOver / Forget, paced issue (TryIssue, TryGive for an instruction that does not stand, TryInstruct, TryAnswer (also with an instruction, which does not stand), TryTransmit), Reset
 Desks/Pacing.cs          # A frequency is serial: one transmission per position per tick, a 5 ± 2 s gap drawn from seed, position and transmission count, a 2–8 s per-aircraft think time (FNV-1a on callsign + rule)
 Desks/AircraftIntent.cs  # What a controller last did for an aircraft, and so what it waits to see
-Desks/AircraftMemory.cs  # What one controller remembers of one aircraft: thinking rule, instruction in flight and deadline, awaited numbers, retry ledger (2 retries, backoff, GaveUp; a standby carried out does not reset the count of refusals), standing instruction, the rules that have seen it, the last intent, the crossing's bar and when it was asked for, the taxi issued and not yet assigned (RememberedTaxi; IssuedRoute gives it to the route check), the taxi request that waits (RememberedStandby) and when the request whose wait never ends was first made; a refusal of the last instruction issued, in flight or accepted, clears the intent
+Desks/AircraftMemory.cs  # What one controller remembers of one aircraft: thinking rule, instruction in flight and deadline, awaited numbers, retry ledger (2 retries, backoff, GaveUp; a standby carried out does not reset the count of refusals), standing instruction, the rules that have seen it, the last intent, the crossing's bar and when it was asked for, the taxi issued and not yet assigned (RememberedTaxi, with the aircraft it says passes first; IssuedRoute gives it to the route check), the taxi request that waits (RememberedStandby) and when the request whose wait never ends was first made; a refusal of the last instruction issued, in flight or accepted, clears the intent
 Desks/IAircraftMemories.cs  # Where a desk keeps its memories (a host may keep them beside its own data) + AircraftMemories, the plain store
 StandbyCause.cs          # Why a request waits, as far as the crew is told: one aircraft on the route, several, no route that can be put into words, a push off a stand ahead that holds the alley, or not said
 InstructionNumbers.cs    # The counter every position of a run shares
 InstructionReport.cs     # InstructionReport and ReportKind (Accepted, Carried, Refused, Dropped)
-Instruction.cs           # Instruction (Contact, Taxi, Standby with the stand a push ahead leaves, Cross, Resume), Reason, IssuedInstruction
+Instruction.cs           # Instruction (Contact, Taxi with its TrafficCondition and TrafficConditionForm, Standby with the stand a push ahead leaves, Cross, Resume), Reason, IssuedInstruction
 Finding.cs               # Something wrong a controller sees, found again on every tick it lasts (CoordinationTimeout, StretchTimeout, EndlessTaxiWait); the host opens and closes the episode and words it
 Picture/TrafficPicture.cs  # The picture at one instant: now, the pilot's longest reaction time, aircraft, tower-cab positions, fields
 Picture/AircraftPicture.cs  # AircraftPicture (with its field, responsible position, place, driven route, assigned route number, position, facing, runway use, open taxi request (answered or not, when heard and first asked), nearest map node (looked up when first read), tail inside a runway and stopped on a runway exit), MapNode, PilotAsk and AskKind, AircraftKind, DepartureOut, HeldUp and HoldCause, PendingOrder and OrderKind
@@ -137,8 +153,9 @@ Rules/HandToDeparture.cs  # Decides the transfer to departure: IFR non-helicopte
 Rules/TaxiRequestRule.cs  # What the two taxi rules share: a pass over the position's aircraft, then one request at its turn (think time, goal, reserved hold, answer) and the deferrals it keeps; TaxiTurn, TaxiServed, TaxiPlan
 Rules/AnswerTaxiOut.cs    # Ground rule: a departure that asks to taxi goes to the runway in use (7110.65 §3-7-2)
 Rules/AnswerTaxiIn.cs     # Ground rule: an arrival that asks to taxi in goes to the stand the host names; none leaves it for a person
-Rules/TaxiQuestion.cs    # What the answer to a taxi request is chosen from: the asker, its goal, the traffic, the host's route search, the taxis issued, the wait graph and whether a route enters a reserved alley
-Rules/TaxiChoice.cs      # TaxiChoice (Issue, Standby, Reserved): Of chooses the first route, a reroute or a standby, and breaks a circle of waits; ForRequest reuses a standby until HeldRecheckSeconds are over; YieldsOf
+Rules/TaxiQuestion.cs    # What the answer to a taxi request is chosen from: the asker, its goal, the traffic, the host's route search, the taxis issued, the wait graph, whether a route enters a reserved alley and how the asker could wait for an aircraft it meets
+Rules/TaxiChoice.cs      # TaxiChoice (Issue, Standby, Reserved): Of chooses the first route, a reroute, the first route with a condition or a standby, and breaks a circle of waits; ForRequest reuses a standby until HeldRecheckSeconds are over; YieldsOf
+Rules/ConditionalTaxi.cs  # Of: the condition a taxi may carry when one aircraft is in the way (GiveWay or Behind, the host's form), or none; WordsOf
 Rules/TaxiAnswer.cs      # TaxiAnswer.To: answers a taxi request with what TaxiChoice chooses (a taxi, or a standby once per asking), keeps its wait and finds one that never ends; TaxiRequest, TaxiReply, TaxiAnswerOutcome
 Rules/ReservedHold.cs    # Judge, ReservationOn and StandBy: a taxi request whose route enters a reserved alley waits on the holder, its crew told once per asking to stand by; HoldQuestion, HeldRequest, StandbyAnswer
 Rules/TaxiDeferrals.cs   # The requests one taxi rule passed over because the position could not transmit, by aircraft id and first ask: a plain standby is owed once per asking
@@ -146,6 +163,6 @@ Rules/PushChoice.cs      # PushQuestion and PushChoice.Of: the way out to push t
 Rules/PushWait.cs        # What one aircraft's wait for a push keeps between passes: unflyable ways out, the last pass's blockers, whether any was clear
 Rules/HandToLocal.cs     # Decides the transfer to the tower: a departure within 1,200 ft of its departure bar (HandoffDistanceFt) or standing at it, no crossing left to drive (cleared or not, one from the route's start node included; none once it stands at that bar), while the tower is worked (7110.65 2-1-17.a); think time starts NoticeFt before it is due; one that comes due with none running, for an aircraft an earlier pass saw, is ready at once
 Services/IRouteSearch.cs  # The host's taxi route search: Find (a route under a ticket) and Word (the taxiways said and the route they give), with RouteQuery, RouteInMind and WordedRoute
-Services/ITaxiAnswerHost.cs  # What the host answers while a taxi request is served: the route search, the departure runway, the arrival's stand and the rough route; DepartureRunway, ArrivalStand
+Services/ITaxiAnswerHost.cs  # What the host answers while a taxi request is served: the route search, the departure runway, the arrival's stand, the rough route and the form of a condition (ConditionFor, ConditionQuery); DepartureRunway, ArrivalStand
 Services/IPushCheck.cs   # The host's check of a stand's ways out: Check (every one, graded, in the order preferred) and CheckOne (the one of a push already given), PushOption and PushVerdict
 ```

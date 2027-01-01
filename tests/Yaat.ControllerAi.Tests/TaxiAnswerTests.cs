@@ -318,6 +318,7 @@ public class TaxiAnswerTests
                     IssuedTo = _ => null,
                     Waits = _waits,
                     EntersReservedAlley = _ => _reservation is not null,
+                    ConditionFor = (_, _) => null,
                 },
                 Hold = new HoldQuestion
                 {

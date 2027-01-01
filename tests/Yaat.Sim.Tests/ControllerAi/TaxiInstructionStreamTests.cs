@@ -165,7 +165,7 @@ public class TaxiInstructionStreamTests
         var to = new TaxiDestination(runway, stand);
         ExplicitTaxi wording = TaxiInstruction.For(scope, asker, scene.Layout, new PlannedTaxi(routes.RouteOf(found.Ticket), to))!;
 
-        Assert.Equal(wording.Canonical, InstructionWords.For(new Instruction.Taxi(worded.Taxiways, goal, worded.Ticket, worded.HoldShortOf)));
+        Assert.Equal(wording.Canonical, InstructionWords.For(new Instruction.Taxi(worded.Taxiways, goal, worded.Ticket, worded.HoldShortOf, null)));
     }
 
     private Scene FirstChoice()

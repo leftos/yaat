@@ -27,7 +27,8 @@ public enum GroundIntent
 /// <param name="Destination">Where the clearance goes.</param>
 /// <param name="IssuedAtSeconds">When it was issued, scenario seconds.</param>
 /// <param name="AssignedBefore">The route the aircraft had assigned when it was issued: any other one since is a newer taxi's.</param>
-public sealed record IssuedTaxi(TaxiRoute Route, TaxiDestination Destination, double IssuedAtSeconds, TaxiRoute? AssignedBefore);
+/// <param name="WaitsFor">The callsign of the aircraft the clearance says has to pass first; null for a plain one.</param>
+public sealed record IssuedTaxi(TaxiRoute Route, TaxiDestination Destination, double IssuedAtSeconds, TaxiRoute? AssignedBefore, string? WaitsFor);
 
 /// <summary>A hold short of a borrowed taxiway stretch that is Ground's to release, whether or not the stretch is borrowed still.</summary>
 /// <param name="Node">The node of the hold.</param>
@@ -270,7 +271,12 @@ public sealed class AiAircraftMemo
     {
         AirportGroundLayout layout =
             GroundLayout ?? throw new InvalidOperationException("An issued taxi needs its ground layout; take the memo from AiRuleScope.MemoFor");
-        return new RememberedTaxi(RouteRows.NotDriven(issued.Route, layout), RouteRows.NumberOf(issued.AssignedBefore), issued.IssuedAtSeconds);
+        return new RememberedTaxi(
+            RouteRows.NotDriven(issued.Route, layout),
+            RouteRows.NumberOf(issued.AssignedBefore),
+            issued.IssuedAtSeconds,
+            issued.WaitsFor
+        );
     }
 
     private static GroundIntent IntentOf(AircraftIntent intent) =>

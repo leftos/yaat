@@ -444,7 +444,7 @@ A rule that has not moved words its own command. It takes a number from the desk
 
 **Coming later for a departure** comes with the tower instructions: `ComeLater(double Seconds, string? ForAircraft)`, which a student says as "extend downwind" by sight and as a slower speed on instruments. Its rule brings the rows it reads: how much later an arrival may still come and how long it has the runway, when a departure can be at the runway, how long it needs it and how long it has stood, and whom it stands in the way of.
 
-**Tower instructions** come with their first user, YAAT-4413: `LineUpAndWait`, `ClearedForTakeoff`, `CancelTakeoff`, `ClearedToLand`, `CancelLanding`, `Continue` and `GoAround`, each naming the runway end. YAAT-4432 adds `Behind` and `GiveWayTo` to `Taxi`.
+**Tower instructions** come with their first user, YAAT-4413: `LineUpAndWait`, `ClearedForTakeoff`, `CancelTakeoff`, `ClearedToLand`, `CancelLanding`, `Continue` and `GoAround`, each naming the runway end. `Taxi` carries an optional `TrafficCondition` (`GiveWay` or `Behind`, and the aircraft).
 
 **Wording.** `Host/InstructionWords.cs` turns an instruction into canonical text: `Taxi` to `TAXI T U W 30`, `Standby` to `STBY` plus the reason from `GroundTrafficSaid`. A test words every kind and passes each through `StudentSpeech`. The words said on the radio, written and spoken, come from the shared words project ([16](16-shared-words.md)); airport-life takes them from there too.
 

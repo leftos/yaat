@@ -8,7 +8,8 @@ namespace Yaat.ControllerAi.Desks;
 /// <param name="Route">The route issued, none of it driven; each leg with its shape.</param>
 /// <param name="RouteNumberBefore">The number of the route the aircraft was assigned when it was issued; 0 when it had none.</param>
 /// <param name="IssuedAtSeconds">When it was issued, on the host's clock.</param>
-internal sealed record RememberedTaxi(FieldRoute Route, int RouteNumberBefore, double IssuedAtSeconds)
+/// <param name="WaitsFor">The id of the aircraft it says has to pass first; null for a plain taxi.</param>
+internal sealed record RememberedTaxi(FieldRoute Route, int RouteNumberBefore, double IssuedAtSeconds, string? WaitsFor)
 {
     /// <summary>Whether the aircraft has been assigned a route since, this taxi's or a newer one's.</summary>
     /// <param name="routeNumber">The number of the route it is assigned now (<see cref="AircraftPicture.RouteNumber"/>).</param>
@@ -105,7 +106,12 @@ internal sealed class AircraftMemory
     /// </summary>
     public IssuedRoute? IssuedRoute =>
         (IssuedTaxi is { } issued)
-            ? new IssuedRoute(issued.Route, issued.IssuedAtSeconds, (InFlight is not null) && (IssuedAtSeconds == issued.IssuedAtSeconds))
+            ? new IssuedRoute(
+                issued.Route,
+                issued.IssuedAtSeconds,
+                (InFlight is not null) && (IssuedAtSeconds == issued.IssuedAtSeconds),
+                issued.WaitsFor
+            )
             : null;
 
     /// <summary>Notes what was just done for the aircraft. A transfer to the tower that stood may then be made again.</summary>

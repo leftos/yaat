@@ -109,11 +109,26 @@ internal static class GroundRuleHarness
     private const int HeardBudgetSeconds = 120;
 
     internal static bool IsMove(AiCommandRequest issued) =>
-        issued.Canonical.StartsWith("PUSH ", StringComparison.Ordinal) || issued.Canonical.StartsWith("TAXI ", StringComparison.Ordinal);
+        issued.Canonical.StartsWith("PUSH ", StringComparison.Ordinal) || IsTaxi(issued.Canonical);
 
-    /// <summary>Whether <paramref name="canonical"/> is a taxi that names its taxiways and ends in <paramref name="destination"/>.</summary>
+    /// <summary>Whether <paramref name="canonical"/> is a taxi, plain or one that waits for traffic.</summary>
+    internal static bool IsTaxi(string canonical) => PlainTaxiOf(canonical).StartsWith("TAXI ", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether <paramref name="canonical"/> is a taxi that names its taxiways and ends in <paramref name="destination"/>, plain or one that
+    /// waits for traffic.
+    /// </summary>
     internal static bool IsTaxiTo(string canonical, string destination) =>
-        canonical.StartsWith("TAXI ", StringComparison.Ordinal) && canonical.EndsWith($" {destination}", StringComparison.Ordinal);
+        IsTaxi(canonical) && PlainTaxiOf(canonical).EndsWith($" {destination}", StringComparison.Ordinal);
+
+    /// <summary>The command without the traffic a taxi waits for: <c>BEHIND SWA100</c> before it, or <c>GIVEWAY SWA100</c> after it.</summary>
+    private static string PlainTaxiOf(string canonical)
+    {
+        string[] words = canonical.Split(' ');
+        int from = (words[0] == "BEHIND") ? 2 : 0;
+        int to = ((words.Length > 2) && (words[^2] == "GIVEWAY")) ? words.Length - 2 : words.Length;
+        return string.Join(' ', words[from..to]).TrimEnd(',');
+    }
 
     /// <summary>Gives the aircraft an open request of <paramref name="kind"/> first made (and last made) at <paramref name="atSeconds"/>.</summary>
     internal static void AskedAt(AircraftState aircraft, PilotPendingRequestKind kind, double atSeconds)

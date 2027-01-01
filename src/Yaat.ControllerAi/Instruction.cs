@@ -18,7 +18,9 @@ public abstract record Instruction
     /// The host's number for the route chosen, good for the tick in which the host applies the instruction and never saved.
     /// </param>
     /// <param name="HoldShortOf">The taxiway to hold short of on the way; null for none.</param>
-    public sealed record Taxi(IReadOnlyList<string> Taxiways, TaxiGoal Goal, int Ticket, string? HoldShortOf) : Instruction;
+    /// <param name="Condition">The aircraft that has to pass first, and how that is said; null for a plain taxi.</param>
+    public sealed record Taxi(IReadOnlyList<string> Taxiways, TaxiGoal Goal, int Ticket, string? HoldShortOf, TrafficCondition? Condition)
+        : Instruction;
 
     /// <summary>Stand by: the request waits.</summary>
     /// <param name="Cause">Why, as far as the crew is told.</param>
@@ -36,6 +38,21 @@ public abstract record Instruction
     /// <summary>Resume taxi past the hold short the aircraft is at or comes to next.</summary>
     public sealed record Resume : Instruction;
 }
+
+/// <summary>Where an aircraft told to taxi waits for another one to pass.</summary>
+public enum TrafficConditionForm
+{
+    /// <summary>It taxies now, and gives way short of the place where their routes meet.</summary>
+    GiveWay,
+
+    /// <summary>It stays where it is, and taxies behind the other aircraft.</summary>
+    Behind,
+}
+
+/// <summary>The aircraft a taxi waits for.</summary>
+/// <param name="Form">Where the wait is.</param>
+/// <param name="AircraftId">The id of the aircraft that has to pass first.</param>
+public sealed record TrafficCondition(TrafficConditionForm Form, string AircraftId);
 
 /// <summary>Why an instruction was given, for the developer; it is never spoken.</summary>
 /// <param name="Rule">The rule that decided it.</param>

@@ -28,4 +28,7 @@ internal sealed record TaxiQuestion
 
     /// <summary>Whether a route enters an alley reserved for a held push that can hold the asker.</summary>
     public required Func<WordedRoute, bool> EntersReservedAlley { get; init; }
+
+    /// <summary>How the asker can be told to wait for the aircraft its route meets (<see cref="ITaxiAnswerHost.ConditionFor"/>).</summary>
+    public required Func<WordedRoute, RouteConflict, TrafficConditionForm?> ConditionFor { get; init; }
 }

@@ -76,6 +76,17 @@ internal sealed record TaxiTurn
                     entered = ReservedHold.ReservationOn(hold, () => route.Route);
                     return entered is not null;
                 },
+                ConditionFor = (route, conflict) =>
+                    Host.ConditionFor(
+                        new ConditionQuery(
+                            Asker.Id,
+                            route.Ticket,
+                            conflict.AircraftId,
+                            conflict.Leg,
+                            conflict.LastLeg,
+                            conflict.Kind == RouteConflictKind.HeadOn
+                        )
+                    ),
             },
             Hold = hold,
             ReservationFound = () => entered,
