@@ -4,6 +4,7 @@
 
 ## Do first
 
+- [ ] YAAT-4766 TickPerformanceRegressionTests fails on the macOS builder in a filtered run and passes in the whole suite · release vNext — Urgent · Test fixtures and harness
 - [/] YAAT-4444 Controller AI decides from a plain picture of the traffic, filled by one adapter (border for a shared library) · release vNext — High · Controller AI (feat/controller-ai)
 
 ## Controller AI (feat/controller-ai)
@@ -113,8 +114,8 @@
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-4751 Pilots tell the RPO when they need to start down, so that the RPO can ask the controller · release vNext
 - [ ] YAAT-4747 Beacon codes are assigned in sequence instead of from the facility's configured code banks · release vNext
+  - [ ] YAAT-4756 YAAT-4747 C: the code pool knows every beacon code in use (typed codes, replayed generator spawns, removed aircraft) · release vNext
 - [ ] YAAT-4300 vStrips: two resting palms or a drifting palm before a pen stroke still beat the pen
 - [ ] YAAT-4405 Active-runways rows for runway-shaped airport ids numbered 36 or less (A30, D15, 20R) send an ARWY the server reads as runways
 - [ ] YAAT-4447 LA followed by MLT on a straight-in final flies the circuit before the low approach
@@ -343,7 +344,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (31/62 done)
+### 1 Defects (31/63 done)
 - [ ] YAAT-1341 Reject a CROSS whose runway the aircraft has already crossed instead of answering OK · release vNext+1
 - [ ] YAAT-4315 Cause: Hold-short stop and fouling judged by nose only, centre, or different bars · release vNext+1
   - [ ] YAAT-410 Start-node hold aims the centre, not the nose; ILS/approach holds; firm taxi stop rate
@@ -401,6 +402,7 @@
 - [ ] YAAT-4660 TAXIAUTO from a stop on San Francisco 1L runs over two uncleared runway hold lines
 - [ ] YAAT-4726 An HS given inside a CROSS is said and then lost when a TAXI follows in the same line
 - [ ] YAAT-4755 FOLLOWG right after auto-cross releases a runway bar leaves the follower stuck there
+- [ ] YAAT-4765 HOLD and then CROSS at a runway bar: the pilot reads the crossing back and never moves
 
 ### 2 Refinements and rulings (9/10 done)
 
@@ -444,7 +446,7 @@
 
 ## Server: CRC, ERAM, vEDST and rooms
 
-### 1 Defects (13/44 done)
+### 1 Defects (13/46 done)
 - [ ] YAAT-595 RoomCheckpointArchive.Open(path) leaks its file handle on a non-zip checkpoint
 - [ ] YAAT-3808 Terminal flight-plan echo shows ???? for an empty aircraft type · release vNext+1
 - [ ] YAAT-565 Send the full ICAO aircraft string in the room datafeed's flight_plan.aircraft
@@ -482,6 +484,8 @@
   - [ ] YAAT-2711 Gate yaat-server's dev-auth every-ARTCC answers on the Development environment, as /auth/dev is
   - [ ] YAAT-3613 Stop forwarding an expired YAAT token to VATSIM userinfo on /vnas/auth/refresh
   - [ ] YAAT-3237 End VnasCompatEndpoints.IdPattern in \z so a trailing newline fails the id check
+- [ ] YAAT-4757 STARS {MULTI FUNC}M nnnn is not recorded: a replay keeps the old beacon code
+- [!] YAAT-4758 The next release raises the minimum client version: older clients cannot create a room or list scenarios · release vNext
 
 ### 2 Refinements and rulings (4/17 done)
 - [ ] YAAT-787 Cap the LoadRecording upload's total size and the recording archive's other decompressed entries
@@ -1783,6 +1787,7 @@
 - [ ] YAAT-2258 Split FavoritesBarView.ShowEditFlyout and ShowEditBlankFlyout under the 100-line limit
 - [ ] YAAT-2284 Treat squawk 1276 as a special-purpose code in the client's mismatch check
 - [ ] YAAT-3823 Add CNCLALT and an at-or-above floor field to the pattern-entry and CVA menus
+- [ ] YAAT-4764 The context menu offers CTO and LUAW to an aircraft still taxiing to its runway, whenever the terminal would take them · release vNext
 
 ## YAATEdit in YAAT
 
@@ -2308,7 +2313,11 @@
 ### 1 Defects (3/4 done)
 - [ ] YAAT-3820 Route test-all to Windows when the yaat files the Windows-only server test projects compile from change
 
-### 2 Refinements and rulings (0/0 done)
+### 2 Refinements and rulings (0/4 done)
+- [ ] YAAT-4759 Profile the test suites of both repos and land the fixes that make test-all faster · ships when ready
+  - [ ] YAAT-4760 Suite speed A: run the client test assemblies as several processes, and Yaat.Sim.Tests on workstation GC · ships when ready
+  - [ ] YAAT-4761 Suite speed B: the SFO and chord-chain test classes share their replay prefixes · ships when ready
+  - [ ] YAAT-4762 Suite speed C: split the longest test classes and refresh the collection weights · ships when ready
 
 ### 3 Hygiene and tests (25/26 done)
 - [ ] YAAT-4117 Refuse a SoakRunner --sim-hours whose budget rounds to 0 s or overflows
@@ -2505,6 +2514,7 @@
 - [ ] YAAT-4682 The error for several matching half-strips names the bay and counts its rack from 1
 - [ ] YAAT-4691 TowerCab's height above ground is measured from the runway under the aircraft, not the field elevation
 - [ ] YAAT-4718 A pilot sent to the other SFO_GND (124.25) stays on the student's frequency
+- [ ] YAAT-4763 The scope builds its chart fixes again for every window: cache them per navigation database
 
 ## Design files
 
@@ -2518,7 +2528,7 @@
 - [canvases/tts-benchmark/RECIPE.md](canvases/tts-benchmark/RECIPE.md) — YAAT-1617
 - [class-b-in-phase-hold.md](class-b-in-phase-hold.md) — YAAT-2791
 - [client-driver-locks/invariant-pass.md](client-driver-locks/invariant-pass.md) — YAAT-3661
-- [context-menu-quick-commands.md](context-menu-quick-commands.md) — YAAT-329
+- [context-menu-quick-commands.md](context-menu-quick-commands.md) — YAAT-329, YAAT-4764
 - [controller-ai/02-positions-and-handoffs.md](controller-ai/02-positions-and-handoffs.md) — YAAT-804, YAAT-1539
 - [controller-ai/04-ground-brain.md](controller-ai/04-ground-brain.md) — YAAT-1182, YAAT-1246, Controller-AI coaching
 - [controller-ai/05-tower-brain.md](controller-ai/05-tower-brain.md) — YAAT-4110, YAAT-4216, YAAT-4429
@@ -2552,7 +2562,7 @@
 - [stt-rule-gaps.md](stt-rule-gaps.md) — STT tuning
 - [taxi-append.md](taxi-append.md) — Taxi append
 - [taxi-back-pull-clear.md](taxi-back-pull-clear.md) — YAAT-4566, YAAT-4731, YAAT-4732, YAAT-4733, YAAT-4734, YAAT-4735, YAAT-4736, YAAT-4737
-- [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458
+- [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458, YAAT-4759, YAAT-4760, YAAT-4761, YAAT-4762
 - [ui-text/report-5-authoring-checks.md](ui-text/report-5-authoring-checks.md) — YAAT-4682
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
 - [yaatedit/README.md](yaatedit/README.md) — YAAT-3086, YAATEdit in YAAT
