@@ -107,7 +107,7 @@ public sealed record SoloTrainingServiceContext(
     public static bool NoSimulatedTower(string? airportId) => false;
 }
 
-public sealed class SoloTrainingEvaluator
+public sealed partial class SoloTrainingEvaluator
 {
     private const double ClassBHeavyOrTurbojetHorizontalNm = 1.5;
     private const double ClassBTargetResolutionNm = 0.25;

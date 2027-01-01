@@ -235,6 +235,9 @@ Warning messages appear when the simulator detects potential issues:
   A touch-and-go or stop-and-go that has lifted off, and a low approach past the landing threshold, count as a departure ahead (3-9-6.a); one flying toward the departing aircraft reads "cannot begin takeoff roll while that traffic is inbound over the runway".
 
   Traffic you have frozen *on* the runway with `HOLDPOSITION` or `GIVEWAY` (for example mid-crossing) also counts as an occupied runway for both the landing-family and `CTO` advisories — a crossing still moving stays silent, since it will be clear by itself. A `GIVEWAY` given to an arrival still rolling out or exiting does not stop it there, so that arrival counts as landed traffic still on the runway (the "not yet clear" case above), not as frozen traffic.
+- **Takeoff clearance with a runway still to cross**: a `CTO` given while the taxi route still has a runway to cross before the departure runway is taken as before, and in an RPO room draws an amber line such as `runway 28R still to cross — …(7110.65 3-9-10.d)`. A crossing already cleared counts until the aircraft is across.
+
+  No warning for: a `CROSS` of that runway in the same line (`CROSS 28R, CTO 28L`), `LUAW`, an intersection departure at the runway it is held at, an aircraft lining up or lined up, a conditional `CTO` (`AT`, `LV`), and clearances from an AI controller or a scenario preset. Solo Training scores it in the [Session Report](SOLO_TRAINING.md#session-report) instead of warning.
 
 ### Command Bar
 
@@ -1098,7 +1101,7 @@ A crossing's expedite belongs to that crossing: `CROSS 28L 28R EXP` expedites bo
 
 `CROSS 28R` to an aircraft held short of a taxiway (say J) whose route never reaches 28R taxis it on along J across 28R and holds it past the far-side bar; the pilot reads back "cross runway 28R at J".
 
-`CROSS 28R; CTO 28L` (or the one-block `CROSS 28R, CTO 28L`, 7110.65 3-9-10.e) crosses and departs in one transmission: from a taxiway hold short the crossing rides along with the clearance's own taxi, and from a runway hold short it crosses first and then departs. A crossing the taxi cannot make is refused for the whole transmission.
+`CROSS 28R; CTO 28L` (or the one-block `CROSS 28R, CTO 28L`, 7110.65 3-9-10.e: allowed where an aircraft cannot cross and hold short before the departure runway) crosses and departs in one transmission: from a taxiway hold short the crossing rides along with the clearance's own taxi, and from a runway hold short it crosses first and then departs. A crossing the taxi cannot make is refused for the whole transmission.
 
 `CROSS HS 20 EXP` with no runway is refused. `NORM`, `SPD`, `RNS`, `HOLD`, `HS`, `GIVEWAY`, or a `TAXI`, `TAXIAUTO`, `RES` or `CROSS` without `EXP` that sets the aircraft moving from a stop ends the expedite everywhere, crossings included; a bare `RES` to a rolling aircraft keeps it.
 

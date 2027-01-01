@@ -326,6 +326,10 @@ These safeguards are training aids. They make missed clearances and airspace gat
 
 **Show on timeline** there filters the rewind bar's markers to that callsign and rewinds to its spawn. The bar marks findings (red Safety, amber Warning, blue Coach) and commands (grey); click one to rewind to it.
 
+A `CTO` you give while the aircraft still has a runway to cross on the way to its departure runway (7110.65 3-9-10.d) is accepted, and the report gets a Runway / Wake warning, **Takeoff clearance with a runway still to cross** (6 points), once per aircraft and runway. A cleared crossing counts until the aircraft is across, so wait, then issue the takeoff clearance.
+
+It does not apply to a `CROSS` of that runway in the same line (`CROSS 28R, CTO 28L`), `LUAW`, an intersection departure at the runway the aircraft is held at, an aircraft lining up or lined up, or a conditional `CTO` (`AT`, `LV`).
+
 With traffic of your own and no command all session, the report reads **Not graded**, with no number; **No commands issued, so nothing was scored.** replaces the score bars. The grade returns once you issue an accepted command to a pilot or make a STARS or ERAM track or handoff entry.
 
 **You are scored on your own traffic.** Separation, runway, rejected-takeoff and approach findings count only for an aircraft whose track a position you work owns, or one that has checked in and is tuned to such a position. You work your own position and those in **Positions you work** that no AI controller staffs.

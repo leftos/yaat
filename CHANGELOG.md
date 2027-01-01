@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- CTO with a runway still to cross on the taxi route shows the RPO an amber line naming it; the clearance is taken as before.
+- In solo sessions, that CTO costs 6 points in the session report; wait until the aircraft is across.
+
 ### Fixed
 
 - "Exit at" in Exit left and Exit right no longer lists exits too short to hold an aircraft clear of the runway.

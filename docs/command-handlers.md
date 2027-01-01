@@ -451,8 +451,9 @@ it at the `SimulationEngine` / `RoomEngine` call sites — never pass it as a ha
 Handlers that want to warn the RPO **without failing the command** append a string to `AircraftState.PendingWarnings`. The strings are drained every
 tick (`SimulationWorld.DrainAllWarnings` → yaat-server `TickProcessor.BroadcastWarnings`) and broadcast as `"Warning"` terminal entries, rendered
 amber in the client — so the advisory surfaces on the tick *after* the command's own response, decoupled from `CommandResult.Message`. The
-string must not repeat the aircraft's callsign: the broadcast is per-aircraft and the client renders the entry as `<callsign>: <text>`. Three users:
+string must not repeat the aircraft's callsign: the broadcast is per-aircraft and the client renders the entry as `<callsign>: <text>`. Its users:
 
+- `SimulationEngine.JudgeTakeoffBeforeCrossing` (`Simulation/SimulationEngine.TakeoffCrossing.cs`) — 7110.65 3-9-10.d: in an RPO room, a human's unconditioned takeoff clearance with a runway still to cross on the way to the departure runway (`SituationFlagCalculator.RunwaysStillToCross`). Solo mode records a [finding](solo-training-evaluation.md#runway--wake--takeoff-clearance-with-a-runway-still-to-cross) instead.
 - `MilitaryRouteCommandHandler.WarnIfRouteOccupied` — a second aircraft cleared onto an occupied MTR (7110.65 9-2-6.a).
 - `GroundCommandHandler.PushTurnAboutNote` — a TAXI or TAXIAUTO after a push that must turn about (YAAT-718), when its result line does not reach the RPO (`ResultReachesController` false: scripted, deferred or fired from the queue); the text starts at "pushed facing …". An immediate typed TAXI carries the full sentence on its result line instead.
 - `RunwaySafetyAdvisor` (`src/Yaat.Sim/Commands/RunwaySafetyAdvisor.cs`) — 7110.65 3-9-4 occupied-runway advisories: a landing-family clearance
