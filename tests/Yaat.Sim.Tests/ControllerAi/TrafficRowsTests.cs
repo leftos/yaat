@@ -307,10 +307,87 @@ public class TrafficRowsTests
         aircraft.DeferredDispatches.Add(new DeferredDispatch(5.0, Parsed("HOLD")) { GiveWayTarget = First });
         Assert.True(RowOf(oak, aircraft).OnMovementArea);
         aircraft.DeferredDispatches.Clear();
+        aircraft.DeferredDispatches.Add(new DeferredDispatch(5.0, Parsed("TAXI W U TE @29 GIVEWAY AAL1")) { IsReactionDelay = true });
+        Assert.True(RowOf(oak, aircraft).OnMovementArea);
+        aircraft.DeferredDispatches.Clear();
         aircraft.Ground.AssignedTaxiRoute!.CurrentSegmentIndex = aircraft.Ground.AssignedTaxiRoute.Segments.Count;
         Assert.True(RowOf(oak, aircraft).OnMovementArea);
         InPhase(aircraft, new TakeoffPhase());
         Assert.Null(RowOf(oak, aircraft).OnMovementArea);
+    }
+
+    [Fact]
+    public void RollingTaxier_IsOnTheMovementArea()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Oak oak = NewOak();
+        AircraftState aircraft = HoldingOnTheTaxiway(oak.Engine, oak.Layout, Subject, oak.At("W", "B"), oak.At("U", "W"));
+        Send(oak, aircraft, "TAXI W U TE @29");
+        AiTestFixture.TickUntil(oak.Engine, Subject, ac => ac.GroundSpeed > 1, 120);
+
+        AircraftPicture row = RowOf(oak, aircraft);
+
+        Assert.NotNull(row.Route!.StartsInSeconds);
+        Assert.True(row.OnMovementArea);
+        Assert.True(row.Rolling);
+    }
+
+    [Fact]
+    public void RollingOnTheRamp_IsOffTheMovementArea()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Oak oak = NewOak();
+        AircraftState aircraft = oak.Engine.FindAircraft(AiTestFixture.Callsign)!;
+        Send(oak, aircraft, "TAXIAUTO 30");
+        AiTestFixture.TickUntil(oak.Engine, aircraft.Callsign, ac => ac.GroundSpeed > 1, 120);
+
+        AircraftPicture row = RowOf(oak, aircraft);
+
+        Assert.NotNull(row.Route!.StartsInSeconds);
+        Assert.False(row.OnMovementArea);
+        Assert.True(row.Rolling);
+    }
+
+    [Fact]
+    public void MovementArea_IsWorkedOutWhenRead_ForWhereTheAircraftStoodThen()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Oak oak = NewOak();
+        AircraftState parked = oak.Engine.FindAircraft(AiTestFixture.Callsign)!;
+        AircraftPicture row = RowOf(oak, parked);
+        Assert.False(row.OnMovementAreaAnswer.IsValueCreated);
+
+        parked.Position = oak.At("W", "B");
+
+        Assert.False(row.OnMovementArea);
+    }
+
+    [Fact]
+    public void StandingOnItsRoute_IsNotRolling()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Oak oak = NewOak();
+
+        AircraftPicture row = RowOf(oak, Taxiing(oak));
+
+        Assert.NotNull(row.Route!.StartsInSeconds);
+        Assert.False(row.Rolling);
     }
 
     [Fact]

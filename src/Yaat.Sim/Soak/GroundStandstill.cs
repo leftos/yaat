@@ -96,13 +96,15 @@ internal static class GroundStandstill
         };
 
     /// <summary>
-    /// Every other aircraft it waits for, in ordinal order: its yield target or follow lead, its give-way hold's target, the ground
-    /// conflict detector's blockers, what its tow or its taxi past a tow waits for, and what the controller AI has it wait for.
+    /// Every other aircraft it waits for, in ordinal order: its yield target or follow lead, its give-way hold's target, what its
+    /// deferred orders wait for, the ground conflict detector's blockers, what its tow or its taxi past a tow waits for, and what the
+    /// controller AI has it wait for.
     /// </summary>
     private static List<string> WaitsFor(AircraftState aircraft, Func<string, IEnumerable<string>> aiWaits) =>
         [
             .. new[] { GroundWaitChain.ChainNext(aircraft), aircraft.Ground.Hold?.YieldTarget }
                 .OfType<string>()
+                .Concat(aircraft.DeferredDispatches.SelectMany(deferral => deferral.AircraftWaitedFor))
                 .Concat(aircraft.Ground.WaitBlockersLastPass ?? [])
                 .Concat(aircraft.Ground.TowWaitsFor)
                 .Concat(aircraft.Ground.TaxierHeldFor)

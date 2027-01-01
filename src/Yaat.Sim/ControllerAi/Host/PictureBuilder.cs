@@ -54,16 +54,10 @@ internal static class PictureBuilder
     };
 
     /// <summary>
-    /// Each aircraft's last answer to whether it is on the movement area, with what it was asked for: finding it walks the whole
-    /// layout, and most aircraft on the ground stand still.
+    /// Each aircraft's nearest node and whether it is on the movement area, each worked out when first read and kept while it stands
+    /// where it was: both walk the whole layout, and few rows are asked for them.
     /// </summary>
-    private static readonly ConditionalWeakTable<AircraftState, MovementAreaAnswer> MovementAreaAnswers = [];
-
-    /// <summary>
-    /// Each aircraft's nearest node, looked up when first read and kept while it stands where it was: the lookup walks every node,
-    /// and few rows are asked for it.
-    /// </summary>
-    private static readonly ConditionalWeakTable<AircraftState, NearestNodeAnswer> NearestNodeAnswers = [];
+    private static readonly ConditionalWeakTable<AircraftState, SurfaceAnswer> SurfaceAnswers = [];
 
     /// <summary>The tick's traffic and its active AI tower-cab positions.</summary>
     /// <param name="scope">The rule scope of the tick.</param>
@@ -126,17 +120,21 @@ internal static class PictureBuilder
         AirportGroundLayout? layout = aircraft.IsOnGround ? scope.Tick.LayoutFor(aircraft) : null;
         FieldRoute? route = RouteRows.RouteOf(aircraft, layout);
         bool usesARunway = RouteRows.UsesARunway(aircraft);
-        return SurfaceRowOf(aircraft, layout) with
+        AircraftPicture row = SurfaceRowOf(aircraft, layout) with
         {
             Departing = DepartureRows.RowFor(scope, aircraft, nextPositions),
             ResponsiblePositionId = scope.Tick.View.ResponsiblePosition(aircraft)?.PositionId,
             Route = route,
             RouteNumber = RouteRows.NumberOf(aircraft),
-            OnMovementArea =
-                ((layout is null) || usesARunway || !MayBeInTheWayWhereItIs(aircraft, route)) ? null : IsOnMovementArea(aircraft, layout),
             UsingRunway = usesARunway,
             Ask = AskOf(aircraft),
         };
+        return ((layout is null) || usesARunway || !MayBeInTheWayWhereItIs(aircraft, route))
+            ? row
+            : row with
+            {
+                OnMovementAreaAnswer = SurfaceAnswerOf(aircraft, layout).OnMovementArea,
+            };
     }
 
     /// <summary>
@@ -157,7 +155,8 @@ internal static class PictureBuilder
             Place = RouteRows.PlaceOf(aircraft),
             Route = null,
             HeldUpBy = HeldUpByOf(aircraft),
-            Told = [.. aircraft.DeferredDispatches.Select(OrderOf)],
+            Told = [.. aircraft.DeferredDispatches.SelectMany(OrdersOf)],
+            Rolling = IsRolling(aircraft),
             Position = (layout is null) ? null : FieldFrame.Of(layout).Project(aircraft.Position),
             Facing = (layout is null) ? null : DirectionOf(aircraft.TrueHeading),
             NearestNode = NearestNodeOf(aircraft, layout),
@@ -186,25 +185,29 @@ internal static class PictureBuilder
         return (airport is null) ? null : NavigationDatabase.NormalizeAirport(airport);
     }
 
-    private static Lazy<MapNode?> NearestNodeOf(AircraftState aircraft, AirportGroundLayout? layout)
-    {
-        if (layout is null)
-        {
-            return new Lazy<MapNode?>((MapNode?)null);
-        }
+    private static Lazy<MapNode?> NearestNodeOf(AircraftState aircraft, AirportGroundLayout? layout) =>
+        (layout is null) ? new Lazy<MapNode?>((MapNode?)null) : SurfaceAnswerOf(aircraft, layout).Node;
 
+    private static SurfaceAnswer SurfaceAnswerOf(AircraftState aircraft, AirportGroundLayout layout)
+    {
         if (
-            !NearestNodeAnswers.TryGetValue(aircraft, out NearestNodeAnswer? answer)
+            !SurfaceAnswers.TryGetValue(aircraft, out SurfaceAnswer? answer)
             || !ReferenceEquals(answer.Layout, layout)
             || (answer.Position != aircraft.Position)
+            || !string.Equals(answer.AircraftType, aircraft.AircraftType, StringComparison.Ordinal)
         )
         {
             LatLon position = aircraft.Position;
-            answer = new NearestNodeAnswer(layout, position, new Lazy<MapNode?>(() => NodeNearest(layout, position)));
-            NearestNodeAnswers.AddOrUpdate(aircraft, answer);
+            string type = aircraft.AircraftType;
+            answer = new SurfaceAnswer(layout, position, type)
+            {
+                Node = new Lazy<MapNode?>(() => NodeNearest(layout, position)),
+                OnMovementArea = new Lazy<bool?>(() => !RampLaneReposition.StartsOffMovementArea(layout, position, atParking: false, type)),
+            };
+            SurfaceAnswers.AddOrUpdate(aircraft, answer);
         }
 
-        return answer.Node;
+        return answer;
     }
 
     private static MapNode? NodeNearest(AirportGroundLayout layout, LatLon position) =>
@@ -237,14 +240,15 @@ internal static class PictureBuilder
         return [.. heldUpBy.OrderBy(held => held.By, StringComparer.Ordinal).ThenBy(held => held.Cause)];
     }
 
-    private static PendingOrder OrderOf(DeferredDispatch deferral) =>
-        new(
-            deferral.Payload.Blocks.Exists(block => block.Commands.Exists(command => command is TaxiCommand or TaxiAutoCommand))
-                ? OrderKind.Taxi
-                : OrderKind.Other,
-            deferral.GiveWayTarget,
-            deferral.IsControllerAi
-        );
+    /// <summary>One order for each aircraft the deferral waits for, and one that names none when it waits for no aircraft.</summary>
+    private static IEnumerable<PendingOrder> OrdersOf(DeferredDispatch deferral)
+    {
+        bool isTaxi = deferral.ApplyingBlock?.Commands.Exists(command => command is TaxiCommand or TaxiAutoCommand) ?? false;
+        OrderKind kind = isTaxi ? OrderKind.Taxi : OrderKind.Other;
+        return deferral.AircraftWaitedFor.DefaultIfEmpty().Select(waitedFor => new PendingOrder(kind, waitedFor, deferral.IsControllerAi));
+    }
+
+    private static bool IsRolling(AircraftState aircraft) => aircraft.IsOnGround && (aircraft.GroundSpeed > GroundRequestQueue.MovingGroundSpeedKts);
 
     /// <summary>A heading as the core compares directions.</summary>
     /// <param name="heading">The heading.</param>
@@ -256,30 +260,14 @@ internal static class PictureBuilder
     }
 
     /// <summary>
-    /// Whether the route check may judge the aircraft by where it is: it drives no route now, or an order of its waits for another
-    /// aircraft, which stands for the route it was issued, or for all it drives when that other aircraft asks.
+    /// Whether the aircraft's row says if it is on the movement area. The route check judges by where it is an aircraft that drives no
+    /// route now, or has an order that waits for another aircraft, which stands for the route it was issued, or for all it drives when that
+    /// other aircraft asks. A rolling one is told too. A runway user is given no answer, whatever this says.
     /// </summary>
     private static bool MayBeInTheWayWhereItIs(AircraftState aircraft, FieldRoute? route)
     {
         bool drives = route is { StartsInSeconds: not null } && (route.LegsDriven < route.Legs.Count);
-        return !drives || aircraft.DeferredDispatches.Exists(deferral => deferral.GiveWayTarget is not null);
-    }
-
-    private static bool IsOnMovementArea(AircraftState aircraft, AirportGroundLayout layout)
-    {
-        if (
-            !MovementAreaAnswers.TryGetValue(aircraft, out MovementAreaAnswer? answer)
-            || !ReferenceEquals(answer.Layout, layout)
-            || (answer.Position != aircraft.Position)
-            || !string.Equals(answer.AircraftType, aircraft.AircraftType, StringComparison.Ordinal)
-        )
-        {
-            bool isOn = !RampLaneReposition.StartsOffMovementArea(layout, aircraft.Position, atParking: false, aircraft.AircraftType);
-            answer = new MovementAreaAnswer(layout, aircraft.Position, aircraft.AircraftType, isOn);
-            MovementAreaAnswers.AddOrUpdate(aircraft, answer);
-        }
-
-        return answer.IsOn;
+        return !drives || IsRolling(aircraft) || aircraft.DeferredDispatches.Exists(deferral => deferral.AircraftWaitedFor.Any());
     }
 
     private static PositionPicture PositionOf(AiPositionConfig position) =>
@@ -298,8 +286,11 @@ internal static class PictureBuilder
             _ => CabRoles.None,
         };
 
-    private sealed record MovementAreaAnswer(AirportGroundLayout Layout, LatLon Position, string AircraftType, bool IsOn);
+    /// <summary>What is worked out of where an aircraft stands, and the layout, position and type it was asked for.</summary>
+    private sealed record SurfaceAnswer(AirportGroundLayout Layout, LatLon Position, string AircraftType)
+    {
+        public required Lazy<MapNode?> Node { get; init; }
 
-    /// <summary>The nearest node of an aircraft, and the layout and position it was asked for.</summary>
-    private sealed record NearestNodeAnswer(AirportGroundLayout Layout, LatLon Position, Lazy<MapNode?> Node);
+        public required Lazy<bool?> OnMovementArea { get; init; }
+    }
 }

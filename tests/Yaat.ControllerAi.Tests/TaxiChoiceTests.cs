@@ -129,6 +129,31 @@ public class TaxiChoiceTests
     public void Junction_BlocksNothing() =>
         AssertIssued(_routes.First, "", Choose(Driving(Blocker, Route((5, 1000, 1000), (2, 1000, 0), (6, 1000, -1000)))));
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void HeadOnTrafficWithAGiveWayNotBegun_IsLeftOutOnlyWhileItStands(bool rolling, bool holds)
+    {
+        _routes.Reroute = null;
+        AircraftPicture told = Driving(Blocker, Against) with
+        {
+            Told = [new PendingOrder(OrderKind.Other, Asker, FromAi: false)],
+            HeldUpBy = holds ? [new HeldUp(Asker, HoldCause.ToldToGiveWay)] : [],
+            Rolling = rolling,
+        };
+
+        TaxiChoice choice = Choose(told);
+
+        if (rolling && !holds)
+        {
+            Assert.Equal($"{Blocker} head-on on the route", Assert.IsType<TaxiChoice.Standby>(choice).Logged);
+            return;
+        }
+
+        AssertIssued(_routes.First, "", choice);
+    }
+
     [Fact]
     public void HeadOnTrafficToldToWaitForTheAsker_OnlyStandsInTheWay()
     {
@@ -261,6 +286,54 @@ public class TaxiChoiceTests
         _waits.Set("test", Blocker, Asker);
 
         AssertNeverEnds($"{Blocker} head-on on the route", Choose(Driving(Blocker, Against)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HeadOnRollingBlockerWithAGiveWayNotBegun_IsStoodByFor_InNoCircle(bool hasReroute)
+    {
+        _routes.Reroute = hasReroute ? Worded(22, Route((1, 0, 0), (70, 0, 90000))) with { LeavesToward = South } : null;
+        AircraftPicture told = Driving(Blocker, Against) with { Told = [new PendingOrder(OrderKind.Other, Asker, FromAi: false)], Rolling = true };
+
+        TaxiChoice.Standby standby = Assert.IsType<TaxiChoice.Standby>(Choose(told));
+
+        Assert.Equal(($"{Blocker} head-on on the route", null), (standby.Logged, standby.NeverEnds));
+    }
+
+    /// <summary>The blocker waits on a third aircraft, and that one on the asker by an order not begun or by what holds it up.</summary>
+    [Theory]
+    [InlineData("order", false, true)]
+    [InlineData("order", true, false)]
+    [InlineData("told", false, true)]
+    [InlineData("told", true, true)]
+    [InlineData("yields", false, true)]
+    [InlineData("yields", true, true)]
+    public void ChainToTheAsker_CountsAnOrderNotBegunOnlyWhileItsAircraftStands(string waitsBy, bool rolling, bool isCircle)
+    {
+        _routes.Reroute = null;
+        AircraftPicture blocker = At(Blocker, 1500, 0) with { HeldUpBy = [new HeldUp(Bystander, HoldCause.Yields)] };
+        AircraftPicture bystander = At(Bystander, 0, 9000) with { Rolling = rolling };
+        bystander =
+            (waitsBy == "order")
+                ? bystander with
+                {
+                    Told = [new PendingOrder(OrderKind.Other, Asker, FromAi: false)],
+                }
+                : bystander with
+                {
+                    HeldUpBy = [new HeldUp(Asker, (waitsBy == "told") ? HoldCause.ToldToGiveWay : HoldCause.Yields)],
+                };
+
+        TaxiChoice choice = Choose(blocker, bystander);
+
+        if (isCircle)
+        {
+            AssertIssued(_routes.First, "", choice);
+            return;
+        }
+
+        Assert.Null(Assert.IsType<TaxiChoice.Standby>(choice).NeverEnds);
     }
 
     [Theory]

@@ -39,6 +39,45 @@ public sealed class DeferredDispatch
     public string? GiveWayTarget { get; init; }
 
     /// <summary>
+    /// The block of the payload that applies when the deferral fires: the first after the leading contact and squawk blocks the dispatcher
+    /// applies by themselves. Null when there is none.
+    /// </summary>
+    public ParsedBlock? ApplyingBlock => Payload.Blocks.Skip(CommandDispatcher.PeeledBlockCount(Payload, Payload.Blocks.Count)).FirstOrDefault();
+
+    /// <summary>
+    /// The aircraft this deferral makes the aircraft wait for now, each once. Behind another aircraft (<c>BEHIND</c>): that one. In the
+    /// pilot's reaction delay: those the <see cref="ApplyingBlock"/> names, by its give-way condition, or by its <c>GIVEWAY</c> when it
+    /// has no condition. Behind a <c>WAIT</c> or a distance: none until it fires.
+    /// </summary>
+    public IEnumerable<string> AircraftWaitedFor
+    {
+        get
+        {
+            if (GiveWayTarget is not null)
+            {
+                return [GiveWayTarget];
+            }
+
+            return IsReactionDelay ? WaitedForBy(ApplyingBlock) : [];
+        }
+    }
+
+    private static IEnumerable<string> WaitedForBy(ParsedBlock? block)
+    {
+        if ((block is null) || block.Commands.Exists(command => command is WaitCommand or WaitDistanceCommand))
+        {
+            return [];
+        }
+
+        return block.Condition switch
+        {
+            GiveWayCondition behind => [behind.TargetCallsign],
+            null => block.Commands.OfType<GiveWayCommand>().Select(giveWay => giveWay.TargetCallsign).Distinct(StringComparer.Ordinal),
+            _ => [],
+        };
+    }
+
+    /// <summary>
     /// Original canonical command text (including the WAIT prefix) that produced this dispatch, whole whatever has been cut from the
     /// payload. Used by snapshot serialization to re-derive the payload on restore.
     /// </summary>

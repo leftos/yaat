@@ -230,6 +230,7 @@ public class PushedTrafficConflictTests
         Assert.Empty(Find(pushed with { HeldUpBy = [new HeldUp(AskerId, HoldCause.Yields)] }));
         Assert.Empty(Find(pushed with { HeldUpBy = [new HeldUp(AskerId, HoldCause.ToldToGiveWay)] }));
         Assert.Empty(Find(pushed with { Told = [new PendingOrder(OrderKind.Other, AskerId, FromAi: false)] }));
+        AssertOccupied(1, Find(pushed with { Told = [new PendingOrder(OrderKind.Other, AskerId, FromAi: false)], Rolling = true }));
         AssertOccupied(1, Find(pushed with { HeldUpBy = [new HeldUp("DAL9", HoldCause.Yields)] }));
         AssertOccupied(1, Find(pushed with { Told = [new PendingOrder(OrderKind.Other, "DAL9", FromAi: false)] }));
     }

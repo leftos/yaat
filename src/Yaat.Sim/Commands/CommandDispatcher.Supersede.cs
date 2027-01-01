@@ -218,7 +218,7 @@ public static partial class CommandDispatcher
     /// How many of the leading <paramref name="immediate"/> blocks of <paramref name="payload"/> the dispatcher peels off and applies
     /// ahead of the first one that drives it (<see cref="PeelTransparentHead"/>).
     /// </summary>
-    private static int PeeledBlockCount(CompoundCommand payload, int immediate) =>
+    internal static int PeeledBlockCount(CompoundCommand payload, int immediate) =>
         payload.Blocks.Take(immediate).TakeWhile(IsFullyTransparentBlock).Count();
 
     /// <summary>

@@ -96,7 +96,8 @@ internal abstract record TaxiChoice
     }
 
     /// <summary>
-    /// The aircraft that one yields to by itself, was told to give way to, or has an order waiting for; none for an aircraft the picture
+    /// The aircraft that one is held up by, by itself or as told, and those an order of its waits for unless it rolls. A rolling one drives
+    /// on: a GIVEWAY makes it hold only when it takes effect, and a BEHIND lets only its own command wait. None for an aircraft the picture
     /// does not hold.
     /// </summary>
     /// <param name="traffic">The traffic.</param>
@@ -104,7 +105,9 @@ internal abstract record TaxiChoice
     /// <returns>The ids of the others; one may come twice.</returns>
     private static IEnumerable<string> YieldsOf(TrafficPicture traffic, string aircraftId) =>
         (traffic.Aircraft.FirstOrDefault(other => string.Equals(other.Id, aircraftId, StringComparison.Ordinal)) is { } aircraft)
-            ? aircraft.HeldUpBy.Select(held => held.By).Concat(aircraft.Told.Select(order => order.WaitsForAircraft).OfType<string>())
+            ? aircraft
+                .HeldUpBy.Select(held => held.By)
+                .Concat(aircraft.Rolling ? [] : aircraft.Told.Select(order => order.WaitsForAircraft).OfType<string>())
             : [];
 
     private static TaxiChoice AgainstTraffic(RouteCheck check, WordedRoute first)

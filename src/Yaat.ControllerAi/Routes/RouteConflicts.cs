@@ -69,8 +69,9 @@ internal static class RouteConflicts
     /// <summary>
     /// Every other aircraft on the ground of the asker's field, in the picture's order: one entry for the route it drives, one for a
     /// taxi the controller issued that it does not drive yet, the driven one first, or one with no route for an aircraft off its stand
-    /// with neither. An aircraft told to wait for the asker gives only the entry with no route (none from its stand). An aircraft at its
-    /// stand with nothing issued gives none, and neither does one using a runway (<see cref="AircraftPicture.UsingRunway"/>).
+    /// with neither. One that stands for the asker gives only the entry with no route (none from its stand); one told to wait for it and
+    /// still rolling gives the route it drives, and no issued taxi. An aircraft at its stand with nothing issued gives none, and neither
+    /// does one using a runway (<see cref="AircraftPicture.UsingRunway"/>).
     /// </summary>
     /// <param name="picture">The traffic.</param>
     /// <param name="asker">The aircraft a route is looked for.</param>
@@ -138,19 +139,32 @@ internal static class RouteConflicts
     private static RouteConflict? First(IEnumerable<RouteConflict?> conflicts) =>
         conflicts.OfType<RouteConflict>().MinBy(conflict => conflict.AlongFt);
 
+    /// <summary>
+    /// Whether the aircraft stands for the asker: it holds for it, or it was told to wait for it, has not begun to and does not roll. One
+    /// still rolling drives on until its order takes effect.
+    /// </summary>
+    private static bool StandsForTheAsker(AircraftPicture other, string askerId) =>
+        IsToldToWaitFor(other, askerId) && (!other.Rolling || HoldsFor(other, askerId));
+
+    private static bool HoldsFor(AircraftPicture other, string askerId) =>
+        other.HeldUpBy.Any(held => (held.Cause == HoldCause.ToldToGiveWay) && string.Equals(held.By, askerId, StringComparison.Ordinal));
+
     /// <summary>Whether the aircraft was told to wait for the asker, and holds for it or has yet to begin what comes after.</summary>
     private static bool IsToldToWaitFor(AircraftPicture other, string askerId) =>
-        other.HeldUpBy.Any(held => (held.Cause == HoldCause.ToldToGiveWay) && string.Equals(held.By, askerId, StringComparison.Ordinal))
-        || other.Told.Any(order => string.Equals(order.WaitsForAircraft, askerId, StringComparison.Ordinal));
+        HoldsFor(other, askerId) || other.Told.Any(order => string.Equals(order.WaitsForAircraft, askerId, StringComparison.Ordinal));
 
     /// <summary>Whether the aircraft stays where it is for the asker: it was told to wait for it, or yields to it by itself.</summary>
     private static bool WaitsFor(AircraftPicture other, string askerId) =>
-        IsToldToWaitFor(other, askerId) || other.HeldUpBy.Any(held => string.Equals(held.By, askerId, StringComparison.Ordinal));
+        StandsForTheAsker(other, askerId) || other.HeldUpBy.Any(held => string.Equals(held.By, askerId, StringComparison.Ordinal));
 
     private static List<RouteTraffic> EntriesOf(TrafficPicture picture, AircraftPicture asker, AircraftPicture other, IssuedRoute? issued)
     {
-        // One told to wait stands where it is until the asker has passed, whatever it has to drive after that.
-        FieldRoute?[] routes = IsToldToWaitFor(other, asker.Id) ? [] : [StillDriven(other), StillIssued(picture, other, issued)];
+        // One told to wait stands where it is until the asker has passed, whatever it has to drive after that. One whose wait has not begun
+        // still drives what it drives now, and nothing issued to it after that.
+        FieldRoute?[] routes =
+            StandsForTheAsker(other, asker.Id) ? []
+            : IsToldToWaitFor(other, asker.Id) ? [StillDriven(other)]
+            : [StillDriven(other), StillIssued(picture, other, issued)];
         bool isParked = other.Place.Kind == PlaceKind.Stand;
         if (isParked && (routes.LastOrDefault() is null))
         {

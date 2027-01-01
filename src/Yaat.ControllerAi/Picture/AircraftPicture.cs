@@ -37,7 +37,9 @@ public sealed record AircraftPicture
     /// <summary>The aircraft it waits for, sorted by <see cref="HeldUp.By"/>, ordinal, then <see cref="HeldUp.Cause"/>, each pair once.</summary>
     public IReadOnlyList<HeldUp> HeldUpBy { get; init; } = [];
 
-    /// <summary>What it was told and has not begun, in the order it was told.</summary>
+    /// <summary>
+    /// What it was told and has not begun, in the order it was told; an order that waits for several aircraft is given once for each.
+    /// </summary>
     public IReadOnlyList<PendingOrder> Told { get; init; } = [];
 
     /// <summary>Where it is in its field's frame; null in the air, or when the host has no map of the field.</summary>
@@ -48,9 +50,20 @@ public sealed record AircraftPicture
 
     /// <summary>
     /// It is on the movement area, or its wing reaches over it, and not on the ramp or at a stand. Read only of an aircraft that may be in
-    /// the way where it is: one that drives no route now, or has an order that waits for another aircraft. Null for any other.
+    /// the way where it is, one that drives no route now or has an order that waits for another aircraft, and of a rolling one. Null for any
+    /// other, and for one using a runway or without a map of its field.
     /// </summary>
-    public bool? OnMovementArea { get; init; }
+    public bool? OnMovementArea
+    {
+        get => OnMovementAreaAnswer.Value;
+        init => OnMovementAreaAnswer = new Lazy<bool?>(value);
+    }
+
+    /// <summary><see cref="OnMovementArea"/> as a host that works it out only when a rule reads it gives it.</summary>
+    public Lazy<bool?> OnMovementAreaAnswer { get; init; } = NoAnswer;
+
+    /// <summary>It is on the ground and moves faster than a walking creep: over one knot.</summary>
+    public bool Rolling { get; init; }
 
     /// <summary>The aircraft's open taxi request; null when it has none, whatever else it asks for.</summary>
     public PilotAsk? Ask { get; init; }
@@ -74,6 +87,8 @@ public sealed record AircraftPicture
     public bool StoppedOnRunwayExit { get; init; }
 
     private static readonly Lazy<MapNode?> NoNode = new((MapNode?)null);
+
+    private static readonly Lazy<bool?> NoAnswer = new((bool?)null);
 }
 
 /// <summary>A node of the field's map.</summary>

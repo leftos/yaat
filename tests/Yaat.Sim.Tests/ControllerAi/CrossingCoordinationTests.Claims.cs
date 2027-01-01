@@ -333,6 +333,27 @@ public partial class CrossingCoordinationTests
     }
 
     [Fact]
+    public void AClaimantStandingWithABehindForTheHolder_DoesNotStopIt_AndOneRollingStillDoes()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = StageHeldShort(_zoa);
+        AircraftState holder = HeldAt28LWithItsTakeoffInItsPhases(stage);
+        Claim28R(stage, ClaimKind.CrossInItsReactionDelay);
+        stage.Aircraft.IndicatedAirspeed = 0;
+        Assert.False(IsSafe(stage, holder, HeldBar(holder), stage.Aircraft));
+
+        stage.Aircraft.DeferredDispatches.Add(new DeferredDispatch(new CompoundCommand([]), Holder));
+        Assert.True(IsSafe(stage, holder, HeldBar(holder), stage.Aircraft));
+
+        stage.Aircraft.IndicatedAirspeed = 10;
+        Assert.False(IsSafe(stage, holder, HeldBar(holder), stage.Aircraft));
+    }
+
+    [Fact]
     public void AClaimantQueuedBehindTheHolderAtItsBar_DoesNotStopIt()
     {
         if (_zoa is null)

@@ -22,6 +22,18 @@ Under each command an AI position gives, the terminal shows what it says (kind `
 
 `AircraftState.AiSpokenToByPositionIds` remembers which AI positions have spoken to an aircraft, so only a first transmission names the position. It is snapshotted, and a position's `CT` takes its id out again.
 
+## What counts as a wait
+
+An aircraft waits for another when it yields to it by itself, holds after an order to give way, or has a deferred order that waits for it now (`DeferredDispatch.AircraftWaitedFor`):
+
+- a command behind it (`BEHIND`): that aircraft;
+- a command in the pilot's reaction delay: what the block that applies when the delay ends names, the first after the leading contact and squawk blocks. A `BEHIND` condition on that block counts; a `GIVEWAY` in it counts when the block has no condition; no later block counts;
+- a command behind a `WAIT` or a distance: nothing of it until it fires.
+
+Orders in the command queue are not read.
+
+The picture the core decides from, the wait graph (`GroundWaitGraph.Reach`), the soak runner's circles of waits (`GroundStandstill`) and the crossing check (`GroundWaitChain.WaitsOn`) all read these from the aircraft's commands and holds; none of them is stored apart. The crossing check counts a deferred order only while the aircraft stands still.
+
 ## Problems the AI notices
 
 The brains and the service record problems in the scenario's anomaly log (`SimScenarioState.AiAnomalies`). In a hosted room, `RoomEngine.ReportAiAnomaliesAsync` empties it after each sim-second and shows each newly opened one in the words of `AiAnomalyReport`: a warning line in the terminal (initials AI), `{position callsign}: {phrase}: {detail}`, and a timeline bookmark, `AI {position callsign}: {phrase}`. A `ForgottenHold` gets the bookmark alone, since the simulation has said its line already.

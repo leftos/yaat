@@ -45,9 +45,9 @@ internal static class GroundWaitChain
 
     /// <summary>
     /// Whether the aircraft waits on <paramref name="callsign"/>, directly or through others that wait in turn: each step goes to
-    /// every aircraft the one it is at gives way to (a GIVEWAY's target), stands still for (<see cref="ChainNext"/>), or was
-    /// stopped for (<see cref="AircraftGroundOps.WaitBlockersLastPass"/>). One that rolls along behind another trails it and does
-    /// not wait on it.
+    /// every aircraft the one it is at gives way to (a GIVEWAY's target), stands still for (<see cref="ChainNext"/>, or a deferred
+    /// order's <see cref="DeferredDispatch.AircraftWaitedFor"/>), or was stopped for
+    /// (<see cref="AircraftGroundOps.WaitBlockersLastPass"/>). One that rolls along behind another trails it and does not wait on it.
     /// </summary>
     public static bool WaitsOn(AircraftState aircraft, string callsign, IReadOnlyDictionary<string, AircraftState> byCallsign)
     {
@@ -72,10 +72,15 @@ internal static class GroundWaitChain
         return false;
     }
 
-    private static IEnumerable<string> WaitedOnBy(AircraftState aircraft) =>
-        new[] { aircraft.Ground.Hold?.YieldTarget, StandsStill(aircraft) ? ChainNext(aircraft) : null }
+    private static IEnumerable<string> WaitedOnBy(AircraftState aircraft)
+    {
+        // One still rolling drives on: neither what it follows nor an order it has not carried out holds it yet.
+        bool stands = StandsStill(aircraft);
+        return new[] { aircraft.Ground.Hold?.YieldTarget, stands ? ChainNext(aircraft) : null }
             .OfType<string>()
-            .Concat(aircraft.Ground.WaitBlockersLastPass ?? []);
+            .Concat(aircraft.Ground.WaitBlockersLastPass ?? [])
+            .Concat(stands ? aircraft.DeferredDispatches.SelectMany(deferral => deferral.AircraftWaitedFor) : []);
+    }
 
     /// <summary>Slower than any taxi: held, by itself or for another.</summary>
     internal static bool StandsStill(AircraftState aircraft) => aircraft.GroundSpeed < GroundConflictDetector.HeldStationarySpeedKts;

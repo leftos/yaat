@@ -40,6 +40,10 @@ The rules for a borrowed stretch ([facility-ops-knowledge.md](../facility-ops-kn
 
 `GroundReservations` is one over the core's `Reservations`, which judges who may hold an alley reservation, whether an aircraft stands in the alley, whether a route enters it and which reservation is taken first.
 
+The picture says of each aircraft on the ground whether it is rolling (faster than one knot). Of a rolling one, like one the route check may judge where it stands, it says whether it is on the movement area, worked out only when a rule reads it; a runway user has no answer. What an aircraft was told lists each aircraft an order waits for now ([controller-ai.md](../controller-ai.md#what-counts-as-a-wait)).
+
+An aircraft told to wait for the asker stands where it is for the route check once it holds, or while its order has not begun and it does not roll. One still rolling keeps the route it drives in the check, without any taxi issued to it after that. The circle rule follows the same test: an order of a rolling aircraft is no wait in a circle, while whatever holds it up counts, rolling or not.
+
 The picture carries what a route check needs, and the core finds route conflicts from it (`Routes/RouteConflicts`). `TaxiRouteConflicts` puts those answers in terms of aircraft and taxi routes; only tests read it. The taxi issued but not yet driven, the held taxi request and the wait that never ends are kept in the core's `AircraftMemory`.
 
 A head-on, or an aircraft standing on a route's pavement, keeps the route from being issued. A standing aircraft counts when it is on the movement area, faces against the route and has nothing saying when it moves.

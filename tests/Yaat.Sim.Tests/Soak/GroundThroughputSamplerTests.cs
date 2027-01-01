@@ -349,6 +349,34 @@ public class GroundThroughputSamplerTests
     }
 
     [Fact]
+    public void TwoAircraftEachToldBehindTheOther_AreOneCircle()
+    {
+        var sampler = new GroundThroughputSampler([]);
+        AircraftState first = GroundStagings.Taxier("AAL1", null);
+        AircraftState second = GroundStagings.Taxier("SWA2", null);
+        first.DeferredDispatches.Add(new DeferredDispatch(new CompoundCommand([]), "SWA2"));
+        second.DeferredDispatches.Add(new DeferredDispatch(new CompoundCommand([]), "AAL1"));
+
+        Sample(sampler, 1, 120, first, second);
+
+        Assert.Equal(["AAL1", "SWA2"], Assert.Single(sampler.Build().Circles).Members);
+    }
+
+    [Fact]
+    public void AGiveWayStillInItsReactionDelay_ClosesTheCircle()
+    {
+        var sampler = new GroundThroughputSampler([]);
+        AircraftState first = GroundStagings.Taxier("AAL1", "SWA2");
+        AircraftState second = GroundStagings.Taxier("SWA2", null);
+        CompoundCommand taxi = CommandParser.ParseCompound("TAXI W GIVEWAY AAL1").Value!;
+        second.DeferredDispatches.Add(new DeferredDispatch(5.0, taxi) { IsReactionDelay = true });
+
+        Sample(sampler, 1, 120, first, second);
+
+        Assert.Equal(["AAL1", "SWA2"], Assert.Single(sampler.Build().Circles).Members);
+    }
+
+    [Fact]
     public void AChain_IsNoCircle()
     {
         var sampler = new GroundThroughputSampler([]);
