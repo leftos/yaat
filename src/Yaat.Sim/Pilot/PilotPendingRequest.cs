@@ -60,6 +60,16 @@ public enum DescentRequestCap
     Spent,
 }
 
+/// <summary>Reads a snapshot's <see cref="DescentRequestCap"/>.</summary>
+internal static class DescentRequestCapSnapshot
+{
+    /// <summary>The snapshot's cap, or an <see cref="InvalidDataException"/> naming a value it does not define.</summary>
+    public static DescentRequestCap Restore(int value) =>
+        Enum.IsDefined(typeof(DescentRequestCap), value)
+            ? (DescentRequestCap)value
+            : throw new InvalidDataException($"Snapshot DescentRequestCap {value} is not a defined value");
+}
+
 public enum PilotPendingRequestResponseState
 {
     None,

@@ -1,6 +1,3 @@
-using System.ComponentModel;
-using System.Diagnostics;
-using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Yaat.Client.Logging;
@@ -14,20 +11,11 @@ namespace Yaat.Client.UI.Tests;
 // path YAAT derives from %LOCALAPPDATA%/yaat to a unique temp folder so tests
 // never touch the developer's real prefs, logs, or vNAS cache.
 //
-// Cleanup: a .yaat-pid file inside each dir records the owning process. The
-// sweep at startup deletes any sibling dir whose owning process has exited, and
-// any dir that has sat without a usable marker for MarkerlessGraceAge: a run
-// creates its dir a moment before the marker, so concurrent test runs are safe.
-// A run leaves its dir behind and the next run's startup sweep reaps it, because
-// xUnit's exit watchdog fails a run whose process outlives Main by 11 s.
+// TestRunFolder marks the folder with the owning process and sweeps the ones
+// ended runs left behind.
 internal static partial class ModuleInit
 {
     private const string RootName = "yaat-ui-tests";
-    private const string PidMarker = ".yaat-pid";
-
-    // A run creates its dir before it writes the marker, and the other test assemblies sweep concurrently, so a dir
-    // with no usable marker is reaped only once nothing has written it for this long.
-    private static readonly TimeSpan MarkerlessGraceAge = TimeSpan.FromHours(1);
 
     [ModuleInitializer]
     public static void Initialize()
@@ -37,12 +25,7 @@ internal static partial class ModuleInit
         // any test reads a display readout.
         MagneticDeclination.PinEvaluationDate(new DateTime(2026, 11, 3, 0, 0, 0, DateTimeKind.Utc));
 
-        SweepStaleDirs(Path.Combine(Path.GetTempPath(), RootName));
-
-        string testDir = Path.Combine(Path.GetTempPath(), RootName, Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(testDir);
-        File.WriteAllText(Path.Combine(testDir, PidMarker), Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
-        Environment.SetEnvironmentVariable("YAAT_APPDATA_DIR", testDir);
+        Environment.SetEnvironmentVariable("YAAT_APPDATA_DIR", TestRunFolder.Create(RootName));
 
         // The menu goldens load the committed CIFP through TestVnasData; pinning both resolves keeps them on the
         // committed cycle instead of whatever the FAA publishes, or the developer's cache holds, on the day of the run.
@@ -118,83 +101,4 @@ internal static partial class ModuleInit
     }
 
     private static bool IsYaatCheckout(string dir) => File.Exists(Path.Combine(dir, "yaat.slnx"));
-
-    internal static void SweepStaleDirs(string rootDir)
-    {
-        if (!Directory.Exists(rootDir))
-        {
-            return;
-        }
-
-        try
-        {
-            foreach (string subdir in Directory.EnumerateDirectories(rootDir))
-            {
-                if (!IsProvablyStale(subdir))
-                {
-                    continue;
-                }
-                TryDeleteDir(subdir);
-            }
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-    }
-
-    /// <summary>
-    /// True when nothing can still be using <paramref name="dir"/>: its marker names a process that has exited, or it has
-    /// no usable marker and nothing has written the folder for <see cref="MarkerlessGraceAge"/>.
-    /// </summary>
-    private static bool IsProvablyStale(string dir)
-    {
-        string pidFile = Path.Combine(dir, PidMarker);
-        try
-        {
-            string pidText = File.ReadAllText(pidFile).Trim();
-            if (int.TryParse(pidText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int pid))
-            {
-                return !IsProcessAlive(pid);
-            }
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-
-        return (DateTime.UtcNow - Directory.GetLastWriteTimeUtc(dir)) > MarkerlessGraceAge;
-    }
-
-    private static bool IsProcessAlive(int pid)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(pid);
-            return !process.HasExited;
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-        catch (InvalidOperationException)
-        {
-            return false;
-        }
-        catch (Win32Exception)
-        {
-            // Windows refuses to open another account's or an elevated process, and one it refuses to open is running.
-            return true;
-        }
-    }
-
-    private static void TryDeleteDir(string path)
-    {
-        // Best-effort delete: a dir that cannot go now is tried again by a later sweep.
-        try
-        {
-            if (Directory.Exists(path))
-            {
-                Directory.Delete(path, recursive: true);
-            }
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-    }
 }

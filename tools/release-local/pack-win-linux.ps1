@@ -6,8 +6,7 @@
 .DESCRIPTION
   Publishes Yaat.Client for win-x64 and linux-x64 the way release.yml's build job does, then packs
   each with vpk (Linux cross-packed with `vpk [linux] pack`) into .tmp/release-local/out/{win,linux}.
-  release.ps1 routes it to the Windows builder through the gate; LMKIT_LICENSE_KEY arrives there as
-  a forwarded variable (empty builds LM-Kit's Community Edition, as in CI).
+  release.ps1 routes it to the Windows builder through the gate.
 
 .PARAMETER Version
   The <Version> of the worktree's Directory.Build.props.

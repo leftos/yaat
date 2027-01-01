@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Simulation.Snapshots;
 using Yaat.Sim.Weather;
 
@@ -64,6 +65,12 @@ public sealed class SessionRecording
     /// block). Replay restores it into <c>SimScenarioState.RadioCollisions</c>; false for recordings made before it.
     /// </summary>
     public bool RadioCollisions { get; init; }
+
+    /// <summary>
+    /// How the recorded session gave out beacon codes (read from the initial snapshot's scenario block). Replay restores it into
+    /// <c>SimScenarioState.BeaconAllocation</c>; Sequential for recordings made before the switch.
+    /// </summary>
+    public BeaconAllocation BeaconAllocation { get; init; }
 
     public required List<RecordedAction> Actions { get; init; }
 

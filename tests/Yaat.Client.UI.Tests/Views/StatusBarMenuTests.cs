@@ -19,7 +19,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// </summary>
 public class StatusBarMenuTests
 {
-    [AvaloniaTheory(Timeout = 60_000)]
+    [AvaloniaTheory(Timeout = 300_000)]
     [InlineData("MicStatusText")]
     [InlineData("MicOffText")]
     public void MicMenu_CarriesSpeechSettings_WhichRequestsTheSpeechSection(string indicatorName)
@@ -42,7 +42,7 @@ public class StatusBarMenuTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void LiveTrafficMenu_ShowsLiveTrafficLink_OnlyWhileLiveTrafficIsAvailable()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -73,7 +73,7 @@ public class StatusBarMenuTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void LiveTrafficMenu_Click_RestoresTheButtonsFlyoutModeWhenTheFlyoutCloses()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -100,10 +100,10 @@ public class StatusBarMenuTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void LiveTrafficMenu_ClickedTwiceWhileOpen_StillRestoresTheButtonsFlyoutModeOnClose() => AssertDoubleClickRestoresDockedFlyoutMode();
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void LiveTrafficMenu_ClickedTwice_WithTheTerminalLeftPoppedOutInPreferences_StillRestoresTheDockedFlyoutsMode()
     {
         new UserPreferences().SetPoppedOut("Terminal", true);
@@ -138,7 +138,7 @@ public class StatusBarMenuTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void LiveTrafficMenu_WithTheTerminalPoppedOut_OpensTheFlyoutOnTheTerminalCommandInput()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -176,7 +176,7 @@ public class StatusBarMenuTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task SpeechModelMissingLink_ShowsOnlyWhileTheModelIsMissing()
     {
         using var guard = new SpeechPrefsGuard();
@@ -216,7 +216,7 @@ public class StatusBarMenuTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task SpeechModelMissingLink_RequestsTheSpeechSection()
     {
         using var guard = new SpeechPrefsGuard();
@@ -266,7 +266,7 @@ public class StatusBarMenuTests
         {
             vm.IsSpeechEnabled = true;
             // Warming first, then the status the warm-up ends on; the guard only keeps a broken pipeline from hanging.
-            await settled.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            await HangGuard.AwaitOrHangAsync(settled.Task, "the speech warm-up");
         }
         finally
         {

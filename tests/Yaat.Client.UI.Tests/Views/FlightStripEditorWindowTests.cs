@@ -40,11 +40,7 @@ public sealed class FlightStripEditorWindowTests
     private const string OakId = "01HHWYG5C2DCFR09A7S5A0Q0KP";
     private const string Target = "SWA1822";
 
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
-
     public FlightStripEditorWindowTests() => TestVnasData.EnsureAircraftDataInitialized();
-
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [AvaloniaFact]
     public async Task Button_IsEnabledOnlyWithASelection()
@@ -118,7 +114,7 @@ public sealed class FlightStripEditorWindowTests
             ScenarioBrowserViewModel browser = window.Browser;
             browser.SelectedLocalRow = browser.LocalRows.Single(row => row.Id == CopyId);
             await browser.OpenCommand.ExecuteAsync(null);
-            await window.Editor.OpenTask.WaitAsync(Limit, Ct);
+            await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
             MainWindowHost.Pump();
 
             Assert.Empty(EditorsOf(window));
@@ -629,7 +625,7 @@ public sealed class FlightStripEditorWindowTests
     {
         window.Show();
         MainWindowHost.Pump();
-        await window.BrowserReady.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.BrowserReady, "the scenario browser's start");
         MainWindowHost.Pump();
     }
 
@@ -641,8 +637,8 @@ public sealed class FlightStripEditorWindowTests
         browser.SelectedTab = ScenarioBrowserTab.Local;
         browser.SelectedLocalRow = browser.LocalRows.Single(row => row.Id == id);
         await browser.OpenCommand.ExecuteAsync(null);
-        await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
-        await window.Editor.General!.PickersLoaded.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
+        await HangGuard.AwaitOrHangAsync(window.Editor.General!.PickersLoaded, "the General tab's pickers");
         MainWindowHost.Pump();
     }
 

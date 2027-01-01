@@ -131,14 +131,14 @@ public class ScenarioEditorWindowTests
         try
         {
             await ShowAsync(window);
-            CancellationToken ct = await token.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            CancellationToken ct = await HangGuard.AwaitOrHangAsync(token.Task, "the download's start");
             using CancellationTokenRegistration registration = ct.Register(() => cancelled.TrySetResult());
             Assert.False(ct.IsCancellationRequested);
 
             window.Close();
             MainWindowHost.Pump();
 
-            await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(cancelled.Task, "the download's cancellation");
             Assert.True(ct.IsCancellationRequested);
         }
         finally
@@ -200,13 +200,7 @@ public class ScenarioEditorWindowTests
             await ShowAsync(window);
 
             window.Close();
-            DateTime hangGuard = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-            while (prompts.UnexportedAsked == 0)
-            {
-                Assert.True(DateTime.UtcNow < hangGuard, "hung: the close question was never asked");
-                MainWindowHost.Pump();
-                await Task.Delay(10, TestContext.Current.CancellationToken);
-            }
+            await HangGuard.UntilAsync(() => prompts.UnexportedAsked != 0, "the close question");
 
             access.Artccs = [Zny];
             Task reload = window.Browser.ReloadArtccsAsync();
@@ -226,13 +220,7 @@ public class ScenarioEditorWindowTests
             Assert.False(closed);
 
             answer.SetResult(UnexportedChangesChoice.Leave);
-            DateTime closeGuard = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-            while (!closed)
-            {
-                Assert.True(DateTime.UtcNow < closeGuard, "hung: the window never closed");
-                MainWindowHost.Pump();
-                await Task.Delay(10, TestContext.Current.CancellationToken);
-            }
+            await HangGuard.UntilAsync(() => closed, "the window's close");
 
             Assert.Equal(1, prompts.UnexportedAsked);
         }
@@ -599,7 +587,7 @@ public class ScenarioEditorWindowTests
             ScenarioBrowserViewModel browser = window.Browser;
             browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == CopyId);
             await browser.OpenCommand.ExecuteAsync(null);
-            await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
             MainWindowHost.Pump();
             ScenarioEditSession newSession = window.Editor.Session!;
             Assert.Equal(CopyId, newSession.ScenarioId);
@@ -638,7 +626,7 @@ public class ScenarioEditorWindowTests
             ScenarioBrowserViewModel browser = window.Browser;
             browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == CopyId);
             await browser.OpenCommand.ExecuteAsync(null);
-            await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
             MainWindowHost.Pump();
 
             Assert.Equal(CopyId, window.Editor.Session!.ScenarioId);
@@ -770,7 +758,7 @@ public class ScenarioEditorWindowTests
             ScenarioBrowserViewModel browser = window.Browser;
             browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == CopyId);
             await browser.OpenCommand.ExecuteAsync(null);
-            await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
             MainWindowHost.Pump();
 
             Assert.Equal(CopyId, window.Editor.Session!.ScenarioId);
@@ -889,13 +877,7 @@ public class ScenarioEditorWindowTests
 
             access.Artccs = [Zny];
             Task dropped = window.Browser.ReloadArtccsAsync();
-            DateTime hangGuard = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-            while (prompts.UnexportedAsked == 0)
-            {
-                Assert.True(DateTime.UtcNow < hangGuard, "hung: the ARTCC guard was never asked");
-                MainWindowHost.Pump();
-                await Task.Delay(10, TestContext.Current.CancellationToken);
-            }
+            await HangGuard.UntilAsync(() => prompts.UnexportedAsked != 0, "the ARTCC guard's question");
 
             access.Artccs = [Zoa, Zny];
             await window.Browser.ReloadArtccsAsync();
@@ -903,7 +885,7 @@ public class ScenarioEditorWindowTests
             Assert.Equal(Zoa, window.Browser.SelectedArtcc);
 
             answer.SetResult(UnexportedChangesChoice.Leave);
-            await dropped.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(dropped, "the dropped reload");
             MainWindowHost.Pump();
 
             ComboBox selector = window.FindControl<ComboBox>("ArtccSelector")!;
@@ -1074,10 +1056,7 @@ public class ScenarioEditorWindowTests
 
             window.KeyPressQwerty(PhysicalKey.S, RawInputModifiers.Control);
             MainWindowHost.Pump();
-            await (window.Editor.SaveCommand.ExecutionTask ?? Task.CompletedTask).WaitAsync(
-                TimeSpan.FromSeconds(30),
-                TestContext.Current.CancellationToken
-            );
+            await HangGuard.AwaitOrHangAsync((window.Editor.SaveCommand.ExecutionTask ?? Task.CompletedTask), "the save");
             MainWindowHost.Pump();
 
             JsonNode saved = JsonNode.Parse(File.ReadAllText(store.GetWorkingCopyPath(Zoa, OakId)))!;
@@ -2228,7 +2207,7 @@ public class ScenarioEditorWindowTests
             Assert.Equal(0, closes);
 
             answer.SetResult(UnsavedAndUnexportedChoice.SaveAndLeave);
-            DateTime hangGuard = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+            DateTime hangGuard = DateTime.UtcNow + HangGuard.Bound;
             while (!closed.Task.IsCompleted)
             {
                 Assert.True(DateTime.UtcNow < hangGuard, "hung: the window never closed");
@@ -2271,7 +2250,7 @@ public class ScenarioEditorWindowTests
 
             window.Close();
             MainWindowHost.Pump();
-            await write.Entered.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(write.Entered, "the write's start");
             EditName(window, "OAK edited");
             write.Release();
             await PumpUntilAsync(() => closed || ((again == UnsavedAndUnexportedChoice.Cancel) && (prompts.CombinedAsked == 2)));
@@ -2582,7 +2561,7 @@ public class ScenarioEditorWindowTests
     {
         window.Show();
         MainWindowHost.Pump();
-        await window.BrowserReady.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.BrowserReady, "the scenario browser's start");
         MainWindowHost.Pump();
     }
 
@@ -2649,8 +2628,8 @@ public class ScenarioEditorWindowTests
         browser.SelectedTab = ScenarioBrowserTab.Local;
         browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == OakId);
         await browser.OpenCommand.ExecuteAsync(null);
-        await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
-        await window.Editor.General!.PickersLoaded.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
+        await HangGuard.AwaitOrHangAsync(window.Editor.General!.PickersLoaded, "the General tab's pickers");
         MainWindowHost.Pump();
     }
 
@@ -2676,14 +2655,11 @@ public class ScenarioEditorWindowTests
     private static async Task AwaitOpenedAsync(ScenarioEditorWindow window)
     {
         MainWindowHost.Pump();
-        await (window.Browser.OpenCommand.ExecutionTask ?? Task.CompletedTask).WaitAsync(
-            TimeSpan.FromSeconds(30),
-            TestContext.Current.CancellationToken
-        );
-        await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync((window.Browser.OpenCommand.ExecutionTask ?? Task.CompletedTask), "the open command");
+        await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
         if (window.Editor.General is { } general)
         {
-            await general.PickersLoaded.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(general.PickersLoaded, "the General tab's pickers");
         }
 
         MainWindowHost.Pump();
@@ -2723,7 +2699,7 @@ public class ScenarioEditorWindowTests
             await OpenOakAsync(window);
             ScenarioAircraftView view = ShowAircraftView(window);
             window.Editor.Aircraft!.Selected = window.Editor.Aircraft.Rows[0];
-            await window.Editor.Validation!.Recomputed.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(window.Editor.Validation!.Recomputed, "the validation recompute");
             MainWindowHost.Pump();
 
             TextBlock issue = view.FindControl<TextBlock>("CallsignIssueText")!;
@@ -2818,10 +2794,7 @@ public class ScenarioEditorWindowTests
     private static async Task AwaitSaveAsync(ScenarioEditorWindow window)
     {
         MainWindowHost.Pump();
-        await (window.Editor.SaveCommand.ExecutionTask ?? Task.CompletedTask).WaitAsync(
-            TimeSpan.FromSeconds(30),
-            TestContext.Current.CancellationToken
-        );
+        await HangGuard.AwaitOrHangAsync((window.Editor.SaveCommand.ExecutionTask ?? Task.CompletedTask), "the save");
         MainWindowHost.Pump();
     }
 
@@ -2833,7 +2806,7 @@ public class ScenarioEditorWindowTests
     // Pumps the UI thread until the condition holds; fails on a hang.
     private static async Task PumpUntilAsync(Func<bool> done)
     {
-        DateTime hangGuard = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        DateTime hangGuard = DateTime.UtcNow + HangGuard.Bound;
         while (!done())
         {
             Assert.True(DateTime.UtcNow < hangGuard, "hung: the close never settled");

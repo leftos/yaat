@@ -55,6 +55,8 @@ public partial class SettingsWindowSourceTests
         "ItemsSource={Binding VfrCommandsForIfrOptions}",
         "SelectedIndex={Binding SelectedVfrCommandsForIfrIndex}",
         "IsChecked={Binding RpoShowPilotSpeech}",
+        "IsChecked={Binding PilotsSayWhenToDescendApp}",
+        "IsChecked={Binding PilotsSayWhenToDescendCtr}",
         "Value={Binding ScenarioBackupsKept}",
         "Value={Binding DataGridFontSize}",
         "Value={Binding RadarDatablockFontSize}",
@@ -332,7 +334,7 @@ public partial class SettingsWindowSourceTests
     }
 
     /// <summary>
-    /// The session flyout's auto-accept is a checkbox and a 0-60 s delay, not a -1 sentinel, and its two per-position
+    /// The session flyout's auto-accept is a checkbox and a 0-60 s delay, not a -1 sentinel, and its three per-position
     /// toggles name the student's position type.
     /// </summary>
     [Fact]
@@ -344,6 +346,7 @@ public partial class SettingsWindowSourceTests
         Assert.Contains("IsChecked=\"{Binding SessionAutoAcceptEnabled}\"", flyout);
         Assert.Contains("Content=\"{Binding SessionAutoClearedToLandLabel}\"", flyout);
         Assert.Contains("Content=\"{Binding SessionAutoArrivalSpacingLabel}\"", flyout);
+        Assert.Contains("Content=\"{Binding SessionPilotsSayWhenToDescendLabel}\"", flyout);
     }
 
     /// <summary>

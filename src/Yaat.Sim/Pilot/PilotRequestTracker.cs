@@ -410,14 +410,15 @@ public static class PilotRequestTracker
 
     /// <summary>
     /// Whether <paramref name="command"/> clears the aircraft lower: an altitude command to below
-    /// <paramref name="altitudeFt"/>, or one of the descents that answer a request for lower and name no altitude (a descend
-    /// via, a constrained direct, an approach clearance).
+    /// <paramref name="altitudeFt"/>, a crossing that takes it down (<see cref="PilotProactive.CrossesDown"/>), or one of the
+    /// descents that answer a request for lower and name no altitude (a descend via, an approach clearance).
     /// </summary>
     private static bool IsDescentClearance(ParsedCommand command, double altitudeFt) =>
         command switch
         {
             // PA levels at present: never a clearance lower, whatever way it rounds
             MaintainPresentAltitudeCommand => false,
+            _ when PilotProactive.CrossesDown(command, altitudeFt) is { } down => down,
             _ when CommandAltitudeFt(command) is { } targetFt => targetFt < (altitudeFt - FlightPhysics.AltitudeSnapFt),
             _ => ResolveResponse(PilotPendingRequestKind.Descent, command) == PilotPendingRequestResponseState.Satisfied,
         };
@@ -429,7 +430,6 @@ public static class PilotRequestTracker
             ClimbMaintainCommand climb => climb.Altitude,
             ForceAltitudeCommand force => force.Altitude,
             ExpediteCommand { Altitude: { } expedite } => expedite,
-            CrossFixCommand cross => cross.Altitude,
             _ => null,
         };
 
@@ -834,7 +834,13 @@ public static class PilotRequestTracker
     /// its repeats. A vector or direct answers as it always has.
     /// </summary>
     private static PilotPendingRequestResponseState ResolveResponse(PilotPendingRequest request, AircraftState aircraft, ParsedCommand command) =>
-        LeavesAirspaceEntryOpen(request, aircraft, command) ? PilotPendingRequestResponseState.None : ResolveResponse(request.Kind, command);
+        (LeavesAirspaceEntryOpen(request, aircraft, command) || LeavesDescentOpen(request, aircraft, command))
+            ? PilotPendingRequestResponseState.None
+            : ResolveResponse(request.Kind, command);
+
+    /// <summary>A crossing that does not take the aircraft down gives the pilot who asked for lower nothing.</summary>
+    private static bool LeavesDescentOpen(PilotPendingRequest request, AircraftState aircraft, ParsedCommand command) =>
+        (request.Kind == PilotPendingRequestKind.Descent) && (PilotProactive.CrossesDown(command, aircraft.Altitude) == false);
 
     /// <summary>
     /// Whether <paramref name="command"/> is no answer to the open airspace-entry request <paramref name="request"/>: one
@@ -933,9 +939,9 @@ public static class PilotRequestTracker
                 _ when ImplicitBravoClearance.IsImpliedClearanceCommand(command) => PilotPendingRequestResponseState.Satisfied,
                 _ => PilotPendingRequestResponseState.None,
             },
-            // Any descent answers a request for lower: an altitude, a descend via, a crossing, or an approach clearance. A
-            // frequency change hands the request to the next controller and a hold replaces it. A STBY reaches Standby
-            // through AcknowledgePilotContactCommand; anything else leaves the request open.
+            // Any descent answers a request for lower: an altitude, a descend via, a crossing that takes it down, or an
+            // approach clearance. A frequency change hands the request to the next controller and a hold replaces it. A STBY
+            // reaches Standby through AcknowledgePilotContactCommand; anything else leaves the request open.
             PilotPendingRequestKind.Descent => command switch
             {
                 ContactCommand or MonitorCommand or FrequencyChangeApprovedCommand or HoldingPatternCommand =>

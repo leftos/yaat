@@ -44,10 +44,11 @@ public static class SpineOrder
         // After physics has moved the aircraft this second, so the ERAM altitude a fix-qualified plan shows follows the
         // position the broadcast carries.
         SpineStep.Sim(StepId.AltitudeFixPassage, static (engine, _) => engine.TickAltitudeFixPassage()),
-        // After the fix passage, so an after-fix altitude taking over resets the vertical-conformance latch the same second.
-        SpineStep.Sim(StepId.EramVerticalConformance, static (engine, _) => engine.TickEramVerticalConformance()),
-        // Immediately before auto-accept, which withholds a handoff while the track is coverage-coasting or below coverage.
+        // Before auto-accept, which withholds a handoff while the track is coverage-coasting or below coverage.
         SpineStep.Sim(StepId.EramCoverageCoast, static (engine, _) => engine.TickEramCoverageCoast()),
+        // After the coverage coast, which takes the ERAM sweep the vertical-conformance latch is judged on, and after the fix
+        // passage, so an after-fix altitude taking over resets the latch the same second.
+        SpineStep.Sim(StepId.EramVerticalConformance, static (engine, _) => engine.TickEramVerticalConformance()),
         SpineStep.Sim(StepId.AutoAccept, static (engine, _) => engine.TickAutoAccept()),
         SpineStep.Sim(StepId.SoloPointoutApproval, static (engine, _) => engine.TickSoloPointoutApproval()),
         // FP-creator autotrack runs before the airport-based deferred autotrack so a controller who explicitly

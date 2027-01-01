@@ -8,10 +8,10 @@ using Yaat.Sim.Simulation.Snapshots;
 namespace Yaat.Sim.Tests.Simulation;
 
 /// <summary>
-/// The S1-SFO-3 recording replayed once to the 60-120 degree crossing band every <see cref="SfoGiveWayCrossingTests"/> test
-/// starts from, so a test restores that state instead of replaying the shared prefix itself. The one test that needs
-/// t=2098 keeps its own replay. <see cref="SfoPrefixRestoreFidelityTests"/> pins that a restored engine behaves as a fresh
-/// replay to the same second does.
+/// The S1-SFO-3 recording's 60-120 degree crossing band, where every <see cref="SfoGiveWayCrossingTests"/> test starts: an
+/// engine of <see cref="SharedReplayPrefix"/> ticked on to it once, whose state a test restores instead of replaying the
+/// prefix itself. The one test that needs t=2098 keeps its own replay. <see cref="SfoPrefixRestoreFidelityTests"/> pins that
+/// a restored engine behaves as a fresh replay to the same second does.
 /// </summary>
 public sealed class SfoGiveWayPrefixFixture
 {
@@ -44,7 +44,10 @@ public sealed class SfoGiveWayPrefixFixture
         using (archive)
         {
             Recording = archive.ToBaseSessionRecording();
-            SimulationEngine engine = NewFreshEngine();
+            SimulationEngine engine =
+                SharedReplayPrefix.NewVersionPinnedEngine(BundlePath, BeforeTaxiClearance, LayoutWhy)
+                ?? throw new InvalidOperationException($"{BundlePath} is not a readable recording.");
+            TickToTheBand(engine);
             SnapshotJson = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
         }
     }
@@ -65,19 +68,23 @@ public sealed class SfoGiveWayPrefixFixture
     /// <summary>
     /// A fresh engine replayed to the band: the recording loaded at <see cref="BeforeTaxiClearance"/> and ticked on to
     /// <see cref="FirstBandSecond"/>, the run a restore of <see cref="SnapshotJson"/> is compared against. The fixture's own
-    /// band state comes from it.
+    /// band state comes from the same two steps on an engine of <see cref="SharedReplayPrefix"/>.
     /// </summary>
     public SimulationEngine NewFreshEngine()
     {
         SessionRecording recording = Recording ?? throw new InvalidOperationException($"{BundlePath} is not a readable recording archive.");
         var engine = new SimulationEngine(_groundData, PushPlanStore.CreateShipped());
         engine.Replay(recording, BeforeTaxiClearance);
+        TickToTheBand(engine);
+        return engine;
+    }
+
+    private static void TickToTheBand(SimulationEngine engine)
+    {
         for (int t = BeforeTaxiClearance; t < FirstBandSecond; t++)
         {
             engine.TickOneSecond();
         }
-
-        return engine;
     }
 
     /// <summary>

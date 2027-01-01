@@ -17,7 +17,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// </summary>
 public class BottomAreaLayoutTests
 {
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void CommandRow_HasBottomGap_AndTheAreaIsInset()
     {
         (MainWindow main, MainViewModel _) = MainWindowHost.Boot();
@@ -41,7 +41,7 @@ public class BottomAreaLayoutTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void TerminalChips_ShareOneSize()
     {
         (MainWindow main, MainViewModel _) = MainWindowHost.Boot();
@@ -63,7 +63,7 @@ public class BottomAreaLayoutTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void TerminalPanel_IsFramed()
     {
         (MainWindow main, MainViewModel _) = MainWindowHost.Boot();
@@ -80,7 +80,7 @@ public class BottomAreaLayoutTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void MainWindow_UsesPaletteBackground_NotFluentBlack()
     {
         (MainWindow main, MainViewModel _) = MainWindowHost.Boot();

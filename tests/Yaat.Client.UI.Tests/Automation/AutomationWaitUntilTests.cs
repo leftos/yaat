@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Xunit;
 using Yaat.Client.Automation;
+using Yaat.Client.Automation.Handlers;
 using Yaat.Client.Automation.Protocol;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
@@ -71,7 +72,7 @@ public sealed class AutomationWaitUntilTests : AutomationHostFixture
         return response;
     }
 
-    private static object Conditions(params object[] conditions) => new { conditions };
+    private static object Conditions(params object[] conditions) => new { conditions, timeoutMs = WaitUntilParams.MaxTimeoutMs };
 
     private static int[] Held(JsonElement result) => [.. result.GetProperty("held").EnumerateArray().Select(index => index.GetInt32())];
 
@@ -231,6 +232,7 @@ public sealed class AutomationWaitUntilTests : AutomationHostFixture
                         },
                     },
                     mode = "all",
+                    timeoutMs = WaitUntilParams.MaxTimeoutMs,
                 },
                 () => aircraft.IsOnGround = true
             )
@@ -423,6 +425,7 @@ public sealed class AutomationWaitUntilTests : AutomationHostFixture
                     conditions = new[] { new { kind = "on_ground", callsign = Callsign } },
                     screenshot = new { selector = "#ShotWindow #Pad" },
                     then = new[] { new { action = "pause" } },
+                    timeoutMs = WaitUntilParams.MaxTimeoutMs,
                 },
                 () =>
                 {
@@ -525,6 +528,7 @@ public sealed class AutomationWaitUntilTests : AutomationHostFixture
                 {
                     conditions = new[] { new { kind = "on_ground", callsign = Callsign } },
                     then = new object[] { new { action = "pause" }, new { action = "set_rate", rate = 4 } },
+                    timeoutMs = WaitUntilParams.MaxTimeoutMs,
                 },
                 () => state.Aircraft[0].IsOnGround = true
             )
@@ -588,7 +592,9 @@ public sealed class AutomationWaitUntilTests : AutomationHostFixture
     {
         var state = new RecordingState(onGround: false) { IsPaused = true };
 
-        JsonElement result = Result(await WaitUntil(() => state, new { conditions = new[] { new { kind = "paused" } }, timeoutMs = 5000 }));
+        JsonElement result = Result(
+            await WaitUntil(() => state, new { conditions = new[] { new { kind = "paused" } }, timeoutMs = WaitUntilParams.MaxTimeoutMs })
+        );
 
         Assert.True(result.GetProperty("met").GetBoolean());
         Assert.Equal([0], Held(result));
@@ -618,7 +624,7 @@ public sealed class AutomationWaitUntilTests : AutomationHostFixture
                 {
                     conditions = new object[] { new { kind = "paused" }, new { kind = "sim_seconds", atLeast = 10 } },
                     mode = "any",
-                    timeoutMs = 5000,
+                    timeoutMs = WaitUntilParams.MaxTimeoutMs,
                 }
             )
         );
@@ -636,7 +642,12 @@ public sealed class AutomationWaitUntilTests : AutomationHostFixture
         JsonElement result = Result(
             await WaitUntilAcross(
                 () => state,
-                new { conditions = new[] { new { kind = "on_ground", callsign = Callsign } }, then = new[] { new { action = "unpause" } } },
+                new
+                {
+                    conditions = new[] { new { kind = "on_ground", callsign = Callsign } },
+                    then = new[] { new { action = "unpause" } },
+                    timeoutMs = WaitUntilParams.MaxTimeoutMs,
+                },
                 () => state.Aircraft[0].IsOnGround = true
             )
         );

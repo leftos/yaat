@@ -30,7 +30,7 @@ Reviewed by `aviation-sim-expert` against 7110.65 / AIM (2026-09-28). Order is m
 | # | Situation | Matches | Default quick commands |
 |---|---|---|---|
 | 1 | At parking | AtParking | Push back ▸, Taxi preset ▸, Draw taxi route…, Push back to…, Check release window |
-| 2 | Pushing back | Pushback | Hold position, Push route…, Follow… |
+| 2 | Pushing back | Pushback | Hold position, Push route… |
 | 3 | Holding on ground | HoldingInPosition / AfterExit / AfterPushback | Resume taxi, Draw taxi route…, Follow…, Give way…, Cross runway (when holding short of a runway) |
 | 4 | Taxiing | Taxiing, ground Following | Hold position, Hold short of…, Cross runway (next hold-short is a runway), Follow…, Give way…, Break conflict, Cleared for takeoff ▸ (only nearing the departure runway's hold line) |
 | 5 | Holding short | `Holding Short *` | Departure runway: Cleared for takeoff ▸, Line up and wait. Any other runway: Cross runway, Resume taxi |

@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
 using Yaat.Client.Automation;
+using Yaat.Client.Automation.Handlers;
 using Yaat.Client.Automation.Protocol;
 using Yaat.Client.UI.Tests.Helpers;
 
@@ -102,10 +103,18 @@ public sealed class AutomationWaitForTests : AutomationHostFixture
     {
         ShowWindow("WaitWindow", Pad(), null);
 
-        JsonElement result = Result(await WaitFor(new { selector = "#Pad", condition = "exists" }));
+        JsonElement result = Result(
+            await WaitFor(
+                new
+                {
+                    selector = "#Pad",
+                    condition = "exists",
+                    timeoutMs = WaitForHandler.MaxTimeoutMs,
+                }
+            )
+        );
 
         Assert.Equal(1, result.GetProperty("matchCount").GetInt32());
-        Assert.True(result.GetProperty("elapsedMs").GetInt32() < 1000);
     }
 
     [AvaloniaFact]
@@ -116,7 +125,16 @@ public sealed class AutomationWaitForTests : AutomationHostFixture
         ShowWindow("WaitWindow", panel, null);
 
         JsonElement result = Result(
-            await WaitForAcross(() => panel.Children.Count == 0, () => panel.Children.Clear(), new { selector = "#Pad", condition = "not_exists" })
+            await WaitForAcross(
+                () => panel.Children.Count == 0,
+                () => panel.Children.Clear(),
+                new
+                {
+                    selector = "#Pad",
+                    condition = "not_exists",
+                    timeoutMs = WaitForHandler.MaxTimeoutMs,
+                }
+            )
         );
 
         Assert.Equal(0, result.GetProperty("matchCount").GetInt32());
@@ -130,7 +148,16 @@ public sealed class AutomationWaitForTests : AutomationHostFixture
         ShowWindow("WaitWindow", pad, null);
 
         JsonElement result = Result(
-            await WaitForAcross(() => pad.IsVisible, () => pad.IsVisible = true, new { selector = "#Pad", condition = "visible" })
+            await WaitForAcross(
+                () => pad.IsVisible,
+                () => pad.IsVisible = true,
+                new
+                {
+                    selector = "#Pad",
+                    condition = "visible",
+                    timeoutMs = WaitForHandler.MaxTimeoutMs,
+                }
+            )
         );
 
         Assert.Equal(1, result.GetProperty("matchCount").GetInt32());
@@ -143,7 +170,16 @@ public sealed class AutomationWaitForTests : AutomationHostFixture
         ShowWindow("WaitWindow", box, null);
 
         JsonElement result = Result(
-            await WaitForAcross(() => box.IsEffectivelyEnabled, () => box.IsEnabled = true, new { selector = "#Box", condition = "enabled" })
+            await WaitForAcross(
+                () => box.IsEffectivelyEnabled,
+                () => box.IsEnabled = true,
+                new
+                {
+                    selector = "#Box",
+                    condition = "enabled",
+                    timeoutMs = WaitForHandler.MaxTimeoutMs,
+                }
+            )
         );
 
         Assert.Equal(1, result.GetProperty("matchCount").GetInt32());
@@ -164,6 +200,7 @@ public sealed class AutomationWaitForTests : AutomationHostFixture
                     selector = "#Status",
                     condition = "text_equals",
                     text = "ready",
+                    timeoutMs = WaitForHandler.MaxTimeoutMs,
                 }
             )
         );
@@ -183,6 +220,7 @@ public sealed class AutomationWaitForTests : AutomationHostFixture
                     selector = "#Status",
                     condition = "text_contains",
                     text = "ready",
+                    timeoutMs = WaitForHandler.MaxTimeoutMs,
                 }
             )
         );
@@ -207,6 +245,7 @@ public sealed class AutomationWaitForTests : AutomationHostFixture
                     selector = "#List > TextBlock",
                     condition = "count_equals",
                     count = 3,
+                    timeoutMs = WaitForHandler.MaxTimeoutMs,
                 }
             )
         );

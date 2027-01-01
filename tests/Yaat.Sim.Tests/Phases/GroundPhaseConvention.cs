@@ -28,6 +28,7 @@ public sealed class GroundPhaseConvention
         var stationaryWhitelist = new HashSet<string>(System.StringComparer.Ordinal)
         {
             "HoldingShortPhase.cs",
+            "HoldingShortPhase.AutoCross.cs",
             "HoldingInPositionPhase.cs",
             "HoldingAfterExitPhase.cs",
             "HoldingAfterPushbackPhase.cs",
@@ -38,15 +39,19 @@ public sealed class GroundPhaseConvention
         {
             "ChordChainPursuit.cs",
             "FollowGap.cs",
+            // A part of FollowingPhase, whose OnTick (FollowingPhase.cs) holds the guard.
+            "FollowingPhase.AutoCross.cs",
             "FollowRoutePlanner.cs",
             "GroundNavigator.cs",
             "GroundStopBraking.cs",
             "LoneBendArc.cs",
             "PathPrimitive.cs",
             "PathPrimitiveBuilder.cs",
+            "PullClearLeg.cs",
             "RouteCrossings.cs",
             "RunwayTailClearance.cs",
             "StationaryHolds.cs",
+            "TailWalk.cs",
             "TaxiPathTraffic.cs",
             "TurnAboutFit.cs",
         };

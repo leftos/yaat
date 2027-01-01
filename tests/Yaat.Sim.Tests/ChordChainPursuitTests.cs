@@ -1,10 +1,10 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Data.Airport;
-using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Tests.Simulation;
 
 namespace Yaat.Sim.Tests;
 
@@ -85,16 +85,16 @@ public class ChordChainPursuitTests(ITestOutputHelper output)
     [Fact]
     public void LfConnector_UnclearedBarInsideTheChain_LeadCutAtTheBar_RestsAtThePaintedStop()
     {
-        SessionRecording? recording = RecordingLoader.Load(RecordingPath);
+        const string why = "a bar inside the L-F connector's chord chain on today's SFO";
         TestVnasData.EnsureInitialized();
-        var groundData = RecordingGroundData.Evergreen("a bar inside the L-F connector's chord chain on today's SFO");
-        if ((recording is null) || (groundData.GetLayout("SFO") is null))
+        if (
+            (RecordingGroundData.Evergreen(why).GetLayout("SFO") is null)
+            || (SharedReplayPrefix.NewEvergreenEngine(RecordingPath, 1683, why) is not { } engine)
+        )
         {
             return;
         }
 
-        var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
-        engine.Replay(recording, 1683);
         AircraftState aircraft = Assert.IsType<AircraftState>(engine.FindAircraft("AAL436"));
         TaxiRoute route = Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
         int firstLf = route.Segments.FindIndex(s => s.TaxiwayName == "LF");

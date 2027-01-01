@@ -462,6 +462,9 @@ public static class MenuIds
     /// <summary>Append the right-clicked point to the route after the fix being navigated to (<c>ADCT</c>).</summary>
     public const string PointAppendDirectTo = "point.append-direct-to";
 
+    /// <summary>Hold in a holding pattern at the right-clicked point, with course, legs and turns from a flyout (<c>HOLDP</c>).</summary>
+    public const string PointHoldPattern = "point.hold-pattern";
+
     /// <summary>Hold at the right-clicked point with left turns (<c>HFIXL</c>).</summary>
     public const string PointHoldLeft = "point.hold-left";
 

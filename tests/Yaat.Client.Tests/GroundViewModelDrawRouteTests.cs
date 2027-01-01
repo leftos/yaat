@@ -130,10 +130,10 @@ public class GroundViewModelDrawRouteTests
         new(
             "TST",
             [
-                new GroundNodeDto(1, Lat0, Lon0, "TaxiwayIntersection", null, null, null),
-                new GroundNodeDto(2, Lat0 + 0.001, Lon0, "TaxiwayIntersection", null, null, null),
-                new GroundNodeDto(3, Lat0 + 0.002, Lon0, "TaxiwayIntersection", null, null, null),
-                new GroundNodeDto(4, Lat0 + 0.003, Lon0, "Parking", "8B", null, null),
+                new GroundNodeDto(1, Lat0, Lon0, "TaxiwayIntersection", null, null, null, null),
+                new GroundNodeDto(2, Lat0 + 0.001, Lon0, "TaxiwayIntersection", null, null, null, null),
+                new GroundNodeDto(3, Lat0 + 0.002, Lon0, "TaxiwayIntersection", null, null, null, null),
+                new GroundNodeDto(4, Lat0 + 0.003, Lon0, "Parking", "8B", null, null, null),
             ],
             [new GroundEdgeDto(1, 2, "V", 0.06, null), new GroundEdgeDto(2, 3, "V", 0.06, null), new GroundEdgeDto(3, 4, "RAMP", 0.06, null)],
             null,
@@ -147,9 +147,9 @@ public class GroundViewModelDrawRouteTests
         new(
             "TST",
             [
-                new GroundNodeDto(1, Lat0, Lon0, "TaxiwayIntersection", null, null, null),
-                new GroundNodeDto(2, Lat0 + 0.001, Lon0, "TaxiwayIntersection", null, null, null),
-                new GroundNodeDto(3, Lat0 + 0.002, Lon0, "Spot", "7", null, null),
+                new GroundNodeDto(1, Lat0, Lon0, "TaxiwayIntersection", null, null, null, null),
+                new GroundNodeDto(2, Lat0 + 0.001, Lon0, "TaxiwayIntersection", null, null, null, null),
+                new GroundNodeDto(3, Lat0 + 0.002, Lon0, "Spot", "7", null, null, null),
             ],
             [new GroundEdgeDto(1, 2, "V", 0.06, null), new GroundEdgeDto(2, 3, "RAMP", 0.06, null)],
             null,

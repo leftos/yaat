@@ -76,7 +76,9 @@ A session invoked with a scope argument (`scope: <name>`, as `/nextup-controller
 - Reviewers: `csharp-reviewer` for anything beyond a one-file change; `aviation-sim-expert` for aviation behaviour.
 - Brief shape: `test-fix` (red test first, real navdata, never synthetic). Every `dotnet` command wrapped as `pwsh tools/gate.ps1 -Log .tmp/<name>.log -TimeoutSeconds <seconds> -Slot heavy -- <command…>` (heavy for every yaat call, a filtered test run included since it builds first), 30 on filtered test runs (a ceiling on the gate's load-adjusted clock; `~/.claude/docs/gate.md` says how to read a `STALLED`, `TIMED OUT` or `BACKSTOP` kill).
 
-  A `Yaat.Sim` change is proved by a bare `pwsh tools/test-all.ps1` (both repos; it gates itself, never wrapped in `tools/gate.ps1`) before it lands. `dotnet format style … --include` takes paths relative to the working directory: absolute paths match nothing and the check passes on an empty set.
+  **An item runs the full suite once, on its final state** (owner ruling), and once more after each red run: the orchestrator calls a bare `pwsh tools/test-all.ps1` (both repos; it gates itself, never wrapped in `tools/gate.ps1`) from the pair after the last review round and the rebase, before the item lands. A brief's last gate is never the full suite: it is `test-all.ps1 -BuildOnly`, the reached and at-risk classes, and the convention tests, as `docs/agents/implementer.md` ("Build and test") lists them.
+
+  `dotnet format style … --include` takes paths relative to the working directory: absolute paths match nothing and the check passes on an empty set.
 
   **A brief that touches yaat-server names its owning doc(s) first in its read list**, such as `server-rooms-and-hub.md`, `crc-display-state.md` or `live-traffic.md`, taken from the task's row in yaat's area doc (`docs/architecture/<area>.md`, found through the Areas table of `docs/architecture.md`), or in yaat-server's Task Index for a server-only change. The implementer reads the doc before opening source, instead of rediscovering the file set the doc already names.
 

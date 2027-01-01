@@ -104,7 +104,8 @@ public class GroundCanvasThresholdHitTests
                 [ThresholdALat, ThresholdALon],
                 [ThresholdBLat, ThresholdBLon],
             ],
-            150
+            150,
+            HoldShortStandoffFt: null
         );
         return new GroundLayoutDto("SFO", [], [], null, [runway], null, IsRunwaysOnly: false);
     }

@@ -163,6 +163,7 @@ public static class MenuAliases
             [MenuIds.PointFlyHeading] = ["FH"],
             [MenuIds.PointDirectTo] = ["DCT"],
             [MenuIds.PointAppendDirectTo] = ["ADCT"],
+            [MenuIds.PointHoldPattern] = ["HOLDP"],
             [MenuIds.PointHoldLeft] = ["HFIXL"],
             [MenuIds.PointHoldRight] = ["HFIXR"],
             [MenuIds.PointTaxiHere] = ["TAXI"],

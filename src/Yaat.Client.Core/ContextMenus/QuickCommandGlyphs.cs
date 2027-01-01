@@ -79,6 +79,9 @@ public static class QuickCommandGlyphs
 
     private const string RacetrackPath = "M8 6h8a6 6 0 0 1 0 12H8a6 6 0 0 1 0-12z";
 
+    /// <summary>A holding pattern: a racetrack with the fix, a triangle, under its end, which tells it from the 360s' racetracks.</summary>
+    private const string HoldPatternPath = "M6 3h11a4.5 4.5 0 0 1 0 9H6a4.5 4.5 0 0 1 0-9z M17 12l4.5 8.5h-9z";
+
     /// <summary>Cleared approach: three tracks converging on the runway end.</summary>
     private const string ClearedApproachPath = "M3 12L21 5 M3 12L21 19 M3 12h18";
 
@@ -153,7 +156,7 @@ public static class QuickCommandGlyphs
             [MenuIds.SpeedFinalApproach] = Flight(SpeedPath),
             [MenuIds.NavigationDirectTo] = Flight("M3 21L16 8 M10 8h6v6 M19 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4"),
             [MenuIds.NavigationAppendDirectTo] = Flight("M3 21L13 11 M8 11h5v5 M19 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M18 14v6 M15 17h6"),
-            [MenuIds.HoldPattern] = Flight(RacetrackPath + " M8 18l-2 3"),
+            [MenuIds.HoldPattern] = Flight(HoldPatternPath),
             [MenuIds.ApproachCleared] = Flight(ClearedApproachPath),
             [MenuIds.ApproachClearedExpected] = Flight(ClearedApproachPath),
             [MenuIds.ApproachJoin] = Flight(JoinApproachPath),
@@ -217,11 +220,11 @@ public static class QuickCommandGlyphs
 
     /// <summary>
     /// The glyphs of the point items the point menu's strip shows — the ground ones (Taxi here, Taxi to runway, Push to,
-    /// Custom taxi…) and the radar ones (Fly heading, Direct to, Hold left, Hold right, Warp here) — kept apart from
+    /// Custom taxi…) and the radar ones (Fly heading, Direct to, Hold, Left 360s, Right 360s, Warp here) — kept apart from
     /// <see cref="ById"/> because no quick-command list may hold a point item. Push to shares Push back's glyph, Taxi to
-    /// runway the aircraft menu's Taxi to runway's, Custom taxi… Draw taxi route…'s, Fly heading, Direct to and Warp here
-    /// the aircraft menu's own; the two holds draw the hold pattern's racetrack with an arrow on its top leg showing the
-    /// direction of the turns.
+    /// runway the aircraft menu's Taxi to runway's, Custom taxi… Draw taxi route…'s, Fly heading, Direct to, Hold and
+    /// Warp here the aircraft menu's own; the two 360s draw a racetrack with an arrow on its top leg showing the direction
+    /// of the turns.
     /// </summary>
     public static IReadOnlyDictionary<string, QuickCommandGlyph> PointById { get; } =
         new Dictionary<string, QuickCommandGlyph>(StringComparer.Ordinal)
@@ -232,6 +235,7 @@ public static class QuickCommandGlyphs
             [MenuIds.PointCustomTaxi] = ById[MenuIds.GroundDrawTaxiRoute],
             [MenuIds.PointFlyHeading] = ById[MenuIds.HeadingFly],
             [MenuIds.PointDirectTo] = ById[MenuIds.NavigationDirectTo],
+            [MenuIds.PointHoldPattern] = ById[MenuIds.HoldPattern],
             [MenuIds.PointHoldLeft] = Flight(RacetrackPath + " M14 3l-3 3 3 3"),
             [MenuIds.PointHoldRight] = Flight(RacetrackPath + " M10 3l3 3-3 3"),
             [MenuIds.PointWarpHere] = ById[MenuIds.SimControlWarp],

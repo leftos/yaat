@@ -287,7 +287,7 @@ public partial class AirportEditorWindowTests
             Assert.Null(SnapEngine.Find(document, PositionAt(canvas, EmptyCorner), SnapOptions.Default, null, null));
             Press(window, canvas, EmptyCorner, MouseButton.Right);
 
-            ClickItem(canvas.ActiveContextMenu!, "Add Parking Here");
+            ClickItem(canvas.ActiveContextMenu!, "Add parking here");
 
             MapFeature parking = window.ViewModel.Document!.Features[count];
             Assert.Equal("parking", parking.FeatureType);

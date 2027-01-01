@@ -26,7 +26,7 @@ public class MainViewModelActivePositionTests
     public async Task SetActiveTcpFromServer_SeedsIndicator_WithoutSendingAs()
     {
         var vm = new MainViewModel(new FakeFilePickerService());
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         vm.StatusText = "sentinel";
 
         vm.SetActiveTcpFromServer("3Y");
@@ -41,7 +41,7 @@ public class MainViewModelActivePositionTests
     public async Task SelectingTcp_SendsAsCommand()
     {
         var vm = new MainViewModel(new FakeFilePickerService());
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         vm.SetActiveTcpFromServer("3Y");
         vm.StatusText = "sentinel";
 

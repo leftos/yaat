@@ -1,0 +1,114 @@
+<!doctype html>
+<!-- Mock for YAAT-4674. Taxiways, stands, spots and node ids: tests/Yaat.Sim.Tests/TestData/sfo.geojson through LayoutInspector. The end pose puts the nose 130 ft past the point, an estimate of the clearance and not the tug planner's own figure; ramp edges are left out. Callsigns, destinations and the standoff are illustrative. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Push Back Along a Taxiway</title><style>
+:root{--bg:#141518;--panel:#1c1d20;--ink:#ecedef;--muted:#9da3ad;--line:#34363b;--accent:#8eb8ff;--ok:#9fe0c0;--warn:#ffc062;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,"Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1760px;margin:0 auto;padding:28px 20px 56px}
+h1{font-size:26px;line-height:1.2;margin:0 0 6px;font-weight:600}
+h2{font-size:20px;line-height:1.3;margin:0 0 4px;font-weight:600}
+h3{font-size:15px;margin:0;font-weight:600}
+p{margin:0;color:var(--muted);max-width:88ch}
+section.q{margin-top:36px;border-top:1px solid var(--line);padding-top:22px}
+.lanes{display:flex;flex-wrap:wrap;gap:16px;margin-top:16px;align-items:stretch}
+.lane{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.lh{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.tag{font-weight:700;border:1px solid var(--accent);color:var(--accent);border-radius:4px;padding:0 7px}
+.rec{font-size:12px;background:#1f4d3a;color:#c8f3dd;border-radius:4px;padding:1px 7px}
+.states{display:flex;gap:6px;flex-wrap:wrap}
+.states button{font:13px Inter,"Segoe UI",sans-serif;color:var(--ink);background:#2d2f33;border:1px solid #3a3c41;border-radius:4px;padding:3px 10px;cursor:pointer}
+.states button[aria-pressed=true]{background:#24406a;border-color:#5b8def}
+.sent{border-top:1px dashed var(--line);padding-top:9px;font-size:13px;color:var(--muted);min-height:34px;margin-top:auto}
+.sent code{font:13px "JetBrains Mono",Consolas,monospace;color:var(--ok)}
+.fl{font-size:12px;color:var(--muted);margin-bottom:5px}
+.open{display:flex;gap:2px;align-items:flex-start}
+/* the app's menu, colours from Palette.axaml (Dark) */
+.menu{background:#252629;border:1px solid #3a3c41;border-radius:8px;padding:4px 0;width:310px;flex:none;box-shadow:0 8px 22px #0009;font-size:13px;line-height:18px;color:#ecedef}
+.fly{width:332px}
+.mi{display:flex;align-items:center;gap:8px;min-height:27px;margin:0 4px;padding:0 8px;border-radius:4px;white-space:nowrap}
+.mi[data-send],.mi[data-act],.cell,.part{cursor:pointer}
+.mi[data-send]:hover,.mi[data-act]:hover,.mi.hot{background:#2f4a6e}
+.mi .c,.cmd{margin-left:auto;font:12px "JetBrains Mono",Consolas,monospace;color:#9aa3ad}
+.t{font-weight:700;padding:4px 12px 0;white-space:nowrap}
+.d{color:#9da3ad;font-size:12px;padding:1px 12px;white-space:nowrap}
+.lab{min-height:19px;font-size:12px;padding:0 12px;white-space:nowrap;color:#cfd5dc}
+.lab code{font:12px "JetBrains Mono",Consolas,monospace;color:#9aa3ad}
+.sep{height:1px;background:#34363b;margin:4px 0}
+.strip{display:flex;gap:6px;padding:4px 12px}
+.cell{width:40px;height:40px;border-radius:4px;background:#1f2226;display:grid;place-items:center;position:relative;border:0;padding:0}
+.cell:hover,.cell.hot{background:#2f4a6e}.cell.on{background:#24406a;outline:1px solid #5b8def}
+.cell svg{display:block}.notch{position:absolute;right:3px;bottom:3px;border-left:6px solid transparent;border-bottom:6px solid #9da3ad}
+.split{display:flex;gap:1px}.split .cell{border-radius:4px 0 0 4px}
+.part{width:17px;height:40px;background:#1f2226;border-radius:0 4px 4px 0;border:0;color:#cfd5dc;padding:0;font-size:15px}
+.part:hover,.part.on{background:#2f4a6e}
+.chev{margin-left:auto;color:#9da3ad;font-size:15px}
+.row{display:grid;grid-template-columns:62px 1fr;align-items:center;padding:3px 12px;gap:6px}
+.row>.k{font-size:12px;color:#9da3ad}
+.seg{display:flex;width:max-content;border:1px solid #33383f;border-radius:4px;overflow:hidden}
+.seg button{font:12px Inter,"Segoe UI",sans-serif;color:#cfd5dc;background:#2d2f33;border:0;padding:4px 9px;cursor:pointer;white-space:nowrap}
+.seg button+button{border-left:1px solid #33383f}.seg button[aria-pressed=true]{background:#24406a;color:#fff}
+.tb{width:58px;font:13px "JetBrains Mono",Consolas,monospace;color:#fff;background:#16171a;border:1px solid #5a5d63;border-radius:4px;padding:3px 7px}
+.tb.bad{border-color:#e08a8a}.err{color:#e08a8a;font-size:12px}
+.draw{display:block;margin:5px 12px;background:#16171a;border:1px solid #33383f;border-radius:4px}
+.cap{font-size:12px;color:#cfd5dc;padding:2px 12px 5px;min-height:23px}
+.send{background:#24406a}.send.off{opacity:.45;pointer-events:none}
+.board{font-size:12px;color:#9da3ad;display:grid;gap:14px;align-content:start;padding:4px 0 0 18px}
+.trio{display:flex;gap:10px}.trio figure{margin:0;text-align:center;width:84px}.trio figcaption{margin-top:3px;line-height:15px}
+.map{display:block;background:#000;border:1px solid #3a3c41;border-radius:6px;cursor:crosshair;flex:none}
+.m2{width:264px}.sec{font-size:11px;font-weight:700;letter-spacing:.6px;color:#8eb8ff;padding:3px 12px}.mi.dis{color:#7d838b;font-size:12.5px;letter-spacing:-.1px}.ft{margin-left:auto;font-size:12px;color:#9da3ad}.mi .ft+.c{margin-left:12px}.map{cursor:default}#oa .map{cursor:pointer}</style></head><body><div class="wrap">
+<h1>Push an aircraft back along its taxiway</h1>
+<p>SWA1204, a B738, is held on taxiway A at San Francisco, nose to nose with UAL55. Pushed back past BC, it lets UAL55 turn off there. Where should the Ground view offer the push?</p>
+<div class="lanes"><article class="lane" id="oa" style="width:558px"><div class="lh"><span class="tag">A</span><h3>On the point behind it</h3><span class="rec">Recommended</span></div><div class="states"></div><div class="body" style="display:grid;gap:10px"></div><div class="sent"></div></article><article class="lane" id="ob" style="width:558px"><div class="lh"><span class="tag">B</span><h3>In the aircraft’s own menu</h3></div><div class="states"></div><div class="body" style="display:grid;gap:10px"></div><div class="sent"></div></article><article class="lane" id="oc" style="width:558px"><div class="lh"><span class="tag">C</span><h3>Both</h3></div><div class="states"></div><div class="body" style="display:grid;gap:10px"></div><div class="sent"></div></article></div>
+</div><script>
+"use strict";
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const LINE=[[-232,1694],[-196,1745],[-148,1835],[-128,1873],[-59,2005],[6,2128],[47,2204],[117,2338],[190,2476],[364,2808],[388,2852],[533,3129],[605,3264],[654,3360],[680,3409],[732,3508],[764,3569],[797,3632],[961,3945],[979,3979],[1027,4107]],ZERO=4,TW=[["A",[[1027,4107],[979,3979],[961,3945],[797,3632],[764,3569],[732,3508],[680,3409],[654,3360],[605,3264],[533,3129],[388,2852],[364,2808],[190,2476],[117,2338],[47,2204],[6,2128],[-59,2005],[-128,1873],[-148,1835],[-196,1745],[-232,1694]]],["B",[[1258,4058],[1237,3987],[1202,3901],[864,3250],[744,3019],[152,1894],[-158,1303]]],["AF",[[979,3979],[1013,4046]]],["G",[[534,3129],[744,3019],[1094,2833],[1755,2483]]],["H",[[-253,2100],[-58,2005],[152,1894],[504,1708],[612,1703],[690,1706],[762,1723],[826,1749],[885,1785],[1467,2237],[1626,2386],[1756,2483]]],["M3",[[-983,2686],[-1059,2541]]],["Y",[[173,2909],[108,2789],[46,2672],[17,2616],[-51,2487],[-75,2442],[-116,2363],[-182,2237],[-250,2106],[-253,2100],[-315,1984],[-335,1949],[-396,1839],[-406,1824],[-480,1722],[-563,1608]]],["T5B",[[137,3821],[206,3786],[380,3694],[582,3587],[732,3508]]],["T5",[[292,3817],[446,3736],[613,3648],[764,3569]]],["T5A",[[396,3844],[521,3777],[646,3711],[796,3632]]],["BC",[[364,2808],[173,2909],[-2,3001],[-80,3042],[-145,3077]]],["AY1",[[388,2852],[377,2835],[355,2814],[308,2790],[120,2731],[90,2715],[60,2689],[46,2671]]],["AY4",[[-493,1683],[-489,1703],[-486,1713]]],["AY2",[[117,2338],[-75,2442]]],["AY3",[[-233,1694],[-407,1824]]]],PK=[[-982,2979],[-879,2863],[-788,2822],[-738,2787],[-788,2587],[-821,2512],[-816,2450],[-953,2199],[-946,2254],[-949,2337],[-704,1716],[-627,1833],[-545,1949],[-478,2071],[-415,2199],[-346,2325],[-280,2452],[-211,2576],[-144,2713],[-113,2838],[-251,2910],[-25,3287],[93,3186],[225,3152],[336,3224],[399,3350],[389,3442],[391,3487],[254,3548],[110,3613],[-29,3701],[153,3998],[532,3991],[665,3936],[-21,3274]]; /* feet east and north of an origin on taxiway A */
+const W=532,H=372,K=.26,CX=330,CY=2930,P=([x,y])=>[W/2+(x-CX)*K,H/2-(y-CY)*K],f1=v=>v.toFixed(1);
+const cum=[];LINE.forEach((p,i)=>cum.push(i?cum[i-1]+Math.hypot(p[0]-LINE[i-1][0],p[1]-LINE[i-1][1]):0));const z0=cum[ZERO];cum.forEach((c,i)=>cum[i]=c-z0);
+const at=s=>{let i=1;while(i<cum.length-1&&cum[i]<s)i++;const t=(s-cum[i-1])/(cum[i]-cum[i-1]),a=LINE[i-1],b=LINE[i];return {p:[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],h:Math.atan2(b[0]-a[0],b[1]-a[1])*180/Math.PI}};
+const NOSE=590,LEN=130,CLEAR=130;
+const PT={BC:[9,"BC","BC","#76","A / BC"],AY1:[10,"AY1","AY1","#75","A / AY1"],G:[11,"G","G","#74","A / G"],S23:[13,"Spot 23","$23","#20","spot 23"],AY2:[7,"AY2","AY2","#78","A / AY2"],S24:[5,"Spot 24","$24","#17","spot 24"]};
+const s0=k=>cum[PT[k][0]],behind=k=>s0(k)>NOSE+LEN,endNose=k=>s0(k)+CLEAR,back=k=>Math.round((endNose(k)-NOSE)/10)*10;
+const SIL=[[1,0],[.7,.08],[.25,.08],[.05,1],[-.15,.85],[-.15,.08],[-.6,.08],[-.7,.4],[-.9,.35],[-.95,.08],[-1,0]];
+const plane=(s,len,span,south,attr)=>{const q=at(s),h=(q.h+(south?180:0))*Math.PI/180,[x,y]=P(q.p),f=[Math.sin(h),-Math.cos(h)],pts=SIL.concat(SIL.slice(1,-1).reverse().map(a=>[a[0],-a[1]]));
+  return '<polygon points="'+pts.map(([a,b])=>f1(x+f[0]*a*len/2*K-f[1]*b*span/2*K)+","+f1(y+f[1]*a*len/2*K+f[0]*b*span/2*K)).join(" ")+'" '+attr+'/>'};
+const LAB={A:[388,52],B:[354,231],Y:[172,262],BC:[198,164],AY1:[230,250],G:[428,176],AY2:[192,309]};
+const block=(s,dx,dy,l1,l2)=>{const [x,y]=P(at(s).p);return '<path d="M'+f1(x+(dx>0?8:-8))+" "+f1(y)+'L'+f1(x+dx)+" "+f1(y+dy)+'" stroke="#00E600"/><g fill="#00E600" font-family="JetBrains Mono,Consolas,monospace" font-size="12"><rect x="'+f1(x+dx-(dx>0?0:78))+'" y="'+f1(y+dy-15)+'" width="78" height="32" fill="#000" opacity=".6"/><text x="'+f1(x+dx+(dx>0?4:-74))+'" y="'+f1(y+dy-3)+'">'+l1+'</text><text x="'+f1(x+dx+(dx>0?4:-74))+'" y="'+f1(y+dy+11)+'">'+l2+'</text></g>'};
+function map(s,ptr){
+  let h='<svg class="map" style="background:#0E0E1A" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><g fill="none" stroke="#787882" stroke-width="2.5" stroke-linejoin="round">';
+  TW.forEach(([n,c])=>h+='<polyline points="'+c.map(p=>P(p).map(f1).join(",")).join(" ")+'"/>');h+='</g><g fill="#2f7d43">';
+  PK.forEach(p=>{const [x,y]=P(p);h+='<circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="4"/>'});
+  h+='</g><g font-family="JetBrains Mono,Consolas,monospace" font-size="12" fill="#A0A0AA">';
+  Object.entries(LAB).forEach(([n,p])=>{const [x,y]=p;h+='<text x="'+f1(x)+'" y="'+f1(y+4)+'" text-anchor="middle">'+n+'</text>'});
+  ["S23"].forEach(k=>{const [x,y]=P(at(s0(k)).p);h+='<circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="3" fill="#c98a3a"/><text x="'+f1(x-14)+'" y="'+f1(y-2)+'" text-anchor="middle">'+k.slice(1)+'</text>'});h+='</g>';
+  if(s.pv&&!s.roll&&behind(s.pv)){const a=NOSE+LEN/2,b=endNose(s.pv)+LEN/2,pts=[];for(let t=a;t<b;t+=20)pts.push(at(t).p);pts.push(at(b).p);
+    h+='<polyline points="'+pts.map(p=>P(p).map(f1).join(",")).join(" ")+'" fill="none" stroke="rgb(80,180,255)" stroke-opacity=".7" stroke-width="5" stroke-linecap="round"/>'+plane(b,LEN,117,true,'fill="#0E0E1A" fill-opacity=".75" stroke="#50b4ff" stroke-width="1.6" stroke-linejoin="round"')}
+  h+=plane(468,123,117,false,'fill="#fff"')+plane(NOSE+LEN/2,LEN,117,true,'fill="#fff" stroke="#00ffff" stroke-width="1"')+block(468,-34,22,"UAL55","A320/L DEN")+block(NOSE+LEN/2,40,24,"SWA1204",s.roll?"B738/L 4kt":"B738/L LAS");
+  if(ptr){const [x,y]=P(at(s0(ptr)).p);h+='<circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="4" fill="none" stroke="#fff" stroke-width="1.5"/><path transform="translate('+f1(x)+" "+f1(y)+')" d="M0 0v15l3.6-3.4 2.4 5.4 2.6-1.1-2.4-5.3h4.9z" fill="#fff" stroke="#000"/>'}
+  else{const [x,y]=P(at(NOSE+LEN/2+12).p);h+='<path transform="translate('+f1(x)+" "+f1(y)+')" d="M0 0v15l3.6-3.4 2.4 5.4 2.6-1.1-2.4-5.3h4.9z" fill="#fff" stroke="#000"/>'}
+  return h+'</svg>'}
+const sep='<div class="sep"></div>',ic=(d,c="#6EE0CE")=>'<span class="cell" style="cursor:default"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg></span>';
+const I={pin:"M12 21s-6-5.5-6-10.5a6 6 0 0 1 12 0c0 5-6 10.5-6 10.5z M12 8a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5",draw:"M4 20l4-1L19 8l-3-3L5 16z M14 7l3 3",fol:"M4 17l5-5-5-5 M13 17l5-5-5-5",hold:"M8 3h8l5 5v8l-5 5H8l-5-5V8z M9 12h6",brk:"M3 12h6 M15 12h6 M10 6l4 12"};
+const mi=(t,a="",c="")=>'<div class="mi '+c+'" '+a+'>'+t+'</div>',chev='<span class="chev">›</span>';
+function point(s){const p=PT[s.pt],ok=!s.roll&&behind(s.pt);
+  return '<div class="menu m2"><div class="t">SWA1204 · B738 → '+p[4]+'</div><div class="lab"></div>'+sep+'<div class="strip">'+ic(I.pin)+ic(I.draw)+'</div>'+sep+mi("Taxi here",'',"")+mi("Custom taxi…")+(ok?mi("Push back past here",'data-pv="'+s.pt+'" data-send="PUSHP A '+p[3]+' S"',s.pv===s.pt?"hot":""):"")+sep+mi("Warp here")+'</div>'}
+function own(s){const head='<div class="sec">QUICK COMMANDS</div><div class="strip">'+(s.roll?ic(I.hold)+ic(I.fol)+ic(I.brk):ic(I.draw)+ic(I.fol))+'</div>';
+  return '<div class="menu m2"><div class="t">SWA1204 · B738</div><div class="d">'+(s.roll?"Taxiing · A · KSFO · 4 kt":"Holding in position · A · KSFO")+'</div>'+sep+head+(s.roll?mi("Push back past… · hold the aircraft first",'aria-disabled="true"',"dis"):mi("Push back past…"+chev,'data-list="1"',s.list?"hot":""))+sep+'<div class="sec">COMMANDS</div>'+mi("Command…")+mi("Note…")+mi("All commands"+chev)+mi("Favorite commands"+chev)+sep+mi("Delete")+'</div>'}
+const list=s=>'<div class="menu m2"><div class="d" style="display:flex;padding-bottom:3px">Push back past<span style="margin-left:auto">stays facing south</span></div>'+["BC","AY1","G","S23"].map(k=>mi(PT[k][1]+'<span class="ft">'+back(k).toLocaleString("en-US")+' ft</span><span class="c">PUSHP A '+PT[k][2]+' S</span>','data-pv="'+k+'" data-send="PUSHP A '+PT[k][2]+' S"',s.pv===k?"hot":"")).join("")+'</div>';
+const S={a:{pt:"BC",pv:"BC"},b:{list:true,pv:"BC"},c:{pt:"BC",pv:"BC",both:true}};
+const HINT={a:s=>s.roll?"Still rolling: the menu has no push-back item.":!behind(s.pt)?"The point is ahead of the nose: no push-back item.":"Blue: the tow’s path and where it ends. Click another junction on A to move the pointer.",
+ b:s=>s.roll?"Still rolling: the item is grayed and says why.":"Point at a row to see its tow and end position.",c:s=>s.roll?"Still rolling: nothing on the map, a grayed item on the aircraft.":"The same tow, from either right-click."};
+const btn=(k,v,t,on)=>'<button type="button" data-st="'+v+'" aria-pressed="'+!!on+'">'+t+'</button>';
+function draw(k,msg){const s=S[k],L=$("#o"+k);
+  $(".states",L).innerHTML=k==="a"?btn(k,"past","Stopped",!s.roll&&behind(s.pt))+btn(k,"ahead","Point ahead of it",!s.roll&&!behind(s.pt))+btn(k,"roll","Still rolling",s.roll):k==="b"?btn(k,"past","Stopped",!s.roll)+btn(k,"roll","Still rolling",s.roll):btn(k,"past","Both menus",!s.roll&&!s.list)+btn(k,"list","List open",!s.roll&&s.list)+btn(k,"roll","Still rolling",s.roll);
+  const m=k==="a"?point(s):k==="b"?own(s)+(s.list&&!s.roll?list(s):""):s.list&&!s.roll?own(s)+list(s):point(s)+own(s);
+  $(".body",L).innerHTML=map(s,k==="a"||(k==="c"&&!s.list)?s.pt:null)+'<div class="fl" style="margin:0">'+(k==="a"?"Right-click on the taxiway":k==="b"||s.list?"Right-click on SWA1204":"Right-click on the taxiway, and on SWA1204")+'</div><div class="open">'+m+'</div>';
+  $(".sent",L).innerHTML=msg||HINT[k](s)}
+Object.keys(S).forEach(k=>{const L=$("#o"+k),s=S[k];
+ L.addEventListener("click",e=>{const b=e.target.closest("[data-st]"),snd=e.target.closest("[data-send]"),l=e.target.closest("[data-list]"),m=e.target.closest(".map");
+  if(b){const v=b.dataset.st;s.roll=v==="roll";if(k==="a"){s.pt=v==="ahead"?"AY2":"BC"}else s.pt="BC";s.pv=k==="a"?s.pt:"BC";s.list=k==="b"?true:v==="list";draw(k)}
+  else if(snd)draw(k,"Sends <code>"+snd.dataset.send+"</code>");
+  else if(l){s.list=!s.list;if(k==="c"&&!s.list)s.pt="BC";s.pv=s.list?"BC":k==="c"?s.pt:null;draw(k)}
+  else if(m&&k!=="b"&&!s.list){const r=m.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;s.pt=Object.keys(PT).map(q=>{const c=P(at(s0(q)).p);return [Math.hypot(c[0]-x,c[1]-y),q]}).sort((a,b)=>a[0]-b[0])[0][1];s.pv=s.pt;draw(k)}});
+ L.addEventListener("mouseover",e=>{const r=e.target.closest("[data-pv]");if(r&&r.dataset.pv!==s.pv){s.pv=r.dataset.pv;draw(k)}});draw(k)});
+</script></body></html>

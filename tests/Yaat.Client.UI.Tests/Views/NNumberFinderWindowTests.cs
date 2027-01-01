@@ -35,8 +35,6 @@ public sealed class NNumberFinderWindowTests : IDisposable
     private const string CopyId = "01HE9T5V1R7MZQ3KJ8W2NXD4GB";
     private const string OakId = "01HHWYG5C2DCFR09A7S5A0Q0KP";
 
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
-
     private readonly string _dir = YaatPaths.Combine("nnumber-finder-window-tests", Guid.NewGuid().ToString("N"));
     private readonly StubRegistryHandler _handler = new();
     private readonly List<NNumberStoreCache> _caches = [];
@@ -262,7 +260,7 @@ public sealed class NNumberFinderWindowTests : IDisposable
             ScenarioBrowserViewModel browser = window.Browser;
             browser.SelectedLocalRow = browser.LocalRows.Single(row => row.Id == CopyId);
             await browser.OpenCommand.ExecuteAsync(null);
-            await window.Editor.OpenTask.WaitAsync(Limit, Ct);
+            await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
             MainWindowHost.Pump();
 
             Assert.Empty(FindersOf(window));
@@ -319,7 +317,7 @@ public sealed class NNumberFinderWindowTests : IDisposable
     // Pumps the UI thread until the condition holds: the finder's store reads land through posted results.
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
-        DateTime deadline = DateTime.UtcNow + Limit;
+        DateTime deadline = DateTime.UtcNow + HangGuard.Bound;
         while (true)
         {
             MainWindowHost.Pump();
@@ -336,7 +334,7 @@ public sealed class NNumberFinderWindowTests : IDisposable
     private async Task<NNumberStoreCache> BuiltCacheAsync()
     {
         NNumberStoreCache cache = NewCache();
-        await cache.RebuildAsync(null, Ct).WaitAsync(Limit, Ct);
+        await HangGuard.AwaitOrHangAsync(cache.RebuildAsync(null, Ct), "the store rebuild");
         return cache;
     }
 
@@ -414,7 +412,7 @@ public sealed class NNumberFinderWindowTests : IDisposable
     {
         window.Show();
         MainWindowHost.Pump();
-        await window.BrowserReady.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.BrowserReady, "the scenario browser's start");
         MainWindowHost.Pump();
     }
 
@@ -424,8 +422,8 @@ public sealed class NNumberFinderWindowTests : IDisposable
         browser.SelectedTab = ScenarioBrowserTab.Local;
         browser.SelectedLocalRow = browser.LocalRows.Single(row => row.Id == OakId);
         await browser.OpenCommand.ExecuteAsync(null);
-        await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
-        await window.Editor.General!.PickersLoaded.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
+        await HangGuard.AwaitOrHangAsync(window.Editor.General!.PickersLoaded, "the General tab's pickers");
         MainWindowHost.Pump();
     }
 

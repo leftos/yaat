@@ -230,7 +230,7 @@ The stop is the ordinary exit stop (`RunwayTailClearance.StopPastBar`): tail pas
 
 While its outline overlaps the exit runway's pavement, the aircraft is also `OnSurface` on that runway, holding there included, so a 1L arrival goes around for it and a 1L departure is held (`RunwayOccupancy.IsOnExitRunway`; [runway-fouling.md](runway-fouling.md) § Which runway a phase-driven aircraft is judged against).
 
-A `CROSS` from that hold follows the exit runway's centreline (§ Crossovers too short to clear), and `CrossingRunwayPhase`'s tail walk past the far bar goes on along it (`ExitRunwayCentrelineWalked`); no other crossing's tail walk takes a runway edge.
+A `CROSS` from that hold follows the exit runway's centreline (§ Crossovers too short to clear), and `CrossingRunwayPhase`'s tail walk past the far bar goes on along it (`TailWalk.ExitRunwayCentrelineWalked`); no other crossing's tail walk takes a runway edge.
 
 ### Holding short with an exit (HS {runway})
 

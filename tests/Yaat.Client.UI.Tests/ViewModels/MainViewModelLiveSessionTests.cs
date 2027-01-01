@@ -151,7 +151,7 @@ public class MainViewModelLiveSessionTests
             IsPlaybackMode = true,
             PlaybackTapeEnd = 90,
         };
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         vm.StatusText = "sentinel";
 
         await vm.GoLiveCommand.ExecuteAsync(null);

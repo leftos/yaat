@@ -30,7 +30,7 @@ The map has five feature types, each a GeoJSON Feature with a `properties.type`:
 
 ## Window and toolbar
 
-`AirportEditorWindow` hosts the canvas, a toolbar, a status bar and a right-hand Properties panel; `MainWindow` keeps one instance. The toolbar runs: a File dropdown (Open from vNAS cache, Open file, Open folder, Export GeoJSON with Ctrl+S, Write sidecar), the Imagery and Graph toggles, Undo, Redo and Delete, then the mode toggles. With no map open the mode buttons and their keys are off. The toolbar's buttons never take keyboard focus, so the key shortcuts keep working after a click.
+`AirportEditorWindow` hosts the canvas, a toolbar, a status bar and a right-hand Properties panel; `MainWindow` keeps one instance. The toolbar runs: a File dropdown (Open from vNAS, Open file, Open folder, Export GeoJSON with Ctrl+S, Write sidecar), the Imagery and Graph toggles, Undo, Redo and Delete, then the mode toggles. With no map open the mode buttons and their keys are off. The toolbar's buttons never take keyboard focus, so the key shortcuts keep working after a click.
 
 The canvas subclasses `MapCanvasBase` and overrides `PanButton` to the middle button, because the right button is kept for context menus. Left-drag with Space held also pans, the wheel pans, and Ctrl+wheel zooms; each open fits the map to the window.
 
@@ -49,7 +49,7 @@ The canvas subclasses `MapCanvasBase` and overrides `PanButton` to the middle bu
 
 Esc steps back one level: it clears the probe picks or the selected corner, then drops a drag, else a drawing, else returns to Select, else clears the selection. A finished drawing is one undo step (`AirportEditorViewModel.AddFeature`), named with the lowest unused number (TWYn, RWYn, PARKn, SPOTn, HELIn), selected, and the mode stays.
 
-Right-click opens a context menu (on a feature: zoom, copy coordinates, fit, then, for what the click is on, Insert Vertex Here or Delete Vertex, and on a taxiway Split Taxiway Here; on empty space: Add Parking, Spot or Helipad Here); the canvas never uses the right button for anything else.
+Right-click opens a context menu (on a feature: zoom, copy coordinates, fit, then, for what the click is on, Insert vertex here or Delete vertex, and on a taxiway Split taxiway here; on empty space: Add parking, spot or helipad here); the canvas never uses the right button for anything else.
 
 ## Selection and hit-testing
 
@@ -71,7 +71,7 @@ The airport's vNAS tower-cab image (the ground view's image and cache) draws und
 
 Every edit starts a debounced validation run (`AirportMapValidation`): the document is serialised and parsed through `GeoJsonParser.ParseWithDiagnostics` and `LayoutValidator`, producing the `Validation` result (layout, issues, fillet report) the rest of the editor reads.
 
-The Graph toggle draws that layout (`AirportEditorGraphOverlay`, `AirportEditorRenderer.DrawGraphOverlay`) and opens the Issues panel; a row's click centres the map on the issue. The status bar always shows the issue count and a Validating or Parse failed chip.
+The Graph toggle draws that layout (`AirportEditorGraphOverlay`, `AirportEditorRenderer.DrawGraphOverlay`) and opens the Issues panel; a row's click centers the map on the issue. The status bar always shows the issue count and a Validating or "Map can't be read" chip.
 
 ## Taxi probe
 
@@ -81,7 +81,7 @@ Probe mode picks two nodes of the published layout (`AirportEditorNodePick.Neare
 
 Fillet mode draws every corner of the fillet pass's report (`AirportEditorFilletOverlay`, `AirportEditorRenderer.Fillet.cs`) and selects one (`AirportEditorCornerKey`: apex, taxiways, arm bearings, found again in each new report).
 
-The corner panel edits a draft of `cornerFillets` overrides: Remove fillet, Radius, Force (gated by an off-thread force probe), tangent pins by dragging handles along the arm's path, Reset pins and Reset corner. Overrides that match no single corner are listed with Centre on. The draft lives in the editor, never in the map file; a fillet edit never makes `IsDirty` true and shows through `HasUnwrittenSidecarChanges`.
+The corner panel edits a draft of `cornerFillets` overrides: Remove fillet, Radius, Force (gated by an off-thread force probe), tangent pins by dragging handles along the arm's path, Reset pins and Reset corner. Overrides that match no single corner are listed with Show on map. The draft lives in the editor, never in the map file; a fillet edit never makes `IsDirty` true and shows through `HasUnwrittenSidecarChanges`.
 
 ## Helipad flags
 
@@ -145,6 +145,7 @@ Opening a map clears the history; Write sidecar and Discard do not touch it. Aft
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorMode.cs` | `AirportEditorMode` and the mode names |
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorPropertyEditor.cs` | Editable property rows and their parsing |
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorMarkPanel.cs` | Movement area section state and texts |
+| `src/Yaat.Client/ViewModels/Authoring/AirportEditorIssueNames.cs` | What the issue list calls the taxiways, runways and apron behind a ground-graph edge name |
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorGateAreaPanel.cs` | Gate area section state |
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorCornerPanel.cs` | Fillet corner panel state and texts |
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorAirportId.cs`, `AirportEditorArtccResolver.cs` | The airport id of an open map and its ARTCC |
@@ -160,4 +161,5 @@ Opening a map clears the history; Write sidecar and Discard do not touch it. Aft
 | `src/Yaat.Sim/Authoring/Gates/` | Gate area rules and fit used by the gate area panel |
 | `src/Yaat.Sim/Authoring/Imagery/` | USGS tile maths, coverage and zoom choice for the imagery |
 | `src/Yaat.Sim/Data/AirportSidecarWriter.cs` | Edits the airport sidecar keys the editor owns |
+| `src/Yaat.Sim/Data/AirportSidecarWriter.Listings.cs` | What the airport's other sidecars list under the movement keys, which apply whatever the write target says |
 | `src/Yaat.Sim/Authoring/YaatCheckout.cs` | Validates the sidecar checkout folder |

@@ -109,7 +109,7 @@ public class CanvasMenuSectionTests
             main.Ground.SetLayoutForTesting(
                 new GroundLayoutDto(
                     "SFO",
-                    [new GroundNodeDto(1, 37.62, -122.39, "Taxiway", null, null, null)],
+                    [new GroundNodeDto(1, 37.62, -122.39, "Taxiway", null, null, null, null)],
                     [],
                     null,
                     null,

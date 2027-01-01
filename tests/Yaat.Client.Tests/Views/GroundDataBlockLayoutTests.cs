@@ -218,9 +218,9 @@ public class GroundDataBlockLayoutTests
         var layout = new GroundLayoutDto(
             "SFO",
             [
-                new GroundNodeDto(1, 37.61, -122.38, "Parking", "C3", null, null),
-                new GroundNodeDto(2, 37.62, -122.38, "Helipad", "H1", null, null),
-                new GroundNodeDto(3, 37.63, -122.38, "Spot", "S5", null, null),
+                new GroundNodeDto(1, 37.61, -122.38, "Parking", "C3", null, null, null),
+                new GroundNodeDto(2, 37.62, -122.38, "Helipad", "H1", null, null, null),
+                new GroundNodeDto(3, 37.63, -122.38, "Spot", "S5", null, null, null),
             ],
             [],
             null,
@@ -241,7 +241,7 @@ public class GroundDataBlockLayoutTests
     {
         var layout = new GroundLayoutDto(
             "OAK",
-            [new GroundNodeDto(1, 37.72, -122.22, "RunwayHoldShort", null, null, "28R")],
+            [new GroundNodeDto(1, 37.72, -122.22, "RunwayHoldShort", null, null, "28R", null)],
             [],
             null,
             null,

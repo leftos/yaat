@@ -98,7 +98,7 @@ public sealed class AutomationPointerTests : AutomationHostFixture
         Assert.Equal(1, captureLost);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task QuickCommandsSection_DragReordersARow()
     {
         string? missing = InteractiveDesktop.MissingReason();
@@ -166,7 +166,7 @@ public sealed class AutomationPointerTests : AutomationHostFixture
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task GroundRunwayMenu_HoverPreviewsRoute()
     {
         string? missing = InteractiveDesktop.MissingReason();

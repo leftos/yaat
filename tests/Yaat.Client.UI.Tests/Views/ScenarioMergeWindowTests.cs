@@ -13,6 +13,7 @@ using MsBox.Avalonia.ViewModels;
 using MsBox.Avalonia.Windows;
 using Xunit;
 using Yaat.Client.Services;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Client.Views.Authoring;
 using Yaat.Sim;
@@ -905,9 +906,7 @@ public sealed class ScenarioMergeWindowTests
         try
         {
             ScenarioMergedAircraftServices services = AircraftServices();
-            await window
-                .ViewModel.LoadPickersAsync(services.Browser, CancellationToken.None)
-                .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(window.ViewModel.LoadPickersAsync(services.Browser, CancellationToken.None), "the merge pickers load");
             ScenarioMergePickers pickers = window.ViewModel.Pickers;
             Assert.NotEmpty(pickers.Airports!);
             Assert.NotEmpty(pickers.Positions!);
@@ -936,9 +935,10 @@ public sealed class ScenarioMergeWindowTests
             ScenarioAircraftViewModel aircraft = window.ViewModel.MergedAircraft!.Aircraft;
             Assert.Empty(aircraft.AirportOptions);
 
-            await window
-                .ViewModel.LoadPickersAsync(window.AircraftServices!.Browser, CancellationToken.None)
-                .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(
+                window.ViewModel.LoadPickersAsync(window.AircraftServices!.Browser, CancellationToken.None),
+                "the merge pickers"
+            );
 
             ScenarioMergePickers pickers = window.ViewModel.Pickers;
             Assert.NotEmpty(pickers.Airports!);

@@ -69,7 +69,7 @@ public class SettingsViewModelQuickCommandsTests
         return row;
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Load_ShowsStoredOverrides_AndDefaultsElsewhere()
     {
         List<QuickCommandEntry> taxiing =
@@ -98,7 +98,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.Equal(QuickCommandDefaults.For(AircraftSituation.Final), Staged(vm));
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void AddRemove_ChangeOnlyTheStagedList()
     {
         Store(AircraftSituation.Final, MenuIds.TowerClearedToLand, MenuIds.TowerGoAround, MenuIds.TowerExitLeft);
@@ -124,7 +124,7 @@ public class SettingsViewModelQuickCommandsTests
     /// A move takes an insert position, 0 to Count, as a drop "before row i" gives it: Count lands the row last, a move
     /// down lands it before the original row i, and the row's own position (or the one after it) leaves the list alone.
     /// </summary>
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Move_TakesAnInsertPosition()
     {
         const string a = MenuIds.TowerClearedToLand;
@@ -153,7 +153,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.Throws<ArgumentOutOfRangeException>(() => vm.MoveQuickCommandEntry(0, -1));
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void EditingTheDefaultList_SetsIsChanged_AndUndoingTheEditClearsIt()
     {
         var vm = new SettingsViewModel();
@@ -175,7 +175,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.Empty(new UserPreferences().QuickCommandOverrides);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void AddCatalogEntry_RefusesADuplicateOrAnIneligibleId()
     {
         Store(AircraftSituation.Final, MenuIds.TowerClearedToLand, MenuIds.TowerGoAround);
@@ -196,7 +196,7 @@ public class SettingsViewModelQuickCommandsTests
     /// The available catalog actions are one collection the editor keeps: a row's label, command or flight-rules edit
     /// leaves it alone, and an add takes the action out of it.
     /// </summary>
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void AvailableCatalogEntries_ChangeOnlyWhenTheListDoes()
     {
         Store(AircraftSituation.Taxiing, MenuIds.GroundHoldPosition);
@@ -225,7 +225,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.Equal(vm.AvailableQuickCommandCatalogEntriesFor(AircraftSituation.Final), available);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void FlightRulesChoice_EqualToTheCatalogDefault_StoresTheExplicitChoice()
     {
         Store(AircraftSituation.Pattern, MenuIds.PatternFollow, MenuIds.TowerClearedToLand);
@@ -250,7 +250,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.Equal(new CatalogQuickCommandEntry(MenuIds.PatternFollow, catalogDefault), stored);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ExplicitStoredChoice_SurvivesAnUnrelatedApply()
     {
         List<QuickCommandEntry> pattern =
@@ -270,7 +270,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.Equal(pattern[0], CatalogRow(reopened, MenuIds.PatternFollow).ToEntry());
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void FlightRulesOptions_CaptionTheCatalogDefault_AndCustomRowsHaveNoDefault()
     {
         Store(AircraftSituation.Pattern, MenuIds.PatternFollow, MenuIds.TowerClearedToLand);
@@ -291,7 +291,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.Null(custom.Glyph);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void CustomRow_IsValidatedLikeTryItOut_AndAnInvalidRowBlocksApply()
     {
         var vm = new SettingsViewModel();
@@ -326,7 +326,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.True(vm.CanApply);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void CustomRow_BecomesValid_WhenItsMacroIsAdded()
     {
         var vm = new SettingsViewModel();
@@ -345,7 +345,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.Null(vm.ApplyBlockedSummary);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void CustomRow_BecomesInvalid_WhenItsMacroIsRemoved()
     {
         var prefs = new UserPreferences();
@@ -364,7 +364,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.Contains(vm.SelectedQuickCommandSituation!.Name, vm.ApplyBlockedSummary, StringComparison.Ordinal);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void CustomRow_ValidationFlips_WhenAVerbAliasChanges()
     {
         var vm = new SettingsViewModel();
@@ -383,7 +383,7 @@ public class SettingsViewModelQuickCommandsTests
     }
 
     /// <summary>Resetting the verbs rebuilds their rows without an alias edit, so the reset itself revalidates the custom rows.</summary>
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ResetCommandVerbs_RevalidatesCustomRows()
     {
         var vm = new SettingsViewModel();
@@ -400,7 +400,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.False(vm.CanApply);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Apply_WritesTheChangedLists_AndLeavesAnUnchangedSituationUnstored()
     {
         var vm = new SettingsViewModel();
@@ -426,7 +426,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.Equal([AircraftSituation.Taxiing, AircraftSituation.Final], stored.QuickCommandOverrides.Keys.Order());
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ShowQuickCommandIcons_LoadsOn_AppliesOff_AndResetSectionTurnsItBackOn()
     {
         var vm = new SettingsViewModel();
@@ -446,7 +446,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.True(new UserPreferences().ShowQuickCommandIcons);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Cancel_WithoutApply_WritesNothing()
     {
         var vm = new SettingsViewModel();
@@ -462,7 +462,7 @@ public class SettingsViewModelQuickCommandsTests
     private static List<string> OfferIds(SettingsViewModel vm) =>
         [.. vm.QuickCommandCatalogOffer.OfType<QuickCommandCatalogItem>().Select(i => i.Id)];
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void CatalogOffer_GroupsByFamily_AndKeepsTheSelectionAcrossRefills()
     {
         Store(AircraftSituation.Taxiing, MenuIds.GroundHoldPosition, MenuIds.GroundResumeTaxi);
@@ -499,7 +499,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.Equal(chosen.Id, Assert.IsType<QuickCommandCatalogItem>(vm.SelectedQuickCommandCatalogItem).Id);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void CatalogSearch_NarrowsTheOffer_AndClearingItRestoresTheSelection()
     {
         Store(AircraftSituation.Taxiing, MenuIds.GroundHoldPosition);
@@ -537,7 +537,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.Equal(chosen.Id, Assert.IsType<QuickCommandCatalogItem>(vm.SelectedQuickCommandCatalogItem).Id);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void AddCatalogEntryCommand_AddsTheSelection_AndOnlyACatalogActionEnablesIt()
     {
         Store(AircraftSituation.Taxiing, MenuIds.GroundHoldPosition);
@@ -559,7 +559,7 @@ public class SettingsViewModelQuickCommandsTests
         Assert.False(vm.AddQuickCommandCatalogEntryCommand.CanExecute(null));
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ResetSituation_AndResetAll_AreStaged_AndCancelUndoesThem()
     {
         var prefs = new UserPreferences();

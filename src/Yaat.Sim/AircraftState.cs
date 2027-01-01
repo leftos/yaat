@@ -900,6 +900,9 @@ public partial class AircraftState
     /// </summary>
     public double? DescentRequestCappedAtSeconds { get; set; }
 
+    /// <summary>What the aircraft has told an RPO room about needing to start down. Snapshot-serialized.</summary>
+    public RpoDescentPrompt? RpoDescentPrompt { get; set; }
+
     /// <summary>
     /// The latest line this aircraft spoke, recorded when the frequency dequeued it. Null until the aircraft transmits.
     /// Snapshot-serialized so a restored aircraft can still repeat it.
@@ -997,12 +1000,6 @@ public partial class AircraftState
     /// <summary>Position history for the radar and surface history trails, one sample every <see cref="PositionHistorySampleSeconds"/>.</summary>
     public List<(double Lat, double Lon)> PositionHistory { get; } = new(PositionHistoryCapacity);
 
-    /// <summary>The snapshot's <see cref="DescentRequestCap"/>, or an <see cref="InvalidDataException"/> naming a value it does not define.</summary>
-    private static DescentRequestCap RestoreDescentRequestCap(int value) =>
-        Enum.IsDefined(typeof(DescentRequestCap), value)
-            ? (DescentRequestCap)value
-            : throw new InvalidDataException($"Snapshot DescentRequestCap {value} is not a defined value");
-
     public static AircraftState FromSnapshot(AircraftSnapshotDto dto, AirportGroundLayout? groundLayout)
     {
         var ac = new AircraftState
@@ -1078,7 +1075,8 @@ public partial class AircraftState
             DescentClearedAtSeconds = dto.DescentClearedAtSeconds,
             ExpectedApproachAdvisedAtSeconds = dto.ExpectedApproachAdvisedAtSeconds,
             // Snapshots from before the field restore no capped request for lower.
-            DescentRequestCap = RestoreDescentRequestCap(dto.DescentRequestCap),
+            DescentRequestCap = DescentRequestCapSnapshot.Restore(dto.DescentRequestCap),
+            RpoDescentPrompt = dto.RpoDescentPrompt is { } prompt ? Pilot.RpoDescentPrompt.FromSnapshot(prompt) : null,
             DescentRequestCappedAtSeconds = dto.DescentRequestCappedAtSeconds,
             LastPilotTransmission = dto.LastPilotTransmission is not null
                 ? AircraftLastPilotTransmission.FromSnapshot(dto.LastPilotTransmission)
@@ -1235,6 +1233,7 @@ public partial class AircraftState
             ExpectedApproachAdvisedAtSeconds = ExpectedApproachAdvisedAtSeconds,
             DescentRequestCap = (int)DescentRequestCap,
             DescentRequestCappedAtSeconds = DescentRequestCappedAtSeconds,
+            RpoDescentPrompt = RpoDescentPrompt?.ToSnapshot(),
             LastPilotTransmission = LastPilotTransmission?.ToSnapshot(),
             PendingRepeat = PendingRepeat,
             PendingRepeatCallsignOnly = PendingRepeatCallsignOnly,

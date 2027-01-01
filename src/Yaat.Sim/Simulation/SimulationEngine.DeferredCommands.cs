@@ -395,6 +395,7 @@ public sealed partial class SimulationEngine
             ActingAs = d.ActingAs,
             GivenInTransmission = d.GivenInTransmission,
             FiresOnACondition = !d.IsReactionDelay,
+            GivenBeforeHold = d.GivenBeforeHold,
             ReportPledges = d.ReportPledges,
             ScriptedArm = ScriptedArmFor(d.ActingAs),
             FacilityHint = HintOf(d, Scenario?.StudentPosition?.FacilityId),

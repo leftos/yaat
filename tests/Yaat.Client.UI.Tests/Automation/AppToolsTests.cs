@@ -994,7 +994,7 @@ public sealed class AppToolsTests : AutomationHostFixture
     {
         var picker = new FakeFilePickerService();
         var viewModel = new MainViewModel(picker) { IsConnected = true, ActiveRoomId = "room-1" };
-        await viewModel.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(viewModel.NavDataInitialization, "the startup nav-data load");
         Directory.CreateDirectory(DiscoveryDirectory);
         string path = Path.Combine(DiscoveryDirectory, "take.yaat-recording.zip");
         await File.WriteAllBytesAsync(path, [1, 2, 3], TestContext.Current.CancellationToken);
@@ -1244,7 +1244,7 @@ public sealed class AppToolsTests : AutomationHostFixture
     public async Task MeasureCommand_PlacesTheLineAndReportsItInTheStatusLine()
     {
         MainViewModel viewModel = ScopeReadyWithTwoAircraft();
-        await viewModel.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(viewModel.NavDataInitialization, "the startup nav-data load");
 
         viewModel.CommandText = ".rbl UAL123 AAL9";
         await viewModel.SendCommandCommand.ExecuteAsync(null);
@@ -1272,7 +1272,7 @@ public sealed class AppToolsTests : AutomationHostFixture
     public async Task SetLeaderDirection_NeverConnected_ReportsNotSent()
     {
         MainViewModel viewModel = ScopeReadyWithTwoAircraft();
-        await viewModel.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(viewModel.NavDataInitialization, "the startup nav-data load");
         viewModel.Preferences.SetSyncStudentLeaderDirection(true);
 
         JsonElement result = Result(await CallTool(ToolsOf(viewModel), "set_leader_direction", new { callsign = "ual123", direction = 3 }));
@@ -2030,7 +2030,7 @@ public sealed class AppToolsTests : AutomationHostFixture
     public async Task CreateRoom_RefusedByTheServer_SaysSo()
     {
         MainViewModel viewModel = NewMain();
-        await viewModel.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(viewModel.NavDataInitialization, "the startup nav-data load");
         viewModel.IsConnected = true;
 
         JsonElement result = Result(await CallTool(ToolsOf(viewModel), "create_room", new { }));

@@ -21,6 +21,7 @@ Core code:
 | `GroundCommandHandler.TryPushbackPast` | `src/Yaat.Sim/Commands/GroundCommandHandler.PushPast.cs` | `PUSHP`: resolves X and the stop past it, builds the leg chain along the push taxiway, installs the tow ([Push past a point](#push-past-a-point--pushp)). |
 | `GroundCommandHandler.PushPastPhaseRefusal`, `EndTaxiForPush` | `src/Yaat.Sim/Commands/GroundCommandHandler.PushTaxiing.cs` | Which aircraft states a `PUSHP` starts from, and what it ends on an aircraft that taxied. |
 | `GroundCommandHandler.CloseBehindRefusal`, `WarningsWithThoseBehind` | `src/Yaat.Sim/Commands/GroundCommandHandler.PushCloseBehind.cs` | The aircraft stopped in a `PUSHP` tow's way off a stand, whatever it is doing: refuses the tow or names whom it holds short of. |
+| `GroundCommandHandler.FindPushPastOffers`, `FindPushPastOfferAt` | `src/Yaat.Sim/Commands/GroundCommandHandler.PushPastOffers.cs` | The points behind a stopped aircraft that `PUSHP` takes now, each with its finished command, for a menu to offer ([Push past a point](#push-past-a-point--pushp)). |
 | `GroundOutline` | `src/Yaat.Sim/GroundOutline.cs` | The plan-view outline the conflict detector sweeps against parked neighbours. |
 
 The client's ground view plans the same way for its "Push route…" preview ([ground-rendering.md](../ground-rendering.md)): `TugMovePlanner.Plan` on the client's copy of the layout, with the same parked neighbours, so the preview draws the path the aircraft will fly and refuses what the server would refuse, in the same words.
@@ -511,6 +512,20 @@ A scenario's scripted `PUSHP` that falls due mid-tow is held until the tow ends 
 The tow keeps its plan: `PushbackPhase.KeptPlan` is `PushPlanKind.PushPast`, and a `PUSH FACE`/`TAIL` amendment mid-tow is refused `Unable, a push past a point keeps its plan — PUSHM re-plans it, or TAXI out` (forced and marked-point tows have their own sentences). `KeptPlan` replaced the boolean `KeepsItsPlan` in snapshot schema 57.
 
 `GIVEWAY X PUSHP …` is accepted as a ground command in a taxi condition (`CommandSchemeParser`'s give-way list), a preset `PUSHP` makes the after-push initial call-up (`InitialCallupClassifier`), and a `PUSHP` answers a pushback request (`PilotRequestTracker.ResolveResponse`).
+
+**The points to offer.** `GroundCommandHandler.FindPushPastOffers(layout, stance)` lists the points behind a stopped aircraft that `PUSHP` takes now, for a menu. It reads the layout and the `PushPastStance` alone: position, true heading, aircraft type and whether the aircraft holds. It changes nothing.
+
+The push taxiway is the one under the aircraft (an edge within `OnPushTaxiwayFt`), at a junction the one lying best along its heading, never a runway or `RAMP`. The facing is the compass point nearest its magnetic heading. The answer is null off any taxiway, and for a holding aircraft with any part over a runway's pavement.
+
+Each `PushPastOffer` carries its label, its kind, its distance, its finished command (`PUSHP A BC S`) and the tow's `TugGoal`. The command's own text is parsed and resolved by `ResolvePushPast`, and the tow is planned by `TugMovePlanner.Plan` on the request the command builds (`PushPastRequest`), here off any stand and with no other aircraft about. An offer is thus a tow the command accepts when nothing is in its way.
+
+Listed are the other taxiways that meet the push taxiway and that taxiway's own spots, at most `MaxPushPastOffers`, nearest first. The distance is the planned tow's own length, to where the aircraft's reference point stops, not to the crossing: a crossing that leaves the taxiway almost along it has its stop far beyond it, and is listed there.
+
+Left out are gates, runways, a spot that is only projected onto the taxiway, a point at or ahead of the nose, one `PUSHP` refuses with that facing or for the taxiway's end, one whose tow is under `PushPastLeastTowFt` or over `MaxGoalDistanceFt`, and one the planner refuses on the layout alone: a tow that reaches a runway or its holding position, cannot line up on the taxiway, or swings too far over it.
+
+Other aircraft are not looked at: a tow refused for one in its way is still offered, and the answer to the command says why.
+
+`FindPushPastOfferAt(layout, stance, nodeId)` answers for one node on the push taxiway: the command and label of its row where a taxiway crosses or a spot sits there, else, or when `PUSHP` refuses that one, `PUSHP A #1926 S`.
 
 ## Forced push or pull, and marked points (#462)
 

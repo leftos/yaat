@@ -72,6 +72,7 @@ public static partial class CommandDispatcher
                 FacilityHint = ctx.FacilityHint,
                 ActingAs = ctx.ActingAs,
                 GivenInTransmission = ctx.GivenTransmissionId,
+                GivenBeforeHold = ctx.GivenBeforeHold,
             };
             timerDesc = $"{waitCmd.Seconds}s";
         }
@@ -85,6 +86,7 @@ public static partial class CommandDispatcher
                 FacilityHint = ctx.FacilityHint,
                 ActingAs = ctx.ActingAs,
                 GivenInTransmission = ctx.GivenTransmissionId,
+                GivenBeforeHold = ctx.GivenBeforeHold,
             };
             timerDesc = $"{waitDistCmd.DistanceNm}nm";
         }
@@ -211,6 +213,7 @@ public static partial class CommandDispatcher
                 FacilityHint = ctx.FacilityHint,
                 ActingAs = ctx.ActingAs,
                 GivenInTransmission = ctx.GivenTransmissionId,
+                GivenBeforeHold = ctx.GivenBeforeHold,
             }
         );
         return new CommandResult(true, $"After {gw.TargetCallsign} passes: {payloadDesc}");

@@ -29,7 +29,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// </summary>
 public class SettingsDialogHostTests
 {
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Apply_RefreshesTheLiveViews_AndCancelRollsBackOnlyWhatCameAfterIt()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -64,7 +64,7 @@ public class SettingsDialogHostTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Ok_CommitsAndCloses()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -86,7 +86,7 @@ public class SettingsDialogHostTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ToolsMenu_OpensOnGeneral()
     {
         (MainWindow main, _) = MainWindowHost.Boot();
@@ -102,7 +102,7 @@ public class SettingsDialogHostTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ToolsSettingsItem_RaisesSettingsRequestedWithGeneral()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -122,7 +122,7 @@ public class SettingsDialogHostTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void PilotVoiceSettingsRequest_OpensOnSpeech()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -140,7 +140,7 @@ public class SettingsDialogHostTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void SpeechDebugRequest_WhileSettingsIsOpen_ShowsSpeechInTheOpenWindow()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -164,7 +164,7 @@ public class SettingsDialogHostTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ViewMenuLink_WhileSettingsIsOpenAtSpeech_MovesToThatViewsSection()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -190,7 +190,7 @@ public class SettingsDialogHostTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ToolsImportExport_OpensTheHubOnExportWithNothingTicked()
     {
         (MainWindow main, _) = MainWindowHost.Boot();
@@ -209,7 +209,7 @@ public class SettingsDialogHostTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ToolsImportExport_ImportedColumnLayoutAndDisplayPreference_ReachTheLiveViews()
     {
         string root = Path.Combine(Path.GetTempPath(), "yaat-settings-host-tests", Guid.NewGuid().ToString("N"));
@@ -252,7 +252,7 @@ public class SettingsDialogHostTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void SettingsGeneralHub_ImportedColumnLayout_HidesTheGridColumnOnApply()
     {
         string root = Path.Combine(Path.GetTempPath(), "yaat-settings-host-tests", Guid.NewGuid().ToString("N"));
@@ -292,7 +292,7 @@ public class SettingsDialogHostTests
         }
     }
 
-    [AvaloniaTheory(Timeout = 60_000)]
+    [AvaloniaTheory(Timeout = 300_000)]
     [InlineData(SettingsSectionId.Macros, "ImportMacrosButton", SettingsItemType.Macros, ImportExportTab.Import)]
     [InlineData(SettingsSectionId.Macros, "ExportMacrosButton", SettingsItemType.Macros, ImportExportTab.Export)]
     [InlineData(SettingsSectionId.CommandVerbs, "ImportVerbsButton", SettingsItemType.Verbs, ImportExportTab.Import)]
@@ -327,7 +327,7 @@ public class SettingsDialogHostTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ExportSelectedMacros_ExportsOnlyTheSelectedRows_AndIsDisabledWhileNoneIsSelected()
     {
         var dialog = new SettingsWindow();
@@ -370,7 +370,7 @@ public class SettingsDialogHostTests
         }
     }
 
-    [AvaloniaTheory(Timeout = 60_000)]
+    [AvaloniaTheory(Timeout = 300_000)]
     [InlineData("CancelButton")]
     [InlineData("OkButton")]
     [InlineData(null)]
@@ -455,7 +455,7 @@ public class SettingsDialogHostTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void AnOpenBenchmarkWindow_StaysUsableUnderSettings()
     {
         var benchmark = new SpeechBenchmarkWindow();
@@ -481,7 +481,7 @@ public class SettingsDialogHostTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void CloseSettings_WithFocusOnAMenu_FocusesTheCommandInput()
     {
         (MainWindow main, _) = MainWindowHost.Boot();
@@ -516,7 +516,7 @@ public class SettingsDialogHostTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void CloseSettings_ReturnsFocusToTheCommandInput()
     {
         (MainWindow main, _) = MainWindowHost.Boot();

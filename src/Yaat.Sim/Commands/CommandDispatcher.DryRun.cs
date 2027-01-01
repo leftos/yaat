@@ -238,6 +238,7 @@ public static partial class CommandDispatcher
             TerminalEmitter = null,
             AwaitReadbacks = null,
             PilotRetuned = null,
+            // These are the aircraft's own, not the clone's: a HOLD judged on the clone would mark them.
             DeferralsSetAside = [],
             ScriptedArm = ctx.ScriptedArm is null ? null : static (_, _) => new CommandResult(true, ""),
         };
@@ -327,6 +328,7 @@ public static partial class CommandDispatcher
                 FacilityHint = pending.FacilityHint,
                 ActingAs = pending.ActingAs,
                 GivenInTransmission = pending.GivenInTransmission,
+                GivenBeforeHold = pending.GivenBeforeHold,
             };
             CompoundCommand payload = DelayedRelease.WhatTakesEffect(pending, CutOvertaken(pending).Payload, clone, payloadCtx.GroundLayout);
             if (payload.Blocks.Count == 0)

@@ -73,7 +73,7 @@ public class AirportEditorProbeTests
 
             AirportEditorViewModel viewModel = window.ViewModel;
             List<MenuItem> items = [.. flyout.Items.OfType<MenuItem>()];
-            string?[] headers = ["Open from vNAS cache…", "Open file…", "Open folder…", "Export GeoJSON…", "Write sidecar"];
+            string?[] headers = ["Open from vNAS…", "Open file…", "Open folder…", "Export GeoJSON…", "Write sidecar"];
             Assert.Equal(headers, items.Select(item => item.Header as string));
             object?[] commands =
             [
@@ -363,7 +363,7 @@ public class AirportEditorProbeTests
             Assert.Contains("Stand GA1", texts);
             Assert.Contains("Stand A", texts);
             Assert.Contains("Large jet", texts);
-            Assert.Contains("Shipped ARTCC config (unsaved sidecar edits not used)", texts);
+            Assert.Contains(AirportEditorViewModel.ProbeConfigText, texts);
             Assert.Contains("Click a node to start, another to end. Esc clears.", texts);
             Assert.Contains(window.ViewModel.ProbeTaxiwaysText!, texts);
             Assert.Contains(window.ViewModel.ProbeLengthText!, texts);

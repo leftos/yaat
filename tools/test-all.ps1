@@ -1,10 +1,14 @@
 #!/usr/bin/env pwsh
 # Builds and runs the full test suites for both yaat and yaat-server repos.
-# The two builds stay in sequence, but the yaat suite starts as soon as the yaat build passes and
-# runs while yaat-server builds, since it needs none of what that build produces. The two suites then
-# run in parallel, and each suite's output is printed whole, in a fixed order, once both have
+# The two builds stay in sequence, but the yaat suites start as soon as the yaat build passes and
+# run while yaat-server builds, since they need none of what that build produces. All the suites then
+# run in parallel, and each suite's output is printed whole, in a fixed order, once all have
 # finished. While they run, each assembly's verdict and each failed test print as they happen, with
 # a heartbeat every minute naming the assemblies still running.
+#
+# The yaat tests are one suite per shard of the test projects in tools/test-shards.json, each a process
+# of its own, and one suite, `yaat`, for all the others. The client test projects run their tests one
+# after another, so splitting them over processes is what shortens them.
 # Usage:
 #   pwsh tools/test-all.ps1                                        # Release (default — ~30% faster on Sim)
 #   pwsh tools/test-all.ps1 -Full                                  # Also run the heavy Nightly + PathfinderGrid sweeps
@@ -163,6 +167,7 @@ $watchdogPollSeconds = 5
 $watchdogCollectTimeoutSeconds = 60
 $watchdogAnalyzeTimeoutSeconds = 120
 . (Join-Path $PSScriptRoot 'TestAllWatchdog.ps1')
+. (Join-Path $PSScriptRoot 'TestAllShards.ps1')
 
 function Run-Step {
     param([string]$Label, [string]$WorkDir, [string]$Command)
@@ -190,53 +195,16 @@ function Run-Step {
 function Stop-OnBuildFailure {
     param([string]$Label, [switch]$SuiteStarted)
     if ($SuiteStarted) {
-        Write-Host "`n$Label failed — the run stopped the yaat suite it had already started." -ForegroundColor Red
+        Write-Host "`n$Label failed — the run stopped the yaat suites it had already started." -ForegroundColor Red
     } else {
         Write-Host "`n$Label failed — tests skipped (they would run against stale binaries)." -ForegroundColor Red
     }
     exit 1
 }
 
-# The two test suites run concurrently; the builds above do not, and must not. `yaat-server.slnx`
+# The test suites run concurrently; the builds above do not, and must not. `yaat-server.slnx`
 # builds yaat's Yaat.Sim (through `YaatSimProject`) and Yaat.Client (through `$(YaatRoot)`) too,
 # so two MSBuild processes over the same obj/ trees would race for the same intermediates.
-#
-# Output is captured per job and printed in a fixed order once both finish, because interleaved
-# output from two suites is unreadable exactly when it matters. Each line also goes to a log file
-# under .tmp/ as it arrives: that log is what a killed run leaves behind — the last lines of each
-# suite, and which assembly never printed its `passed` line.
-#
-# Both suites share %LOCALAPPDATA%/yaat, deliberately. They only write to it when the navdata
-# or CIFP cache is stale — once per AIRAC cycle — and the loser of that race fails to open the
-# file, catches, and falls back to the bundled TestData copies. Giving each job its own
-# YAAT_APPDATA_DIR would trade that rare, self-healing window for a cold cache on every run.
-function Start-TestJob {
-    param([string]$WorkDir, [string]$Command, [string]$LogPath)
-    # Empty the log before the job starts, so the progress reader never picks up a previous
-    # run's lines in the moment before the job opens the file.
-    [System.IO.File]::WriteAllBytes($LogPath, [byte[]]@())
-    Start-Job -ScriptBlock {
-        param($workDir, $command, $outputLogPath)
-        Set-Location $workDir
-        # UTF-8 without a BOM and LF endings, flushed per line: the log is the only evidence a
-        # host killed mid-run leaves behind, so it cannot wait for a buffer to fill.
-        $writer = [System.IO.StreamWriter]::new($outputLogPath, $false, [System.Text.UTF8Encoding]::new($false))
-        $writer.NewLine = "`n"
-        $writer.AutoFlush = $true
-        try {
-            $output = Invoke-Expression $command 2>&1 | Out-String -Stream | ForEach-Object {
-                $writer.WriteLine($_)
-                $_
-            }
-            [pscustomobject]@{
-                Output   = $output
-                ExitCode = if ($null -eq $LASTEXITCODE) { 0 } else { $LASTEXITCODE }
-            }
-        } finally {
-            $writer.Dispose()
-        }
-    } -ArgumentList $WorkDir, $Command, $LogPath
-}
 
 # Returns the whole lines a suite's job has written to its log since the last call. A line the
 # job is still writing stays for the next call.
@@ -375,17 +343,6 @@ function Wait-TestJobs {
     }
 }
 
-function New-Suite {
-    param([string]$Name, $Job, [string]$LogPath)
-    return @{
-        Name    = $Name
-        Job     = $Job
-        LogPath = $LogPath
-        Offset  = 0L
-        Running = [System.Collections.Generic.HashSet[string]]::new()
-    }
-}
-
 # Ends suites that are still running: their test hosts first, then the rest of the run's own process
 # tree (a `dotnet test` whose hosts never started), then their jobs. A run that fails after a suite
 # has started (a failed yaat-server build) calls this so nothing it started outlives it.
@@ -463,12 +420,12 @@ function Write-CrashEvidence {
 # clients on the machine it runs on. Test options follow the `--` separator
 # (Microsoft.Testing.Platform runner, selected by global.json); `dotnet test`
 # runs the test assemblies concurrently under it.
-$testFilter = if ($Full) {
+$traitFilter = if ($Full) {
     ''
 } else {
-    '-- --filter-not-trait "Category=Nightly" --filter-not-trait "Category=PathfinderGrid" ' +
-    '--filter-not-trait "Category=Desktop"'
+    '--filter-not-trait "Category=Nightly" --filter-not-trait "Category=PathfinderGrid" --filter-not-trait "Category=Desktop"'
 }
+$testFilter = if ($Full) { '' } else { "-- $traitFilter" }
 
 Write-Host "Configuration: $Config" -ForegroundColor Yellow
 if ($Full) {
@@ -477,26 +434,18 @@ if ($Full) {
     Write-Host 'Scope: default (Nightly + PathfinderGrid + Desktop excluded; pass -Full to include)' -ForegroundColor Yellow
 }
 
-# A test project added to yaat.slnx but not to tools/yaat.tests.slnf would silently never run: the
-# filtered build and test never see it. Read both files and refuse to run instead.
+# A test project missing from the filtered build, from both lists of what runs, or from neither, and a
+# shard file whose shards overlap, would silently drop tests or run them twice. Refuse to run instead.
 function Assert-TestSolutionComplete {
-    param([string]$YaatRoot, [string]$FilterName)
-    $solution = [xml](Get-Content -Raw (Join-Path $YaatRoot 'yaat.slnx'))
-    $filter = Get-Content -Raw (Join-Path $YaatRoot $FilterName) | ConvertFrom-Json
-    $toForward = { param([string]$Path) $Path -replace '\\', '/' }
-    $filtered = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    foreach ($path in $filter.solution.projects) {
-        $null = $filtered.Add((& $toForward $path))
-    }
-    $missing = @($solution.SelectNodes('//Project') |
-        ForEach-Object { & $toForward $_.GetAttribute('Path') } |
-        Where-Object { ($_ -like 'tests/*') -and (-not $filtered.Contains($_)) })
-    if ($missing.Count -eq 0) {
+    param([string]$YaatRoot)
+    $problems = @(Get-TestAllPlanProblem -YaatRoot $YaatRoot)
+    if ($problems.Count -eq 0) {
         return
     }
-    $message = "tools/yaat.tests.slnf is missing test project(s) listed in yaat.slnx: $($missing -join ', '). " +
-        'Add them to tools/yaat.tests.slnf (and any tools/ project they reference).'
-    Write-Host $message -ForegroundColor Red
+    Write-Host 'The test projects do not add up to one run of every test:' -ForegroundColor Red
+    foreach ($problem in $problems) {
+        Write-Host "  $problem" -ForegroundColor Red
+    }
     exit 1
 }
 
@@ -505,19 +454,23 @@ function Assert-TestSolutionComplete {
 # next invocation ("more than one project or solution file") — see /yaat.sln and
 # /yaat-server.sln in .gitignore.
 #
-# A test run builds and tests only tools/yaat.tests.slnf (kept out of the repo root so a bare dotnet
+# A test run builds only tools/yaat.tests.slnf (kept out of the repo root so a bare dotnet
 # format, as the commit hook runs it, finds one solution): every project a test needs, without the WASM
 # front-ends (the slowest part of the solution by far) or the tools that have no tests. CI still
 # builds the whole yaat.slnx, so a break confined to those projects is still caught there.
 # -BuildOnly keeps the whole solution, because its purpose is the Release binaries the other
 # commands run, the WASM front-ends included.
-$yaatTestSolution = 'tools/yaat.tests.slnf'
-$yaatBuildSolution = if ($BuildOnly) { 'yaat.slnx' } else { $yaatTestSolution }
-Write-Host "Yaat build: $yaatBuildSolution; yaat tests: $yaatTestSolution" -ForegroundColor Yellow
+#
+# What runs as one `dotnet test` is tools/yaat.tests.unsharded.slnf: the same filter without the
+# projects of tools/test-shards.json, whose shards each run as a `dotnet test` of their own.
+$yaatTestSolution = 'tools/yaat.tests.unsharded.slnf'
+$yaatShardFile = 'tools/test-shards.json'
+$yaatBuildSolution = if ($BuildOnly) { 'yaat.slnx' } else { 'tools/yaat.tests.slnf' }
+Write-Host "Yaat build: $yaatBuildSolution; yaat tests: $yaatTestSolution and the shards of $yaatShardFile" -ForegroundColor Yellow
 # -BuildOnly builds the whole solution, so its run has nothing to compare; every other run builds
-# or tests the filter, where a test project missing from it would silently never run.
+# or tests the filters, where a test project missing from them would silently never run.
 if (-not $BuildOnly) {
-    Assert-TestSolutionComplete $yaatDir $yaatTestSolution
+    Assert-TestSolutionComplete $yaatDir
 }
 if ($NoBuild) {
     Write-Host "`nSkipping the builds (-NoBuild): testing the binaries the last $Config build left." -ForegroundColor Yellow
@@ -566,30 +519,44 @@ try {
     Pop-Location
 }
 
-# The yaat suite needs nothing the yaat-server build produces: the Sim test host runs from the
-# binaries the yaat build just wrote, and the server build only re-checks yaat's Yaat.Sim and
-# Yaat.Client. Starting the suite now takes the server build off the critical path. The two builds
-# still never overlap each other, over shared obj/ trees.
+# The yaat suites need nothing the yaat-server build produces: the test hosts run from the binaries
+# the yaat build just wrote, and the server build only re-checks yaat's Yaat.Sim and Yaat.Client.
+# Starting the suites now takes the server build off the critical path. The two builds still never
+# overlap each other, over shared obj/ trees.
 if ($NoBuild) {
-    Write-Host "`nRunning both test suites in parallel..." -ForegroundColor Cyan
+    Write-Host "`nRunning all test suites in parallel..." -ForegroundColor Cyan
 } else {
-    Write-Host "`nStarting the yaat test suite while yaat-server builds..." -ForegroundColor Cyan
+    Write-Host "`nStarting the yaat test suites while yaat-server builds..." -ForegroundColor Cyan
 }
-$yaatLogPath = Join-Path $yaatDir '.tmp\test-all-yaat.log'
-$serverLogPath = Join-Path $yaatDir '.tmp\test-all-server.log'
 $null = New-Item -ItemType Directory -Path (Join-Path $yaatDir '.tmp') -Force
-$yaatTests = Start-TestJob $yaatDir "dotnet test $yaatTestSolution -c $Config --no-build $testFilter" -LogPath $yaatLogPath
+
+# Starts a suite's job, logging to .tmp/test-all-<name>.log.
+function Start-Suite {
+    param([string]$Name, [string]$WorkDir, [string]$Command)
+    $logPath = Join-Path $yaatDir ".tmp/test-all-$Name.log"
+    return New-Suite $Name (Start-TestJob $WorkDir $Command -LogPath $logPath) $logPath
+}
+
+$shardMap = Read-TestAllShardMap -Path (Join-Path $yaatDir $yaatShardFile)
+$yaatSuites = @(
+    Start-Suite 'yaat' $yaatDir "dotnet test $yaatTestSolution -c $Config --no-build $testFilter"
+    foreach ($shard in (Get-TestAllShardSuite -ShardMap $shardMap -Config $Config -TraitFilter $traitFilter)) {
+        Start-Suite $shard.Name $yaatDir $shard.Command
+    }
+)
 
 if (-not $NoBuild) {
     if (-not (Run-Step 'Build yaat-server' $serverDir "dotnet build yaat-server.slnx -c $Config -p:TreatWarningsAsErrors=true $serverSimArg")) {
-        # The yaat suite is already running: stop its hosts, its `dotnet test` and its job before the
-        # run ends, say where its partial log is, and take the crash evidence the normal path takes.
-        Stop-RunningSuites @((New-Suite 'yaat' $yaatTests $yaatLogPath))
-        Write-Host "Stopped: yaat suite (yaat-server build failed); partial log at $yaatLogPath" -ForegroundColor Red
-        # The kill closed the job's runspace pipe, and Remove-Job waits a full minute on a pipe that is
-        # closed; the job ended with its process, so it is removed only when it ended on its own.
-        if ($yaatTests.State -in 'Completed', 'Failed') {
-            Remove-Job -Job $yaatTests -Force
+        # The yaat suites are already running: stop their hosts, each `dotnet test` and each job before
+        # the run ends, say where the partial logs are, and take the crash evidence the normal path takes.
+        Stop-RunningSuites $yaatSuites
+        foreach ($suite in $yaatSuites) {
+            Write-Host "Stopped: $($suite.Name) suite (yaat-server build failed); partial log at $($suite.LogPath)" -ForegroundColor Red
+            # The kill closed the job's runspace pipe, and Remove-Job waits a full minute on a pipe that is
+            # closed; the job ended with its process, so it is removed only when it ended on its own.
+            if ($suite.Job.State -in 'Completed', 'Failed') {
+                Remove-Job -Job $suite.Job -Force
+            }
         }
         if ($IsMacOS) {
             Write-CrashEvidence -Folder $crashDumpDir -Since $crashScanStart -CopyTo (Join-Path $yaatDir '.tmp/dumps')
@@ -598,14 +565,17 @@ if (-not $NoBuild) {
     }
 }
 
-Write-Host "`nRunning the yaat-server test suite alongside the yaat suite..." -ForegroundColor Cyan
-$serverTests = Start-TestJob $serverDir "dotnet test yaat-server.slnx -c $Config --no-build $serverSimArg $testFilter" -LogPath $serverLogPath
+Write-Host "`nRunning the yaat-server test suite alongside the yaat suites..." -ForegroundColor Cyan
+$serverSuite = Start-Suite 'server' $serverDir "dotnet test yaat-server.slnx -c $Config --no-build $serverSimArg $testFilter"
 
-$testOutcome = Wait-TestJobs @((New-Suite 'yaat' $yaatTests $yaatLogPath), (New-Suite 'server' $serverTests $serverLogPath))
+$testOutcome = Wait-TestJobs ($yaatSuites + $serverSuite)
 
 # A stalled run still prints what each killed job left behind, then fails.
-Complete-TestJob 'Test yaat' $yaatTests
-Complete-TestJob 'Test yaat-server' $serverTests
+foreach ($suite in $yaatSuites) {
+    $label = if ($suite.Name -eq 'yaat') { 'Test yaat' } else { "Test yaat $($suite.Name)" }
+    Complete-TestJob $label $suite.Job
+}
+Complete-TestJob 'Test yaat-server' $serverSuite.Job
 
 if ($IsMacOS) {
     Write-CrashEvidence -Folder $crashDumpDir -Since $crashScanStart -CopyTo (Join-Path $yaatDir '.tmp/dumps')

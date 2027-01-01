@@ -6,7 +6,7 @@
 .DESCRIPTION
   Publishes Yaat.Client for osx-arm64 and osx-x64, checks that every shipped osx-x64 native carries
   an x86_64 slice, and packs, signs and notarizes both with vpk into .tmp/release-local/out/macos.
-  The LM-Kit transcribe of smoke-intel needs an Intel Mac and is skipped.
+  The native load of smoke-intel needs an Intel Mac and is skipped.
 
   The signing material arrives as forwarded variables named as release-macos.yml's secrets. They are
   decoded into a temporary keychain, which is added to the user's current keychain search list (after
@@ -46,15 +46,13 @@ $vpk = Install-Vpk (Join-Path $work 'vpk')
 
 # release-macos.yml's smoke-intel, static half: the x64 build must not ship an arm64-only native.
 function Assert-X64Slice([string]$PublishDir) {
-  $exempt = 'LM-Kit.ggml.backend.metal.dylib', 'LM-Kit.onnxruntime.dylib'
   if ((file (Join-Path $PublishDir 'Yaat.Client')) -notmatch 'executable x86_64') { throw 'Yaat.Client (osx-x64) is not an x86_64 executable' }
   $bad = foreach ($lib in Get-ChildItem $PublishDir -Filter '*.dylib') {
-    if ($exempt -contains $lib.Name) { continue }
     $archs = lipo -archs $lib.FullName
     if ($archs -notmatch 'x86_64') { "$($lib.Name) ($archs)" }
   }
   if ($bad) { throw "osx-x64 natives without an x86_64 slice: $($bad -join ', ')" }
-  Write-Host 'osx-x64: every shipped native carries an x86_64 slice (the LM-Kit Intel transcribe is skipped: no Intel Mac)'
+  Write-Host 'osx-x64: every shipped native carries an x86_64 slice (the sherpa-onnx load on an Intel CPU is skipped: no Intel Mac)'
 }
 
 function Build-AppIcon([string]$Dir) {

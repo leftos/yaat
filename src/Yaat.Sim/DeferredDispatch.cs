@@ -148,6 +148,12 @@ public sealed class DeferredDispatch
     public int? GivenInTransmission { get; init; }
 
     /// <summary>
+    /// Set by a <c>HOLD</c> given after this (<see cref="DispatchContext.GivenBeforeHold"/>) and never taken back: whatever HOLD
+    /// stands when it fires is later still. Snapshot-serialized.
+    /// </summary>
+    public bool GivenBeforeHold { get; set; }
+
+    /// <summary>
     /// A reaction delay's: the pilot request this command answered when it was accepted, reopened when the command is refused at the
     /// end of the delay (<see cref="PilotRequestTracker.ReopenRefused"/>). Null when it answered none, or another answer has come
     /// since. Snapshot-serialized.
@@ -229,6 +235,7 @@ public sealed class DeferredDispatch
             OvertakenBy = (OvertakenBy.Count > 0) ? [.. OvertakenBy.Select(overtake => overtake.ToSnapshot())] : null,
             ActingAs = ActingAs?.ToSnapshot(),
             GivenInTransmission = GivenInTransmission,
+            GivenBeforeHold = GivenBeforeHold,
             KeptOfPayload = (KeptOfPayload is { } kept) ? [.. kept.Select(block => block.ToSnapshot())] : null,
             ClosedRequest = ClosedRequest?.ToSnapshot(),
         };
@@ -326,6 +333,7 @@ public sealed class DeferredDispatch
                 FacilityHint = dto.FacilityHint,
                 ActingAs = actingAs,
                 GivenInTransmission = dto.GivenInTransmission,
+                GivenBeforeHold = dto.GivenBeforeHold,
             };
         }
 
@@ -339,6 +347,7 @@ public sealed class DeferredDispatch
                 FacilityHint = dto.FacilityHint,
                 ActingAs = actingAs,
                 GivenInTransmission = dto.GivenInTransmission,
+                GivenBeforeHold = dto.GivenBeforeHold,
             };
         }
 
@@ -354,6 +363,7 @@ public sealed class DeferredDispatch
             OvertakenBy = [.. (dto.OvertakenBy ?? []).Select(Overtake.FromSnapshot)],
             ActingAs = actingAs,
             GivenInTransmission = dto.GivenInTransmission,
+            GivenBeforeHold = dto.GivenBeforeHold,
             ClosedRequest = (dto.ClosedRequest is { } closed) ? ClosedPilotRequest.FromSnapshot(closed) : null,
         };
     }

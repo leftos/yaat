@@ -12,7 +12,8 @@ public static partial class GroundCommandHandler
 {
     /// <summary>
     /// <c>HS</c> as the controller gives it: <see cref="TryHoldShort"/>, and for an aircraft that still holds at the bar named, cleared and not
-    /// yet moving, the clearance is taken back with all it queued, since the hold short is the most recent instruction.
+    /// yet moving, the clearance is taken back with all it queued, since the hold short is the most recent instruction. A line-up or takeoff
+    /// clearance goes with the runway it assigned, so that a later CROSS crosses.
     /// </summary>
     internal static CommandResult HoldShort(
         AircraftState aircraft,
@@ -21,29 +22,35 @@ public static partial class GroundCommandHandler
         ActiveRunways activeRunways
     )
     {
-        if (
-            (TryHoldShortAtTheLahsoHold(aircraft, hs.Target) ?? TryHoldShortOnAReleasedFollow(aircraft, hs.Target, groundLayout, activeRunways)) is
-            { } held
-        )
+        if (TryHoldShortAtTheLahsoHold(aircraft, hs.Target) is { } held)
         {
             return held;
         }
 
-        CommandResult result = TryHoldShort(aircraft, hs, groundLayout, activeRunways);
         AirportGroundLayout? layout = ResolvedLayout(aircraft, groundLayout);
+        // Read first, since TryHoldShort takes back a clearance given at the bar but leaves what it queued.
+        HoldingShortPhase? hold = HoldAtTheBarNamed(aircraft, hs.Target, layout);
+        bool wasReleased = (hold is not null) && HoldIsCleared(hold);
+        bool wasDeparting = RunwayClearance.IsGoingOnFromTheBar(aircraft);
+        CommandResult result = TryHoldShort(aircraft, hs, groundLayout, activeRunways);
         if (result.Success)
         {
             CloseOnTheStoredRoute(aircraft, hs.Target, layout, activeRunways);
         }
 
-        if (HoldAtTheBarNamed(aircraft, hs.Target, layout) is not { } hold)
+        if (hold is null)
         {
             return !result.Success && DropsTheCrossingOfTheRollout(aircraft, hs.Target) ? HoldShortReadback(hs.Target, unable: false) : result;
         }
 
-        bool wasReleased = HoldIsCleared(hold);
-        if (wasReleased && (FollowOf(aircraft) is null))
+        if (wasReleased && (FollowOf(aircraft) is null) && !HasEndedFollow(aircraft))
         {
+            if (wasDeparting)
+            {
+                DepartureClearanceHandler.RevertDepartureClearance(aircraft);
+                AssignTheRunwayTaxiedTo(aircraft);
+            }
+
             QueueTheTaxiAgain(aircraft, hold, layout, activeRunways);
         }
 
@@ -120,45 +127,6 @@ public static partial class GroundCommandHandler
         && (phases.Phases.ElementAtOrDefault(phases.CurrentIndex + 1) is CrossingRunwayPhase);
 
     /// <summary>
-    /// A runway <c>HS</c> to a follower whose hold a CROSS has released, with the crossing queued before its follow: of the runway held short of,
-    /// the crossing goes and it holds on; of another, the follow alone loses that runway, and the crossing given here stands. Null for any other
-    /// aircraft or target, and for a runway its taxi route answers for.
-    /// </summary>
-    private static CommandResult? TryHoldShortOnAReleasedFollow(
-        AircraftState aircraft,
-        HoldShortTarget target,
-        AirportGroundLayout? groundLayout,
-        ActiveRunways activeRunways
-    )
-    {
-        if (
-            !IsRunwayTarget(target)
-            || (FollowBehindACrossing(aircraft) is not { } follow)
-            || (ResolvedLayout(aircraft, groundLayout) is not { } layout)
-        )
-        {
-            return null;
-        }
-
-        if (HoldAtTheBarNamed(aircraft, target, layout) is not { } hold)
-        {
-            CommandResult? ofTheFollow = HoldShortOfQueuedRunway(aircraft, follow, target, layout, activeRunways);
-            // With no route to look the runway up on, the follow stops at each bar it is not cleared past, this one's too.
-            return ofTheFollow ?? (aircraft.ActiveOrStoredTaxiRoute is null ? HoldShortReadback(target, unable: false) : null);
-        }
-
-        aircraft.Phases!.ReplaceUpcoming([follow]);
-        follow.RevokeCrossingClearance(RunwayIdentifier.Parse(target.Target));
-        ArmOnRoute(aircraft, aircraft.ActiveOrStoredTaxiRoute, target, layout, activeRunways);
-        TakeBackTheRelease(hold);
-        return HoldShortReadback(target, unable: false);
-    }
-
-    /// <summary>The follow of an aircraft holding short with a crossing queued between the two; null when there is none between them.</summary>
-    private static FollowingPhase? FollowBehindACrossing(AircraftState aircraft) =>
-        (aircraft.Phases is { CurrentPhase: HoldingShortPhase } phases) && (ArmedFollowBehindHold(phases) is null) ? FollowOf(aircraft) : null;
-
-    /// <summary>
     /// On the rollout and in the exit a runway <c>HS</c> is kept with the exit, which stops at that runway's near bar; the taxi stored for after
     /// the exit must not still be cleared across there.
     /// </summary>
@@ -180,17 +148,10 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>
-    /// Puts back behind <paramref name="hold"/> what the taxi queued there when it took the hold, in place of what the clearance queued. A line-up
-    /// or takeoff clearance goes with the runway it assigned, so that a later CROSS crosses.
+    /// Puts back behind <paramref name="hold"/> what the taxi queued there when it took the hold, in place of what the clearance queued.
     /// </summary>
     private static void QueueTheTaxiAgain(AircraftState aircraft, HoldingShortPhase hold, AirportGroundLayout? layout, ActiveRunways activeRunways)
     {
-        if (RunwayClearance.IsGoingOnFromTheBar(aircraft))
-        {
-            DepartureClearanceHandler.RevertDepartureClearance(aircraft);
-            AssignTheRunwayTaxiedTo(aircraft);
-        }
-
         if (CrossesFromItsHold(aircraft) && (aircraft.Ground.AssignedTaxiRoute is { IsComplete: true }))
         {
             // The taxi had ended at the bar, and this route is the crossing's own.
@@ -216,7 +177,7 @@ public static partial class GroundCommandHandler
 
     private static void TakeBackTheRelease(HoldingShortPhase hold)
     {
-        hold.HoldShort.IsCleared = false;
+        hold.WithdrawCrossing();
         TakeBackTheRelease((Phase)hold);
     }
 

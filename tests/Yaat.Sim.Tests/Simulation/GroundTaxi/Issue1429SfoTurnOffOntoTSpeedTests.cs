@@ -1,5 +1,4 @@
 using Xunit;
-using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
 
@@ -20,7 +19,7 @@ public class Issue1429SfoTurnOffOntoTSpeedTests(ITestOutputHelper output)
     private const string ExitPhaseName = "Runway Exit";
 
     /// <summary>During SKW862's rollout on 28R, before the exit phase starts (recorded at t=1288).</summary>
-    private const double StartSecond = 1280;
+    private const int StartSecond = 1280;
 
     /// <summary>The last second checked; the recording finished the exit at about t=1337.</summary>
     private const int LastSecond = 1400;
@@ -34,16 +33,15 @@ public class Issue1429SfoTurnOffOntoTSpeedTests(ITestOutputHelper output)
     [Fact]
     public void TurnOffOntoT_FlownWithoutCrawling()
     {
-        SessionRecording? recording = RecordingLoader.Load(RecordingPath);
+        const string why = "a runway turn-off along a gentle chord-chain curve on today's SFO";
         TestVnasData.EnsureInitialized();
-        var groundData = RecordingGroundData.Evergreen("a runway turn-off along a gentle chord-chain curve on today's SFO");
-        if ((recording is null) || (groundData.GetLayout("SFO") is null))
+        if (
+            (RecordingGroundData.Evergreen(why).GetLayout("SFO") is null)
+            || (SharedReplayPrefix.NewEvergreenEngine(RecordingPath, StartSecond, why) is not { } engine)
+        )
         {
             return;
         }
-
-        var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
-        engine.Replay(recording, StartSecond);
 
         double? startedAt = null;
         double? endedAt = null;

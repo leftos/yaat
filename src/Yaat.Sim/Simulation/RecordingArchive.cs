@@ -14,7 +14,7 @@ namespace Yaat.Sim.Simulation;
 /// scenario, actions, weather, and individual snapshots are loaded on demand.
 /// Holds the underlying <see cref="ZipArchive"/> open until disposed.
 /// </summary>
-public sealed class RecordingArchive : IDisposable
+public sealed partial class RecordingArchive : IDisposable
 {
     private static readonly ILogger Log = SimLog.CreateLogger("RecordingArchive");
 
@@ -660,6 +660,7 @@ public sealed class RecordingArchive : IDisposable
                 FinalApproachSpeedVarietyEnabled = ReadInitialFinalApproachSpeedVariety(),
                 TurnModel = ReadInitialTurnModel(),
                 RadioCollisions = ReadInitialRadioCollisions(),
+                BeaconAllocation = ReadInitialBeaconAllocation(),
                 WindGridPins = windGridPins,
             };
         }
@@ -718,36 +719,6 @@ public sealed class RecordingArchive : IDisposable
         }
 
         return FirstSnapshot.State.Scenario.FinalApproachSpeedVarietyEnabled;
-    }
-
-    /// <summary>
-    /// The turn model the recorded session flew, from the first snapshot's scenario block, as
-    /// <see cref="ReadInitialFinalApproachSpeedVariety"/> reads its flag. <see cref="TurnModel.Instant"/> when the recording
-    /// has no snapshots (legacy v1) or its first snapshot predates the field.
-    /// </summary>
-    public TurnModel ReadInitialTurnModel()
-    {
-        if (Manifest.Snapshots.Count == 0)
-        {
-            return TurnModel.Instant;
-        }
-
-        return FirstSnapshot.State.Scenario.TurnModel;
-    }
-
-    /// <summary>
-    /// Whether the recorded session had radio collisions on, from the first snapshot's scenario block, as
-    /// <see cref="ReadInitialTurnModel"/> reads its model. False when the recording has no snapshots or its first snapshot
-    /// predates the field, so such a recording replays with no collision.
-    /// </summary>
-    public bool ReadInitialRadioCollisions()
-    {
-        if (Manifest.Snapshots.Count == 0)
-        {
-            return false;
-        }
-
-        return FirstSnapshot.State.Scenario.RadioCollisions;
     }
 
     /// <summary>
@@ -811,6 +782,7 @@ public sealed class RecordingArchive : IDisposable
                 FinalApproachSpeedVarietyEnabled = ReadInitialFinalApproachSpeedVariety(),
                 TurnModel = ReadInitialTurnModel(),
                 RadioCollisions = ReadInitialRadioCollisions(),
+                BeaconAllocation = ReadInitialBeaconAllocation(),
                 WindGridPins = windGridPins,
             };
         }

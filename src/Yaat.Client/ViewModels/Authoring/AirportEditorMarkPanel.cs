@@ -36,8 +36,8 @@ public sealed partial class AirportEditorMarkPanel : ObservableObject
 {
     /// <summary>The section's help (its tooltip).</summary>
     public const string HelpText =
-        "A mark names a whole taxiway, so it cannot show a movement-area boundary partway along it: "
-        + "pick the verdict for the part where aircraft call ground. Mark only an exception checked against the real airport.";
+        "A mark covers the whole taxiway. Where the movement area ends partway along it, choose the verdict for the part where "
+        + "aircraft call ground. Mark only an exception you have checked against the real airport.";
 
     private readonly AirportEditorMarkState _state;
     private readonly Action<MovementAreaMark> _onMark;
@@ -67,7 +67,7 @@ public sealed partial class AirportEditorMarkPanel : ObservableObject
     /// <summary>Gets the mark shown.</summary>
     public MovementAreaMark Mark => _mark;
 
-    /// <summary>Gets the inferred verdict and its rule, e.g. "Non-movement · a gate hangs off TE (rule 3)".</summary>
+    /// <summary>Gets the inferred verdict and its rule, e.g. "Non-movement · a gate hangs off TE".</summary>
     public string InferredText => AirportEditorMarkText.Inferred(_state.Name, _state.Rule);
 
     /// <summary>Gets the lines naming other sidecars of the airport that still list the name, or null when none does.</summary>
@@ -110,8 +110,8 @@ public sealed partial class AirportEditorMarkPanel : ObservableObject
     public string Hint =>
         _mark switch
         {
-            MovementAreaMark.MovementArea => "Marked: written to the sidecar's movementAreaTaxiways on Write sidecar.",
-            MovementAreaMark.NonMovement => "Marked: written to the sidecar's nonMovementTaxilanes on Write sidecar.",
+            MovementAreaMark.MovementArea => "Marked. File › Write sidecar saves it, under movementAreaTaxiways.",
+            MovementAreaMark.NonMovement => "Marked. File › Write sidecar saves it, under nonMovementTaxilanes.",
             _ => "Not marked: the inferred verdict applies.",
         };
 
@@ -149,7 +149,7 @@ public sealed partial class AirportEditorMarkPanel : ObservableObject
 /// <summary>The movement-area section's texts and the A4 rule for which names can be marked.</summary>
 public static class AirportEditorMarkText
 {
-    private const string Stale = "tug moves and push targets that use it change, and the airport's push-target precompute goes stale.";
+    private const string Stale = "tug moves and push targets that use it change, and the airport's push targets must be precomputed again.";
 
     /// <summary>Whether a name's inferred verdict is movement area, as <see cref="MovementAreaClassification.IsMovementArea"/> decides it.</summary>
     /// <param name="name">The name.</param>
@@ -165,14 +165,14 @@ public static class AirportEditorMarkText
     public static string Inferred(string name, MovementAreaRule? rule) =>
         rule switch
         {
-            MovementAreaRule.NotALane when name.Equals("RAMP", StringComparison.OrdinalIgnoreCase) => "Non-movement · apron (rule 1)",
-            MovementAreaRule.NotALane when name.Length == 1 => "Movement area · a lettered taxiway (rule 1)",
-            MovementAreaRule.NotALane => "Movement area · not a taxilane name (rule 1)",
-            MovementAreaRule.RunwayHoldShort => $"Movement area · a runway hold short on {name} (rule 2)",
-            MovementAreaRule.GateOffLane => $"Non-movement · a gate hangs off {name} (rule 3)",
-            MovementAreaRule.JoinsTwoTaxiways => $"Movement area · {name} joins two lettered taxiways (rule 4)",
-            MovementAreaRule.Taxilane => "Non-movement · a taxilane joining at most one lettered taxiway (rule 5)",
-            _ => "Verdict unknown (the layout did not build): this mark may or may not change it.",
+            MovementAreaRule.NotALane when name.Equals("RAMP", StringComparison.OrdinalIgnoreCase) => "Non-movement · apron",
+            MovementAreaRule.NotALane when name.Length == 1 => "Movement area · a lettered taxiway",
+            MovementAreaRule.NotALane => "Movement area · not a taxilane name",
+            MovementAreaRule.RunwayHoldShort => $"Movement area · a runway hold short on {name}",
+            MovementAreaRule.GateOffLane => $"Non-movement · a gate hangs off {name}",
+            MovementAreaRule.JoinsTwoTaxiways => $"Movement area · {name} joins two lettered taxiways",
+            MovementAreaRule.Taxilane => "Non-movement · a taxilane joining at most one lettered taxiway",
+            _ => "YAAT could not build the layout, so it cannot tell whether this mark changes anything.",
         };
 
     /// <summary>
@@ -196,8 +196,8 @@ public static class AirportEditorMarkText
         }
 
         return withNotice
-            ? $"Same as the inferred verdict (rule {(int)decided}): choose Inferred to drop the entry instead."
-            : $"Matches the inferred verdict (rule {(int)decided}); this entry has no effect.";
+            ? "Same as YAAT's own verdict: choose Inferred and the entry is not needed."
+            : "Same as YAAT's own verdict; this entry has no effect.";
     }
 
     /// <summary>The A5 notice when the mark changes the verdict the sim uses today, else null (also with no layout).</summary>

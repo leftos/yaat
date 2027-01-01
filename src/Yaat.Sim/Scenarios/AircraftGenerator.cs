@@ -243,104 +243,49 @@ public static class AircraftGenerator
         string transponderMode = request.PositionType == SpawnPositionType.Parking ? "Standby" : "C";
         string flightRules = request.Rules == FlightRulesKind.Ifr ? "IFR" : "VFR";
 
-        // VFR ADD spawns are cold calls: no AssignedCode, squawking 1200 (FAA
-        // VFR conspicuity code). Controller files later via DA / VP, which
-        // assigns a discrete beacon. IFR ADD spawns get a discrete code at
-        // spawn so they're trackable immediately — drawn from the facility's
-        // beacon-code banks, the same allocator that filing a flight plan uses.
-        // A VFR spawn that files a plan (VfrFiledDestination) draws from the VFR bank instead.
-        bool isVfr = request.Rules == FlightRulesKind.Vfr;
-        bool isColdCall = isVfr && request.VfrFiledDestination is null;
-
-        uint assignedCode;
-        uint activeCode;
-        if (isColdCall)
+        (AircraftState? State, string? Error) built = request.PositionType switch
         {
-            assignedCode = 0;
-            activeCode = 1200;
-        }
-        else
-        {
-            // 0 means every code is in use. Squawk 1200 rather than the illegal all-zeros code.
-            uint code = beaconPool.AssignNextCode(isVfr);
-            if (code == 0)
-            {
-                Log.BeaconCodePoolExhaustedSpawningOn(callsign);
-            }
-
-            assignedCode = code;
-            activeCode = code == 0 ? 1200u : code;
-        }
-
-        return request.PositionType switch
-        {
-            SpawnPositionType.Bearing => GenerateBearing(
-                request,
-                primaryAirportId,
-                callsign,
-                aircraftType,
-                category,
-                assignedCode,
-                activeCode,
-                transponderMode,
-                flightRules
-            ),
-            SpawnPositionType.Runway => GenerateOnRunway(
-                request,
-                primaryAirportId,
-                callsign,
-                aircraftType,
-                assignedCode,
-                activeCode,
-                transponderMode,
-                flightRules
-            ),
-            SpawnPositionType.OnFinal => GenerateOnFinal(
-                request,
-                primaryAirportId,
-                callsign,
-                aircraftType,
-                category,
-                assignedCode,
-                activeCode,
-                transponderMode,
-                flightRules
-            ),
-            SpawnPositionType.AtFix => GenerateAtFix(
-                request,
-                primaryAirportId,
-                callsign,
-                aircraftType,
-                category,
-                assignedCode,
-                activeCode,
-                transponderMode,
-                flightRules
-            ),
+            SpawnPositionType.Bearing => GenerateBearing(request, primaryAirportId, callsign, aircraftType, category, transponderMode, flightRules),
+            SpawnPositionType.Runway => GenerateOnRunway(request, primaryAirportId, callsign, aircraftType, transponderMode, flightRules),
+            SpawnPositionType.OnFinal => GenerateOnFinal(request, primaryAirportId, callsign, aircraftType, category, transponderMode, flightRules),
+            SpawnPositionType.AtFix => GenerateAtFix(request, primaryAirportId, callsign, aircraftType, category, transponderMode, flightRules),
             SpawnPositionType.Parking => GenerateAtParking(
                 request,
                 primaryAirportId,
                 groundLayout,
                 callsign,
                 aircraftType,
-                assignedCode,
-                activeCode,
                 transponderMode,
                 flightRules
             ),
-            SpawnPositionType.OnStar => GenerateOnStar(
-                request,
-                primaryAirportId,
-                callsign,
-                aircraftType,
-                category,
-                assignedCode,
-                activeCode,
-                transponderMode,
-                flightRules
-            ),
+            SpawnPositionType.OnStar => GenerateOnStar(request, primaryAirportId, callsign, aircraftType, category, transponderMode, flightRules),
             _ => (null, $"Unknown position type: {request.PositionType}"),
         };
+        AssignBeacon(built.State, request, beaconPool);
+        return built;
+    }
+
+    /// <summary>
+    /// Gives a built aircraft its code by the plan it was built with: a discrete one from the pool, or 1200 for a VFR cold call,
+    /// which has no plan.
+    /// </summary>
+    private static void AssignBeacon(AircraftState? built, SpawnRequest request, BeaconCodePool beaconPool)
+    {
+        if (built is not null)
+        {
+            ScenarioLoader.AssignSpawnBeacons(beaconPool, [built]);
+            return;
+        }
+
+        // In a session that gives codes in order, a refused spawn still uses up the code it would have had: recordings hold their
+        // refused ADDs and run them again, so the codes given after one must come out as recorded. No recording of a Banked session
+        // needs that, with banks or without, and at random a refused spawn must leave the stream alone.
+        bool isVfr = request.Rules == FlightRulesKind.Vfr;
+        bool isColdCall = isVfr && (request.VfrFiledDestination is null);
+        if (!beaconPool.InBankedSession && !beaconPool.DrawsAtRandom && !isColdCall)
+        {
+            beaconPool.AssignCode(new BeaconFlight(isVfr, ""));
+        }
     }
 
     private static (AircraftState? State, string? Error) GenerateBearing(
@@ -349,8 +294,6 @@ public static class AircraftGenerator
         string callsign,
         string aircraftType,
         AircraftCategory category,
-        uint assignedCode,
-        uint activeCode,
         string transponderMode,
         string flightRules
     )
@@ -382,12 +325,7 @@ public static class AircraftGenerator
             TrueTrack = trueHeading,
             Altitude = request.Altitude,
             IndicatedAirspeed = speed,
-            Transponder = new AircraftTransponder
-            {
-                Mode = transponderMode,
-                AssignedCode = assignedCode,
-                Code = activeCode,
-            },
+            Transponder = new AircraftTransponder { Mode = transponderMode },
             FlightPlan = BuildBearingFlightPlan(request, flightRules, aircraftType),
         };
         state.ClearToFiledDestination();
@@ -402,8 +340,6 @@ public static class AircraftGenerator
         string callsign,
         string aircraftType,
         AircraftCategory category,
-        uint assignedCode,
-        uint activeCode,
         string transponderMode,
         string flightRules
     )
@@ -438,12 +374,7 @@ public static class AircraftGenerator
             TrueTrack = trueHeading,
             Altitude = request.Altitude,
             IndicatedAirspeed = speed,
-            Transponder = new AircraftTransponder
-            {
-                Mode = transponderMode,
-                AssignedCode = assignedCode,
-                Code = activeCode,
-            },
+            Transponder = new AircraftTransponder { Mode = transponderMode },
             FlightPlan = BuildAddFlightPlan(flightRules, aircraftType, departure: "", destination: "", route: ""),
         };
         state.ClearToFiledDestination();
@@ -458,8 +389,6 @@ public static class AircraftGenerator
         string callsign,
         string aircraftType,
         AircraftCategory category,
-        uint assignedCode,
-        uint activeCode,
         string transponderMode,
         string flightRules
     )
@@ -505,12 +434,7 @@ public static class AircraftGenerator
             Altitude = 0,
             IndicatedAirspeed = 0,
             IsOnGround = false,
-            Transponder = new AircraftTransponder
-            {
-                Mode = transponderMode,
-                AssignedCode = assignedCode,
-                Code = activeCode,
-            },
+            Transponder = new AircraftTransponder { Mode = transponderMode },
             FlightPlan = BuildAddFlightPlan(flightRules, aircraftType, departure: "", destination: airport, route: filedRoute),
         };
         state.ClearToFiledDestination();
@@ -684,8 +608,6 @@ public static class AircraftGenerator
         string? primaryAirportId,
         string callsign,
         string aircraftType,
-        uint assignedCode,
-        uint activeCode,
         string transponderMode,
         string flightRules
     )
@@ -723,12 +645,7 @@ public static class AircraftGenerator
             Altitude = init.Altitude,
             IndicatedAirspeed = init.Speed,
             IsOnGround = init.IsOnGround,
-            Transponder = new AircraftTransponder
-            {
-                Mode = transponderMode,
-                AssignedCode = assignedCode,
-                Code = activeCode,
-            },
+            Transponder = new AircraftTransponder { Mode = transponderMode },
             FlightPlan = BuildAddFlightPlan(flightRules, aircraftType, departure: departure, destination: "", route: request.Route),
             Phases = init.Phases,
         };
@@ -746,8 +663,6 @@ public static class AircraftGenerator
         string callsign,
         string aircraftType,
         AircraftCategory category,
-        uint assignedCode,
-        uint activeCode,
         string transponderMode,
         string flightRules
     )
@@ -786,12 +701,7 @@ public static class AircraftGenerator
             Altitude = init.Altitude,
             IndicatedAirspeed = init.Speed,
             IsOnGround = init.IsOnGround,
-            Transponder = new AircraftTransponder
-            {
-                Mode = transponderMode,
-                AssignedCode = assignedCode,
-                Code = activeCode,
-            },
+            Transponder = new AircraftTransponder { Mode = transponderMode },
             FlightPlan = BuildAddFlightPlan(flightRules, aircraftType, departure: "", destination: destination, route: ""),
             Phases = init.Phases,
         };
@@ -816,8 +726,6 @@ public static class AircraftGenerator
         AirportGroundLayout? groundLayout,
         string callsign,
         string aircraftType,
-        uint assignedCode,
-        uint activeCode,
         string transponderMode,
         string flightRules
     )
@@ -849,12 +757,7 @@ public static class AircraftGenerator
             IndicatedAirspeed = init.Speed,
             IsOnGround = init.IsOnGround,
             Ground = new AircraftGroundOps { ParkingSpot = request.ParkingName, AutoDeleteExempt = true },
-            Transponder = new AircraftTransponder
-            {
-                Mode = transponderMode,
-                AssignedCode = assignedCode,
-                Code = activeCode,
-            },
+            Transponder = new AircraftTransponder { Mode = transponderMode },
             FlightPlan = BuildAddFlightPlan(flightRules, aircraftType, departure: "", destination: "", route: ""),
             Phases = init.Phases,
         };
@@ -1335,9 +1238,6 @@ internal static partial class AircraftGeneratorLog
         double alt,
         double ias
     );
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Beacon code pool exhausted; spawning {Callsign} on 1200 without a discrete code")]
-    internal static partial void BeaconCodePoolExhaustedSpawningOn(this ILogger logger, string callsign);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "[ArrivalGen] {Callsign} OnStar {Star}: {Warning}")]
     internal static partial void ArrivalGenOnStar(this ILogger logger, string callsign, string star, string warning);

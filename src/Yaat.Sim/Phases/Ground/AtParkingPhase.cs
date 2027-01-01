@@ -28,6 +28,7 @@ public sealed class AtParkingPhase : Phase
         ctx.Targets.TargetAltitude = null;
         ctx.Aircraft.IndicatedAirspeed = 0;
         ctx.Aircraft.IsOnGround = true;
+        ctx.Aircraft.Ground.EndFollowWay();
 
         // An aircraft the loader did not arm (an arrival that taxied to this stand, a warp, a generated aircraft, or a
         // spawn whose presets script its ground sequence) makes no initial call. Marking the decision processed up front

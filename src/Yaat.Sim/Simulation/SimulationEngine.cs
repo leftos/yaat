@@ -313,7 +313,7 @@ public sealed partial class SimulationEngine
             ac.CompletionDetail = completionDetail;
         }
 
-        Scenario?.DelayedQueue.RemoveAll(e => e.Aircraft.State.Callsign.Equals(callsign, StringComparison.OrdinalIgnoreCase));
+        DropQueuedSpawns(callsign);
         if (ac is not null)
         {
             RegisterDisconnectCoast(ac);
@@ -325,12 +325,18 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// Takes an aircraft out of the world together with the ERAM conflict alerts that involve it
     /// (<see cref="EramConflictState.RemoveInvolving"/>) and its vTDLS items (<see cref="RemoveTdlsItemsOf"/>), so
-    /// neither an alert nor a PDC outlives its aircraft on any run kind. Every engine path that removes an aircraft
-    /// funnels here.
+    /// neither an alert nor a PDC outlives its aircraft on any run kind, and gives up its beacon code. Every engine path
+    /// that removes an aircraft funnels here; one that a same-callsign spawn replaces goes through <see cref="AddToWorld"/>.
     /// </summary>
     public void RemoveFromWorld(string callsign)
     {
+        AircraftState? leaving = World.FindAircraft(callsign);
         World.RemoveAircraft(callsign);
+        if (leaving is not null)
+        {
+            ReleaseBeaconCodeOf(leaving);
+        }
+
         EramConflicts.RemoveInvolving(callsign);
         RemoveTdlsItemsOf(callsign);
     }

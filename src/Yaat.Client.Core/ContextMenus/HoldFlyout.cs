@@ -41,8 +41,8 @@ public enum HoldLeg
 /// holding-pattern form under the fix box: the Inbound course box (empty sends the default course, <see cref="DefaultCourse"/>),
 /// beside it the direction of holding and, at a VOR, the radial; the Legs chips (opening on the altitude standard,
 /// <see cref="StandardLeg"/>, and following it until one is picked); and the Right / Left turns toggle. Every row shows and sends the
-/// whole four-token <c>HOLDP SUNOL 184 1M R</c>, and the caption says it as a controller does (7110.65 4-6-4). The fix box takes a
-/// fix's own name only, since the <c>HOLDP</c> parser resolves no fix-radial-distance. Left 360s at fix… and Right 360s at fix… open
+/// whole four-token <c>HOLDP SUNOL 184 1M R</c>, and the caption says it as a controller does (7110.65 4-6-4). The fix box takes
+/// what <c>HOLDP</c> takes, a fix or a full fix-radial-distance (<see cref="TypedPoint"/>). Left 360s at fix… and Right 360s at fix… open
 /// the 360s flyout (<see cref="HoldTurnsFlyoutPanel"/>): the same fix list under a Left 360s / Right 360s toggle, sending <c>HFIXL SUNOL</c> or
 /// <c>HFIXR SUNOL</c>; its fix box also takes a fix-radial-distance.
 /// </summary>
@@ -98,7 +98,7 @@ public static class HoldFlyout
             _ => throw new ArgumentOutOfRangeException(nameof(leg), leg, "Unknown hold leg."),
         };
 
-    /// <summary>The leg's chip: <c>1 min</c>, <c>1½ min</c>, <c>5 NM</c> or <c>10 NM</c>.</summary>
+    /// <summary>The leg's chip: <c>1 min</c>, <c>1½ min</c>, <c>5 nm</c> or <c>10 nm</c>.</summary>
     public static string LegLabel(HoldLeg leg) =>
         leg switch
         {
@@ -213,15 +213,39 @@ public static class HoldFlyout
     /// </summary>
     public static int? MagneticCourse(LatLon from, string fix)
     {
-        if ((NavigationDatabase.InstanceOrNull is not { } db) || (db.GetFixPosition(fix) is not { } position))
+        if (PointAndDeclination(fix) is not { } at)
         {
             return null;
         }
 
-        var fixPosition = new LatLon(position.Lat, position.Lon);
-        double arriving = (GeoMath.BearingTo(fixPosition, from) + 180) % 360;
-        double declination = db.GetPublishedCourseDeclination(fix, null, string.Empty, fixPosition);
-        return HeadingFlyout.WholeHeading(new TrueHeading(arriving).ToMagnetic(declination).Degrees);
+        double arriving = (GeoMath.BearingTo(at.Position, from) + 180) % 360;
+        return HeadingFlyout.WholeHeading(new TrueHeading(arriving).ToMagnetic(at.Declination).Degrees);
+    }
+
+    /// <summary>
+    /// Where <paramref name="fix"/> (a fix or a full fix-radial-distance) is and the declination the sim flies a hold there by;
+    /// null when it names no point or the navigation data is not loaded.
+    /// </summary>
+    internal static (LatLon Position, double Declination)? PointAndDeclination(string fix)
+    {
+        if ((NavigationDatabase.InstanceOrNull is not { } db) || (db.ResolveFixOrFrd(fix) is not { } found))
+        {
+            return null;
+        }
+
+        var position = new LatLon(found.Lat, found.Lon);
+        return (position, db.GetPublishedCourseDeclination(fix, null, string.Empty, position));
+    }
+
+    /// <summary>
+    /// The one fix or full fix-radial-distance <paramref name="text"/> names that <c>HOLDP</c> takes, trimmed and upper-cased; null
+    /// for anything else, a radial with no distance included.
+    /// </summary>
+    public static string? TypedPoint(string text)
+    {
+        string? point = FixList.TypedFixOrFrd(text);
+        bool takes = (point is not null) && ((NavigationDatabase.InstanceOrNull is not { } db) || (db.ResolveFixOrFrd(point) is not null));
+        return takes ? point : null;
     }
 
     /// <summary>A course or radial in three digits.</summary>
@@ -231,11 +255,14 @@ public static class HoldFlyout
     /// Where the leg into <paramref name="fix"/> starts: the fix before it on the live navigation route (whose first fix is the
     /// next one), else the aircraft.
     /// </summary>
-    private static LatLon? LegStart(IMenuAircraft? aircraft, string fix)
+    private static LatLon? LegStart(IMenuAircraft? aircraft, string fix) => RouteLegStart(aircraft, fix) ?? aircraft?.Position;
+
+    /// <summary>The position of the fix before <paramref name="fix"/> on the live navigation route; null when no route leg leads into it.</summary>
+    internal static LatLon? RouteLegStart(IMenuAircraft? aircraft, string fix)
     {
         IReadOnlyList<string> route = aircraft?.NavigationRoute ?? [];
         int index = IndexOf(route, fix);
-        return (index > 0) ? FixList.Position(route[index - 1]) ?? aircraft?.Position : aircraft?.Position;
+        return (index > 0) ? FixList.Position(route[index - 1]) : null;
     }
 
     private static int IndexOf(IReadOnlyList<string> route, string fix)
@@ -336,6 +363,13 @@ public sealed class HoldPatternFlyoutPanel : FixValueFlyoutPanel
 
     /// <inheritdoc />
     public override string? CommandFor(string fix) => (CourseFor(fix) is { } course) ? HoldFlyout.PatternCommand(fix, course, Leg, Turns) : null;
+
+    /// <inheritdoc />
+    protected override string? TypedFix(string text) => HoldFlyout.TypedPoint(text);
+
+    /// <inheritdoc />
+    protected override IReadOnlyList<string> FrdRows(string prefix) =>
+        [.. FixList.FrdRow(prefix).Where(frd => HoldFlyout.TypedPoint(frd) is not null)];
 
     /// <inheritdoc />
     protected override IReadOnlyList<TextBox> ValueBoxes() => [CourseBox];

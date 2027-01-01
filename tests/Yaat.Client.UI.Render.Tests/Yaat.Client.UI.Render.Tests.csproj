@@ -32,6 +32,8 @@
     <Compile Include="..\Yaat.Client.UI.Tests\Helpers\AutomationPipeTestClient.cs" Link="Helpers\AutomationPipeTestClient.cs" />
     <Compile Include="..\Yaat.Client.UI.Tests\ModuleInit.cs" Link="ModuleInit.cs" />
     <Compile Include="..\Yaat.Client.UI.Tests\Fakes\FakeFilePickerService.cs" Link="Fakes\FakeFilePickerService.cs" />
+    <Compile Include="..\Yaat.Client.UI.Tests\Views\ManualClock.cs" Link="Views\ManualClock.cs" />
+    <Compile Include="..\Yaat.Client.UI.Tests\Views\RecordingMenuHost.cs" Link="Views\RecordingMenuHost.cs" />
     <!-- xunit.runner.json must be next to the test DLL or xUnit ignores it. -->
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

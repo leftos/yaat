@@ -291,7 +291,32 @@ public static partial class CommandDispatcher
             return refusal;
         }
 
-        return ApplyCapturedCommands(commands, ctx, block, ac, firedFromQueue);
+        CommandResult result = ApplyCapturedCommands(commands, ctx, block, ac, firedFromQueue);
+        return result.Success ? WithWhatTheFollowTook(result, TakeQueuedBehindFollow(block, commands, ac, ctx), block, ac) : result;
+    }
+
+    /// <summary>
+    /// The result of a fired <c>FOLLOWG</c> with the answers to what the follow took from behind it, joined as those of a transmission
+    /// given at once are. The queue announces a block that waited for a condition; for one that only waited its turn the answers are
+    /// announced here, and so is a hold short the <c>FOLLOWG</c> ended, with nothing taken too.
+    /// </summary>
+    private static CommandResult WithWhatTheFollowTook(CommandResult result, List<string> said, CommandBlock block, AircraftState aircraft)
+    {
+        if ((said.Count == 0) && !result.EndedRunwayHoldShorts)
+        {
+            return result;
+        }
+
+        string message = string.Join(" ; then ", said.Prepend(result.Message).Where(static part => !string.IsNullOrEmpty(part)));
+        if (block.Trigger is null)
+        {
+            aircraft.PendingNotifications.Add($"[Executing] {message}");
+        }
+
+        return result with
+        {
+            Message = message,
+        };
     }
 
     /// <summary>
@@ -340,6 +365,7 @@ public static partial class CommandDispatcher
             DeferralsSetAside = firedFromQueue ? [] : ctx.DeferralsSetAside,
             FiresOnACondition = firedFromQueue || ctx.FiresOnACondition,
             RunwaysCrossedInTransmission = block.RunwaysCrossedInTransmission,
+            GivenBeforeHold = block.GivenBeforeHold,
         };
         var outcome = new CapturedBlockOutcome();
         IReadOnlyList<ParsedCommand>? keptBlock = ApproachDirectTo.KeepsApproach(ac, captured) ? captured : null;
@@ -477,6 +503,7 @@ public static partial class CommandDispatcher
         private TaxiCommand? _reRouteAs;
         private PilotSpeechText? _remark;
         private string? _carriedCrossing;
+        private bool _endedRunwayHoldShorts;
 
         /// <summary>Collects what an applied command's result tells the controller and the pilot reads back.</summary>
         public void Observe(CommandResult result)
@@ -490,6 +517,7 @@ public static partial class CommandDispatcher
             _reRouteAs ??= result.ReRouteAppliedAs;
             _remark ??= result.PilotRemark;
             _carriedCrossing ??= result.CarriedCrossingLabel;
+            _endedRunwayHoldShorts |= result.EndedRunwayHoldShorts;
             _crossingUnables.AddRange(result.CrossingUnables ?? []);
             _taxiReadback.ObserveApplied(result);
         }
@@ -502,6 +530,7 @@ public static partial class CommandDispatcher
                 CrossingUnables = _crossingUnables,
                 PilotRemark = _remark,
                 CarriedCrossingLabel = _carriedCrossing,
+                EndedRunwayHoldShorts = _endedRunwayHoldShorts,
             }.WithPilotReadbacks(_taxiReadback.SettleBlock(_readbacks, captured, ac));
     }
 }

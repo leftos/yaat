@@ -118,7 +118,7 @@ public class DescentRequestTests
     public void DescendMaintainBelow_NoCall() => AssertNoCallAfter("DM 110", 60);
 
     [Fact]
-    public void CfixCrossing_NoCall() => AssertNoCallAfter("CFIX FFIST A090", 120);
+    public void CfixCrossing_NoCall() => AssertNoCallAfter("CFIX FFIST 090", 120);
 
     [Fact]
     public void ApproachCleared_NoCall() => AssertNoCallAfter("CAPP I30", 120);
@@ -361,13 +361,13 @@ public class DescentRequestTests
     public void OpenRequest_DescendVia_Satisfies() => AssertAnswerSatisfies("DVIA");
 
     [Fact]
-    public void OpenRequest_Cfix_Satisfies() => AssertAnswerSatisfies($"CFIX {TargetFix} A090");
+    public void OpenRequest_Cfix_Satisfies() => AssertAnswerSatisfies($"CFIX {TargetFix} 090");
 
     [Fact]
     public void OpenRequest_ClearedApproach_Satisfies() => AssertAnswerSatisfies("CAPP I30");
 
     [Fact]
-    public void OpenRequest_ConstrainedDctf_Satisfies() => AssertAnswerSatisfies($"DCTF {TargetFix}/A090");
+    public void OpenRequest_ConstrainedDctf_Satisfies() => AssertAnswerSatisfies($"DCTF {TargetFix}/090");
 
     [Fact]
     public void Contact_WhileOpen_NoRepeat()

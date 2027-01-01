@@ -1,6 +1,5 @@
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
-using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim;
@@ -331,6 +330,7 @@ public partial class CommandBlock
             CrossingsClearedInTransmission = CrossingsClearedInTransmission,
             CrossFeedsFollowingClearance = CrossFeedsFollowingClearance,
             RunwaysCrossedInTransmission = RunwaysCrossedInTransmission,
+            GivenBeforeHold = GivenBeforeHold,
         };
 
     /// <summary>The condition label at the head of each of the block's descriptions, read from the text when a restore lost it.</summary>
@@ -634,6 +634,7 @@ public partial class CommandBlock
             CrossingsClearedInTransmission = CrossingsClearedInTransmission is { } crossings ? [.. crossings] : null,
             CrossFeedsFollowingClearance = CrossFeedsFollowingClearance,
             RunwaysCrossedInTransmission = RunwaysCrossedInTransmission is { } crossed ? [.. crossed] : null,
+            GivenBeforeHold = GivenBeforeHold,
         };
 
     public static CommandBlock FromSnapshot(CommandBlockDto dto) =>
@@ -676,6 +677,7 @@ public partial class CommandBlock
             CrossingsClearedInTransmission = dto.CrossingsClearedInTransmission is { Count: > 0 } crossings ? [.. crossings] : null,
             CrossFeedsFollowingClearance = dto.CrossFeedsFollowingClearance,
             RunwaysCrossedInTransmission = dto.RunwaysCrossedInTransmission is { Count: > 0 } crossed ? [.. crossed] : null,
+            GivenBeforeHold = dto.GivenBeforeHold,
             // ApplyAction is NOT restored here (no DispatchContext): SimulationEngine.RehydrateRestoredQueueBlocks rebuilds it and
             // ParsedCommands before the queue can fire, and ProcessTriggeredTrackBlocks re-dispatches track commands.
         };
@@ -1143,29 +1145,4 @@ internal ref struct TransmissionSet
     }
 
     public readonly bool Contains(int transmissionId) => _saturated || _storage[.._count].Contains(transmissionId);
-}
-
-/// <summary>
-/// The pilot's answer to the REPORT REACHING / LEAVING (<see cref="Trigger"/>, <see cref="AltitudeFt"/>) in a reaction-delayed
-/// transmission's first block, judged when the transmission is issued: the readback says <see cref="Answer"/>, and the
-/// handler obeys it when the delay fires, whatever the aircraft has done since. <see cref="IssueAltitudeFt"/> is the
-/// aircraft's altitude at issue, the first sample of the report it arms, so a crossing during the delay is caught.
-/// </summary>
-public sealed record ReportPledge(ReportTrigger Trigger, int AltitudeFt, PilotProactive.ReportAltitudeAnswer Answer, double IssueAltitudeFt)
-{
-    /// <summary>Whether <paramref name="report"/> is the report this answers: the same trigger and altitude.</summary>
-    public bool Matches(ReportCommand report) => (report.Trigger == Trigger) && (report.AltitudeFt == AltitudeFt);
-
-    public ReportPledgeDto ToSnapshot() =>
-        new()
-        {
-            Trigger = Trigger,
-            AltitudeFt = AltitudeFt,
-            Answer = Answer,
-            IssueAltitudeFt = IssueAltitudeFt,
-        };
-
-    /// <summary>The answers a snapshot's deferral carries (<see cref="ToSnapshot"/>); empty when it carries none.</summary>
-    public static IReadOnlyList<ReportPledge> FromSnapshots(IReadOnlyList<ReportPledgeDto>? dtos) =>
-        dtos is null ? [] : [.. dtos.Select(dto => new ReportPledge(dto.Trigger, dto.AltitudeFt, dto.Answer, dto.IssueAltitudeFt))];
 }

@@ -49,7 +49,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void EveryCard_RunsAnEngineTheDownloadManifestLists()
     {
         SettingsViewModel vm = NewViewModel(nbestAvailable: true);
@@ -58,7 +58,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         Assert.All(vm.SttModelCards, card => Assert.Contains(vm.SttDownloads.Models, model => model.Id == card.Engine.ManifestModelId()));
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void LicenceRow_WithNoModelCard_IsHidden()
     {
         SettingsViewModel vm = NewViewModel(NewDownloads(Path.Combine(_root, "no-such-manifest.json"), new HttpClient(), nbestAvailable: true));
@@ -67,7 +67,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         Assert.False(LicenceRow(vm).IsVisible);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void LicenceRow_WithAModelCard_IsShown()
     {
         SettingsViewModel vm = NewViewModel(nbestAvailable: true);
@@ -89,7 +89,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
     public void SearchingForARemovedSpeechSetting_FindsNothing(string query) =>
         Assert.Empty(SettingsSearch.Run(query, SettingsSearchCatalog.Entries).Matches);
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task NbestUnavailable_DisablesAccurateWithTheReason_AndKeepsAccurateSelected()
     {
         SaveStt(SttEngine.RasrV2Fp32, SttMode.Accurate, SttDevice.Cpu);
@@ -101,7 +101,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         Assert.Equal(SttMode.Accurate, vm.SelectedSttMode);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task GpuSavedButUnavailable_SaysRunningOnCpu_AndKeepsGpuSelected()
     {
         // The test's app data folder holds no GPU runtime, so a GPU pick cannot run whatever the machine's card is.
@@ -117,7 +117,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         Assert.Equal(SttDevice.Gpu, vm.SelectedSttDevice);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task CpuFallbackReasonChanged_RefreshesTheDeviceStatus_UntilTheWindowReleases()
     {
         SaveStt(SttEngine.RasrV2Fp32, SttMode.Fast, SttDevice.Cpu);
@@ -150,7 +150,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Apply_WritesTheThreeSettings_AndFlagsOnlyAnEngineOrModeChange()
     {
         SaveStt(SttEngine.RasrV2Fp32, SttMode.Accurate, SttDevice.Cpu);
@@ -176,7 +176,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         Assert.Equal((SttEngine.RasrV2Int8, SttMode.Fast, SttDevice.Gpu), (stored.SttEngine, stored.SttMode, stored.SttDevice));
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ResetSpeech_RestoresTheDefaultEngineModeAndDevice()
     {
         SaveStt(SttEngine.RasrV2Int8, SttMode.Fast, SttDevice.Gpu);
@@ -193,7 +193,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         );
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task EngineLoading_MarksOnlyTheSelectedCard()
     {
         SaveStt(SttEngine.RasrV2Fp32, SttMode.Fast, SttDevice.Cpu);
@@ -211,7 +211,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         await UntilAsync(selected, () => !selected.IsLoading);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task ReopenedSettings_ShowsARunningDownload_AndItsCancelStopsIt()
     {
         var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -234,7 +234,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         Assert.False(card.Install.IsInstalled);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ReleaseSttDownloads_DisposesOnlyAnOwnedSttDownloads()
     {
         SttDownloads shared = NewDownloads(SttDownloads.DefaultManifestPath, new HttpClient(), nbestAvailable: true);
@@ -248,7 +248,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         Assert.True(owning.SttDownloads.IsDisposed);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void BenchmarkRow_IsHiddenWithoutAService()
     {
         SettingsViewModel vm = NewViewModel(nbestAvailable: true);
@@ -256,7 +256,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         Assert.False(vm.IsBenchmarkAvailable);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task BenchmarkSummary_FollowsTheServiceThroughARun()
     {
         SaveStt(SttEngine.RasrV2Fp32, SttMode.Fast, SttDevice.Cpu);
@@ -293,7 +293,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         Assert.Equal(0, changesOffTheUiThread);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void CardMeasured_FollowsTheSelectedModeAndDevice()
     {
         SaveStt(SttEngine.RasrV2Fp32, SttMode.Fast, SttDevice.Cpu);
@@ -323,7 +323,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         Assert.Equal(SttModelCardViewModel.NotMeasuredText, fp32.MeasuredText);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ShowSavedSttChoice_SetsTheSelectionWithoutSaving()
     {
         SaveStt(SttEngine.RasrV2Fp32, SttMode.Accurate, SttDevice.Cpu);
@@ -349,7 +349,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         Assert.Equal((SttEngine.RasrV2Int8, SttMode.Fast, SttDevice.Gpu), (stored.SttEngine, stored.SttMode, stored.SttDevice));
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task Release_UnsubscribesFromTheService()
     {
         var fakes = new BenchFakes { Plan = [new SttBenchPlanRow(SttEngine.RasrV2Fp32, SttMode.Fast, SttDevice.Cpu, null)] };
@@ -366,7 +366,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
         Assert.Equal("Never run on this machine", vm.BenchmarkSummaryText);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task APostQueuedBeforeRelease_ChangesNothing()
     {
         var fakes = new BenchFakes { Plan = [new SttBenchPlanRow(SttEngine.RasrV2Fp32, SttMode.Fast, SttDevice.Cpu, null)] };

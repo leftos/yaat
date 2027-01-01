@@ -1055,7 +1055,6 @@ public sealed partial class UserPreferences
 
     /// <summary>Whether a new solo session grades a traffic advisory part by part as the student types it.</summary>
     public bool SoloAdvisoryLiveCheck => _data.SoloAdvisoryLiveCheck;
-    public bool RpoShowPilotSpeech => _data.RpoShowPilotSpeech;
 
     /// <summary>The shipped sound the SAY cue plays out of the box.</summary>
     public const string SoundCueSayDefault = "say-soft-tap";
@@ -1808,12 +1807,6 @@ public sealed partial class UserPreferences
     public void SetValidateDctFixes(bool validate)
     {
         _data.ValidateDctFixes = validate;
-        Save();
-    }
-
-    public void SetRpoShowPilotSpeech(bool enabled)
-    {
-        _data.RpoShowPilotSpeech = enabled;
         Save();
     }
 
@@ -3390,6 +3383,8 @@ public sealed partial class UserPreferences
             SoloAdvisoryPrefill = GetFieldOr(obj, "soloAdvisoryPrefill", nameof(Services.SoloAdvisoryPrefill.TrueValues)),
             SoloAdvisoryLiveCheck = GetFieldOr(obj, "soloAdvisoryLiveCheck", false),
             RpoShowPilotSpeech = GetFieldOr(obj, "rpoShowPilotSpeech", false),
+            PilotsSayWhenToDescendApp = GetFieldOr(obj, "pilotsSayWhenToDescendApp", false),
+            PilotsSayWhenToDescendCtr = GetFieldOr(obj, "pilotsSayWhenToDescendCtr", true),
             SoundCueSayEnabled = GetFieldOr(obj, "soundCueSayEnabled", true),
             SoundCueSaySound = GetFieldOr(obj, "soundCueSaySound", SoundCueSayDefault),
             SoundCueSayFile = GetFieldOr<string?>(obj, "soundCueSayFile", null),
@@ -3929,6 +3924,8 @@ public sealed partial class UserPreferences
         // The YAAT Scope datablock setting picked by hand, keyed as ScopeProfileByPositionType is.
         public Dictionary<string, string> ScopeDatablockByPositionType { get; set; } = [];
         public bool RpoShowPilotSpeech { get; set; }
+        public bool PilotsSayWhenToDescendApp { get; set; }
+        public bool PilotsSayWhenToDescendCtr { get; set; } = true;
         public bool SoundCueSayEnabled { get; set; } = true;
         public string SoundCueSaySound { get; set; } = SoundCueSayDefault;
         public string? SoundCueSayFile { get; set; }

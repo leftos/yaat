@@ -278,6 +278,8 @@ public partial class SettingsViewModel
             ),
             Field("soloAdvisoryLiveCheck", vm => vm.SoloAdvisoryLiveCheck, (vm, v) => vm.SoloAdvisoryLiveCheck = v),
             Field("rpoShowPilotSpeech", vm => vm.RpoShowPilotSpeech, (vm, v) => vm.RpoShowPilotSpeech = v),
+            Field("pilotsSayWhenToDescendApp", vm => vm.PilotsSayWhenToDescendApp, (vm, v) => vm.PilotsSayWhenToDescendApp = v),
+            Field("pilotsSayWhenToDescendCtr", vm => vm.PilotsSayWhenToDescendCtr, (vm, v) => vm.PilotsSayWhenToDescendCtr = v),
             Field("pilotVoiceEnabled", vm => vm.PilotVoiceEnabled, (vm, v) => vm.PilotVoiceEnabled = v),
             Field("pilotVoiceVolume", vm => vm.PilotVoiceVolume, (vm, v) => vm.PilotVoiceVolume = v),
             Field("pilotVoiceRadioFxEnabled", vm => vm.PilotVoiceRadioFxEnabled, (vm, v) => vm.PilotVoiceRadioFxEnabled = v),

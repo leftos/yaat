@@ -40,6 +40,7 @@ public static class SettingsSearchCatalog
     private const string AutoClearToLand = "Auto-clear aircraft to land";
     private const string ArrivalSpacing = "Space arrivals behind traffic on the runway";
     private const string AutoGoArounds = "Automatic go-arounds";
+    private const string StartDown = "Pilots say when they need to start down (RPO mode)";
     private const string MvaTint = "Color datablock altitude by MVA";
     private const string LayerBrightness = "Layer brightness";
     private const string AirportEditorImagery = "Airport Editor imagery";
@@ -183,6 +184,8 @@ public static class SettingsSearchCatalog
             SettingWithin(s, "AutoArrivalSpacingOnOccupiedRunwayTwr", "TWR", ArrivalSpacing, ["auto arrival spacing"]),
             Setting(s, "SelectedVfrCommandsForIfrIndex", "VFR commands for IFR aircraft", None),
             Setting(s, "RpoShowPilotSpeech", "Show automatic pilot reports as pilot speech (RPO mode)", ["sim-initiated pilot transmissions"]),
+            SettingWithin(s, "PilotsSayWhenToDescendApp", "APP", StartDown, ["top of descent", "request lower"]),
+            SettingWithin(s, "PilotsSayWhenToDescendCtr", "CTR", StartDown, ["top of descent", "request lower"]),
         ];
     }
 

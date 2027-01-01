@@ -67,7 +67,7 @@ public sealed record AirportEditorCornerRow(string Name, string Value);
 /// <param name="Detail">
 /// For an orphaned override the fillet pass's account of the failed match; for an ambiguous one <c>Matches several corners.</c>
 /// </param>
-/// <param name="Apex">Its saved apex, where Centre on centres the map.</param>
+/// <param name="Apex">Its saved apex, where Show on map centers the map.</param>
 public sealed record AirportEditorOrphanRow(string TaxiwaysText, string ApexText, string Detail, LatLon Apex)
 {
     /// <summary>What an ambiguous override's row reads.</summary>
@@ -108,7 +108,7 @@ public sealed class AirportEditorCornerPanel
         List<AirportEditorCornerRow> rows = [new("Taxiways", TaxiwaysText), new("Outcome", OutcomeText)];
         if (WhyText is not null)
         {
-            rows.Add(new AirportEditorCornerRow("Why", WhyText));
+            rows.Add(new AirportEditorCornerRow("Reason", WhyText));
         }
 
         if (RadiusText is not null)
@@ -173,28 +173,28 @@ public static class AirportEditorCornerText
     {
         [FilletSkipReason.ShapePoint] = "The junction is a shape point of a hand-drawn arc.",
         [FilletSkipReason.Ineligible] =
-            "The pass does not fillet this intersection: a same-name bend, a lone runway edge or a centerline projection.",
+            "YAAT rounds no corner at this kind of junction: a bend in one taxiway, a lone runway edge or a point on a runway centerline.",
         [FilletSkipReason.JunctionSkipped] = "The junction has no corner to fillet.",
-        [FilletSkipReason.NoCornerPairs] = "No corner of the junction survived its tangent cuts.",
-        [FilletSkipReason.SameFarNode] = "Both arms reach the same next node.",
+        [FilletSkipReason.NoCornerPairs] = "No corner of this junction leaves room for an arc.",
+        [FilletSkipReason.SameFarNode] = "Both arms lead to the same next point.",
         [FilletSkipReason.Collinear] = "The arms are close to straight: a through route.",
         [FilletSkipReason.BelowMinAngle] = "The turn is too shallow to fillet.",
         [FilletSkipReason.NearHairpin] = "The arms are nearly parallel: a hairpin no aircraft turns through.",
-        [FilletSkipReason.RadiusFloor] = "The arms leave room only for an arc tighter than the radius floor.",
-        [FilletSkipReason.DegenerateRadius] = "The tangent cuts leave too tight an arc, so the corner gets a straight connector.",
-        [FilletSkipReason.NoOwningCut] = "One arm has no tangent cut for this corner.",
-        [FilletSkipReason.CoincidentCuts] = "The two tangent cuts fall on the same point.",
+        [FilletSkipReason.RadiusFloor] = "The arms leave room only for an arc tighter than YAAT's minimum radius.",
+        [FilletSkipReason.DegenerateRadius] = "There is only room for an arc that is too tight, so YAAT joins the arms with a straight line.",
+        [FilletSkipReason.NoOwningCut] = "YAAT found no point on one arm where this arc could start.",
+        [FilletSkipReason.CoincidentCuts] = "The arc would start and end at the same point.",
         [FilletSkipReason.Deduplicated] = "Another corner's arc joins the same two points and was kept instead.",
-        [FilletSkipReason.UnresolvedEndpoint] = "An end of the arc found no node when it was built.",
+        [FilletSkipReason.UnresolvedEndpoint] = "One end of the arc meets no point of the taxiway.",
         [FilletSkipReason.Suppressed] = "An override removes this fillet: the corner stays sharp.",
         [FilletSkipReason.Unsteerable] = "The forced arc would be tighter than an aircraft can steer.",
         [FilletSkipReason.NoTurn] = "The arms turn less than one degree: there is no corner to round.",
-        [FilletSkipReason.SharedArmClearGap] = "The forced cut would leave too short a straight before the next junction's cut.",
+        [FilletSkipReason.SharedArmClearGap] = "The forced arc would end too close to the next junction's arc.",
         [FilletSkipReason.PinTooClose] = "A pinned tangent point is too close to the apex.",
         [FilletSkipReason.PinBeyondArm] = "A pinned tangent point reaches too near the far end of its arm.",
         [FilletSkipReason.PinConflict] = "Two pinned tangent points would merge into one.",
         [FilletSkipReason.PinPastIntersection] = "A pinned tangent point reaches past where another taxiway joins its arm.",
-        [FilletSkipReason.PinOverlapsNeighbour] = "A pinned tangent point overlaps the next junction's cut on their shared arm.",
+        [FilletSkipReason.PinOverlapsNeighbour] = "A pinned tangent point runs into the next junction's arc on the arm they share.",
         [FilletSkipReason.PinOnNode] = "A pinned tangent point lands on an existing node.",
     };
 
@@ -229,7 +229,7 @@ public static class AirportEditorCornerText
     public const string ForceCheckFailedTip = "Force can't build this corner: the check failed (see the log).";
 
     /// <summary>The Force toggle's tooltip where it can act.</summary>
-    public const string ForceTip = "Fillet this corner where the generator skips it.";
+    public const string ForceTip = "Round this corner although YAAT skipped it.";
 
     /// <summary>What a pin read-out shows for an arm with no pin.</summary>
     public const string NotPinned = "Not pinned";
@@ -264,9 +264,9 @@ public static class AirportEditorCornerText
 
     /// <summary>The Force toggle's tooltip where it cannot act: why the corner cannot be forced.</summary>
     /// <param name="reason">Why the pass skipped the corner, or null for a corner it built.</param>
-    /// <returns>E.g. <c>Force can't build this corner: Both arms reach the same next node.</c></returns>
+    /// <returns>E.g. <c>Force can't build this corner: Both arms lead to the same next point.</c></returns>
     public static string ForceRefusal(FilletSkipReason? reason) =>
-        $"Force can't build this corner: {(reason is { } skip ? SkipReason(skip) : "It already has a fillet.")}";
+        $"Force can't build this corner: {(reason is { } skip ? SkipReason(skip) : "it already has a fillet.")}";
 
     /// <summary>A pin read-out.</summary>
     /// <param name="pinFt">The pinned distance from the apex, feet, or null.</param>
@@ -355,7 +355,7 @@ public static class AirportEditorCornerText
         ArgumentNullException.ThrowIfNull(report);
         return report.Effect switch
         {
-            FilletOverrideEffect.NotReachable => "Not applied: the fillet pass never reaches this corner.",
+            FilletOverrideEffect.NotReachable => "Not applied: YAAT rounds no corner at this junction.",
             FilletOverrideEffect.Rejected => RejectedText(report),
             _ => null,
         };
@@ -401,7 +401,7 @@ public static class AirportEditorCornerText
 
     private static string RejectedText(FilletOverrideReport report)
     {
-        string reason = report.RejectedReason is { } rejected ? SkipReason(rejected) : "the fillet pass refused it.";
+        string reason = report.RejectedReason is { } rejected ? SkipReason(rejected) : "YAAT could not build it.";
         string radius = report.RejectedRadiusFt is { } r ? string.Create(CultureInfo.InvariantCulture, $" Tightest radius {r:0} ft.") : "";
         return $"Override rejected: {reason}{radius}";
     }

@@ -55,7 +55,7 @@ public sealed partial class SimulationEngine
                 // A ground (parking/taxiway) departure spawning under an armed airport holds short
                 // until released — mark it now so the runway-entry gate withholds LUAW/CTO.
                 HeldReleaseService.MarkHeldOnSpawnIfArmed(scenario, entry.Aircraft.State);
-                World.AddAircraft(entry.Aircraft.State);
+                AddToWorld(entry.Aircraft.State);
                 DispatchPresetCommands(entry.Aircraft);
                 spawned.Add(entry.Aircraft.State);
 
@@ -1723,7 +1723,7 @@ public sealed partial class SimulationEngine
         state.SpawnedAtSeconds = scenario.ElapsedSeconds;
         state.IsGeneratorArrival = true;
 
-        World.AddAircraft(state);
+        AddToWorld(state);
 
         // A generator without autotrack has no owner/scratchpad to wait for, so record it now. When the
         // generator carries an AutoTrackConfiguration, AutoTrackGeneratedSpawn applies it and records after,
@@ -1915,7 +1915,7 @@ public sealed partial class SimulationEngine
         PointAtFirstRouteFix(state);
         ApplyInitialVerticalProfile(state, config, airportId);
 
-        World.AddAircraft(state);
+        AddToWorld(state);
         if (config.AutoTrackConfiguration is null)
         {
             RecordGeneratedAircraftSpawn(state);
@@ -2041,7 +2041,7 @@ public sealed partial class SimulationEngine
         state.Targets.NavigationRoute.Add(new NavigationTarget { Name = exitName, Position = exitPoint });
         PointAtFirstRouteFix(state);
 
-        World.AddAircraft(state);
+        AddToWorld(state);
         RecordGeneratedAircraftSpawn(state);
 
         EmitTerminal("System", state.Callsign, $"[Spawn] Generated overflight ({config.Id})");

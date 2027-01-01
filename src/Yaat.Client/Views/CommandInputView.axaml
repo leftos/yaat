@@ -594,6 +594,12 @@
 
             <CheckBox Content="Show automatic pilot reports as pilot speech (RPO mode)" IsChecked="{Binding SessionRpoShowPilotSpeech}" />
 
+            <CheckBox
+              Content="{Binding SessionPilotsSayWhenToDescendLabel}"
+              IsChecked="{Binding SessionPilotsSayWhenToDescend}"
+              ToolTip.Tip="Sets whether IFR arrivals in RPO mode ask you for lower as they near their top of descent and once they are past it."
+            />
+
             <TextBlock
               Text="Changes apply to all RPOs in this session."
               Foreground="{DynamicResource SubtleTextBrush}"

@@ -40,7 +40,7 @@ public sealed class AirportEditorImageryTests : IDisposable
     [Fact]
     public void ACacheOpen_KeepsItsFaaCode_AndAMapWithNoPositionsHasNoStemAirport()
     {
-        Assert.Equal("OAK", AirportEditorAirportId.Infer("OAK", "OAK (vNAS cache)", Koak));
+        Assert.Equal("OAK", AirportEditorAirportId.Infer("OAK", "OAK (vNAS)", Koak));
         Assert.Null(AirportEditorAirportId.Infer(null, "oak.geojson", null));
     }
 

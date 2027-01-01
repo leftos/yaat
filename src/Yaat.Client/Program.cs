@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using Avalonia;
-using LMKit.Global;
 using Microsoft.Extensions.Logging;
 using Velopack;
 using Yaat.Client.Automation;
@@ -54,7 +53,7 @@ public static class Program
             log.LogFile(AppLog.LogPath);
         }
 
-        // Read before CUDA or LM-Kit start: a refused YAAT_CLOAK exits here, ahead of the native teardown that hung an exit in GitHub #347.
+        // Read before any native library starts: a refused YAAT_CLOAK exits here, ahead of the native teardown that hung an exit in GitHub #347.
         AutomationMode.IsEnabled = AutomationMode.ReadFromEnvironment();
         ApplyCloakSwitch(log);
 
@@ -76,7 +75,7 @@ public static class Program
             AppLog.Flush();
         };
 
-        // Shutdown breadcrumb (GitHub #347): registered before LM-Kit (or anything else) can add
+        // Shutdown breadcrumb (GitHub #347): registered before any library can add
         // its own ProcessExit handler — multicast handlers run in subscription order, so this line
         // in the log proves CLR shutdown reached ProcessExit; a freeze after it points at a
         // later-registered handler or native teardown.
@@ -92,39 +91,13 @@ public static class Program
             e.SetObserved();
         };
 
-        // If the user opted into CUDA acceleration via Settings → Speech, CudaBackendInstaller
-        // has dropped ~700 MB of CUDA 13 DLLs under %LOCALAPPDATA%/yaat/backends/cuda13/.
-        // BackendDirectory must be set before Runtime.Initialize() runs — which happens lazily
-        // on first LM-Kit touch, including LmKitLicense.Initialize() below on some paths — so
-        // wire it here. Without a CUDA install, we leave BackendDirectory unset and LM-Kit
-        // auto-selects Vulkan (included in the base package) or CPU.
-        if (CudaBackendInstaller.IsInstalledOnDisk())
-        {
-            Runtime.BackendDirectory = CudaBackendInstaller.InstallRoot;
-            if (log.IsEnabled(LogLevel.Information))
-            {
-                log.CUDABackendDirectorySetTo(CudaBackendInstaller.InstallRoot);
-            }
-        }
+        // A background task, so deleting hundreds of megabytes never delays the start. It needs no order against the native
+        // loads below: nothing loads from this folder any more.
+        _ = Task.Run(() => RetiredBackendCleanup.Remove(YaatPaths.Combine("backends"), log));
 
         // Before anything touches sherpa-onnx: its statically linked C runtime binds stderr when the DLL loads.
         NativeStderrCapture.Install();
         ConfigureAppSherpaNatives(log);
-
-        // LM-Kit licensing must run before any LM construction so the licensing layer is
-        // initialized. The helper resolves the key from LMKIT_LICENSE_KEY or the solution-root
-        // .env file, falling back to empty string (Community Edition). LM-Kit picks the backend
-        // (CUDA / Vulkan / CPU) at model load time based on the NuGet packages present plus the
-        // BackendDirectory override set above.
-        LmKitLicenseInitResult licenseResult = LmKitLicense.Initialize();
-        if (licenseResult.Error is { } licenseError)
-        {
-            log.LMKitLicenseSetupFailedNon(licenseError);
-        }
-        else
-        {
-            log.LMKitInitializedFrom(licenseResult.Tier, licenseResult.Source);
-        }
 
         int autoIdx = Array.FindIndex(args, a => a.Equals("--autoconnect", StringComparison.OrdinalIgnoreCase));
         if (autoIdx >= 0 && autoIdx + 1 < args.Length)
@@ -157,8 +130,8 @@ public static class Program
         }
 
         // The dispatcher loop has exited: everything user-visible (preferences, window geometry)
-        // is already saved. What remains is CLR + native teardown (ProcessExit handlers, LM-Kit
-        // runtime, SharpHook) — which is exactly where the GitHub #347 exit freeze lived, wedging
+        // is already saved. What remains is CLR + native teardown (ProcessExit handlers, native
+        // runtimes, SharpHook) — which is exactly where the GitHub #347 exit freeze lived, wedging
         // the process forever after the windows were gone.
         log.MainLoopExitedRunningProcessTeardown();
 
@@ -392,15 +365,6 @@ internal static partial class ProgramLog
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Unobserved task exception")]
     internal static partial void UnobservedTaskException(this ILogger logger, Exception ex);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "CUDA backend directory set to {Path}")]
-    internal static partial void CUDABackendDirectorySetTo(this ILogger logger, string path);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "LM-Kit license setup failed (non-fatal; will run with defaults)")]
-    internal static partial void LMKitLicenseSetupFailedNon(this ILogger logger, Exception ex);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "LM-Kit {Tier} initialized from {Source}")]
-    internal static partial void LMKitInitializedFrom(this ILogger logger, LmKitLicenseTier tier, LmKitLicenseSource source);
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "Fatal exception in Main")]
     internal static partial void FatalExceptionInMain(this ILogger logger, Exception ex);

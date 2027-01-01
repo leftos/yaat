@@ -32,7 +32,9 @@ A right-click on the Scope's map, or on a taxi node, runway threshold or runway 
 
 The point items are `point.*` catalog entries shown by predicates on the aircraft and the point, never by the view:
 
-- Airborne and controllable: Fly heading, Direct to, Append direct to (while navigating to a fix) and the two holds. Those naming the point by its fix-radial-distance need the host to give one.
+- Airborne and controllable: Fly heading, Direct to, Append direct to (while navigating to a fix), Hold at {point}… and the two 360s. Those naming the point by its fix-radial-distance need the host to give one.
+
+  Hold at {point}… opens a flyout for the one clicked point (`PointHoldFlyout`) and sends `HOLDP`; the 360s send `HFIXL` / `HFIXR` at once.
 - A taxi node, for an aircraft that can be given a taxi route: Taxi here and Custom taxi…. A named parking or spot node, for one that can push back: Push to.
 - A runway surface, for an aircraft that can be given a taxi route: Taxi to runway.
 - Warp here: `WARPG #node` where the point has a node, else the warp flyout seeded with the fix-radial-distance.
@@ -47,4 +49,4 @@ The point menu's header, icon strip, taxi flyouts and armed-behind form are desc
 
 ## Tests
 
-`AircraftMenuBuilderTests` (order and branches), `PointMenuTests` (the point items), `PointMenuViewTests` (each view's point menu and section), `ClientMenuHostTests` (the host) and `MenuGoldenTests`, all under `tests/Yaat.Client.UI.Tests/Views/`.
+`AircraftMenuBuilderTests` (order and branches), `PointMenuTests` (the point items), `PointHoldMenuTests` and `PointHoldFlyoutTests` (the hold among them and its flyout), `PointMenuViewTests` (each view's point menu and section), `ClientMenuHostTests` (the host) and `MenuGoldenTests`, all under `tests/Yaat.Client.UI.Tests/Views/`.

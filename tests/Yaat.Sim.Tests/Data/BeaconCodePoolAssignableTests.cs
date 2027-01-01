@@ -66,7 +66,7 @@ public class BeaconCodePoolAssignableTests
         var pool = new BeaconCodePool();
         for (int i = 0; i < 2000; i++)
         {
-            uint code = pool.AssignNextCode(isVfr: false);
+            uint code = pool.AssignCode(new BeaconFlight(false, ""));
             if (code == 0)
             {
                 break;

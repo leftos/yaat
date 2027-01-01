@@ -90,13 +90,12 @@ tests/              Unit tests
 - [ASP.NET SignalR Client](https://learn.microsoft.com/en-us/aspnet/core/signalr/) — real-time server communication
 - [Google.Protobuf](https://protobuf.dev/) — VNAS nav data deserialization
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) — on-device speech recognition; runs rasr-parakeet v2, the default speech model
-- [LM-Kit.NET](https://lm-kit.com/products/lm-kit-net/) — bundled with the client
 
 ## Acknowledgements
 
 YAAT's speech recognition runs the rasr-parakeet v2 model on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0). rasr-parakeet v2 is built with Llama and used under the Llama 3.2 Community License; it derives from NVIDIA's Parakeet TDT 0.6B v2 (CC-BY-4.0).
 
-The client bundles [LM-Kit.NET](https://lm-kit.com/products/lm-kit-net/) (Community Edition). See `NOTICE` for every third-party library and model.
+See `NOTICE` for every third-party library and model.
 
 Airline telephony data is derived from [OpenFlights](https://openflights.org/data.html), licensed under ODbL 1.0. See `NOTICE` and `src/Yaat.Sim/Speech/Data/LICENSE-OPENFLIGHTS.txt`.
 

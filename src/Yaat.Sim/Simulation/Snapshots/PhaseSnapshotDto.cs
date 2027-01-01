@@ -533,7 +533,7 @@ public sealed class ClearanceRequirementDto
 
 // --- Ground phases ---
 
-public sealed class HoldingShortPhaseDto : PhaseDto
+public sealed partial class HoldingShortPhaseDto : PhaseDto
 {
     public required int HoldShortNodeId { get; init; }
     public required string RunwayId { get; init; }

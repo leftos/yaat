@@ -1,8 +1,8 @@
 using Xunit;
 using Yaat.Sim.Commands;
-using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Tests.Simulation;
 
 namespace Yaat.Sim.Tests.Commands;
 
@@ -117,90 +117,101 @@ public sealed class DeferredDispatchRestoreTests(ITestOutputHelper output)
     /// <summary>
     /// A deferred GIVEWAY's route preview keeps no state, so a session restored while it waits releases on the same second as the
     /// run it was taken from (YAAT-1266).
+    ///
+    /// <para>
+    /// That run is itself restored, at t=2080 (<see cref="SharedReplayPrefix"/>).
+    /// <see cref="SharedReplayPrefixFidelityTests.GiveWay_RestoredEngine_TicksAsAFreshReplay"/> compares that second with a real replay under the
+    /// same command.
+    /// </para>
     /// </summary>
     [Fact]
     public void DeferredGiveWay_RestoredMidHold_ReleasesOnTheSameSecond()
     {
-        const string BundlePath = "TestData/sfo-gc-28rt-recording.yaat-bug-report-bundle.zip";
-        var groundData = RecordingGroundData.VersionPinned(BundlePath, "UAL2237's GIVEWAY to UAL926 crossing toward F");
-        if (groundData.GetLayout("SFO") is null)
+        if (RestoreTwoSecondsPastTheSharedSecond() is not { } engine)
         {
             return;
         }
 
-        RecordingArchive? archive = RecordingLoader.OpenArchive(BundlePath);
-        Assert.NotNull(archive);
-
-        using (archive)
+        AircraftState held = Assert.IsType<AircraftState>(engine.FindAircraft("UAL2237"));
+        AircraftState traffic = Assert.IsType<AircraftState>(engine.FindAircraft("UAL926"));
+        output.WriteLine($"t=2082 headings {held.TrueHeading.Degrees:F1}/{traffic.TrueHeading.Degrees:F1}");
+        double apart = Math.Abs(held.TrueHeading.Degrees - traffic.TrueHeading.Degrees);
+        Assert.True(Math.Min(apart, 360 - apart) is >= 60 and <= 120, "test setup: the pair must be in the 60-120 degree band");
+        CommandResult result = engine.SendCommand("UAL2237", "GIVEWAY UAL926 TAXI GL L LF F 28L");
+        Assert.True(result.Success, result.Message);
+        for (int t = 0; t < 10; t++)
         {
-            var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
-            engine.Replay(archive.ToBaseSessionRecording(), 2080);
             engine.TickOneSecond();
-            engine.TickOneSecond();
-            AircraftState held = Assert.IsType<AircraftState>(engine.FindAircraft("UAL2237"));
-            AircraftState traffic = Assert.IsType<AircraftState>(engine.FindAircraft("UAL926"));
-            output.WriteLine($"t=2082 headings {held.TrueHeading.Degrees:F1}/{traffic.TrueHeading.Degrees:F1}");
-            double apart = Math.Abs(held.TrueHeading.Degrees - traffic.TrueHeading.Degrees);
-            Assert.True(Math.Min(apart, 360 - apart) is >= 60 and <= 120, "test setup: the pair must be in the 60-120 degree band");
-            CommandResult result = engine.SendCommand("UAL2237", "GIVEWAY UAL926 TAXI GL L LF F 28L");
-            Assert.True(result.Success, result.Message);
-            for (int t = 0; t < 10; t++)
-            {
-                engine.TickOneSecond();
-            }
-
-            Assert.True(GiveWayPending(engine), "test setup: the deferral should still be waiting 10 s in");
-            StateSnapshotDto snapshot = engine.CaptureSnapshot();
-
-            int live = SecondsUntilRelease(engine);
-            engine.RestoreFromSnapshot(snapshot);
-            int restored = SecondsUntilRelease(engine);
-            output.WriteLine($"released {live} s after the snapshot at t=2092, {restored} s after the restore");
-
-            Assert.Equal(live, restored);
         }
+
+        Assert.True(GiveWayPending(engine), "test setup: the deferral should still be waiting 10 s in");
+        StateSnapshotDto snapshot = engine.CaptureSnapshot();
+
+        int live = SecondsUntilRelease(engine);
+        engine.RestoreFromSnapshot(snapshot);
+        int restored = SecondsUntilRelease(engine);
+        output.WriteLine($"released {live} s after the snapshot at t=2092, {restored} s after the restore");
+
+        Assert.Equal(live, restored);
     }
 
     /// <summary>
     /// A GiveWay block queued behind a TAXI judges the route being driven and keeps no state, so a session restored while it waits
     /// passes it on the same second as the run it was taken from.
+    ///
+    /// <para>
+    /// That run is itself restored, at t=2080 (<see cref="SharedReplayPrefix"/>).
+    /// <see cref="SharedReplayPrefixFidelityTests.QueuedGiveWay_RestoredEngine_TicksAsAFreshReplay"/> compares that second with a real
+    /// replay under the same command.
+    /// </para>
     /// </summary>
     [Fact]
     public void QueuedGiveWayBlock_RestoredMidWait_PassesOnTheSameSecond()
     {
-        const string BundlePath = "TestData/sfo-gc-28rt-recording.yaat-bug-report-bundle.zip";
-        var groundData = RecordingGroundData.VersionPinned(BundlePath, "UAL2237's GIVEWAY to UAL926 crossing toward F");
-        if (groundData.GetLayout("SFO") is null)
+        if (RestoreTwoSecondsPastTheSharedSecond() is not { } engine)
         {
             return;
         }
 
-        RecordingArchive? archive = RecordingLoader.OpenArchive(BundlePath);
-        Assert.NotNull(archive);
-
-        using (archive)
+        CommandResult result = engine.SendCommand("UAL2237", "TAXI GL L LF F 28L HS F@LF; GIVEWAY UAL926 RWY 28L");
+        Assert.True(result.Success, result.Message);
+        for (int t = 0; t < 10; t++)
         {
-            var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
-            engine.Replay(archive.ToBaseSessionRecording(), 2080);
             engine.TickOneSecond();
-            engine.TickOneSecond();
-            CommandResult result = engine.SendCommand("UAL2237", "TAXI GL L LF F 28L HS F@LF; GIVEWAY UAL926 RWY 28L");
-            Assert.True(result.Success, result.Message);
-            for (int t = 0; t < 10; t++)
-            {
-                engine.TickOneSecond();
-            }
-
-            Assert.True(QueuedGiveWayPending(engine), "test setup: the queued block should still be waiting 10 s in");
-            StateSnapshotDto snapshot = engine.CaptureSnapshot();
-
-            int live = SecondsUntil(engine, QueuedGiveWayPending);
-            engine.RestoreFromSnapshot(snapshot);
-            int restored = SecondsUntil(engine, QueuedGiveWayPending);
-            output.WriteLine($"passed {live} s after the snapshot at t=2092, {restored} s after the restore");
-
-            Assert.Equal(live, restored);
         }
+
+        Assert.True(QueuedGiveWayPending(engine), "test setup: the queued block should still be waiting 10 s in");
+        StateSnapshotDto snapshot = engine.CaptureSnapshot();
+
+        int live = SecondsUntil(engine, QueuedGiveWayPending);
+        engine.RestoreFromSnapshot(snapshot);
+        int restored = SecondsUntil(engine, QueuedGiveWayPending);
+        output.WriteLine($"passed {live} s after the snapshot at t=2092, {restored} s after the restore");
+
+        Assert.Equal(live, restored);
+    }
+
+    /// <summary>
+    /// An engine of the test's own at t=2082, UAL2237 held short and never cleared: the recording's shared second before its taxi
+    /// clearance, ticked on without the recorded commands. Null without the airport layout.
+    /// </summary>
+    private static SimulationEngine? RestoreTwoSecondsPastTheSharedSecond()
+    {
+        if (RecordingGroundData.VersionPinned(SfoGiveWayPrefixFixture.BundlePath, SfoGiveWayPrefixFixture.LayoutWhy).GetLayout("SFO") is null)
+        {
+            return null;
+        }
+
+        SimulationEngine engine = Assert.IsType<SimulationEngine>(
+            SharedReplayPrefix.NewVersionPinnedEngine(
+                SfoGiveWayPrefixFixture.BundlePath,
+                SfoGiveWayPrefixFixture.BeforeTaxiClearance,
+                SfoGiveWayPrefixFixture.LayoutWhy
+            )
+        );
+        engine.TickOneSecond();
+        engine.TickOneSecond();
+        return engine;
     }
 
     private static bool QueuedGiveWayPending(SimulationEngine engine) =>

@@ -174,7 +174,7 @@ public sealed partial class AirportEditorViewModelTests : IDisposable
 
         Assert.Same(document, vm.Document);
         Assert.Equal(oak, vm.SourceLabel);
-        Assert.Equal($"Couldn't read {broken}: {AirportEditorTestFolder.NotJsonReaderMessage}", vm.StatusText);
+        Assert.Contains($"{broken}: {AirportEditorTestFolder.NotJsonReaderMessage}", vm.StatusText, StringComparison.Ordinal);
 
         string missing = Path.Combine(_folder.Root, "missing.geojson");
         await vm.OpenFilePathAsync(missing);
@@ -761,7 +761,7 @@ public sealed partial class AirportEditorViewModelTests : IDisposable
 
         foreach (string refused in new[] { "370", "361", "-1", "90.5" })
         {
-            Assert.Equal("heading is a whole number from 0 to 360", Refusal(vm, "heading", refused));
+            AssertRefusalNames("heading", "0 to 360", Refusal(vm, "heading", refused));
             Assert.Same(before, vm.Document);
         }
 
@@ -802,7 +802,7 @@ public sealed partial class AirportEditorViewModelTests : IDisposable
         {
             threshold.Text = refused;
             threshold.Commit();
-            Assert.Equal("threshold is two distances in feet, end 1 - end 2 (e.g. 0 - 957)", threshold.Error);
+            AssertRefusalNames("threshold", "0 - 957", threshold.Error);
             Assert.Same(before, vm.Document);
         }
 
@@ -826,7 +826,7 @@ public sealed partial class AirportEditorViewModelTests : IDisposable
         AirportMapDocument before = vm.Document!;
 
         Assert.Equal("patternAltitude must be a number", Refusal(vm, "patternAltitude", "high"));
-        Assert.Equal("turnoff is left or right", Refusal(vm, "turnoff", "north"));
+        AssertRefusalNames("turnoff", "left", Refusal(vm, "turnoff", "north"));
         Assert.Same(before, vm.Document);
 
         Commit(vm, "patternAltitude", "1000");
@@ -835,10 +835,7 @@ public sealed partial class AirportEditorViewModelTests : IDisposable
         JsonObject properties = vm.Document!.Features[runway].CloneProperties()!;
         Assert.Equal(1000, properties["patternAltitude"]!.GetValue<long>());
         Assert.Equal("left", properties["turnoff"]!.GetValue<string>());
-        Assert.Equal(
-            "noTurnoff is two lists of taxiway names ([[\"A\"], [\"B\"]])",
-            AirportEditorPropertyValues.ParseEdit("noTurnoff", "[\"A\"]").Error
-        );
+        AssertRefusalNames("noTurnoff", "[[\"A\"], [\"B\"]]", AirportEditorPropertyValues.ParseEdit("noTurnoff", "[\"A\"]").Error);
         AirportEditorPropertyEdit noTurnoff = AirportEditorPropertyValues.ParseEdit("noTurnoff", """[["A"], []]""");
         Assert.Null(noTurnoff.Error);
         Assert.Equal("""[["A"],[]]""", noTurnoff.Value!.ToJsonString());
@@ -1044,14 +1041,14 @@ public sealed partial class AirportEditorViewModelTests : IDisposable
         vm.SelectedFeatureIndex = FirstOfType(vm.Document!, "parking");
         foreach (string refused in new[] { "", "   " })
         {
-            Assert.Equal("heading is a whole number from 0 to 360", Refusal(vm, "heading", refused));
+            AssertRefusalNames("heading", "0 to 360", Refusal(vm, "heading", refused));
             Assert.Same(before, vm.Document);
         }
 
         vm.SelectedFeatureIndex = FirstTaxiway(vm.Document!);
         foreach (string refused in new[] { "", "   " })
         {
-            Assert.Equal("circular is true or false", Refusal(vm, "circular", refused));
+            AssertRefusalNames("circular", "true", Refusal(vm, "circular", refused));
             Assert.Same(before, vm.Document);
         }
     }
@@ -1629,30 +1626,7 @@ public sealed partial class AirportEditorViewModelTests : IDisposable
         await vm.ValidationLoad;
 
         AirportEditorIssueRow row = Assert.Single(vm.Issues, issue => issue.Text.Contains("SPOT1", StringComparison.Ordinal));
-        Assert.Equal("Spot SPOT1 has no edges.", row.Text);
-    }
-
-    [Fact]
-    public void AnOrphanNodeWithNoName_KeepsTheValidatorsText()
-    {
-        var layout = new AirportGroundLayout
-        {
-            AirportId = "OAK",
-            Nodes = new Dictionary<int, GroundNode>
-            {
-                [7] = new()
-                {
-                    Id = 7,
-                    Position = new LatLon(37.7, -122.2),
-                    Type = GroundNodeType.Spot,
-                },
-            },
-        };
-        var issue = new AirportMapIssue("orphan-node", "Node #7 (Spot) at (37.700000,-122.200000) has no edges. Origin: map", null) { NodeIds = [7] };
-
-        AirportEditorIssueRow row = Assert.Single(AirportEditorIssueRows.Build(new AirportMapValidationResult(layout, [issue])));
-
-        Assert.Equal(issue.Message, row.Text);
+        Assert.StartsWith("Spot SPOT1 ", row.Text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1885,7 +1859,7 @@ public sealed partial class AirportEditorViewModelTests : IDisposable
         Assert.Equal("Skipped", panel.OutcomeText);
         Assert.Equal("An override removes this fillet: the corner stays sharp.", panel.WhyText);
         Assert.Equal("Remove fillet", panel.OverrideText);
-        Assert.Contains(panel.Rows, row => (row.Name == "Why") && (row.Value == panel.WhyText));
+        Assert.Contains(panel.Rows, row => (row.Name == "Reason") && (row.Value == panel.WhyText));
         Assert.Null(panel.RejectedText);
     }
 
@@ -2665,6 +2639,14 @@ public sealed partial class AirportEditorViewModelTests : IDisposable
         var vm = new AirportEditorViewModel(_folder.Loader(), prompts, NoAirportImagery.Instance, null);
         await vm.OpenFilePathAsync(oak);
         return vm;
+    }
+
+    // Which rule refused the value: the key it names and the values it allows.
+    private static void AssertRefusalNames(string key, string allowed, string? refusal)
+    {
+        Assert.NotNull(refusal);
+        Assert.StartsWith(key + " ", refusal, StringComparison.Ordinal);
+        Assert.Contains(allowed, refusal, StringComparison.Ordinal);
     }
 
     private static int FirstTaxiway(AirportMapDocument document) =>

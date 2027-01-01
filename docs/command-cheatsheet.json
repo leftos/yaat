@@ -103,7 +103,7 @@
         { "verb": "JAWY", "aliases": [], "description": "Join airway" },
         { "verb": "JRADO", "aliases": ["jrad"], "description": "Join radial outbound (FIX + 3-digit radial, one token: SJC150)" },
         { "verb": "JRADI", "aliases": ["jicrs"], "description": "Join radial inbound (FIX + 3-digit radial, one token: SJC150)" },
-        { "verb": "HOLDP", "aliases": [], "description": "Holding pattern (fix inbound [leg] L/R [EFC HHMM|+min]; no leg = altitude standard)" },
+        { "verb": "HOLDP", "aliases": [], "description": "Holding pattern (fix or FRD, inbound [leg] L/R [EFC HHMM|+min]; no leg = altitude standard)" },
         { "verb": "PTAC", "aliases": [], "description": "Pos/turn/alt/clearance [hdg alt app], L/R before hdg forces the turn (L240), PH = keep assigned hdg else present (PTACF = force the capture at any angle)" },
         { "verb": "CVIA", "aliases": [], "description": "Climb via SID [except alt]; cancels an earlier assigned speed, or one still waiting for a fix (with a warning)" },
         { "verb": "DVIA", "aliases": [], "description": "Descend via STAR [except alt]; cancels an earlier assigned speed, or one still waiting for a fix (with a warning); `DVIA SPD 210` restates one" },
@@ -458,7 +458,7 @@
       "id": "keys-command-input",
       "name": "Keys — Command Input",
       "rows": [
-        { "verb": "Enter", "aliases": [], "description": "Send command (expands the highlighted suggestion first if that option is on)" },
+        { "verb": "Enter", "aliases": [], "description": "Send command (expands the highlighted suggestion first if that option is on); when a typed callsign matches several aircraft, lists them: a number key, or arrows and Enter, picks one and sends" },
         { "verb": "Tab", "aliases": [], "description": "Accept the highlighted suggestion (first if none highlighted)" },
         { "verb": "Up / Down", "aliases": [], "description": "Navigate suggestions, otherwise recall command history" },
         { "verb": "Esc", "aliases": [], "description": "Dismiss suggestions, else deselect aircraft and clear input" },
@@ -472,7 +472,7 @@
       "name": "Keys — Global / Window",
       "rows": [
         { "verb": "~", "aliases": [], "description": "Focus the command input from anywhere" },
-        { "verb": "Ctrl+T", "aliases": [], "description": "Take control of the selected aircraft" },
+        { "verb": "Ctrl+T", "aliases": [], "description": "Assign self as RPO of the selected aircraft" },
         { "verb": "Ctrl+B", "aliases": [], "description": "Drop a quick timeline bookmark" },
         { "verb": "Right Ctrl", "aliases": [], "description": "Push-to-talk (speech recognition)" }
       ],

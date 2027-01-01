@@ -12,7 +12,7 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 /// </summary>
 public class SettingsViewModelSpeechTelemetryTests
 {
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void SavingTelemetryOn_MarksTheOfferAnswered_AndTurnsCaptureOn()
     {
         var before = new UserPreferences();
@@ -50,7 +50,7 @@ public class SettingsViewModelSpeechTelemetryTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void SavingWithoutTouchingTelemetry_LeavesTheOfferDue()
     {
         var before = new UserPreferences();
@@ -86,7 +86,7 @@ public class SettingsViewModelSpeechTelemetryTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ApplyingTelemetryOnThenOff_InOneWindow_LeavesItOff()
     {
         var seed = new UserPreferences();

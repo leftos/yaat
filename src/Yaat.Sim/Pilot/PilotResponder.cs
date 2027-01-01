@@ -996,7 +996,7 @@ public static partial class PilotResponder
             PushbackCommand push => PushReadbackPhrases.FromCommand(push).ToSpeech(),
             PushbackMultiCommand move => PushReadbackPhrases.FromCommand(move).ToSpeech(),
             PushbackPastCommand pushPast => PushReadbackPhrases.FromCommand(pushPast).ToSpeech(),
-            FollowGroundCommand follow when GroundCommandHandler.RunwayHoldWithArmedFollow(aircraft) is { } armedHold => BuildArmedFollowClause(
+            FollowGroundCommand follow when GroundCommandHandler.UncoveredArmedFollowHold(aircraft) is { } armedHold => BuildArmedFollowClause(
                 follow,
                 armedHold.RunwayEndFacing(aircraft, activeRunways)
             ),

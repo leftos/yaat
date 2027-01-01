@@ -348,6 +348,13 @@ public sealed class SimScenarioState
     public bool RadioCollisions { get; set; }
 
     /// <summary>
+    /// How the session gives out beacon codes. Defaults to <see cref="Data.Vnas.BeaconAllocation.Sequential"/> here so recordings
+    /// and checkpoints made before the switch keep their codes; the server sets Banked for a fresh live load, every rebuild of a
+    /// session keeps the session's own value, and the snapshots and recordings carry it.
+    /// </summary>
+    public BeaconAllocation BeaconAllocation { get; set; }
+
+    /// <summary>
     /// How airborne aircraft roll into and out of turns (<see cref="Sim.TurnModel"/>). Defaults to
     /// <see cref="TurnModel.Instant"/> here so recordings and checkpoints made before the ramp replay faithfully; the server
     /// sets <see cref="TurnModel.Ramp"/> for a fresh live load, every rebuild of a session keeps the session's own value, and
@@ -368,6 +375,10 @@ public sealed class SimScenarioState
     // (green) with the written form built by PilotResponder (PilotSpeechText.TerminalForRpo). When false (default), those events
     // continue to land in PendingWarnings (orange) — current behavior preserved.
     public bool RpoShowPilotSpeech { get; set; }
+
+    // Whether pilots in an RPO room say when they need to start down (PilotProactive.TickRpoDescentPrompt). False here, so a
+    // recording made without the setting replays with no such line; the server turns it on for a live room.
+    public bool PilotsSayWhenToDescend { get; set; }
 
     // Weather timeline (v2 time-based weather evolution)
     public WeatherTimeline? WeatherTimeline { get; set; }
@@ -732,11 +743,13 @@ public sealed class SimScenarioState
             SoloGoAroundProbabilityPercent = SoloGoAroundProbabilityPercent,
             FinalApproachSpeedVarietyEnabled = FinalApproachSpeedVarietyEnabled,
             RadioCollisions = RadioCollisions,
+            BeaconAllocation = BeaconAllocation,
             TurnModel = TurnModel,
             HasSoloParkingInitialCallupSource = HasSoloParkingInitialCallupSource,
             HasSoloArrivalGeneratorSource = HasSoloArrivalGeneratorSource,
             NextSoloParkingInitialCallupSlotSeconds = NextSoloParkingInitialCallupSlotSeconds,
             RpoShowPilotSpeech = RpoShowPilotSpeech,
+            PilotsSayWhenToDescend = PilotsSayWhenToDescend,
             MetarReissuanceEnabled = MetarReissuanceEnabled,
             WeatherSourceJson = WeatherSourceJson,
             IsPaused = IsPaused,

@@ -1,5 +1,6 @@
 using Yaat.ControllerAi.Picture;
 using Yaat.ControllerAi.Routes;
+using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
@@ -25,6 +26,14 @@ public static class TaxiRouteProgress
     /// </summary>
     public static PendingHoldShort? NextUnclearedCrossing(AircraftState aircraft, AirportGroundLayout? layout)
     {
+        if (
+            (aircraft.Phases?.CurrentPhase is HoldingShortPhase { HoldShort: { } heldAt })
+            && GroundCommandHandler.IsHeldByHoldShortOnFollow(aircraft, heldAt)
+        )
+        {
+            return null;
+        }
+
         BarAhead? ahead = RouteAhead.NextCrossing(RouteRows.PlaceOf(aircraft), RouteRows.RouteOf(aircraft, layout));
         return (ahead is null) ? null : new PendingHoldShort(PointOf(aircraft, ahead.Bar), ahead.DistanceFt);
     }

@@ -11,7 +11,7 @@ using Yaat.Sim.Simulation.Actions;
 
 namespace Yaat.Client.Services;
 
-public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncDisposable
+public sealed partial class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncDisposable
 {
     private readonly ILogger _log = AppLog.CreateLogger<ServerConnection>();
 
@@ -908,12 +908,6 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
     {
         EnsureConnected();
         await _connection!.InvokeAsync("SetValidateDctFixes", validate);
-    }
-
-    public async Task SetRpoShowPilotSpeechAsync(bool enabled)
-    {
-        EnsureConnected();
-        await _connection!.InvokeAsync("SetRpoShowPilotSpeech", enabled);
     }
 
     /// <summary>
@@ -1938,7 +1932,9 @@ public record LoadScenarioResultDto(
     string? StudentOwnLevel = null,
     // The scenario's student position's callsign as CRC knows it (e.g. SJC_APP), which keys the client's saved Radar view and
     // favourites; never the acting position. Null when the scenario has no student position.
-    string? StudentPositionCallsign = null
+    string? StudentPositionCallsign = null,
+    // Whether pilots in an RPO room say when they need to start down; off for a server that does not send it.
+    bool PilotsSayWhenToDescend = false
 )
 {
     /// <summary>
@@ -2136,7 +2132,9 @@ public record RoomStateDto(
     string? StudentOwnLevel = null,
     // The scenario's student position's callsign as CRC knows it (e.g. SJC_APP), which keys the client's saved Radar view and
     // favourites; never the acting position. Null when the scenario has no student position.
-    string? StudentPositionCallsign = null
+    string? StudentPositionCallsign = null,
+    // Whether pilots in an RPO room say when they need to start down; off for a server that does not send it.
+    bool PilotsSayWhenToDescend = false
 )
 {
     /// <summary>The initials of the member whose scenario load is running in the room; null when none is.</summary>
@@ -2290,7 +2288,9 @@ public record ScenarioLoadedDto(
     string? StudentOwnLevel = null,
     // The scenario's student position's callsign as CRC knows it (e.g. SJC_APP), which keys the client's saved Radar view and
     // favourites; never the acting position. Null when the scenario has no student position.
-    string? StudentPositionCallsign = null
+    string? StudentPositionCallsign = null,
+    // Whether pilots in an RPO room say when they need to start down; off for a server that does not send it.
+    bool PilotsSayWhenToDescend = false
 );
 
 /// <summary>The <c>ScenarioUnloaded</c> event.</summary>
@@ -2472,37 +2472,6 @@ public record AtpaPairDto(string Callsign, string LeadCallsign, double AllowedSe
 /// <summary>The full set of ATPA in-trail pairings, pushed whenever a pairing forms, clears, or changes cone state.</summary>
 public record AtpaResultsChangedDto(List<AtpaPairDto> Pairs);
 
-public record SessionSettingsDto(
-    string? AutoDeleteOverride,
-    string? EffectiveAutoDeleteMode,
-    double? DepartureAutoDeleteDistanceNm,
-    int AutoAcceptDelaySeconds,
-    bool AutoClearedToLand,
-    Yaat.Sim.Data.Airport.AutoCrossRunwayMode AutoCrossRunwayMode,
-    bool AutoPullUpToParallel,
-    Yaat.Sim.Phases.Tower.AutoGoAroundReasons AutoGoArounds,
-    bool RunScenarioStripMoves,
-    bool AutoRejectTakeoffOnOccupiedRunway,
-    bool AutoArrivalSpacingOnOccupiedRunway,
-    bool ValidateDctFixes,
-    bool SoloTrainingMode,
-    int SoloParkingInitialCallupRatePercent,
-    int SoloArrivalGeneratorRatePercent,
-    int SoloGoAroundProbabilityPercent,
-    bool HasSoloParkingInitialCallupSource,
-    bool HasSoloArrivalGeneratorSource,
-    bool RpoShowPilotSpeech,
-    int CommandRunDelayMinSeconds = 0,
-    int CommandRunDelayMaxSeconds = 0,
-    bool LiveTrafficEnabled = false,
-    int LiveTrafficCeilingFt = 0,
-    string LiveTrafficFilter = "",
-    // The lowest position type the solo student works, as a level code; null when unset or with no scenario.
-    string? StudentLowestWorkedLevel = null,
-    // The level of the student's own position, as a level code; null when the scenario has no typed student position.
-    string? StudentOwnLevel = null
-);
-
 /// <summary>
 /// A room member. One controller can hold several at once — a desktop client plus a vStrips or
 /// vTDLS browser tab each join separately — so <paramref name="ConnectionId" /> is what tells two
@@ -2640,8 +2609,6 @@ public record GroundLayoutDto(
 /// </summary>
 public record LayoutOverrideUploadResultDto(string Id, List<string> Warnings);
 
-public record GroundNodeDto(int Id, double Latitude, double Longitude, string Type, string? Name, double? Heading, string? RunwayId);
-
 public record GroundEdgeDto(int FromNodeId, int ToNodeId, string TaxiwayName, double DistanceNm, List<double[]>? IntermediatePoints)
 {
     public bool IsRunway => TaxiwayName.StartsWith("RWY", StringComparison.OrdinalIgnoreCase);
@@ -2663,10 +2630,11 @@ public record GroundArcDto(
     double MinRadiusOfCurvatureFt,
     double DistanceNm,
     double TurnAngleDeg,
+    int? CornerNodeId,
     bool HiddenInGroundView = false
 );
 
-public record GroundRunwayDto(string Name, List<double[]> Coordinates, double WidthFt);
+public record GroundRunwayDto(string Name, List<double[]> Coordinates, double WidthFt, double? HoldShortStandoffFt);
 
 /// <summary>
 /// One Arrival/Departure Window reference mark, resolved server-side into a line across the arrival

@@ -31,7 +31,7 @@ Cloudflare Worker (JS, no framework) deployed as `yaat-discord-bot`. State in KV
 - `/resolve` / `/unresolve` — manually toggle resolved state (checkmark title prefix + reaction)
 - `/reopen` — reopens linked GitHub issue, removes terminal labels, unmarks thread as resolved
 
-Creating or tracking an issue prefixes the thread title with its issue number (`[#123] Title`); the title is truncated to Discord's 100-char limit and the prefix coexists with the resolution-emoji prefix (`✅ [#123] Title`).
+Creating or tracking an issue prefixes the thread title with its issue number (`[#123] Title`); the title, never the prefixes, is cut to Discord's 100-char limit, also when the resolution emoji is added, and the prefix coexists with the resolution-emoji prefix (`✅ [#123] Title`).
 
 Re-running a slash command in an already-linked thread triggers an immediate comment sync instead.
 

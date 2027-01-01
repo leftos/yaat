@@ -197,7 +197,7 @@ public partial class AirportEditorWindow : Window, IAirportEditorPrompts
         var cancel = new Button { Content = "Cancel", IsCancel = true };
         var dialog = new Window
         {
-            Title = "Open from vNAS cache",
+            Title = "Open from vNAS",
             SizeToContent = SizeToContent.WidthAndHeight,
             CanResize = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,

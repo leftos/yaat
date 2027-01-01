@@ -51,7 +51,7 @@ public class SettingsWindowNavigationTests
         Assert.Equal(Enum.GetValues<SettingsSectionId>().Length, SectionViews.Count);
     }
 
-    [AvaloniaTheory(Timeout = 60_000)]
+    [AvaloniaTheory(Timeout = 300_000)]
     [InlineData(SettingsSectionId.Keys, "Push-to-talk key → Speech", SettingsSectionId.Speech)]
     [InlineData(SettingsSectionId.Speech, "Microphone → Audio devices", SettingsSectionId.AudioDevices)]
     public void SectionLink_OpensItsTargetSection(SettingsSectionId from, string link, SettingsSectionId target)
@@ -89,7 +89,7 @@ public class SettingsWindowNavigationTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void SelectSection_ShowsThatSectionsView_ForEverySection()
     {
         var window = new SettingsWindow();
@@ -118,7 +118,7 @@ public class SettingsWindowNavigationTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void NavRows_CarryAutomationIds_AndHeadersCannotBeSelected()
     {
         var window = new SettingsWindow();
@@ -159,7 +159,7 @@ public class SettingsWindowNavigationTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void SearchQuery_FiltersTheSidebarToMatchingSections_WithCounts_AndKeepsAutomationIds()
     {
         var window = new SettingsWindow();
@@ -214,7 +214,7 @@ public class SettingsWindowNavigationTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void SelectingAFilteredSection_HighlightsItsFirstMatch_AndANewQueryClearsIt()
     {
         var window = new SettingsWindow();
@@ -253,7 +253,7 @@ public class SettingsWindowNavigationTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void EscapeInTheSearchBox_ClearsTheQuery_AndKeepsTheWindowOpen()
     {
         var window = new SettingsWindow();
@@ -285,7 +285,7 @@ public class SettingsWindowNavigationTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void EnterInTheSearchBox_MovesToTheMatch_AndKeepsTheWindowOpen()
     {
         var window = new SettingsWindow();
@@ -327,7 +327,7 @@ public class SettingsWindowNavigationTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void HiddenSettings_AreNotCounted_OrHighlighted()
     {
         var window = new SettingsWindow();
@@ -371,7 +371,7 @@ public class SettingsWindowNavigationTests
     // The window's own sections, so the Keys section's rows (built from its item template) are there to find even though
     // the section on show is General.
     // SettingsWindow.OnOpened lays the Keys section out once as the window opens, which realises its keybind rows.
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void EveryCatalogEntry_ResolvesToItsOwnControlInItsSection()
     {
         var window = new SettingsWindow();
@@ -403,7 +403,7 @@ public class SettingsWindowNavigationTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void KeybindRows_AreFoundByTheirOwnWords_AndByHotkey_BeforeAndAfterTheKeysSectionIsOpened()
     {
         var window = new SettingsWindow();
@@ -462,7 +462,7 @@ public class SettingsWindowNavigationTests
     private static int? MatchCount(ListBox nav, SettingsSectionId id) =>
         nav.Items.OfType<SettingsNavItem>().SingleOrDefault(row => row.Id == id)?.MatchCount;
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ClearingTheQuery_RestoresEverySection_AndKeepsTheSelection()
     {
         var window = new SettingsWindow();

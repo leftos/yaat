@@ -50,7 +50,7 @@ public class CommandFlyoutTests
         textBox.Text = "  C 250  ";
         RaiseEnter(textBox);
 
-        string result = await submitted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        string result = await HangGuard.AwaitOrHangAsync(submitted.Task, "the command submission");
         HeadlessWindowExtensions.PumpDispatcher();
 
         Assert.Equal("C 250", result);

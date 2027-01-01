@@ -1601,7 +1601,7 @@ public class SnapshotRoundTripTests
 
         // After clear, previously used codes should be assignable again
         pool.MarkUsed(1234);
-        uint code = pool.AssignNextCode(false);
+        uint code = pool.AssignCode(new BeaconFlight(false, ""));
         // Sequential starts at 0001 after clear, should get 0001 (1234 is re-marked)
         Assert.Equal((uint)0001, code);
     }
@@ -1626,7 +1626,7 @@ public class SnapshotRoundTripTests
         // After clear, bank config should still be active (assigns from bank, not sequential). The bank
         // starts at 0100, but that is a non-discrete block code (ends in "00"), so the first assignable
         // code drawn from the bank is 0101.
-        uint code = pool.AssignNextCode(false);
+        uint code = pool.AssignCode(new BeaconFlight(false, ""));
         Assert.Equal((uint)101, code);
     }
 

@@ -263,7 +263,7 @@ public sealed partial class SimulationWorld
     /// engine's replay applier when a recorded change is replayed, and by <c>ARWY</c> under
     /// <see cref="AutoCrossRunwayMode.InactiveOnly"/>. Under that mode an aircraft whose airport is unknown (no layout and no
     /// stored <see cref="AircraftGroundOps.LayoutAirportId"/>) keeps its routes as they are. An aircraft already holding in
-    /// <see cref="Yaat.Sim.Phases.Ground.HoldingShortPhase"/> at a crossing bar the mode clears is released and crosses.
+    /// <see cref="Yaat.Sim.Phases.Ground.HoldingShortPhase"/> at a crossing bar the mode clears crosses; a follower's does so itself.
     /// </summary>
     public void ApplyAutoCrossToActiveTaxiRoutes(AutoCrossRunwayMode mode, ActiveRunways activeRunways)
     {

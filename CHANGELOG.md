@@ -4,22 +4,24 @@
 
 ### Added
 
-- In solo sessions two pilots calling at once block each other: the student sees "(blocked)", and their check-in or request waits for the re-call.
-- A blocked call is answered with SAY AGAIN to the callsign, BLOCKED to release every blocked pilot, or STBY with no aircraft selected to hold them.
-- The ground view's For section offers "Behind {traffic}, then taxi…": the next destination you pick sends BEHIND {traffic} TAXI to it.
+- CTO with a runway still to cross on the taxi route shows the RPO an amber line naming it; the clearance is taken as before.
+- In solo sessions, that CTO costs 6 points in the session report; wait until the aircraft is across.
 - A pilot told to go behind another aircraft names it in the read-back, such as "behind the Hawaiian heavy".
 - An IFR aircraft cleared LA on an instrument approach climbs out on runway heading, or the airport's own climb-out, instead of joining the pattern.
 - LA works for IFR aircraft in every VFR-commands setting, typed or from the right-click menus.
-- The ground view's menu fades while it covers the taxi route you point at; the row under the mouse stays solid.
-- In solo sessions, the pilot voice speaks only pilots on your own frequency; the terminal still shows every pilot's lines.
 - FLAG and a note, or Flag… in an aircraft's or terminal line's right-click menu, bookmarks the moment on the timeline and names the aircraft.
 - With AI Ground on, a stalled departure queue gives one warning for the whole queue, and a taxi request left waiting for minutes gives its own.
 - With only AI Ground staffed, somebody in the room works Tower: Ground asks in the terminal before crossing a runway in use, and you answer with CROSS.
 - When AI Ground gives an aircraft up after three refusals, a notice names the last command and reason, and the pilot is told to stand by.
 - In solo sessions, a pilot who rejects a takeoff leaves the runway by himself, asks Ground for taxi back, and is cleared again when sent to Tower.
-- An airport sidecar's `helipads` list builds named parking as helipads, so a map can keep ATCTrainer's parking type; the Airport Editor flags them.
-- When a typed callsign matches several aircraft, Enter lists them above the command line; a number key, or arrows and Enter, picks one and sends.
-- PUSHP also moves an aircraft stopped on a taxiway, or holding short of one, back past a point behind it; the answer names an aircraft close behind.
+- `HS {runway}` takes back every crossing of that runway the aircraft was given, waiting ones too; at a released bar it used to be read back and crossed.
+- AI Ground lets an aircraft cross a runway behind a landing arrival once it has slowed or turned off past the crossing point, and holds it for back-taxiing traffic.
+- STBY and STANDBY take an optional reason, and AI Ground's pushback standby names the traffic holding it, such as "company B738 pushing off gate S5".
+- AI Ground re-checks a push before the tug starts, sends it to another clear spot if its own is blocked, or holds the aircraft until one clears.
+- At San Francisco, AI Ground taxis an arrival that left 28L to the left for the north side round the west end, with no runway to cross.
+- AI Ground hands a departure to Tower before answering taxi and pushback requests, after runway exits and crossings.
+- AI Ground keeps a held pushback's ramp and alley clear, answering other taxi requests that would enter it with a STAND BY naming the push.
+- With Local staffed, AI Ground crosses a runway that is neither listed active nor used for a takeoff or landing itself, once it is clear, without asking Local.
 
 ### Changed
 
@@ -30,58 +32,103 @@
 - An IFR aircraft that goes around outside the pattern flies its OTG heading and altitude; a heading replaces the published missed approach.
 - At SFO, general aviation and cargo arrivals with no stand in their remarks leave 28L to the right, at D, as they do on 28R.
 - An arriving pilot asks Ground for the stand or parking area in the flight plan remarks when it is free.
+- A pilot told GIVEWAY, alone or after a taxi, reads back "give way to" the traffic; one told BEHIND, or GIVEWAY before a command, still says "behind".
+
+### Fixed
+
+- "Exit at" in Exit left and Exit right no longer lists exits too short to hold an aircraft clear of the runway.
+- Push and taxi route previews use the airport's real runways, so the stops they draw match where the aircraft stops.
+- CROSS of the runway an aircraft is held at ends a HOLD given there, and the aircraft crosses at once instead of reading it back and staying.
+- HS given at a runway hold short takes back a crossing not yet begun, and RES no longer crosses that runway; only CROSS does.
+- CROSS 1R HS 1L to an aircraft following another keeps both: it holds short of 1L, and later crosses 1R.
+- In solo sessions, a VFR pilot at an untowered field who declines takeoff for traffic on the runway goes once it is free, instead of waiting forever.
+- At an airport with no ground map, a pilot who declined takeoff while lined up now goes on your next CTO instead of staying put.
+- Two YAAT programs starting at the same moment no longer fail on the data cache they share.
+- Text typed with BM, NOTE and TIMER keeps the case you typed it in.
+- The Bookmarks list shows each bookmark's whole text, and a timeline tick names every bookmark of its second.
+- A pilot told to taxi while still leaving a runway no longer reads back a crossing of it that nobody gave.
+- HS also takes back a CROSS of that runway given for later, with WAIT, BEHIND or AT, and a TAXI still waiting holds short of it too.
+- After a 360 on a pattern exit's upwind or crosswind the aircraft keeps its departure climb, extension and offset instead of levelling at pattern altitude.
+- After a 360 or S-turns on a pattern exit's final leg the aircraft resumes its exit heading and climb; an assigned speed survives the exit leg.
+- A pilot at the hold line refuses a takeoff clearance, such as "unable, traffic on final", for traffic blocking the runway or coming toward it.
+- In solo sessions, the tower's own takeoffs, released departures included, wait for earlier wakes and for aircraft cleared on the same or a crossing runway.
+- AI Ground notices when its instruction fails after the pilot's reaction delay, and stops after three tries instead of repeating it.
+- A PUSH now releases a HOLD on the aircraft, as TAXI does, so the tow no longer sits braked waiting for RES.
+
+## v0.22.3-beta [2027/01/01]
+
+### Highlights
+
+- In solo sessions, two pilots calling at once block each other; answer with SAY AGAIN, BLOCKED or STBY to sort them out.
+- "Hold at {point}…" on the map menu sends an aircraft into a real holding pattern, with its course, legs and turns drawn first.
+- When a typed callsign matches several aircraft, Enter lists them and a number key picks the one you meant.
+- Winds blow from their real direction, live weather follows each airport's own report, and arrivals hold the centreline in a crosswind.
+
+### Added
+
+- In solo sessions two pilots calling at once block each other: the student sees "(blocked)", and their check-in or request waits for the re-call.
+- A blocked call is answered with SAY AGAIN to the callsign, BLOCKED to release every blocked pilot, or STBY with no aircraft selected to hold them.
+- The ground view's For section offers "Behind {traffic}, then taxi…": the next destination you pick sends BEHIND {traffic} TAXI to it.
+- The ground view's menu fades while it covers the taxi route you point at; the row under the mouse stays solid.
+- In solo sessions, the pilot voice speaks only pilots on your own frequency; the terminal still shows every pilot's lines.
+- An airport sidecar's `helipads` list builds named parking as helipads, so a map can keep ATCTrainer's parking type; the Airport Editor flags them.
+- When a typed callsign matches several aircraft, Enter lists them above the command line; a number key, or arrows and Enter, picks one and sends.
+- PUSHP also moves an aircraft stopped on a taxiway, or holding short of one, back past a point behind it; the answer names an aircraft close behind.
+- The map menu's "Hold at {point}…" opens a flyout with course, legs, turns and a drawing, and sends a real holding pattern.
+- HOLDP takes a fix-radial-distance, as in HOLDP OAK106035 286 1M R.
+- In RPO sessions, IFR arrivals say when they near and pass their top of descent; the setting is on for CTR students and off for APP.
+
+### Changed
+
 - Speech and typed solo commands no longer use a language model; when the rules miss, the command box keeps the callsign and your words to correct.
 - The legacy Whisper speech engine is gone; if you had picked it, YAAT uses the default speech model, which Settings > Speech downloads.
 - YAAT no longer downloads or uses a language model for speech; one downloaded earlier stays in the LM-Kit folder in your user data, and you can delete it.
+- The GPU runtime YAAT once downloaded for its old speech engine is deleted at startup; the one today's speech model uses stays.
 - A new TAXI drops any CROSS not given in the same line.
-- Auto-cross clears every runway crossing, the landing runway's too, and releases aircraft already waiting at one; only HS still holds them.
+- Auto-cross clears every crossing its setting covers, the landing runway's too, and releases aircraft already waiting at one; only HS still holds them.
+- Auto-cross also takes an aircraft on FOLLOWG across each runway it covers; only HS holds it, for any runway of the airport, until CROSS, RES, TAXI or another lead.
 - The scenario windows use one name for each field, and grayed controls say what they need.
+- The Airport Editor lists a map's issues in plain words, naming the taxiway or runway, and its menus, tooltips and notices are reworded to match.
 - TAXI is refused, naming the missing taxiway, when its first taxiway can only be reached by turning back over one the clearance leaves out.
 - After landing, TAXI never clears a later crossing of that runway, even over the same hold line; in solo, TAXI from a hold short crosses nothing.
 - In solo sessions, the session report says "Not graded", not an A, when you had traffic but gave no command and made no scope entry.
 - On a taxi route back over the line it leaves a runway by, HS and CROSS {runway} mean the way back, and TAXI with CROSS reads the crossing back.
 - On such a route the ground view's crossing choices, "Hold short of…" list and drawn routes also stop on the way back, not on the way out.
 - Light aircraft add half the gust to their approach speed and nothing for headwind; helicopters add nothing; a variable wind's gust now counts.
-- An aircraft on final goes around behind slower traffic when its real approach speed, wind included, would keep closing on it.
+- An aircraft following another goes around from final when its real approach speed, wind included, would keep closing on it.
 - In Discord, an edited GitHub comment now updates in its thread, and a long one is split over several messages instead of cut off.
 - Menus, buttons, tooltips and errors read in one style: sentence case, one name for each thing, and errors that say why and what to do.
 - "Take control" of an aircraft is now "Assign self as RPO", and the map menu's "Hold at…" is now "Left 360s at…" or "Right 360s at…".
 - Delete and clear questions name their action on the button, and a grayed button says what it needs.
 - Solo training findings cite the current FAA Order JO 7110.65CC, in force since December 24, 2026.
-- A pilot told GIVEWAY, alone or after a taxi, reads back "give way to" the traffic; one told BEHIND, or GIVEWAY before a command, still says "behind".
 - The Settings window reads in the same style and explains what each setting does; two settings that did nothing are gone.
 - Load Scenario lists and loads only scenarios of ARTCCs you are authorized for, whatever room you are in; a scenario file from elsewhere is refused.
 - "Download for offline use" is gone from Load Scenario, and Create room no longer asks for an ARTCC.
 - Loading a recording into a room needs a mentor, training staff or an instructor, as loading a scenario does.
+- With FIX on, a right-click within 12 pixels of a drawn fix takes that fix in the whole Radar menu, exactly where its label shows.
+- Beacon codes come at random from the facility's own banks, a center's Internal or External by destination, and no two aircraft share one.
 
 ### Fixed
 
-- In solo sessions, a VFR pilot at an untowered field who declines takeoff for traffic on the runway goes once it is free, instead of waiting forever.
-- At an airport with no ground map, a pilot who declined takeoff while lined up now goes on your next CTO instead of staying put.
-- Two YAAT programs starting at the same moment no longer fail on the data cache they share.
-- Text typed with BM, NOTE and TIMER keeps the case you typed it in.
-- The Bookmarks list shows each bookmark's whole text, and a timeline tick names every bookmark of its second.
+- In solo sessions, "request lower" no longer comes early for an "at or above" STAR altitude, and a CFIX that needs no descent no longer silences it.
+- In CRC's ERAM data block, a climbing or descending aircraft keeps its arrow until it levels off, with no - or + flashing just before.
+- In CRC's ERAM display, QU with a fix shows the amended route line, and keeps the filed SID or STAR from a fix on it.
+- ERAM's controller list shows the Q and F prefixes for NCT and Fresno positions when you work ZOA, and other centers' TRACON letters likewise.
+- A CRR group in ERAM takes more than four aircraft; one entry still takes up to four.
 - PUSH, PUSHM, PUSHP and WARPG name a stored clearance they drop, and an arrival pushed back before its taxi call still makes it.
 - The unsaved-changes question in the scenario windows says that discarding loses the edits; its No used to do so without saying it.
 - A full scenario export says which of YAAT's own parts are in the file and which stay in the scenario sidecar; it used to call them all kept.
 - TAXI onto a taxiway straight across a runway, such as TAXI F from D at OAK, crosses there instead of turning back.
 - Aircraft can taxi to and from stands whose lead-in line splits off beside a neighbouring stand's, such as SFO E3T.
-- An arriving pilot no longer asks for a gate no taxi route reaches, or for one another arrival has already asked for.
+- In solo sessions, an arriving pilot no longer asks for a gate no taxi route reaches, or for one another arrival has already asked for.
 - When a pilot turns out to be unable to follow an instruction they had read back, their request opens again and they call again.
 - In solo sessions, a pilot told to change frequency makes no more calls to you, and takes none of your commands, while the change is pending.
 - In solo sessions, a delayed or queued CT, MON or FCA is read back on the frequency it was given on, and your other pilots wait for it.
 - A BEHIND {traffic} PUSH or FOLLOWG waits until the traffic has passed the push or follow path, instead of starting as headings cross.
 - In solo sessions, the session report scores only the traffic you work and counts only your own commands, not a mentor's or an AI's.
-- A pilot told to taxi while still leaving a runway no longer reads back a crossing of it that nobody gave.
-- HS also takes back a CROSS of that runway given for later, with WAIT, BEHIND or AT, and a TAXI still waiting holds short of it too.
 - In solo sessions, IFR traffic a center student works is scored against 5 NM, not 3; pairs handed up by approach and growing are spared.
 - RTIS, RTISF, FOLLOW and FOLLOWF naming the aircraft's own callsign are refused instead of sending the pilot looking for itself.
 - In vStrips, a palm already resting on the racks when a pen stroke starts, or landing on the scrollbar during one, no longer scrolls them.
-- After a 360 on a pattern exit's upwind or crosswind the aircraft keeps its departure climb, extension and offset instead of levelling at pattern altitude.
-- After a 360 or S-turns on a pattern exit's final leg the aircraft resumes its exit heading and climb; an assigned speed survives the exit leg.
-- A pilot at the hold line refuses a takeoff clearance, such as "unable, traffic on final", for traffic blocking the runway or coming toward it.
-- In solo sessions, the tower's own takeoffs, released departures included, wait for earlier wakes and for aircraft cleared on the same or a crossing runway.
-- AI Ground notices when its instruction fails after the pilot's reaction delay, and stops after three tries instead of repeating it.
 - Completing a callsign by typing in front of it, such as `asa` before `1225`, picks that aircraft, not the first match of the letters typed.
 - Winds blow from their real direction, no longer turned by the magnetic variation; a direction typed into a weather layer is now true, like a METAR.
 - In live weather, flight near an airport, approach speeds, the runway in use and re-issued METARs follow its own reported wind, not a center-wide average.
@@ -92,6 +139,7 @@
 - Speech input takes "contact" and "monitor" with a facility or frequency, "push onto alfa, face southwest" and "behind Delta 512, taxi via alfa".
 - Speech input understands phrases it used to miss, such as "squawk V F R", "clear for the approach" and "push back face southeast".
 - The ERAM Radar is drawn with true north up, as in CRC, instead of magnetic north; headings and bearings still read magnetic.
+- In Discord, the thread of a closed report gets its check mark also when the title is long.
 
 ## v0.22.2-beta [2026/12/26]
 
@@ -113,14 +161,6 @@
 - Ground aircraft stopped waiting for each other now get one amber RPO line naming them, what each is doing, and a command to free them.
 - Loading a scenario can use local airport map files in place of their vNAS maps, so a facility engineer can test a new layout without publishing it.
 - Where two runways cross, each now has holding positions on its edge, so an aircraft taxiing along one holds short of the other.
-- `HS {runway}` takes back every crossing of that runway the aircraft was given, waiting ones too; at a released bar it used to be read back and crossed.
-- AI Ground lets an aircraft cross a runway behind a landing arrival once it has slowed or turned off past the crossing point, and holds it for back-taxiing traffic.
-- STBY and STANDBY take an optional reason, and AI Ground's pushback standby names the traffic holding it, such as "company B738 pushing off gate S5".
-- AI Ground re-checks a push before the tug starts, sends it to another clear spot if its own is blocked, or holds the aircraft until one clears.
-- At San Francisco, AI Ground taxis an arrival that left 28L to the left for the north side round the west end, with no runway to cross.
-- AI Ground hands a departure to Tower before answering taxi and pushback requests, after runway exits and crossings.
-- AI Ground keeps a held pushback's ramp and alley clear, answering other taxi requests that would enter it with a STAND BY naming the push.
-- With Local staffed, AI Ground crosses a runway that is neither listed active nor used for a takeoff or landing itself, once it is clear, without asking Local.
 - MON {position} tells a ground aircraft to monitor a position: the pilot reads it back, makes no check-in, and waits to be called.
 
 ### Changed
@@ -140,7 +180,6 @@
 - Taxiers, followers and runway crossers no longer stop for a push or pull whose path they never meet; where paths meet, the waiting aircraft holds clear.
 - A queued or delayed CT to a callsign two facilities share now resolves the same position after a snapshot restore or a delay as when it was issued.
 - A pilot still waiting for pushback after a STAND BY now asks again briefly, "still waiting on pushback at gate S7", without repeating the ATIS.
-- A PUSH now releases a HOLD on the aircraft, as TAXI does, so the tow no longer sits braked waiting for RES.
 - In vStrips, a palm resting on the racks during a pen stroke or a mouse drag no longer scrolls them.
 - On an ERAM datablock, a handoff to a STARS position shows that position's id, formed as CRC does, instead of UNK.
 - The ERAM Radar answers its own refusals in ERAM wording, such as NOT ADAPTED, FH FORMAT or FLID NOT STORED, instead of YAAT's English.

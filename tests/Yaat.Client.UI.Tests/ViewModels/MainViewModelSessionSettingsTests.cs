@@ -186,6 +186,69 @@ public class MainViewModelSessionSettingsTests
         Assert.False(vm.SessionRunScenarioStripMoves);
     }
 
+    [AvaloniaFact]
+    public void PilotsSayWhenToDescend_FollowsTheSessionSettingsAndTheLoadResult()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+        var sent = new List<bool>();
+        vm.PilotsSayWhenToDescendSending += sent.Add;
+        Assert.False(vm.SessionPilotsSayWhenToDescend);
+
+        vm.ApplySessionSettings(SessionSettingsWithDepartureDistance(null) with { PilotsSayWhenToDescend = true });
+        Assert.True(vm.SessionPilotsSayWhenToDescend);
+
+        vm.ApplySessionSettingsFromLoadScenarioResult(LoadResult(runScenarioStripMoves: null));
+        Assert.False(vm.SessionPilotsSayWhenToDescend);
+
+        vm.ApplySessionSettingsFromLoadScenarioResult(LoadResult(runScenarioStripMoves: null) with { PilotsSayWhenToDescend = true });
+        Assert.True(vm.SessionPilotsSayWhenToDescend);
+        Assert.Empty(sent);
+
+        vm.SessionPilotsSayWhenToDescend = false;
+        Assert.Equal([false], sent);
+    }
+
+    /// <summary>
+    /// A scenario load sends the room, once, this user's default for the student's position, and the session checkbox shows it
+    /// whatever the room had.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("APP", false)]
+    [InlineData("CTR", true)]
+    [InlineData("TWR", false)]
+    [InlineData(null, false)]
+    public void PilotsSayWhenToDescend_ScenarioLoad_SendsTheDefaultOfTheStudentsPosition(string? positionType, bool expected)
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+        var sent = new List<bool>();
+        vm.PilotsSayWhenToDescendSending += sent.Add;
+
+        vm.ApplyScenarioResult(
+            LoadResult(runScenarioStripMoves: null) with
+            {
+                StudentPositionType = positionType,
+                PilotsSayWhenToDescend = !expected,
+            }
+        );
+
+        Assert.Equal([expected], sent);
+        Assert.Equal(expected, vm.SessionPilotsSayWhenToDescend);
+    }
+
+    [AvaloniaFact]
+    public void PilotsSayWhenToDescend_ScenarioLoad_SendsTheSavedValueOfThatPosition()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+        vm.Preferences.SetPilotsSayWhenToDescend(app: true, ctr: false);
+        var sent = new List<bool>();
+        vm.PilotsSayWhenToDescendSending += sent.Add;
+
+        vm.ApplyScenarioResult(LoadResult(runScenarioStripMoves: null) with { StudentPositionType = "APP" });
+        vm.ApplyScenarioResult(LoadResult(runScenarioStripMoves: null) with { StudentPositionType = "CTR" });
+
+        Assert.Equal([true, false], sent);
+    }
+
     /// <summary>A load result, with the strip-moves setting given or left at the record's default.</summary>
     private static LoadScenarioResultDto LoadResult(bool? runScenarioStripMoves)
     {
@@ -356,7 +419,7 @@ public class MainViewModelSessionSettingsTests
     /// The setup dialog seeds its pacing sliders from the Settings defaults, but its choices are for this load only:
     /// only Settings changes the stored defaults.
     /// </summary>
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task ConfirmingTheSetupDialog_LeavesTheStoredPacingDefaultsAlone()
     {
         var stored = new UserPreferences();
@@ -420,7 +483,9 @@ public class MainViewModelSessionSettingsTests
         var unnamed = new MainViewModel(new FakeFilePickerService());
         Assert.Equal(unnamed.SessionAutoClearedToLandLabel + suffix, vm.SessionAutoClearedToLandLabel);
         Assert.Equal(unnamed.SessionAutoArrivalSpacingLabel + suffix, vm.SessionAutoArrivalSpacingLabel);
+        Assert.Equal(unnamed.SessionPilotsSayWhenToDescendLabel + suffix, vm.SessionPilotsSayWhenToDescendLabel);
         Assert.Contains(nameof(MainViewModel.SessionAutoClearedToLandLabel), raised);
+        Assert.Contains(nameof(MainViewModel.SessionPilotsSayWhenToDescendLabel), raised);
         Assert.Contains(nameof(MainViewModel.SessionAutoArrivalSpacingLabel), raised);
     }
 
@@ -432,6 +497,7 @@ public class MainViewModelSessionSettingsTests
         vm.SetStudentPositionType("APP");
 
         Assert.EndsWith(" (APP)", vm.SessionAutoClearedToLandLabel, StringComparison.Ordinal);
+        Assert.EndsWith(" (APP)", vm.SessionPilotsSayWhenToDescendLabel, StringComparison.Ordinal);
         Assert.False(vm.SessionAutoArrivalSpacingApplies);
     }
 

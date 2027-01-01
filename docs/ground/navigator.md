@@ -82,11 +82,11 @@ The navigator is one stage in a chain owned by `TaxiingPhase`. It is **not** res
 
   A crossing that carries an expedite (`CrossingRunwayPhase.IsExpedited`, from `CROSS … EXP`) or runs under the route expedite takes the taxi cap of `CategoryPerformance.TaxiSpeedCap` and the expedite acceleration, and a commanded `SPD` caps it like any taxi.
 
-  The ½-fuselage tail-clearance past the far-side node follows the **route's own next segments** (a straight is cut at the exact distance with a virtual node; an arc is taken whole). When the crossing ends on the crossed runway's far bar, or the route's onward segments run out inside the ½ length, `AppendLayoutTailClearance` keeps walking the layout straight ahead until the tail is ½ length plus `RunwayTailClearance.MarginFt` (10 ft) past the far bar. The crossing rests within `SetBackStopMarginFt` (2 ft) of that point, so the tail can rest 8-10 ft past the far hold line.
+  The ½-fuselage tail-clearance past the far-side node follows the **route's own next segments** (a straight is cut at the exact distance with a virtual node; an arc is taken whole). When the crossing ends on the crossed runway's far bar, or the route's onward segments run out inside the ½ length, `TailWalk.Append` (`TailWalk.cs`) keeps walking the layout straight ahead until the tail is ½ length plus `RunwayTailClearance.MarginFt` (10 ft) past the far bar. The crossing rests within `SetBackStopMarginFt` (2 ft) of that point, so the tail can rest 8-10 ft past the far hold line.
 
   Each step takes the edge with the least whole-turn score (the larger of the turns to its departure and its arrival bearing, at most 45°; ties go to the lower node id), because a fillet starts tangent to its taxiway and its initial bearing alone would tie it with the straight it leaves. A plain straight is cut at the distance, a straight with shape points along them, an arc taken whole.
 
-  The walk looks ahead along its own path (`WalkAhead`) and never ends with the nose, ½ the length on, past another runway's hold-short bar: it is cut that far short of the bar (to nothing when that falls before its start; it logs `tail-clearance walk past the far bar stopped {Short} ft short at node #{BarId}`), and an arc that would carry the nose past the bar is dropped. It also stops at a runway centreline node, or where no edge qualifies (it logs a Warning with the reason).
+  The walk looks ahead along its own path (`TailWalk.WalkAhead`) and never ends with the nose, ½ the length on, past another runway's hold-short bar: it is cut that far short of the bar (to nothing when that falls before its start; it logs `tail-clearance walk past the far bar stopped {Short} ft short of another runway's bar #{BarId}`), and an arc that would carry the nose past the bar is dropped. It also stops at a runway centreline node, or where no edge qualifies (it logs a Warning with the reason).
 
   This holds for every crossing. The extra segments live only in the crossing's slice, never in the route. On completion the crossing phase writes `route.CurrentSegmentIndex` to the segment the aircraft is actually on.
 
@@ -262,7 +262,7 @@ When not even the firm rate makes it, or the nose is already inside that runway'
 
 **Hold-shorts.** The navigator is given an always-cleared hold-short delegate: `FollowingPhase` owns every runway-bar stop through its own bar scan (`CheckRunwayHoldShort`, `GroundStopBraking`, `TryTakeHoldAtBar`), so the follow route carries no hold-short points. While the follower drives a follow route, the scan reaches only bars on the rest of that route (`ReachedBarAhead`): a bar on a neighbouring taxiway beside the trail does not stop it, however it is approached (OAK C/J: the 28R/10L bar on J, 110 ft from the 15/33 bar on C, is no stop for a follower trailing along C). With no follow route, a bar counts when the follower approaches it along a straight edge of the bar's own taxiway.
 
-`MustStopAt` stops the follower at every runway bar it has no crossing for, and always at its own departure bar; the lead's crossing never carries over. A bar its crossing clearance covers stops it too when it is to wait there for the lead (`WaitsForLeadAt`, judged once per bar per whole second of the phase): the follow's merge lies ahead of the lead beyond the bar, or the lead has yet to pass it, and the follower has no room to wait beyond the runway's far hold line.
+`MustStopAt` stops the follower at every runway bar it may not cross (`MayCross`: a crossing clearance of its own, or auto-cross, below), and always at its own departure bar; the lead's crossing never carries over. A bar it may cross stops it too when it is to wait there for the lead (`WaitsForLeadAt`, judged once per bar per whole second of the phase): the follow's merge lies ahead of the lead beyond the bar, or the lead has yet to pass it, and the follower has no room to wait beyond the runway's far hold line.
 
 The hold taken there (a `HoldingShortPhase` with the clearance kept armed and a fresh follow behind it that keeps crossing the cleared runways) goes once the lead is ahead. The follower's own departure-runway bar stays a plain hold under a crossing clearance. A taxiway hold-short the lead was given is no stop for the follower: the gap stops it behind a held lead. At rest at a bar it takes the hold: a `HoldingShortPhase` with a fresh `FollowingPhase` queued behind it.
 
@@ -280,7 +280,55 @@ A `CROSS {rwy}` or `RES CROSS {rwy}` naming the held runway releases the hold an
 
 The follow is handed on to a fresh `FollowingPhase` that keeps the unused pre-clearances (`FollowingPhase.PreClearedRunways`) and adds the runways the command named, and the crossed runway starts as been-on, so its clearance is spent once the follower is clear of its pavement. With no route to read (no layout, the lead gone, pushing back, parked or off every taxiway) it takes today's shortest crossing.
 
-**Auto-cross releasing a held follower.** A mode change or `ARWY` (`SimulationWorld.ApplyAutoCrossToActiveTaxiRoutes`) that clears the held bar on the follower's assigned taxi route, stale or not, releases the hold through `HoldingShortPhase.ReleaseIfAutoCrossed`. It prepares the way across as a `CROSS` does (`PrepareOnwardAfterCrossingRelease`), so the follow goes on and stops at the next runway bar. With no way across the aircraft stays held and a warning is logged.
+Waiting at a cleared bar for its lead, its crossing queued and not begun (`FollowBehindCrossingNotBegun`), the other runways a `CROSS` or `RES CROSS` names join the follow behind that crossing (`TryCrossWaitingForTheLead`, `TryResumeWaitingForTheLead`, `PreClearOnFollow`), judged on the way planned to the lead's path and along it (`WayBehind`). No second crossing is built.
+
+**`HOLD` at a runway bar.** A cleared `HoldingShortPhase` does not complete while a `HOLD` stands (`HoldingShortPhase.WaitsUnderHold`), unless a line-up follows it, so the crossing has not begun: an `HS` takes it back (`GroundCommandHandler.TakeBackCrossing` after a follow, `HoldingShortPhase.HoldShortHere` on the aircraft's own taxi) and `RES` starts it.
+
+A `CROSS` for the runway held at, or for the `CrossingRunwayPhase` a `HOLD` stopped, ends the `HOLD` (`GroundCommandHandler.TryCrossRunway`). A `GIVEWAY` is never ended so.
+
+A `CROSS` given before the `HOLD` and applied after it goes through `TryCrossKeepingHold` and leaves the `HOLD`. `GroundCommandHandler.HoldPosition` marks what waits at that moment (`DeferredDispatch.GivenBeforeHold`, `CommandBlock.GivenBeforeHold`), except the blocks of its own or a later transmission and the deferrals typed after a `HOLD` that itself waited.
+
+With the follow ended by the `HOLD`, a `CROSS` at a bar not cleared builds the crossing as for an aircraft with no route, whatever route the follow left (`PrepareOnwardAfterCrossingRelease`, `HasEndedFollow`), and the break-off hold stays behind it. A second runway has no way to be judged on and is refused as `RES` is there (`SecondRunwayRefusal`), nothing applied.
+
+A `FOLLOWG` under a `HOLD` at a cleared bar ends the `HOLD` (`GroundCommandHandler.ReleaseHoldAheadOfFollow`) and keeps the crossing in front of the new follow (`TryKeepCrossingUnderHold`), and its answer carries no hold short.
+
+**Auto-cross and a follower.** The follow reads the room's mode and active runways from `PhaseContext` at each bar, each time it judges it (`FollowingPhase.IsCoveredByAutoCross`), by the one rule a taxi route's bars are judged by (`TaxiRouteAutoCross.Covers`). A covered bar does not stop it, and the room beyond a bar is measured past the cleared and the covered runways together (`CrossableRunways`).
+
+Once its nose is past the hold line on the way in, the runway joins `CrossingClearedRunways` (`CommitCoveredCrossing`), so the crossing is spent, held in and snapshotted like a `CROSS`, and a mode turned off from there on no longer stops it. Before the line, a mode turned off or a runway made active stops it at the bar.
+
+A follower held at a bar is released by `HoldingShortPhase.CrossesByAutoCross`, whether its taxi route holds the bar or not: once the lead is ahead, the way across is prepared as a `CROSS` does (`PrepareOnwardAfterCrossingRelease`). With no way across it stays held and a warning is logged. Only a crossing bar is released (`CrossingBarRunway`), never an explicit hold short, a departure bar or a route-incomplete hold.
+
+`SimulationWorld.ApplyAutoCrossToActiveTaxiRoutes` leaves such a hold alone; its `ReleaseIfAutoCrossed` is for aircraft with no follow armed.
+
+**A runway `HS` to a follower** is kept on the aircraft, in `AircraftGroundOps.RunwayHoldShorts`, never by the follow: every reader asks the aircraft, and auto-cross never crosses a runway in it. It therefore stands through a HOLD, a GIVEWAY, a lead that is gone, a `FOLLOWG` of the same lead and a snapshot.
+
+Whether the aircraft's way on the ground is a follow's has one home too, `AircraftGroundOps.IsOnFollowWay`: set as a `FOLLOWG` is accepted, under way or armed behind a hold (`StartFollowWay`), and kept through a HOLD, a GIVEWAY, a `CROSS`, a `RES`, a lead that is gone and a snapshot, each of which may replace the follow's phase and leave a taxi route behind. It ends with the list (`EndFollowWay`).
+
+An `HS` to a follower or to a queued follow adds to it (`FollowingPhase.HoldShortOfRunway`). Each entry (`RunwayHoldShort`) remembers the lead it was given under, none while the aircraft followed nobody or a `HOLD` had broken its follow off.
+
+Given to an aircraft held at that runway's bar with a crossing of it not used yet, typed by hand or auto-cross's, the `HS` takes the crossing back (`GroundCommandHandler.HoldFollowShortOf`, `HoldingShortPhase.WithdrawCrossing`): a queued `CrossingRunwayPhase` goes, the follow is right behind the hold again and the hold waits for a new clearance. Until the crossing begins, whether the aircraft has entered the runway is judged by where it stands (`WaitsToCross`).
+
+A `FOLLOWG` (`GroundCommandHandler.HandRunwayHoldShortsTo`) ends the entries of another lead, adds the uncleared runway hold shorts of the taxi route and the one of the exit instruction (`TakeInRunwayHoldShorts`), since the follow drives neither, and puts its own lead on all that are left. Its answer names those it ended (`FollowGround`).
+
+The copy of an ended one on the taxi route, or at the bar held at, becomes an ordinary crossing bar, still uncleared, so no later `FOLLOWG` reads it back (`EndRunwayHoldShort`).
+
+An accepted `CROSS` or `RES` naming the runway lifts it, with the copies on the stale taxi route and the exit instruction, so a later `FOLLOWG` does not read one back (`GroundCommandHandler.LiftCrossedRunwayHoldShorts`; on the rollout and in the exit the exit's own copy goes as the crossing is used, `PhaseList.SpendPreClearedCrossing`). Auto-cross committing a crossing (`ClearToCross`) lifts nothing.
+
+A new taxi clearance, a push, parking, a line-up or takeoff clearance as it is applied, the takeoff, leaving the ground and a warp drop the whole list (`AircraftGroundOps.EndFollowWay`). A `CROSS` from a taxiway hold short taxis on along that taxiway but is no new taxi clearance, so it drops nothing. Under a taxi route it does nothing: the route has its own holds. AI Ground gives no crossing at such a bar (`TaxiRouteProgress.NextUnclearedCrossing`).
+
+One rule (`GroundCommandHandler.RunwayHoldShortRefusal`) judges an `HS` of a runway to a follower, typed, chained behind a `FOLLOWG`, or carried in `RES` or `CROSS`, the follow under way or queued behind a hold or a crossing.
+
+It is taken for any runway of the airport, whether or not the way known at that moment meets it, and refused only for one the airport does not have and one the aircraft has entered. A taxiway or spot is still judged on the routes.
+
+The same rule takes an `HS` of a runway, typed or carried, to an aircraft that follows nobody now but whose way is still a follow's (`IsOnFollowWay`), for the next `FOLLOWG` (`TryHoldShortForTheNextFollow`, `KeepCarriedForTheNextFollow`), whatever its phase and whatever taxi route it has. One carried in a `CROSS` or `RES` that is itself refused is not taken.
+
+Where its taxi route reaches the runway the bar is armed there as well: with its lead gone the aircraft goes back to driving an unfinished taxi route. A typed `HS` of a runway to an aircraft that never followed is taken by the rule too while it rests with no taxi route, at a bar or in a stationary hold; on a taxi route of its own it is answered on that route.
+
+A `CROSS` chained behind `FOLLOWG` whose runways are all covered is folded away as the follow starts, except one of the follower's or its lead's departure runway. A bare one is for the bar held at or the next runway on the way (`GroundCommandHandler.NextRunwayOnFollow`), and clears that one when it is not covered. A runway `HS` goes into the aircraft's list, also past a `CROSS` of another runway that stays queued.
+
+One predicate (`CommandDispatcher.TakeChained`, `FollowChain.Judge`) takes the blocks behind the `FOLLOWG`, still in the compound (`TakeBehindFollow`) or queued already when the `FOLLOWG` fires (`TakeQueuedBehindFollow`), where the answers to what it took join the terminal's line for the `FOLLOWG`. One that fires as its turn comes, with no condition, gets such a line only when it took something or ended a hold short (`WithWhatTheFollowTook`). Steps chained behind a `CROSS` taken wait for the crossing.
+
+Only a condition the user typed ends that chain. The `AfterRunwayCrossing` wait the dispatcher puts behind a `CROSS` does not: once a `FOLLOWG` that had it fires, the blocks left behind it wait for what the same chain typed then would (`RenewCrossingWaits`).
 
 `CROSS {rwy}` to a follower that is moving, or held at a bar of another runway, pre-clears a runway on its route (`FollowingPhase.ClearToCross`), so the follow does not stop at that runway's bars. The clearance is spent per runway: `BeenOnClearedRunways` notes each cleared runway the follower has been on, and the first tick it is clear of that runway only that runway drops from `CrossingClearedRunways`; the others stay cleared.
 
@@ -304,7 +352,7 @@ A tail still inside makes the pilot say "holding short of runway {other} at {tax
 
 A follower broken off that rests with its tail inside a runway holds the same way, with no held-short runway. `CrossingRunwayPhaseDto.HeldShortBarNodeId` is snapshotted so a restore plans with the stored bar, and logs a Warning and plans with none when the bar is not in the layout. At SFO on F (1L then 1R) a B763 ends clear of both runways; a B744 stops with its nose 1.18 ft short of 1R's bar and its tail about 46 ft onto 1L.
 
-An uncleared or explicit hold short of the next runway always binds. `RES` is refused "unable, request taxi instructions" (`GroundCommandHandler.RefusesResumeTaxi`) only where the hold in position is a break-off's (`HoldingInPositionPhase.EndsBrokenOffFollow`, snapshotted without a schema bump) and nothing follows it, or at a non-departure hold short whose only successor is that hold; the hub carries it as `ResumeTaxiRefused`.
+An uncleared or explicit hold short of the next runway always binds. `RES` is refused "unable, request taxi instructions" (`GroundCommandHandler.HasNothingToResume`) only where the hold in position is a break-off's (`HoldingInPositionPhase.EndsBrokenOffFollow`, snapshotted without a schema bump) and nothing follows it, or at a non-departure hold short, not cleared across, whose only successor is that hold; the hub carries it as `ResumeTaxiRefused` (`RefusesResumeTaxi`).
 
 At a departure-runway bar the hold short's own refusal stands ("issue CTO or LUAW"). A lead-gone stop is not a break-off: `RES` there gives "Resume taxi" when held and "Aircraft is not held" otherwise, as it does at the end of a finished `TAXI`. The refusal never resumes the follow; only a new `FOLLOWG` or `TAXI` moves the aircraft on.
 
@@ -372,7 +420,7 @@ The hand-over is refused when the way back crosses a runway hold line, which the
 
 Otherwise it brakes to a stop where it is, and at rest completes into a `HoldingInPositionPhase`.
 
-**Snapshot.** The follow route, merge index, `LeadEdgeIntoMerge`, give-way, unjoinable and braking-along-a-lost-route flags, the cached lead-wait verdicts (`LeadWaitVerdicts`, `LeadWaitSecond`), the lead's departure bar (`LeadDepartureBarNodeId`, `LeadDepartureRunwayEnd`) and `LeadSeenDeparting`, the clearing route and its bar, the navigator's state, and a hold's `WaitingForLead` / `SaidWaitForLead` round-trip ([`../snapshots-and-replay.md`](../snapshots-and-replay.md)); a restore without a follow route plans afresh on the next tick.
+**Snapshot.** The follow route, merge index, `LeadEdgeIntoMerge`, give-way, unjoinable and braking-along-a-lost-route flags, the cached lead-wait verdicts (`LeadWaitVerdicts`, `LeadWaitSecond`), the lead's departure bar (`LeadDepartureBarNodeId`, `LeadDepartureRunwayEnd`) and `LeadSeenDeparting`, the clearing route and its bar, the navigator's state, and a hold's `WaitingForLead` / `SaidWaitForLead` / `SaidNoWayAcross` round-trip ([`../snapshots-and-replay.md`](../snapshots-and-replay.md)); a restore without a follow route plans afresh on the next tick.
 
 ---
 
@@ -476,9 +524,23 @@ Note the floor: an arc aimed at a node *behind* the aircraft must sweep **more**
 
 **A reversal on a taxiway is a turn about within the taxiway's width.** `BuildEntryAlignmentArc` tries `BuildTaxiwayTurnAbout` first for any entry at or past `ReversalEntryThresholdDeg`, ahead of the painted-leg aim above and the free-space aim below.
 
-`TurnAboutTaxiwayEdge` admits it only when the aircraft stands strictly inside a straight edge (`AirportGroundLayout.FindOccupiedTaxiEdge`: within `OnTaxiEdgeMaxOffsetFt` of its centreline with its foot inside the edge, so not at a node) and more than the turn radius from both of the edge's end nodes. The route must reverse back over that same edge: a free-space leg running to one of its end nodes, or the painted segment being the edge itself.
+`TurnAboutTaxiwayEdge` admits it only when the aircraft stands strictly inside a straight edge (`AirportGroundLayout.FindOccupiedTaxiEdge`: within `OnTaxiEdgeMaxOffsetFt` of its centreline with its foot inside the edge, so not at a node) and more than the turn radius from both of the edge's end nodes. The route must reverse back over that same edge: a leg from a virtual node, the route's first or a turn-about point, running to one of its end nodes, or the painted segment being the edge itself.
 
 The edge must also be a turn-about taxiway (`IsTurnAboutTaxiway`: a named movement-area taxiway, not a ramp connector or a runway centreline, touching no parking or helipad node). Otherwise the comfortable-radius aims run: a mid-route reversal at a junction, where the aircraft arrives at the node or at a tangent point short of it, keeps rounding the corner at its corner speed, as do reversals on aprons, stand lead-ins and runways, and on a ramp lane where the room rule below fails (`TaxiwayTurnAboutJunctionTests`).
+
+**A turn-about point is where a route runs out to open taxiway and comes straight back.** `TaxiRoute.IsTurnAboutPoint` is true for a virtual node whose way in starts at the node its way out ends at; nothing is stored, so a restored route has it too.
+
+`PullClearLeg` builds the piece of route that has one: from a runway's exit bar out along the taxiway (`TailWalk.Append`) until every part of the aircraft is past the line, and back over the same nodes to the bar. `PullClearLeg.Compose` puts it between the approach to the bar and the route on over the runway. The bar is then an exit on the way out and an entry on the way back, so its hold binds only on the way back. No command builds such a route yet.
+
+`TaxiingPhase.IsHoldShortCleared` answers false for the point, so the navigator plans a stop there and arrives at it exactly, as at a bar. Without that, the 180° corner would make the whole leg into it the arrival threshold. `ArriveAtNode` finds no hold there and sets up the way back, whose first leg starts at the virtual node, so `ReversalTaxiwayEdge` admits the turn about.
+
+The aircraft reaches the point still rolling, so the turn's brake leg runs on past it. `PullClearLeg.RollPastFt` is the room kept for that: the point lies more than the turn radius plus that from the edge's node ahead, and at least that before the place where the nose would reach another runway's bar. It may also get there a little short, so `ShortArrivalFt` is kept behind the point besides the turn radius.
+
+From the ordinary clear point (half the length plus `RunwayTailClearance.MarginFt`) the search steps on until there is that room and a dry run of the whole leg says the aircraft does it. `GroundNavigator.FlyPullClear` flies a throwaway aircraft, from the live one's pose and speed, with the taxi phase and the ground physics the engine runs, on a route of its own: out, about and back to the hold at the bar.
+
+The place is taken only when the aircraft turns about there, its first arc starting within `RollPastFt` of the point, no part of it comes back inside the line once all of it was out, and it holds at the bar in time, its turn flown to the end and its nose toward the runway. With the bar cleared it must turn the same way round. Nothing live changes, and nothing is logged while a dry run is on (`InDryRun`, `SilentInDryRuns`).
+
+The search passes the nodes where a junction's corner fillets leave the taxiway and ends at the junction itself (`IsJunction`: a node with a third straight edge, or one of another taxiway), or after `MaxPlacesFlown` places flown. The type then does not fit there. A helicopter never does: it turns about without the jog. Pins: `PullClearLegTests`, `PullClearExitTests`, `TaxiRouteTurnAboutPointTests`; every exit of six airports nightly in `PullClearSweepTests`.
 
 **A reversal on a ramp lane turns about at the node when the room allows.** A same-edge reversal on a ramp taxilane (`RampLaneTurnAboutSite`: the route's previous segment arrived along the same straight edge, and it is a ramp taxilane per `RampLaneReposition.IsRampTaxilane`) is turned about with the turn-about solver (`SolveTurnAboutAt`) at the reversal node, facing on along the edge it arrived on, rather than the comfortable-radius arc. This is the turn a spot line-up from past the spot ends its run-out with ([pathfinder.md](./pathfinder.md), "From past the spot, the line-up turns about beyond it").
 
@@ -601,6 +663,8 @@ That is the Dubins arc-then-tangent-line, at the comfortable main-gear turn radi
 The straight's line is then re-anchored at the arc exit (`_segmentFromLat/Lon` = the live position, also on a snapshot restore, where the virtual node is rebuilt at its *original* position), so the straight runs exactly onto the node and the fillet that follows starts on-centerline. Aiming at the bearing alone left the arc exit ~30 ft abeam the line and the fillet's closed-form playback then wrote the aircraft onto its start point — the OAK gate-15 "rotated in place, then snapped to T" report.
 
 Only the route's first segment counts as free space (`_segmentFromIsVirtual` needs `CurrentSegmentIndex == 0`, also on restore). A virtual node further along, such as a straight-over leg's corner points ([pathfinder.md](./pathfinder.md), offset runway crossings), is an ordinary route point: its corner is rounded onto the segment's line and the line stays anchored at that node. A node-aimed reversal into the leg still re-anchors it.
+
+The one exception is the turn about on a taxiway, which `ReversalTaxiwayEdge` also admits from a turn-about point (above). Any other virtual corner is rounded, however sharp (`VirtualCornerReversalTests`).
 
 **Adaptive rounding radius.** The entry-alignment slow-turn and the incoming tangent-rounding both use an *adaptive* radius (`GroundNavigator.AdaptiveCornerRadiusFt`), not a fixed main-gear turn radius.
 
@@ -996,6 +1060,9 @@ Adding new navigator runtime state means deciding whether it must round-trip; mo
 | `src/Yaat.Sim/Phases/Ground/GroundNavigator.Speed.cs` | Target speed from corner, arc and braking limits, `BuildSpeedConstraints`, `ClampBySpeedLimit`, `UpdateDiag` |
 | `src/Yaat.Sim/Phases/Ground/ChordChainPursuit.cs` | Gentle-curve speed cap (circumradius, 0.13 g) and the chord-chain steering lead: which nodes lead, the chain tangent, the lead angle |
 | `src/Yaat.Sim/Phases/Ground/LoneBendArc.cs` | A 15°–45° bend between straights as a tangent arc: its radius from the apex budget, tangent points, steer and tangent bearing along it, and its curve speed cap |
+| `src/Yaat.Sim/Phases/Ground/PullClearLeg.cs` | The way out past a runway's exit bar to a turn-about point and back: where the point lies, whether the type fits, and the whole route put together (`Compose`) |
+| `src/Yaat.Sim/Phases/Ground/GroundNavigator.PullClearRun.cs` | `FlyPullClear`, the dry run of that way out and back that judges each place to turn about |
+| `src/Yaat.Sim/Data/Airport/TaxiRoute.TurnAboutPoints.cs` | `IsTurnAboutPoint`: a virtual node the route comes straight back from |
 | `src/Yaat.Sim/Phases/Ground/TurnAboutFit.cs` | A type's gear fit for a turn about on a taxiway, its turn-about radius and its taxiway half-width, shared with the taxi gate |
 | `src/Yaat.Sim/Phases/Ground/PathPrimitive.cs` | Immutable straight / Bézier / slow-turn primitives |
 | `src/Yaat.Sim/Phases/Ground/PathPrimitiveBuilder.cs` | Segment → primitive compilation (GroundArc Bézier → PathPrimitiveBezier) |
@@ -1007,6 +1074,7 @@ Adding new navigator runtime state means deciding whether it must round-trip; mo
 | `src/Yaat.Sim/Phases/Ground/CrossingRunwayPhase.cs` | Owns a navigator over the crossing route |
 | `src/Yaat.Sim/Phases/Ground/FollowRoutePlanner.cs` | `FOLLOWG`'s planner and joinability probe: the lead's path (trail, current edge, remaining route), where the follower's route starts (`StartOf`), where it merges onto the lead's path, the re-plan (`Replan`, forbidden first move), whether the lead was re-routed (`LeadRouteMatchesPath`), and the along-path gap |
 | `src/Yaat.Sim/Phases/Ground/FollowingPhase.cs` | The ground follow itself: owns a navigator over the follow route or a clearing route, re-plans at nodes and on a lead re-route, brakes along a lost route, gives way at the merge, keeps the gap along the path, stops at runway bars |
+| `src/Yaat.Sim/Phases/Ground/FollowingPhase.AutoCross.cs` | Which runways a follow may cross: its crossing clearance's and auto-cross's, less those an `HS` holds |
 | `src/Yaat.Sim/Data/Airport/TaxiRoute.cs` | The route the navigator follows (segments, hold-shorts, index) |
 | `src/Yaat.Sim/Data/Airport/AirportGroundLayout.cs` | `GroundArc` bezier fields, `DirectionalEdge` bearings, `MaxSafeSpeedKts` / `SafeSpeedForRadiusKts` / `SpeedProfile` / `TraversalSeconds` |
 | `src/Yaat.Sim/AircraftCategory.cs` | All category performance constants (taxi/turn/decel/nose-wheel/corner speeds) |

@@ -1,7 +1,6 @@
 using Yaat.Sim.Asdex;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
-using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Scenarios;
@@ -38,13 +37,9 @@ public sealed partial class SimulationEngine
         World.ReleaseJitterRng = new SerializableRandom(rngSeed);
         ApproachEvaluator.Reset();
         SoloTrainingEvaluator.Reset();
-        BeaconCodePool.Clear();
+        ResetBeaconCodes();
 
         ScenarioLoadResult result = ScenarioLoader.Load(json, _groundData, World.Rng, sessionStartUtc.Date);
-
-        // No ARTCC config reaches Yaat.Sim, so the pool has no banks here and falls back to sequential
-        // codes. The server configures banks from the facility before running its own assignment pass.
-        ScenarioLoader.AssignSpawnBeacons(BeaconCodePool, result.AllAircraftStates);
 
         Scenario = new SimScenarioState
         {
@@ -63,6 +58,8 @@ public sealed partial class SimulationEngine
             InitialStripBayByCallsign = result.InitialStripBayByCallsign,
         };
         configureBeforePresets(Scenario);
+
+        GiveLoadedAircraftBeaconCodes(result.AllAircraftStates);
 
         // Derived, not recorded: every ASDE-X facility starts on the configuration its ARTCC config, navdata and the
         // active runways set above give it, which the first snapshot then carries. No ARTCC config (a bare load) seeds nothing.
@@ -173,7 +170,7 @@ public sealed partial class SimulationEngine
         foreach (LoadedAircraft loaded in placed)
         {
             loaded.State.SpawnedAtSeconds = scenario.ElapsedSeconds;
-            World.AddAircraft(loaded.State);
+            AddToWorld(loaded.State);
             DispatchPresetCommands(loaded);
             afterPlaced(loaded.State);
         }

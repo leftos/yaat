@@ -3348,26 +3348,18 @@ public partial class GroundViewModel : ObservableObject
     }
 
     /// <summary>
-    /// <paramref name="runway"/>'s ends in its own order and the pavement ends its coordinates run between: from the domain
-    /// layout's runways when it carries them (a layout parsed from GeoJSON), else from the server's layout DTO. Null when
-    /// neither has the runway's coordinates.
+    /// <paramref name="runway"/>'s ends in its own order and the pavement ends its coordinates run between, from the domain
+    /// layout's runways; null when it has no such runway, or not its coordinates.
     /// </summary>
     private (RunwayIdentifier Ids, LatLon First, LatLon Last)? RunwayCenterline(RunwayIdentifier runway)
     {
-        if (_domainLayout?.Runways.FirstOrDefault(r => (r.Coordinates.Count >= 2) && (r.Id == runway)) is { } domain)
-        {
-            ((double lat1, double lon1), (double lat2, double lon2)) = (domain.Coordinates[0], domain.Coordinates[^1]);
-            return (domain.Id, new LatLon(lat1, lon1), new LatLon(lat2, lon2));
-        }
-
-        GroundRunwayDto? dto = Layout?.Runways?.FirstOrDefault(r => (r.Coordinates.Count >= 2) && (RunwayIdentifier.Parse(r.Name) == runway));
-        if (dto is null)
+        if (_domainLayout?.Runways.FirstOrDefault(r => (r.Coordinates.Count >= 2) && (r.Id == runway)) is not { } found)
         {
             return null;
         }
 
-        (double[] first, double[] last) = (dto.Coordinates[0], dto.Coordinates[^1]);
-        return (RunwayIdentifier.Parse(dto.Name), new LatLon(first[0], first[1]), new LatLon(last[0], last[1]));
+        ((double lat1, double lon1), (double lat2, double lon2)) = (found.Coordinates[0], found.Coordinates[^1]);
+        return (found.Id, new LatLon(lat1, lon1), new LatLon(lat2, lon2));
     }
 
     /// <summary>
@@ -5055,6 +5047,7 @@ public partial class GroundViewModel : ObservableObject
                 Name = nodeDto.Name,
                 TrueHeading = nodeDto.Heading.HasValue ? new TrueHeading(nodeDto.Heading.Value) : null,
                 RunwayId = nodeDto.RunwayId is not null ? RunwayIdentifier.Parse(nodeDto.RunwayId) : null,
+                IsShortBar = ShortBarFlagOf(nodeDto, type),
             };
             layout.Nodes[node.Id] = node;
         }
@@ -5113,6 +5106,7 @@ public partial class GroundViewModel : ObservableObject
                     P2Lon = arcDto.P2Lon,
                     MinRadiusOfCurvatureFt = arcDto.MinRadiusOfCurvatureFt,
                     DistanceNm = arcDto.DistanceNm,
+                    CornerNodeId = arcDto.CornerNodeId,
                 };
                 layout.Arcs.Add(arc);
             }
@@ -5126,7 +5120,7 @@ public partial class GroundViewModel : ObservableObject
     // skips the shipped seed for it.
     private static AirportGroundLayout NewDomainLayout(GroundLayoutDto dto)
     {
-        var layout = new AirportGroundLayout { AirportId = dto.AirportId };
+        var layout = new AirportGroundLayout { AirportId = dto.AirportId, Runways = DomainRunwaysOf(dto) };
         if (dto.IsLocalOverride)
         {
             LocalLayoutOverrides.Mark(layout);

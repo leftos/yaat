@@ -64,19 +64,11 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Publish
-        env:
-          # Injected into Yaat.Client.dll as an AssemblyMetadata attribute via
-          # -p:LmKitLicenseKey=... below. LmKitLicense.Initialize() picks it up at startup via
-          # reflection so installed builds don't need a .env file or ambient env var. Empty when
-          # the secret is not configured on the repo, in which case the installer falls back to
-          # Community Edition exactly like a fresh dev clone.
-          LMKIT_LICENSE_KEY: ${{ secrets.LMKIT_LICENSE_KEY }}
         run: |
           dotnet publish src/Yaat.Client \
             -c Release -r ${{ matrix.rid }} --self-contained \
             -p:PublishSingleFile=true \
             -p:InformationalVersion=${{ needs.version.outputs.version }}+${{ needs.version.outputs.short_sha }} \
-            -p:LmKitLicenseKey="$LMKIT_LICENSE_KEY" \
             -o publish/${{ matrix.rid }}
 
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f  # v7.0.0
@@ -110,12 +102,7 @@ jobs:
       - name: Verify every shipped native carries an x86_64 slice
         run: |
           set -euo pipefail
-          # LM-Kit publishes its macOS natives from a RID-agnostic runtimes/osx/ folder, so its
-          # two arm64-only dylibs land in the x64 output as well. Neither is loaded on Intel: the
-          # Metal backend is skipped in favour of the CPU (SSE4/AVX2) backend, and LM-Kit's ONNX
-          # runtime only serves ONNX models, while YAAT loads GGUF exclusively. Anything else
-          # missing an x86_64 slice would abort the app at its first dlopen, so fail the release.
-          expected_arm64_only="LM-Kit.ggml.backend.metal.dylib LM-Kit.onnxruntime.dylib"
+          # A native missing an x86_64 slice would abort the app at its first dlopen, so fail the release.
 
           file publish/osx-x64/Yaat.Client
           file publish/osx-x64/Yaat.Client | grep -q 'executable x86_64'
@@ -125,9 +112,6 @@ jobs:
             name=$(basename "$lib")
             slices=$(lipo -archs "$lib")
             printf '  %-34s %s\n' "$name" "$slices"
-            case " $expected_arm64_only " in
-              *" $name "*) continue ;;
-            esac
             if [[ " $slices " != *" x86_64 "* ]]; then
               echo "::error::$name has no x86_64 slice ($slices) — it would fail to load on Intel"
               failed=1
@@ -204,8 +188,7 @@ jobs:
         run: |
           set -euo pipefail
           # Signing is optional: a fork (or this repo before the secrets are
-          # configured) still produces a working — if unsigned — package, the
-          # same way the LMKIT_LICENSE_KEY secret degrades to Community Edition.
+          # configured) still produces a working — if unsigned — package.
           if [ -z "$DEVID_APP_CERT_BASE64" ]; then
             echo "::warning::macOS signing secrets not configured — building an UNSIGNED, un-notarized package. macOS Gatekeeper will warn users on first launch. See docs/macos-code-signing.md to enable signing."
             echo "enabled=false" >> "$GITHUB_OUTPUT"

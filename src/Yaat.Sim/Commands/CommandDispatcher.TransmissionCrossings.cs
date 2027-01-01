@@ -59,6 +59,19 @@ public static partial class CommandDispatcher
         }
     }
 
+    /// <summary><paramref name="ctx"/> with what <paramref name="block"/> was queued with, for a block rebuilt from part of it.</summary>
+    private static DispatchContext AsQueuedWith(CommandBlock block, DispatchContext ctx) =>
+        ctx with
+        {
+            TransmissionId = block.TransmissionId,
+            GivenInTransmission = block.GivenInTransmission,
+            CrossingsClearedInTransmission = block.CrossingsClearedInTransmission,
+            CrossFeedsFollowingClearance = block.CrossFeedsFollowingClearance,
+            RunwaysCrossedInTransmission = block.RunwaysCrossedInTransmission,
+            GivenBeforeHold = block.GivenBeforeHold,
+            FacilityHint = block.FacilityHint,
+        };
+
     /// <summary>
     /// <paramref name="dispatch"/> for a TAXI, TAXIAUTO or RTAXI, with the crossings given ahead of it in its transmission. A takeoff or
     /// line-up clearance's implicit taxi gets none here: it carries its own (<see cref="DispatchContext.CrossingsClearedInTransmission"/>).

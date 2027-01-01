@@ -26,9 +26,9 @@ Phase 1 asks which one. Every phase below is the regular path unless a step carr
 
 | Step | On a hotfix |
 |---|---|
-| 1.3 | `PREV_TAG` is the tag the hotfix branch is cut from: the latest tag merged into `main` |
-| 1.4 | A revision bump, above the last release and below the next regular one |
-| 1.6 | Cut `hotfix/v{version}` in both repos and cherry-pick the items' commits |
+| 1.2 | `PREV_TAG` is the tag the hotfix branch is cut from: the latest tag merged into `main` |
+| 1.3 | A revision bump, above the last release and below the next regular one |
+| 1.5 | Cut `hotfix/v{version}` in both repos and cherry-pick the items' commits |
 | 2.2, 2.3, 2.4, 2.11 | Skipped: a hotfix recomputes no cache, consolidates no recordings, refreshes no screenshots and has no showcase |
 | 2.5 | Not applied: a hotfix ships only `vHotfix` items, and open user bugs wait for the regular cut |
 | 2.7, 2.8 | Run over the hotfix branches, `$PREV_TAG..hotfix/v{version}` in yaat and `$SERVER_BASE..hotfix/v{version}` in yaat-server |
@@ -64,11 +64,7 @@ git -C "$SERVER" status -sb | head -1
 
 If yaat-server's release work sits in a worktree, point `$SERVER` at that worktree's real path.
 
-### 1.2 Verify the release secret
-
-Confirm that the `LMKIT_LICENSE_KEY` secret is configured on the repo (`gh secret list --repo leftos/yaat`). If absent, warn the user that the released installer will run as LM-Kit Community Edition and ask whether to proceed anyway or stop and configure the secret first (`gh secret set LMKIT_LICENSE_KEY --repo leftos/yaat`). This is a soft gate — the build succeeds either way, but users expecting a licensed build should be told upfront.
-
-### 1.3 Read the current version and the previous release
+### 1.2 Read the current version and the previous release
 
 Read `Directory.Build.props` at the repo root to get the current `<Version>` value. Run `git tag --merged main --sort=-v:refname | head -5` to find existing release tags; the latest is `PREV_TAG`, the lower bound of this cycle's work in both repos. Only tags merged into `main` count, so a hotfix tag, which sits on its own branch, never becomes the base of the next regular cut.
 
@@ -80,7 +76,7 @@ PREV_DATE=$(git log -1 --format=%cI "$PREV_TAG")
 
 **On a hotfix**, `PREV_TAG` is the tag `hotfix/v{version}` is cut from, and the version in `Directory.Build.props` on `main` is not the base: read it from the tag.
 
-### 1.4 Ask for the new version
+### 1.3 Ask for the new version
 
 Suggest the next version based on the current one. Ask the user what the new version should be, unless the invocation already names the bump.
 
@@ -96,16 +92,16 @@ Suggest the next version based on the current one. Ask the user what the new ver
 
 **On a hotfix** the bump is a revision bump of `PREV_TAG`'s version. The next regular release's version must be greater than the last hotfix's, because Velopack offers the highest semver: after `0.16.2-beta` as a hotfix, the next regular cut is `0.16.3-beta` or `0.17.0-beta`, never `0.16.2-beta`.
 
-### 1.5 Locate the unreleased CHANGELOG section
+### 1.4 Locate the unreleased CHANGELOG section
 
 Read `CHANGELOG.md`. Find the topmost version heading (a line starting with `## `, ignoring the file title `# Changelog`). Cross-check against `git tag --sort=-creatordate | head -10`:
 
 - **Topmost heading matches a released tag** → there is no unreleased section. The CHANGELOG is stale relative to HEAD. **Offer to write it inline now by `/changelog-and-commit`'s rules** (Step 3 opens `## Unreleased` and consolidates it as the difference from the last release; Step 4 words the bullets), then re-read the file. Do not proceed past this step until the topmost heading is an unreleased section. Do not fall back to scraping git log.
 - **Topmost heading is `[Unreleased]` or an untagged version** (e.g. `## 0.2.0-alpha` with no matching `v0.2.0-alpha` tag) → that's the unreleased section. Capture its full body (everything from the heading up to but not including the next `## ` heading). This is the source of truth for the release notes.
 
-**On a hotfix** the unreleased section is `main`'s and holds more than the hotfix ships. The hotfix section is written on the branch (step 1.6) from the `vHotfix` items' bullets only. After a hotfix, `main` carries the hotfix's released `## <v>` heading directly below `## Unreleased` (step 8.4), so the topmost heading stays the unreleased one.
+**On a hotfix** the unreleased section is `main`'s and holds more than the hotfix ships. The hotfix section is written on the branch (step 1.5) from the `vHotfix` items' bullets only. After a hotfix, `main` carries the hotfix's released `## <v>` heading directly below `## Unreleased` (step 8.4), so the topmost heading stays the unreleased one.
 
-### 1.6 On a hotfix: cut the branches and cherry-pick
+### 1.5 On a hotfix: cut the branches and cherry-pick
 
 Skip on a regular release. Every item's commits are on `main` already (plan-operations "Hotfix" step 2); this step puts them on `hotfix/v{version}` in both repos, with `$SERVER` pointing at a checkout on that branch (a paired worktree is fine, step 1.1).
 
@@ -136,13 +132,13 @@ Needs Phase 1. Run 2.0's build first and wait for it. Then launch 2.1 to 2.3 in 
 
 ### 2.0 Build once
 
-2.1's suite, 2.2's precompute tool and 2.4's captures all run from the same Release build. Left to build for themselves at once, each compiles the same `obj\Release` trees at once, and one of them fails on a file another holds (`error CS2012: Cannot open … for writing`). Build both repos once, before anything else in this phase:
+2.1's suite and 2.2's precompute tool run from the same Release build. Left to build for themselves at once, each compiles the same `obj\Release` trees at once, and one of them fails on a file another holds (`error CS2012: Cannot open … for writing`). Build both repos once, before anything else in this phase:
 
 ```bash
 pwsh tools/test-all.ps1 -BuildOnly
 ```
 
-A red build stops the release here. Every later Phase 2 command runs with `--no-build` (or `-NoBuild`), so none of them builds again.
+A red build stops the release here. Every later Phase 2 command but 2.4's captures runs with `--no-build` (or `-NoBuild`), so none of them builds again.
 
 2.3's dry run builds nothing. If it finds duplicates, its live run builds and tests on its own, so it starts only after 2.1's suite has finished.
 
@@ -162,7 +158,7 @@ The verdict must cover the tree that ships: a commit that changes code or tests 
 
 Run `pwsh tools/gate.ps1 -Log .tmp/precompute-check.log -TimeoutSeconds 300 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.PrecomputeCache -- --check --online`. Every `::warning::` line names an airport whose push-target entry is missing or stale (a new AIRAC NavData serial, a changed ground map, sidecar or planner source); CI only warns about them, so this is where they are fixed.
 
-When any are reported, recompute them in the background, beside 2.1's suite rather than after it, but never beside 2.4's captures: the captures write PNGs into the checkout, and a routed gate whose checkout changes mid-run refuses to bring its results back, failing the recompute. Start the recompute once the captures have finished, or the captures once it has: `pwsh tools/gate.ps1 -Log .tmp/precompute.log -TimeoutSeconds 3600 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.PrecomputeCache`. Step 3.4 commits the result. A recompute after a 3.2 landing drops `--no-build`, since that landing changed the code.
+When any are reported, recompute them in the background, beside 2.1's suite rather than after it, with nothing written into the yaat checkout while it runs (no doc edit, no PNG copied in by 2.4), since a routed gate whose checkout changes mid-run refuses to bring its results back. To edit meanwhile, run it with `--cd` in a paired worktree at the same commit, commit the cache there and fast-forward `main` to it: `pwsh tools/gate.ps1 -Log .tmp/precompute.log -TimeoutSeconds 3600 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.PrecomputeCache`. Step 3.4 commits the result. A recompute after a 3.2 landing drops `--no-build`, since that landing changed the code.
 
 An `::error::` line (an unreadable entry) or a non-zero exit stops the release until it is fixed. The tool and its flags are in `src/Yaat.Sim/Data/PrecomputeCache/README.md`.
 
@@ -176,30 +172,28 @@ If the dry-run reports zero duplicates, the skill exits without committing and w
 
 ### 2.4 Refresh the screenshots
 
-Runs once 2.8 has returned. Captures render the client as the code now stands, and only the scenes 2.8 named are captured, in one `--scene` list: one process, one server boot. GuideCapture is a yaat-server tool, so run these from the sibling `../yaat-server` checkout (with yaat beside it as `../yaat`, which is where the PNGs land), through that repo's `tools/gate.ps1` and a log under its `.tmp/`. Run in the background, one gate call after another (the runs share one build output), on 2.0's build (`test-all.ps1 -BuildOnly` builds yaat-server's solution, GuideCapture included):
+Runs once 2.8 has returned. Captures render the client as the code now stands, and only the scenes 2.8 named are captured, in one `--scene` list: one process, one server boot. GuideCapture is a yaat-server tool, so run these from the sibling `../yaat-server` checkout (with yaat beside it as `../yaat`), through that repo's `tools/gate.ps1` and a log under its `.tmp/`. Run in the background, one gate call after another.
 
-A routed 2.0 build brings GuideCapture's binaries back only while the gate's `outputs.yaat-server` lists `tools/Yaat.GuideCapture/bin/Release/**` (`pwsh tools/gate.ps1 remote add outputs yaat-server "tools/Yaat.GuideCapture/bin/Release/**"` adds it). Before the first capture, check that `tools/Yaat.GuideCapture/bin/Release/net10.0/Yaat.GuideCapture.dll` is newer than yaat's HEAD commit.
-
-When it is older, the captures would render a stale client: add the glob and drop `--no-build` from the first capture.
+Every capture writes under yaat-server's `.tmp/`, which is what routes it to a builder, and the changed PNGs are then copied into yaat. Without `--out .tmp/...` the gate refuses the command. It builds on the builder, so it takes no `--no-build`.
 
 ```bash
 cd ../yaat-server
 SCENES="<2.8's scene names, comma-separated, no spaces>"
-pwsh tools/gate.ps1 -Log .tmp/guide-capture.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.GuideCapture -- --scene "$SCENES"
+pwsh tools/gate.ps1 -Log .tmp/guide-capture.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --project tools/Yaat.GuideCapture -- --scene "$SCENES" --out .tmp/release-capture
 ```
 
 When 2.8 returns `full`, run the whole catalogue instead, then every showcase scene `whats-new-next.md` uses, as one list:
 
 ```bash
 cd ../yaat-server
-pwsh tools/gate.ps1 -Log .tmp/guide-capture-all.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.GuideCapture
+pwsh tools/gate.ps1 -Log .tmp/guide-capture-all.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --project tools/Yaat.GuideCapture -- --out .tmp/release-capture
 SHOWCASE=$(rg -o --no-filename -r '$1' 'img/(whats-new-[a-z0-9-]+)\.png' ../yaat/docs/releases/whats-new-next.md | sort -u | paste -sd, -)
-[ -z "$SHOWCASE" ] || pwsh tools/gate.ps1 -Log .tmp/guide-capture-showcase.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.GuideCapture -- --scene "$SHOWCASE"
+[ -z "$SHOWCASE" ] || pwsh tools/gate.ps1 -Log .tmp/guide-capture-showcase.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --project tools/Yaat.GuideCapture -- --scene "$SHOWCASE" --out .tmp/release-capture
 ```
 
-A listed guide scene writes into the yaat checkout's `docs/user-guide/img/` and a listed `whats-new-*` scene into `docs/releases/img/`; an empty list runs nothing. A showcase scene written for a section 2.11 found missing joins the list once 3.2 has landed it. A user-guide copy of a showcase scene's picture needs its own run with `--out ../yaat/docs/user-guide/img`.
+Then copy each PNG that differs: a guide scene into `../yaat/docs/user-guide/img/`, a `whats-new-*` scene into `../yaat/docs/releases/img/`. Start from an empty `.tmp/release-capture`, so no picture of an earlier release is copied. A showcase scene written for a section 2.11 found missing joins the list once 3.2 has landed it.
 
-The plain run of `full` rewrites every user-guide PNG, byte-identical where the picture has not moved, and skips every `whats-new-*` scene, which is why the showcase list follows it; a release with no showcase (2.11) skips that second run. Scene mechanics: `docs/guide-capture.md` and the `guide-capture` skill. Step 3.3 reviews what changed.
+The plain run of `full` skips every `whats-new-*` scene, which is why the showcase list follows it; a release with no showcase (2.11) skips that second run. Scene mechanics: `docs/guide-capture.md` and the `guide-capture` skill. Step 3.3 reviews what changed.
 
 ### 2.5 Find open user-reported bugs (subagent)
 
@@ -357,7 +351,7 @@ Skipping the check leaves both errors available: a bullet that under-states its 
 
 ### 2.11 Check the feature showcase (subagent)
 
-A minor or major version bump (1.4) ships a **feature showcase** (`docs/CONTEXT.md`): `docs/releases/whats-new-next.md`, one section per major feature this release introduces or reworks (or a set of UI and UX changes worth showing together), each a short paragraph and a screenshot under `docs/releases/img/`.
+A minor or major version bump (1.3) ships a **feature showcase** (`docs/CONTEXT.md`): `docs/releases/whats-new-next.md`, one section per major feature this release introduces or reworks (or a set of UI and UX changes worth showing together), each a short paragraph and a screenshot under `docs/releases/img/`.
 
 A revision bump ships none, so on one this step is skipped; a `whats-new-next.md` left from earlier work waits for the next minor release. A missing showcase is not a release failure: the release body and the Discord announcement add the "What's new" link only when the file exists.
 
@@ -386,7 +380,7 @@ Needs Phase 2's audits back; the background commands may still be running. Phase
 
 ### 3.1 Put the findings to the user
 
-In one message, report each audit's result and ask for each decision its step defines. Write each deferral where its step says. The version-file verdicts use the version from 1.4.
+In one message, report each audit's result and ask for each decision its step defines. Write each deferral where its step says. The version-file verdicts use the version from 1.3.
 
 - the open user-reported bugs (2.5, one question per bug: fix first or defer)
 - the version-file verdicts, with the `Minimum` caveat when it applies (2.6)
@@ -469,7 +463,7 @@ CHANGELOG.md heading change:
   after:  ## 0.1.1-alpha - 2026-04-24
 ```
 
-On a hotfix the heading is the one written in step 1.6, so show it as new rather than promoted.
+On a hotfix the heading is the one written in step 1.5, so show it as new rather than promoted.
 
 Match the existing file style by inspecting an already-released sibling section (e.g. `## 0.1.0-alpha`):
 - If sibling sections have no `v` prefix, don't add one. If they do, keep it.
@@ -750,7 +744,7 @@ Close each issue the user approved in 3.1 from 2.9's table. When closing, commen
 
 Skip on a regular release.
 
-On `main`, move the hotfix items' bullets out of `## Unreleased` into a `## {version}` heading (dated like its siblings) directly below it, and commit and push that as a `docs:` commit once the release is public. The branch carries the same bullets as its own section (step 1.6).
+On `main`, move the hotfix items' bullets out of `## Unreleased` into a `## {version}` heading (dated like its siblings) directly below it, and commit and push that as a `docs:` commit once the release is public. The branch carries the same bullets as its own section (step 1.5).
 
 Then delete `hotfix/v{version}` in both repos, locally and on the remote: `git branch -D hotfix/v{version}` and `git push origin --delete hotfix/v{version}`, and the same with `git -C "$SERVER"`. The tags keep the commits, and the fixes are on `main` already.
 

@@ -225,7 +225,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     public bool TilesActive =>
         (ShowImagery) && (Document is not null) && (VnasAnswer is AirportEditorVnasAnswer.Unaskable or AirportEditorVnasAnswer.None);
 
-    /// <summary>Where the open map came from: <c>{FAA} (vNAS cache)</c> or the file's path; empty before the first open.</summary>
+    /// <summary>Where the open map came from: <c>{FAA} (vNAS)</c> or the file's path; empty before the first open.</summary>
     [ObservableProperty]
     private string _sourceLabel = "";
 
@@ -960,7 +960,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         {
             Log.ExportingTheAirportMapToFailed(ex, path);
 
-            StatusText = $"Couldn't export to {path}: {ex.Message}";
+            StatusText = $"Could not export to {path}: {ex.Message}";
             return false;
         }
 
@@ -1344,7 +1344,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         validation.Issues.Any(issue => issue.Code is "parse-failure" or ValidationFailureCode);
 
     private static AirportMapValidationResult FailedValidation(Exception ex) =>
-        new(null, [new AirportMapIssue(ValidationFailureCode, $"the map could not be validated: {ex.Message}", null)]);
+        new(null, [new AirportMapIssue(ValidationFailureCode, $"YAAT could not check this map: {ex.Message}", null)]);
 
     // The new map's airport and ARTCC; the last map's image is another airport's, so it goes (not disposed: a render
     // snapshot may still hold it) and the new one is asked for.
@@ -1472,84 +1472,6 @@ public sealed record AirportEditorIssueRow(AirportEditorIssueSeverity Severity, 
 
     /// <summary>Gets the row's severity word, "Error" or "Warning".</summary>
     public string SeverityText => IsError ? "Error" : "Warning";
-}
-
-/// <summary>Builds the Airport Editor's issue rows from a validation result.</summary>
-internal static class AirportEditorIssueRows
-{
-    // The codes that mean the map, or a feature of it, could not be read at all.
-    private static readonly HashSet<string> ErrorCodes = new(StringComparer.Ordinal)
-    {
-        "parse-failure",
-        "validation-failure",
-        "malformed-feature",
-        "unknown-feature-type",
-    };
-
-    /// <summary>The rows: each issue in result order, then each unreachable stand whose node no issue names (by its node ids).</summary>
-    /// <param name="validation">The result, or null for none.</param>
-    /// <returns>The rows.</returns>
-    public static IReadOnlyList<AirportEditorIssueRow> Build(AirportMapValidationResult? validation)
-    {
-        if (validation is null)
-        {
-            return [];
-        }
-
-        var rows = new List<AirportEditorIssueRow>(validation.Issues.Count + validation.DisconnectedStands.Count);
-        var named = new HashSet<int>();
-        foreach (AirportMapIssue issue in validation.Issues)
-        {
-            named.UnionWith(issue.NodeIds);
-            rows.Add(new AirportEditorIssueRow(SeverityOf(issue, validation.Layout), TextOf(issue, validation.Layout), issue.Position));
-        }
-
-        foreach (GroundNode stand in validation.DisconnectedStands.Where(s => !named.Contains(s.Id)))
-        {
-            rows.Add(new AirportEditorIssueRow(AirportEditorIssueSeverity.Error, StandText(stand), stand.Position));
-        }
-
-        return rows;
-    }
-
-    /// <summary>The status bar's count: "No issues", "1 issue" or "{n} issues".</summary>
-    /// <param name="count">How many issues there are.</param>
-    /// <returns>The text.</returns>
-    public static string CountText(int count) =>
-        count switch
-        {
-            0 => "No issues",
-            1 => "1 issue",
-            _ => string.Create(CultureInfo.InvariantCulture, $"{count} issues"),
-        };
-
-    // An orphan node with a name reads as the feature it is ("Spot SPOT1 has no edges."); every other issue keeps the
-    // validator's own text, including an orphan node with no name.
-    private static string TextOf(AirportMapIssue issue, AirportGroundLayout? layout)
-    {
-        if ((issue.Code != "orphan-node") || (issue.NodeIds.Count != 1) || (layout is null))
-        {
-            return issue.Message;
-        }
-
-        return (layout.Nodes.TryGetValue(issue.NodeIds[0], out GroundNode? node)) && (!string.IsNullOrWhiteSpace(node.Name))
-            ? $"{node.Type} {node.Name} has no edges."
-            : issue.Message;
-    }
-
-    private static AirportEditorIssueSeverity SeverityOf(AirportMapIssue issue, AirportGroundLayout? layout) =>
-        (ErrorCodes.Contains(issue.Code)) || ((issue.Code == "orphan-node") && (NamesAStand(issue, layout)))
-            ? AirportEditorIssueSeverity.Error
-            : AirportEditorIssueSeverity.Warning;
-
-    private static bool NamesAStand(AirportMapIssue issue, AirportGroundLayout? layout) =>
-        (layout is not null)
-        && (issue.NodeIds.Count > 0)
-        && (layout.Nodes.TryGetValue(issue.NodeIds[0], out GroundNode? node))
-        && (node.Type is GroundNodeType.Parking or GroundNodeType.Spot or GroundNodeType.Helipad);
-
-    private static string StandText(GroundNode stand) =>
-        string.Create(CultureInfo.InvariantCulture, $"{stand.Type} {stand.Name ?? $"#{stand.Id}"} is not connected to the taxiway network");
 }
 
 /// <summary>What vNAS answered for an Airport Editor map's tower-cab image.</summary>

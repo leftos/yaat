@@ -42,7 +42,7 @@ public class ViewSettingsMenuTests
         groundVm.SetLayoutForTesting(
             new GroundLayoutDto(
                 "TST",
-                [new GroundNodeDto(1, Lat, Lon, "TaxiwayIntersection", null, null, null)],
+                [new GroundNodeDto(1, Lat, Lon, "TaxiwayIntersection", null, null, null, null)],
                 [],
                 null,
                 null,

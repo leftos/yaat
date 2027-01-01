@@ -82,8 +82,8 @@ public class GroundCanvasNearestNodeTests
         new(
             "SFO",
             [
-                new GroundNodeDto(1, NodeALat, NodeALon, "TaxiwayIntersection", null, null, null),
-                new GroundNodeDto(2, NodeBLat, NodeBLon, "TaxiwayIntersection", null, null, null),
+                new GroundNodeDto(1, NodeALat, NodeALon, "TaxiwayIntersection", null, null, null, null),
+                new GroundNodeDto(2, NodeBLat, NodeBLon, "TaxiwayIntersection", null, null, null, null),
             ],
             [],
             null,

@@ -10,13 +10,14 @@ using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Prefs;
 using Yaat.Client.Views.Scope.Toolbar;
+using Yaat.Sim;
 using static Yaat.Client.UI.Tests.Helpers.ScopeTestFixture;
 
 namespace Yaat.Client.UI.Tests.Views;
 
 /// <summary>
 /// The Scope's FIX overlay: off by default, turned on and off by DISPLAY's FIX (its first entry) and <c>.scope fix</c>; it draws
-/// the chart's fixes once the navigation data loads, labels the one within 20 px of the pointer, and labels the selected
+/// the chart's fixes once the navigation data loads, labels the one within 12 px of the pointer, and labels the selected
 /// aircraft's programmed fixes, following a change of its route.
 /// </summary>
 public class ScopeFixOverlayTests
@@ -92,10 +93,9 @@ public class ScopeFixOverlayTests
     }
 
     [AvaloniaTheory]
-    [InlineData(19, true)]
-    [InlineData(20, true)]
-    [InlineData(21, false)]
-    public async Task Hover_LabelsTheFixWithin20Px(int distancePx, bool labelled)
+    [InlineData(11, true)]
+    [InlineData(13, false)]
+    public async Task Hover_LabelsTheFixWithin12Px(int distancePx, bool labelled)
     {
         (MainViewModel main, ScopeView view, Window window) = await ShowScopeAsync();
         try
@@ -118,6 +118,53 @@ public class ScopeFixOverlayTests
             window.Close();
             Dispatcher.UIThread.RunJobs();
         }
+    }
+
+    [AvaloniaFact]
+    public async Task Hover_OfTwoFixesInReach_LabelsTheNearer()
+    {
+        (MainViewModel main, ScopeView view, Window window) = await ShowScopeAsync();
+        try
+        {
+            ScopeCanvas canvas = view.Canvas;
+            (double lat, double lon) = canvas.Viewport.ScreenToLatLon(400, 300);
+            (double farLat, double farLon) = canvas.Viewport.ScreenToLatLon(415, 300);
+            main.ScopeMaps.SetFixesForTesting([("FARTH", farLat, farLon), ("TESTX", lat, lon)]);
+            Dispatcher.UIThread.RunJobs();
+
+            window.MouseMove(new Point(406, 300));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal("TESTX", canvas.RenderSnapshotForTesting().Overlays!.Fixes!.Hovered);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    // The menu names a point by the fix within 0.1 nm of it, so a fix the label shows is the one the menu names.
+    [AvaloniaFact]
+    public async Task EveryDrawnFixNearKoak_IsNamedByItsOwnPosition()
+    {
+        MainViewModel main = await MainAsync();
+        IReadOnlyList<(string Name, double Lat, double Lon)> fixes = main.ScopeMaps.Fixes!;
+        var koak = new LatLon(37.7213, -122.2208);
+        (string Name, double Lat, double Lon)[] near = [.. fixes.Where(f => GeoMath.DistanceNm(koak.Lat, koak.Lon, f.Lat, f.Lon) <= 60)];
+        Assert.NotEmpty(near);
+
+        List<string> misnamed = [];
+        foreach ((string name, double lat, double lon) in near)
+        {
+            string? named = main.ScopeMaps.DescribePoint(lat, lon);
+            if ((named != name) && !near.Any(f => (f.Name == named) && (f.Lat == lat) && (f.Lon == lon)))
+            {
+                misnamed.Add($"{name} -> {named}");
+            }
+        }
+
+        Assert.Empty(misnamed);
     }
 
     [AvaloniaFact]

@@ -31,7 +31,7 @@ namespace Yaat.Sim.Phases.Ground;
 /// holding short of the runway ahead, or holding in position with none, once said (<see cref="SayHoldingShortNotClear"/>).
 /// Requires PhaseContext.AircraftLookup to resolve the target.
 /// </summary>
-public sealed class FollowingPhase(string targetCallsign) : Phase
+public sealed partial class FollowingPhase(string targetCallsign) : Phase
 {
     private static readonly ILogger Log = SimLog.CreateLogger("FollowingPhase");
 
@@ -277,38 +277,14 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         init => _crossingClearedRunways = value;
     }
 
-    /// <summary>
-    /// Pre-clears <paramref name="runway"/>, a runway on the follower's route ahead: a <c>CROSS</c> issued while it follows, or
-    /// while it holds at a bar of another runway, joins the crossing clearance (<see cref="CrossingClearedRunways"/>) so the
-    /// follow does not stop at its bars. A runway the clearance already covers is not added twice.
-    /// </summary>
-    public void ClearToCross(RunwayIdentifier runway)
-    {
-        if (!_crossingClearedRunways.Any(cleared => cleared.Overlaps(runway)))
-        {
-            _crossingClearedRunways = [.. _crossingClearedRunways, runway];
-        }
-    }
-
-    /// <summary>
-    /// Takes <paramref name="runway"/> out of the crossing clearance: a controller's later <c>HS</c> of a runway the follower was
-    /// cleared to cross is the most recent instruction for it, so the follow stops at that runway's bars again until a new
-    /// <c>CROSS</c> (<see cref="MustStopAt"/>).
-    /// </summary>
-    public void RevokeCrossingClearance(RunwayIdentifier runway)
-    {
-        _crossingClearedRunways = [.. _crossingClearedRunways.Where(cleared => !cleared.Overlaps(runway))];
-        _beenOnClearedRunways.RemoveAll(been => been.Overlaps(runway));
-    }
-
     private List<HoldShortTarget> _controllerHoldShorts = [];
 
     /// <summary>
     /// The taxiway and spot hold shorts the controller gave this follow (<c>HS B</c>), each once, snapshotted as canonical
     /// <see cref="HoldShortTarget"/> text: armed again on every follow route the follow installs
     /// (<see cref="ApplyControllerHoldShorts"/>) and stopped at like a runway bar (<see cref="ControllerBarAhead"/>). A target the
-    /// route does not reach stays for a later plan that does. A runway hold short is never kept here: it takes the runway out of
-    /// the crossing clearance instead (<see cref="RevokeCrossingClearance"/>). The follow a hold at one of them hands over to keeps
+    /// route does not reach stays for a later plan that does. A runway hold short is never kept here, but on
+    /// the aircraft (<see cref="HoldShortOfRunway"/>). The follow a hold at one of them hands over to keeps
     /// the rest (<see cref="TryTakeHoldAtBar"/>). Snapshotted.
     /// </summary>
     public IReadOnlyList<HoldShortTarget> ControllerHoldShorts
@@ -333,10 +309,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
     /// short of it can no longer be honoured.
     /// </summary>
     internal bool HasEnteredRunway(AircraftState aircraft, AirportGroundLayout layout, RunwayIdentifier runway) =>
-        _beenOnClearedRunways.Any(been => been.Overlaps(runway))
-        || RunwayOccupancy
-            .AirportRunways(layout.AirportId)
-            .Any(info => info.Id.Overlaps(runway) && IsAnyPartInsideHoldLine(layout, info, NoseOf(aircraft), aircraft.Position, TailOf(aircraft)));
+        _beenOnClearedRunways.Any(been => been.Overlaps(runway)) || IsInsideRunway(aircraft, layout, runway);
 
     public override string Name => $"Following {_targetCallsign}";
 
@@ -403,6 +376,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
 
         ExpireUsedCrossingClearance(ctx);
         TrackExitingRunways(ctx);
+        CommitCoveredCrossing(ctx);
         RefreshCurrentTaxiway(ctx);
         RefreshLeadDepartureBar(ctx);
         if (CheckRunwayHoldShort(ctx, out SpeedCap? barCap))
@@ -718,8 +692,8 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         return false;
     }
 
-    /// <summary>Whether the follower passes <paramref name="node"/>'s bar because its crossing clearance covers the runway.</summary>
-    private bool IsCrossedBar(PhaseContext ctx, GroundNode node) => !MustStopAt(ctx, node) && IsClearedToCross(node);
+    /// <summary>Whether the follower passes <paramref name="node"/>'s bar because it may cross the runway (<see cref="MayCross"/>).</summary>
+    private bool IsCrossedBar(PhaseContext ctx, GroundNode node) => !MustStopAt(ctx, node) && MayCross(ctx, node);
 
     /// <summary>
     /// A runway the crossing clearance covers whose hold line the follower's nose is inside, short of its pavement; null with none.
@@ -3404,7 +3378,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
     /// <summary>
     /// Whether the follower must stop at this bar: not when it is already on that runway; always when the bar is a departure
     /// bar for it (<see cref="DepartureEndAt"/>), which no crossing clearance covers; otherwise not when it is leaving a runway it
-    /// occupied in this follow away from it, nor when its crossing clearance covers the runway — unless it is to wait at that bar
+    /// occupied in this follow away from it, nor when it may cross the runway (<see cref="MayCross"/>) — unless it is to wait at that bar
     /// for its lead (<see cref="WaitsForLeadAt"/>).
     /// </summary>
     private bool MustStopAt(PhaseContext ctx, GroundNode node)
@@ -3425,7 +3399,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             return true;
         }
 
-        return !IsExitingAwayFrom(ctx, node) && (!IsClearedToCross(node) || WaitsForLeadAt(ctx, node));
+        return !IsExitingAwayFrom(ctx, node) && (!MayCross(ctx, node) || WaitsForLeadAt(ctx, node));
     }
 
     /// <summary>
@@ -3448,7 +3422,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             waits =
                 (ctx.GroundLayout is { } layout)
                 && (ctx.AircraftLookup?.Invoke(_targetCallsign) is { IsOnGround: true } lead)
-                && WaitsAtBarForLead(ctx, layout, lead, new BarCrossing(bar, _crossingClearedRunways));
+                && WaitsAtBarForLead(ctx, layout, lead, new BarCrossing(bar, CrossableRunways(ctx)));
             _leadWaitVerdicts[bar.Id] = waits;
         }
 

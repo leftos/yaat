@@ -28,6 +28,13 @@ public sealed class PhaseContext
     /// </summary>
     public required ActiveRunways ActiveRunways { get; init; }
 
+    /// <summary>
+    /// The room's auto-cross (<c>SimScenarioState.AutoCrossRunwayMode</c>), read live by a <c>FOLLOWG</c> follower at each runway bar.
+    /// Only the engine's per-tick context sets it; a minimal context (<c>CommandDispatcher.BuildMinimalContext</c>) starts and ends
+    /// phases and never ticks one, so it leaves it <see cref="Simulation.AutoCrossRunwayMode.Off"/>, which crosses nothing.
+    /// </summary>
+    public AutoCrossRunwayMode AutoCrossRunwayMode { get; init; }
+
     /// <summary>The room's towered airports (<c>SimScenarioState.ToweredAirports</c>); empty reads every airport as untowered.</summary>
     public ToweredAirports ToweredAirports { get; init; } = ToweredAirports.Empty;
 

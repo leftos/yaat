@@ -184,6 +184,7 @@ public static partial class GroundCommandHandler
         aircraft.Phases switch
         {
             { CurrentPhase: RunwayHoldingPhase lahso } => [lahso.CrossingRunwayId],
+            not null when RunwayOfCrossingStopped(aircraft) is { } stopped => [stopped],
             { CurrentPhase: HoldingAfterExitPhase exited, TaxiRoute: null } when layout is not null =>
             [
                 exited.HeldShortOfRunway ?? FirstBarAheadRunway(aircraft, layout, activeRunways),

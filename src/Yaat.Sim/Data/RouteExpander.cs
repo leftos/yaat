@@ -141,8 +141,9 @@ public static class RouteExpander
 
     /// <summary>
     /// Expands <paramref name="token"/> when it names a SID (checked first) or a STAR, recording the fixes it emitted in
-    /// <paramref name="spans"/>; false, nothing emitted, when it names neither. A STAR's span starts at the fix the route
-    /// meets it at when the STAR publishes that fix (its body or a transition), since the route emitted it already.
+    /// <paramref name="spans"/>; false, nothing emitted, when it names neither. A procedure's span starts at the fix the route
+    /// meets it at, since the route emitted it already: a SID's when the SID goes on from that fix, a STAR's when the STAR
+    /// publishes it (its body or a transition).
     /// </summary>
     private static bool TryExpandProcedure(
         List<string> result,
@@ -154,7 +155,8 @@ public static class RouteExpander
     {
         if (navDb.ResolveSidId(token.RawName) is { } sidId)
         {
-            int sidStart = result.Count;
+            bool joined = (result.Count > 0) && SidJoinsAt(navDb, sidId, token, result[^1]);
+            int sidStart = joined ? result.Count - 1 : result.Count;
             ExpandSid(result, sidId, token.Tokens, token.Index, navDb, includeAllTransitionsOnMismatch);
             spans?.Add(new ProcedureSpan(sidId, true, result.GetRange(sidStart, result.Count - sidStart)));
             return true;
@@ -175,6 +177,53 @@ public static class RouteExpander
         (navDb.GetStarBody(starId) ?? []).Contains(fix, StringComparer.OrdinalIgnoreCase)
         || (navDb.GetStarTransitions(starId) ?? []).Any(t => t.Fixes.Contains(fix, StringComparer.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// The fixes of the SID's transition that the next route token names; null when it names none.
+    /// </summary>
+    private static IReadOnlyList<string>? NamedSidTransition(NavigationDatabase navDb, string sidId, string[] tokens, int tokenIndex)
+    {
+        if (FindNextNonNumericToken(tokens, tokenIndex + 1) is not { } nextToken)
+        {
+            return null;
+        }
+
+        string name = NavigationDatabase.StripTrailingDigits(nextToken.Split('.')[0]);
+        return (navDb.GetSidTransitions(sidId) ?? []).FirstOrDefault(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Fixes;
+    }
+
+    private static int IndexOfFix(IReadOnlyList<string>? fixes, string? fix)
+    {
+        if (fixes is null || fix is null)
+        {
+            return -1;
+        }
+
+        for (int i = 0; i < fixes.Count; i++)
+        {
+            if (fixes[i].Equals(fix, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool SidJoinsAt(NavigationDatabase navDb, string sidId, ProcedureToken token, string fix) =>
+        (IndexOfFix(navDb.GetSidBody(sidId), fix) >= 0) || (IndexOfFix(NamedSidTransition(navDb, sidId, token.Tokens, token.Index), fix) >= 0);
+
+    private static void EmitFrom(List<string> result, IReadOnlyList<string> fixes, int start)
+    {
+        for (int i = start; i < fixes.Count; i++)
+        {
+            EmitDeduped(result, fixes[i]);
+        }
+    }
+
+    /// <summary>
+    /// Emits a SID's body and the transition the next route token names, going on from the fix before it: after that fix
+    /// in the body, else after it in the named transition with no body, else the whole SID.
+    /// </summary>
     private static void ExpandSid(
         List<string> result,
         string sidId,
@@ -190,35 +239,21 @@ public static class RouteExpander
             return;
         }
 
-        foreach (string fix in body)
+        string? lastFix = result.Count > 0 ? result[^1] : null;
+        IReadOnlyList<string>? named = NamedSidTransition(navDb, sidId, tokens, tokenIndex);
+        int bodyJoin = IndexOfFix(body, lastFix);
+        int transitionJoin = IndexOfFix(named, lastFix);
+        if ((bodyJoin < 0) && (transitionJoin >= 0))
         {
-            EmitDeduped(result, fix);
-        }
-
-        IReadOnlyList<(string Name, IReadOnlyList<string> Fixes)>? transitions = navDb.GetSidTransitions(sidId);
-        if (transitions is null || transitions.Count == 0)
-        {
+            EmitFrom(result, named!, transitionJoin + 1);
             return;
         }
 
-        // Find the next non-numeric token to determine which transition to use
-        string? nextToken = FindNextNonNumericToken(tokens, tokenIndex + 1);
-        if (nextToken is not null)
+        EmitFrom(result, body, bodyJoin + 1);
+        if (named is not null)
         {
-            string nextFixName = NavigationDatabase.StripTrailingDigits(nextToken.Split('.')[0]);
-
-            foreach ((string Name, IReadOnlyList<string> Fixes) trans in transitions)
-            {
-                if (trans.Name.Equals(nextFixName, StringComparison.OrdinalIgnoreCase))
-                {
-                    foreach (string fix in trans.Fixes)
-                    {
-                        EmitDeduped(result, fix);
-                    }
-
-                    return;
-                }
-            }
+            EmitFrom(result, named, 0);
+            return;
         }
 
         // No matching transition. In autocomplete/UI context, emit every transition's fixes so callers
@@ -232,12 +267,9 @@ public static class RouteExpander
             return;
         }
 
-        foreach ((string Name, IReadOnlyList<string> Fixes) trans in transitions)
+        foreach ((string Name, IReadOnlyList<string> Fixes) trans in navDb.GetSidTransitions(sidId) ?? [])
         {
-            foreach (string fix in trans.Fixes)
-            {
-                EmitDeduped(result, fix);
-            }
+            EmitFrom(result, trans.Fixes, 0);
         }
     }
 

@@ -114,7 +114,7 @@ public sealed partial class AirportEditorViewModel
     public const string ProbeAircraftText = "Large jet";
 
     /// <summary>What the probe routes with: the shipped ARTCC config, not the unsaved sidecar edits.</summary>
-    public const string ProbeConfigText = "Shipped ARTCC config (unsaved sidecar edits not used)";
+    public const string ProbeConfigText = "As shipped with YAAT; your unwritten sidecar edits are not used";
 
     /// <summary>The hint the probe section shows.</summary>
     public const string ProbeHintText = "Click a node to start, another to end. Esc clears.";

@@ -83,6 +83,7 @@ public sealed class HelicopterTakeoffPhase : Phase
         // Immediate liftoff — no ground roll. A MON is a ground hand-off: airborne, the pilot calls as usual again.
         ctx.Aircraft.IsOnGround = false;
         ctx.Aircraft.EndGroundMonitoring();
+        ctx.Aircraft.Ground.EndFollowWay();
         // A liftoff off a runway is a runway operation (7110.65 3-8-2); one off a helipad, a spot or a ramp is not.
         if (ctx.Runway is not null)
         {

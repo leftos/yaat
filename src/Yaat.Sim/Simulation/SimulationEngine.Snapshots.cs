@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using Yaat.Sim.Asdex;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.Data.Airport;
-using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
@@ -198,6 +197,7 @@ public sealed partial class SimulationEngine
             Scenario.HasSoloArrivalGeneratorSource = scenarioDto.HasSoloArrivalGeneratorSource;
             Scenario.NextSoloParkingInitialCallupSlotSeconds = scenarioDto.NextSoloParkingInitialCallupSlotSeconds;
             Scenario.RpoShowPilotSpeech = scenarioDto.RpoShowPilotSpeech;
+            Scenario.PilotsSayWhenToDescend = scenarioDto.PilotsSayWhenToDescend;
             Scenario.MetarReissuanceEnabled = scenarioDto.MetarReissuanceEnabled;
             Scenario.WeatherSourceJson = scenarioDto.WeatherSourceJson;
             // The config is state; the service (brains, staffing, sink) is the host's and is built from the config the host
@@ -449,7 +449,7 @@ public sealed partial class SimulationEngine
         EramConflicts.ClearRemovedWithAircraft();
         SoloTrainingEvaluator.Reset();
         SoloTrainingEvaluator.Gradability.Restore(scenarioDto.Gradability, scenarioDto.SoloTrainingMode);
-        BeaconCodePool.Clear();
+        ResetBeaconCodesForRestore(scenarioDto.BeaconAllocation);
 
         // Replace, never merge: a pre-feature snapshot (or one with no Server section) restores an empty map, which
         // is what the engine held before the selections were snapshotted.
@@ -692,12 +692,7 @@ public sealed partial class SimulationEngine
             ActiveConflicts = conflicts,
             LatchedConflictSuppressions = CaptureConflictSuppressionLatches(),
             EramConflicts = eramConflicts,
-            BeaconCodePool = new BeaconCodePoolDto
-            {
-                AssignedCodes = beaconCodes,
-                NextCandidate = BeaconCodePool.NextCandidate,
-                BankCursors = new Dictionary<int, uint>(BeaconCodePool.BankCursors),
-            },
+            BeaconCodePool = CaptureBeaconCodes(beaconCodes),
             PositionSelections = PositionSelections.Snapshot().ToDictionary(kv => kv.Key, kv => kv.Value.ToSnapshot(), StringComparer.Ordinal),
             AttendedPositionIds = [.. Attendance.PositionIds],
             Strips = FlightStripSnapshotMapper.Capture(Strips),
@@ -827,15 +822,7 @@ public sealed partial class SimulationEngine
 
         if (server.BeaconCodePool is { } beaconPool)
         {
-            if (beaconPool.AssignedCodes is not null)
-            {
-                foreach (uint code in beaconPool.AssignedCodes.Keys)
-                {
-                    BeaconCodePool.MarkUsed(code);
-                }
-            }
-
-            BeaconCodePool.RestoreCursors(beaconPool.NextCandidate, beaconPool.BankCursors);
+            RestoreBeaconCodes(beaconPool);
         }
     }
 

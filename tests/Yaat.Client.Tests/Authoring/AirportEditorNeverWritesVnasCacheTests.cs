@@ -25,7 +25,7 @@ public sealed class AirportEditorNeverWritesVnasCacheTests : IDisposable
         string cachePath = downloader.GetCachePath("KOAK");
 
         await vm.OpenFromCacheCommand.ExecuteAsync(null);
-        Assert.Equal("OAK (vNAS cache)", vm.SourceLabel);
+        Assert.StartsWith("OAK (vNAS", vm.SourceLabel, StringComparison.Ordinal);
         byte[] bytes = await File.ReadAllBytesAsync(cachePath, TestContext.Current.CancellationToken);
         DateTime lastWrite = File.GetLastWriteTimeUtc(cachePath);
         string[] cacheFiles = Directory.GetFileSystemEntries(downloader.CacheDir);

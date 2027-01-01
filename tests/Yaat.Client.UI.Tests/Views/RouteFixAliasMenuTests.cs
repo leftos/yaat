@@ -32,7 +32,7 @@ public class RouteFixAliasMenuTests
     private static async Task<MainViewModel> NewVmAsync()
     {
         var vm = new MainViewModel(new FakeFilePickerService());
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         vm.Aircraft.Add(Enroute("UAL123", "SUNOL"));
         vm.Aircraft.Add(Enroute("N456", "ECA"));
         vm.SelectedAircraft = vm.Aircraft[0];

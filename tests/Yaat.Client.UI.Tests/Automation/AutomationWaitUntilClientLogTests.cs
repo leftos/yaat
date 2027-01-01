@@ -59,7 +59,7 @@ public sealed class AutomationWaitUntilClientLogTests : AutomationHostFixture
         return response;
     }
 
-    private static object Conditions(params object[] conditions) => new { conditions };
+    private static object Conditions(params object[] conditions) => new { conditions, timeoutMs = WaitUntilParams.MaxTimeoutMs };
 
     private static string LastValue(JsonElement result, int index) => result.GetProperty("last")[index].GetProperty("value").GetString() ?? "";
 
@@ -343,7 +343,7 @@ public sealed class AutomationWaitUntilClientLogTests : AutomationHostFixture
                             fromStart = true,
                         },
                     },
-                    timeoutMs = 2000,
+                    timeoutMs = WaitUntilParams.MaxTimeoutMs,
                 }
             )
         );

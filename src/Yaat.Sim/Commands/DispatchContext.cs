@@ -231,6 +231,13 @@ public sealed record DispatchContext
     public IReadOnlyList<string>? RunwaysCrossedInTransmission { get; internal init; }
 
     /// <summary>
+    /// True when a <c>HOLD</c> was given after what is being dispatched, while it waited in a deferral
+    /// (<see cref="DeferredDispatch.GivenBeforeHold"/>) or in the queue (<see cref="CommandBlock.GivenBeforeHold"/>): a <c>CROSS</c> then
+    /// clears its crossing and leaves the HOLD standing.
+    /// </summary>
+    public bool GivenBeforeHold { get; internal init; }
+
+    /// <summary>
     /// True when a takeoff or line-up clearance follows the command being applied in its transmission, later in its block or in
     /// a later block. A <c>CROSS</c> at a taxiway hold short then installs nothing: that clearance carries its runways
     /// (<see cref="CrossingsClearedInTransmission"/>). A later block's clearance is set when the block is built and carried on it
@@ -272,6 +279,12 @@ public sealed record DispatchContext
     /// reads its result line then.
     /// </summary>
     internal bool FiresOnACondition { get; init; }
+
+    /// <summary>
+    /// The hold shorts behind the command being applied in its own block, when that block waited for a condition
+    /// (<see cref="FiresOnACondition"/>); empty otherwise. Set per command as the block applies.
+    /// </summary>
+    internal IReadOnlyList<HoldShortTarget> HoldShortsBehindIt { get; init; } = [];
 
     /// <summary>
     /// The pilot's answers to the REPORT REACHING / LEAVING requests in the transmission's first block, one per report (by

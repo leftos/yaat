@@ -196,7 +196,7 @@ public sealed partial class AirportEditorCanvas
 
     private AirportEditorDrawGhost? BuildGhost() => _drawing.Count == 0 ? null : new AirportEditorDrawGhost([.. _drawing], _drawCursor);
 
-    // On empty space, after a separator: Add Parking Here, Add Spot Here and Add Helipad Here, at the snapped click. None
+    // On empty space, after a separator: Add parking here, Add spot here and Add helipad here, at the snapped click. None
     // without an edit target.
     private void AddPlaceItems(ContextMenu menu, Point at)
     {
@@ -207,8 +207,8 @@ public sealed partial class AirportEditorCanvas
 
         MapPosition position = SnapScreen(at).Position;
         menu.Items.Add(new Separator());
-        menu.Items.Add(EditItem("Add Parking Here", true, () => target.AddFeature("parking", [position])));
-        menu.Items.Add(EditItem("Add Spot Here", true, () => target.AddFeature("spot", [position])));
-        menu.Items.Add(EditItem("Add Helipad Here", true, () => target.AddFeature("helipad", [position])));
+        menu.Items.Add(EditItem("Add parking here", true, () => target.AddFeature("parking", [position])));
+        menu.Items.Add(EditItem("Add spot here", true, () => target.AddFeature("spot", [position])));
+        menu.Items.Add(EditItem("Add helipad here", true, () => target.AddFeature("helipad", [position])));
     }
 }

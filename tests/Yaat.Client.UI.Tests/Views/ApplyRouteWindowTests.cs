@@ -39,8 +39,6 @@ public sealed class ApplyRouteWindowTests : IDisposable
 
     private const string FoundRouteText = "OAK SAC FMG";
 
-    private static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(30);
-
     private readonly string _root = YaatPaths.Combine("apply-route-window-tests", Guid.NewGuid().ToString("N"));
     private readonly StampProfileStore _profiles;
     private readonly RouteLibrary _library;
@@ -635,7 +633,7 @@ public sealed class ApplyRouteWindowTests : IDisposable
             flyout.ShowAt(find);
             MainWindowHost.Pump();
             RouteFinderViewModel first = Assert.IsType<RouteFinderViewModel>(panel.DataContext);
-            await first.SearchTask.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(first.SearchTask, "the route search");
             MainWindowHost.Pump();
             first.SelectedRoute = Assert.Single(first.Routes);
             first.ApplyCommand.Execute(null);
@@ -673,7 +671,7 @@ public sealed class ApplyRouteWindowTests : IDisposable
     {
         try
         {
-            await search.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(search, "the route search");
         }
         catch (OperationCanceledException)
         {
@@ -789,7 +787,7 @@ public sealed class ApplyRouteWindowTests : IDisposable
     {
         window.Show();
         MainWindowHost.Pump();
-        await window.BrowserReady.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.BrowserReady, "the scenario browser's start");
         MainWindowHost.Pump();
     }
 
@@ -800,8 +798,8 @@ public sealed class ApplyRouteWindowTests : IDisposable
         browser.SelectedTab = ScenarioBrowserTab.Local;
         browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == OakId);
         await browser.OpenCommand.ExecuteAsync(null);
-        await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
-        await window.Editor.General!.PickersLoaded.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
+        await HangGuard.AwaitOrHangAsync(window.Editor.General!.PickersLoaded, "the General tab's pickers");
         MainWindowHost.Pump();
     }
 

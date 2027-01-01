@@ -2,9 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Xunit;
+using Yaat.Client.ContextMenus;
 using Yaat.Client.Logging;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
@@ -395,7 +397,181 @@ public class ScopePointMenuTests
         }
     }
 
+    // --- A right click near a drawn fix -------------------------------------------------------
+
+    [AvaloniaFact]
+    public async Task RightClick_11PxFromADrawnFix_TakesTheFix()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window, Point sunol) = await ShowSunolAsync(showFixes: true);
+        try
+        {
+            SelectAirborne(main, scope);
+
+            ContextMenu menu = RightClick(window, view, sunol + new Vector(11, 0));
+
+            Assert.StartsWith("SUNOL · ", Labels(menu.Items)[2]);
+            MenuItem strip = Assert.Single(menu.Items.OfType<MenuItem>(), QuickCommandStrip.IsStrip);
+            Button direct = QuickCommandStrip.Buttons(strip).Single(b => (string)b.Tag! == MenuIds.PointDirectTo);
+            long before = AppLog.RecentErrors.LastSequence;
+            direct.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            // The Scope is in no room, so the send fails and its log line carries the command.
+            Assert.Single(AppLog.RecentErrors.Since(before, 50), entry => entry.Message.Contains("DCT SUNOL", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Close(window, view);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, 13)]
+    [InlineData(false, 5)]
+    public async Task RightClick_OutOfReachOrWithTheOverlayOff_KeepsTheClickedPoint(bool showFixes, int distancePx)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window, Point sunol) = await ShowSunolAsync(showFixes);
+        try
+        {
+            SelectAirborne(main, scope);
+            Point at = sunol + new Vector(distancePx, 0);
+            (double lat, double lon) = view.Canvas.Viewport.ScreenToLatLon((float)at.X, (float)at.Y);
+            string frd = main.ScopeMaps.DescribePoint(lat, lon)!;
+            Assert.NotEqual("SUNOL", frd);
+
+            ContextMenu menu = RightClick(window, view, at);
+
+            Assert.StartsWith($"{frd} · ", Labels(menu.Items)[2]);
+        }
+        finally
+        {
+            Close(window, view);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(6, "SUNOL")]
+    [InlineData(9, "OTHER")]
+    public async Task RightClick_BetweenTwoFixes_TakesTheNearer(int distancePx, string expected)
+    {
+        (MainViewModel main, _, ScopeView view, Window window, Point sunol) = await ShowSunolAsync(showFixes: true);
+        try
+        {
+            (double lat, double lon) = view.Canvas.Viewport.ScreenToLatLon((float)sunol.X + 15, (float)sunol.Y);
+            main.ScopeMaps.SetFixesForTesting([.. main.ScopeMaps.Fixes!, ("OTHER", lat, lon)]);
+            Dispatcher.UIThread.RunJobs();
+
+            ContextMenu menu = RightClick(window, view, sunol + new Vector(distancePx, 0));
+
+            Assert.Equal(expected, Labels(menu.Items)[0]);
+        }
+        finally
+        {
+            Close(window, view);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task RightClick_NearAFixWithNothingSelected_CopiesTheFix()
+    {
+        (_, _, ScopeView view, Window window, Point sunol) = await ShowSunolAsync(showFixes: true);
+        try
+        {
+            string? written = null;
+            view.ClipboardWriter = frd =>
+            {
+                written = frd;
+                return Task.CompletedTask;
+            };
+
+            ContextMenu menu = RightClick(window, view, sunol + new Vector(0, 11));
+            MenuItem copy = menu.Items.OfType<MenuItem>().Single(item => MenuItemText.Of(item) == "Copy FRD");
+            copy.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal("SUNOL", written);
+        }
+        finally
+        {
+            Close(window, view);
+        }
+    }
+
+    // The hover label and the click judge one reach: wherever the label shows, the menu takes the fix, and nowhere else.
+    [AvaloniaFact]
+    public async Task RightClick_TakesTheFixExactlyWhereItsLabelShows()
+    {
+        (_, _, ScopeView view, Window window, Point sunol) = await ShowSunolAsync(showFixes: true);
+        try
+        {
+            List<string> disagreements = [];
+            int labelledCount = 0;
+            for (int i = 0; i < 20; i++)
+            {
+                double radius = 2.5 + i;
+                double angle = i * 2.4;
+                Point at = sunol + new Vector(radius * Math.Cos(angle), radius * Math.Sin(angle));
+                view.ActiveContextMenu?.Close();
+                window.MouseMove(view.Canvas.TranslatePoint(at, window)!.Value);
+                Dispatcher.UIThread.RunJobs();
+                bool labelled = view.Canvas.RenderSnapshotForTesting().Overlays!.Fixes!.Hovered == "SUNOL";
+
+                bool named = Labels(RightClick(window, view, at).Items)[0] == "SUNOL";
+
+                labelledCount += labelled ? 1 : 0;
+                if (labelled != named)
+                {
+                    disagreements.Add($"{radius} px: labelled {labelled}, named {named}");
+                }
+            }
+
+            Assert.Empty(disagreements);
+            Assert.InRange(labelledCount, 1, 19);
+        }
+        finally
+        {
+            Close(window, view);
+        }
+    }
+
     // --- Fixtures ---------------------------------------------------------------------------
+
+    /// <summary>A Scope centred on SUNOL with SUNOL its one fix, and where on the canvas the fix is drawn.</summary>
+    private static async Task<(MainViewModel Main, ScopeViewModel Scope, ScopeView View, Window Window, Point Sunol)> ShowSunolAsync(bool showFixes)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync();
+        (double lat, double lon) = NavigationDatabase.Instance.GetFixPosition("SUNOL")!.Value;
+        scope.CenterLat = lat;
+        scope.CenterLon = lon;
+        main.ScopeMaps.SetFixesForTesting([("SUNOL", lat, lon)]);
+        // Wide enough that a few pixels is over half a mile, so an unsnapped point there reads as a fix-radial-distance.
+        scope.RangeNm = 80;
+        scope.ShowFixes = showFixes;
+        Dispatcher.UIThread.RunJobs();
+        (float x, float y) = view.Canvas.Viewport.LatLonToScreen(lat, lon);
+        return (main, scope, view, window, new Point(x, y));
+    }
+
+    private static void SelectAirborne(MainViewModel main, ScopeViewModel scope)
+    {
+        AircraftModel ac = Airborne(new LatLon(37.50, -121.70));
+        main.Aircraft.Add(ac);
+        scope.SelectedAircraft = ac;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>A right click on the canvas at <paramref name="at"/> (canvas pixels), and the menu it opens.</summary>
+    private static ContextMenu RightClick(Window window, ScopeView view, Point at)
+    {
+        view.ActiveContextMenu?.Close();
+        Dispatcher.UIThread.RunJobs();
+        Point inWindow = view.Canvas.TranslatePoint(at, window)!.Value;
+        window.MouseDown(inWindow, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        window.MouseUp(inWindow, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        return Assert.IsType<ContextMenu>(view.ActiveContextMenu);
+    }
 
     /// <summary>The Scope's point section with no fixes loaded: the measuring items, then the MVA row, and no point item.</summary>
     private static void AssertOnlyPointSection(List<string> labels)

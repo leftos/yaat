@@ -23,7 +23,8 @@ public partial class ScopeView
     {
         if (DataContext is ScopeViewModel vm)
         {
-            ShowContextMenu(BuildMapContextMenu(vm, position, screenPos), null);
+            // A drawn fix near the click stands in for the clicked point in every item; the menu still opens at the click.
+            ShowContextMenu(BuildMapContextMenu(vm, Canvas.PointMeant(position, screenPos), screenPos), null);
         }
     }
 

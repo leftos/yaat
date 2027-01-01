@@ -446,7 +446,7 @@ public sealed partial class GroundNavigator
     private TaxiwayTurnAboutPlan? SolveTaxiwayTurnAbout(TaxiRoute route, TaxiRouteSegment seg, PhaseContext ctx, TurnAboutPose pose, bool mirror)
     {
         double radiusFt = TurnAboutFitOf(ctx).RadiusFt;
-        if (TurnAboutTaxiwayEdge(seg, ctx, radiusFt, pose.Position) is not { } edge)
+        if (TurnAboutTaxiwayEdge(route, seg, ctx, radiusFt, pose.Position) is not { } edge)
         {
             return null;
         }
@@ -530,8 +530,8 @@ public sealed partial class GroundNavigator
     /// </summary>
     private GroundEdge? RollingTurnAboutEdge(TaxiRoute route, TaxiRouteSegment seg, PhaseContext ctx) =>
         (route.CurrentSegmentIndex == 0)
-            ? ReversalTaxiwayEdge(seg, ctx, ctx.Aircraft.Position)
-            : TurnAboutTaxiwayEdge(seg, ctx, TurnAboutFitOf(ctx).RadiusFt, ctx.Aircraft.Position);
+            ? ReversalTaxiwayEdge(route, seg, ctx, ctx.Aircraft.Position)
+            : TurnAboutTaxiwayEdge(route, seg, ctx, TurnAboutFitOf(ctx).RadiusFt, ctx.Aircraft.Position);
 
     /// <summary>
     /// The turn about of a rolling aircraft on <paramref name="edge"/> (<see cref="RollingTurnAboutEdge"/>) and the brake leg

@@ -20,7 +20,7 @@ Its version sits above the last release and below the next regular one: Velopack
 - **Linux** — `YaatClient.AppImage` (self-contained; serves as both installer and portable).
 - **macOS** — one `.pkg` + `*-Portable.zip` pair per architecture (`osx-arm64`, `osx-x64`), all signed and notarized (see below). A `.icns` is generated from `icon.png` via `sips` + `iconutil`, and a custom `Info.plist` (from `build/macos/Info.plist.template`) carries `NSMicrophoneUsageDescription` for push-to-talk capture and `LSMinimumSystemVersion` for the macOS 14 floor that .NET 10 imposes.
 
-Portable archives bundle the single-file exe plus sibling native DLLs (libSkiaSharp, HarfBuzz, LM-Kit) and run without install or auto-update.
+Portable archives bundle the single-file exe plus sibling native DLLs (libSkiaSharp, HarfBuzz, sherpa-onnx) and run without install or auto-update.
 
 The portable is always the `*-Portable.zip` that `vpk pack` emits next to the installer, never a renamed bare `dotnet publish` single-file exe. `PublishSingleFile` embeds only the managed assemblies; the natives stay as sibling files in the publish folder, so a lone exe crashes at startup with `DllNotFoundException: libSkiaSharp`.
 
@@ -42,17 +42,15 @@ An old client finds the copy, updates once, and thereafter carries the `osx-arm6
 
 ## macOS Intel validation
 
-`release-macos.yml`'s `smoke-intel` job gates the release on a real x86_64 machine (`macos-15-intel` — the last Intel image GitHub offers, available until August 2027). It verifies that every native the x64 publish ships carries an `x86_64` slice, then runs `Yaat.SpeechSandbox --sherpa-smoke` to prove the sherpa-onnx native library loads and answers on an Intel CPU. It needs no licence key and transcribes nothing, so no step runs LM-Kit's backend there.
+`release-macos.yml`'s `smoke-intel` job gates the release on a real x86_64 machine (`macos-15-intel` — the last Intel image GitHub offers, available until August 2027). It verifies that every native the x64 publish ships carries an `x86_64` slice, then runs `Yaat.SpeechSandbox --sherpa-smoke` to prove the sherpa-onnx native library loads and answers on an Intel CPU. It transcribes nothing.
 
-Two LM-Kit dylibs are deliberately exempt from the slice check. LM-Kit publishes its macOS natives from a RID-agnostic `runtimes/osx/` folder, so `LM-Kit.ggml.backend.metal.dylib` (arm64-only) and `LM-Kit.onnxruntime.dylib` (arm64-only) are copied into the x64 output too.
-
-Neither is loaded on Intel: Metal is skipped in favour of the CPU backend, and LM-Kit's ONNX runtime only serves ONNX models while YAAT loads GGUF exclusively. Any *other* dylib missing an `x86_64` slice fails the release rather than shipping a build that aborts at its first `dlopen`.
+Any `.dylib` missing an `x86_64` slice fails the release rather than shipping a build that aborts at its first `dlopen`.
 
 ## Code signing and notarization (macOS)
 
 The macOS `.app` and `.pkg` are signed with Apple Developer ID certificates and notarized by Apple, so they launch without a Gatekeeper warning and auto-update silently. `vpk pack` drives the whole flow: it codesigns the bundle under the hardened runtime with `build/macos/Yaat.Client.entitlements`, submits it to `notarytool`, staples the ticket, then repeats for the `.pkg`.
 
-Signing is **conditional on secrets being present** — exactly like the `LMKIT_LICENSE_KEY` fallback. When the `MACOS_*` secrets are not configured (a fork, or before setup), the `package-macos` job logs a warning and produces an unsigned package that still installs but trips Gatekeeper. Windows and Linux are unaffected; Windows installers remain unsigned (SmartScreen still warns).
+Signing is **conditional on secrets being present**. When the `MACOS_*` secrets are not configured (a fork, or before setup), the `package-macos` job logs a warning and produces an unsigned package that still installs but trips Gatekeeper. Windows and Linux are unaffected; Windows installers remain unsigned (SmartScreen still warns).
 
 The entitlements file grants the four hardened-runtime keys Microsoft documents for self-contained .NET apps (JIT, unsigned executable memory, dyld env vars, disabled library validation) plus `com.apple.security.device.audio-input` for `AudioCaptureService`. Setting up the certificates and the required GitHub secrets is a one-time task documented in [`macos-code-signing.md`](macos-code-signing.md).
 

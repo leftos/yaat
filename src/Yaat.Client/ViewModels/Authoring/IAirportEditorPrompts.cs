@@ -182,5 +182,5 @@ public static class AirportEditorPromptText
     /// <param name="file">The written sidecar, relative to the checkout.</param>
     /// <returns>The status line.</returns>
     public static string SidecarWritten(string file) =>
-        $"Wrote {file}. Run the precompute check before committing: dotnet run -c Release --project tools/Yaat.PrecomputeCache -- --check.";
+        $"Wrote {file}. Run the precompute check before committing: dotnet run -c Release --project tools/Yaat.PrecomputeCache -- --check";
 }

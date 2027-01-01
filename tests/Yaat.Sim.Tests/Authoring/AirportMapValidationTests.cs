@@ -29,6 +29,26 @@ public class AirportMapValidationTests
         Assert.NotNull(result.Layout);
     }
 
+    // ELP's committed map has both: a fillet arc out of line at the runway, and a piece of the taxiways cut off.
+    [Fact]
+    public void AnIssue_CarriesTheValidatorsValues()
+    {
+        var map = AirportMapDocument.Read(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "ELP.geojson")));
+
+        AirportMapValidationResult result = AirportMapValidation.Run(map, "ELP", "ELP", TestLayoutInputs.For("ELP", null));
+
+        AirportMapIssue arc = result.Issues.First(i => (i.Code == "arc-tangent-misaligned") && (i.TaxiwayName == "G - RWY04/22"));
+        Assert.Equal(45, arc.AngleDeg);
+        Assert.Null(arc.RadiusFt);
+        Assert.Null(arc.TaxiwayNames);
+        Assert.Null(arc.NodeCount);
+        AirportMapIssue island = Assert.Single(result.Issues, i => i.Code == "disconnected-subgraph");
+        Assert.Null(island.TaxiwayName);
+        Assert.Equal(30, island.NodeCount);
+        Assert.Equal(10, island.TaxiwayNames!.Count);
+        Assert.Contains("Y1 - RWY08L/26R", island.TaxiwayNames);
+    }
+
     [Fact]
     public void ParkingMovedOffEveryTaxiway_ReportsOrphanNodeWithItsFeatureIndex()
     {

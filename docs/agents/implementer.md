@@ -22,8 +22,7 @@ For the subsystem itself, go from the Areas table of [`architecture.md`](../arch
 
 ## Constraints
 
-- **Stack**: .NET 10, C# (nullable, implicit usings), Avalonia UI, CommunityToolkit.Mvvm, SignalR, MessagePack for CRC. `Yaat.Sim` has no UI dependency; SkiaSharp arrives through `Avalonia.Skia`, never as a direct package reference. `Yaat.Client` alone references LM-Kit.NET.
-- **Reference direction**: `Yaat.Client` → `Yaat.Client.Core` → `Yaat.Client.Tdls` → `Yaat.Client.Strips` → `Yaat.Sim` → `Yaat.Phraseology`. A client type a web front-end also uses goes in Strips or Tdls.
+- **Stack**: .NET 10, C# (nullable, implicit usings), Avalonia UI, CommunityToolkit.Mvvm, SignalR, MessagePack for CRC. `Yaat.Sim` has no UI dependency; SkiaSharp arrives through `Avalonia.Skia`, never as a direct package reference.- **Reference direction**: `Yaat.Client` → `Yaat.Client.Core` → `Yaat.Client.Tdls` → `Yaat.Client.Strips` → `Yaat.Sim` → `Yaat.Phraseology`. A client type a web front-end also uses goes in Strips or Tdls.
 - **Thin server**: `yaat-server` relays between the simulation and the clients. State and decisions belong in `Yaat.Sim`.
 - **Determinism**: a recording replays exactly. AI brains never run in a replay, and the same seed gives the same run byte for byte. No wall clock and no unseeded randomness in simulation code; new state a replay or restore needs goes into the snapshot ([`snapshots-and-replay.md`](../snapshots-and-replay.md)).
 - **Aviation facts are not guessed.** Rates, distances, phraseology and procedures come from the brief or from the local FAA files under `.claude/reference/faa/`, never from memory or the web. A gap is reported, not filled.
@@ -48,10 +47,14 @@ pwsh tools/gate.ps1 run --cd <worktree>/yaat --log .tmp/<name>.log --timeout <se
 
 - **Timeouts**: 30 for a filtered test, 300 for a build, 660 for one whole test project. They are counted on a clock adjusted for load. `~/.claude/docs/gate.md` says how to read a `STALLED`, `TIMED OUT` or `BACKSTOP` verdict.
 - Never pass `--local`: the run belongs on a builder. Paths after `--` are relative to the worktree root.
-- **The whole suite of both repositories** is `pwsh tools/test-all.ps1`, called bare from the worktree's yaat root: it gates itself. A `Yaat.Sim` change needs it, since a signature change that breaks `yaat-server` does not show in a yaat build. Before renaming or re-signing a public `Yaat.Sim` member, search its name in `../yaat-server` and edit that side too.
+- **The last gate of a run** is three things, and never the whole suite: `pwsh tools/test-all.ps1 -BuildOnly` (both repositories build; a signature change that breaks `yaat-server` does not show in a yaat build), the test classes the change reaches, the at-risk ones of the brief included, and the **convention tests**, which fail for a change anywhere:
+  - yaat: `--filter-class "*.RecordingCorpusRoutingCensusTests" "*.GroundPhaseConvention*" "*.PrecomputeSourceHashesTests" "*.SplitBlockPreservationTests" "*.ClassifyCommandCompletenessTests" "*.SnapshotSchema*" "*.TickPerformanceRegressionTests"` on `tests/Yaat.Sim.Tests`;
+  - `yaat-server`: `--filter-class "*.ScenarioLoadPrepareCommitTests"` on `tests/Yaat.Server.Tests`.
+- **The whole suite of both repositories** is `pwsh tools/test-all.ps1`, called bare from the worktree's yaat root: it gates itself. An item runs it once, on its final state, and once more after a red one. That run is the orchestrator's, at the landing; run it only when the brief says so.
+- Before renaming or re-signing a public `Yaat.Sim` member, search its name in `../yaat-server` and edit that side too.
 - **Runner options** come after `--` (Microsoft.Testing.Platform): `--filter-method "*Name*"`, `--filter-class "*.Class"`, `--filter-trait "Category=Nightly"`, `--report-xunit-trx`. The VSTest forms (`--filter`, `--logger`) are refused.
 - Never pass `-q` to a `dotnet` command.
-- **Format** each file you touched with `pwsh tools/gate.ps1 csharp format <file>`. The format verb skips an untracked file without a word, so `git add -N` a new file first. No bare `dotnet format`, and no `prek run`: the orchestrator's commit runs the hooks.
+- **Format** each file you touched from the worktree's own root, with relative paths: `dotnet csharpier format <files>` for the layout, then `pwsh tools/gate.ps1 csharp format <files>` for the style rules, which runs `dotnet format style` and not CSharpier. For CSharpier an absolute path, or one into another worktree, may match nothing and still exit 0. Then `dotnet csharpier check <files>`. No bare `dotnet format`, and no `prek run`: the orchestrator's commit runs the hooks.
 - `src/Yaat.Sim/Data/PrecomputeCache/` is never regenerated in an item. In `yaat-server`, `extern/yaat` is never bumped.
 - A server started from source listens on `http://localhost:5130`. Stop what you started, and close the client before a build that needs its DLLs.
 

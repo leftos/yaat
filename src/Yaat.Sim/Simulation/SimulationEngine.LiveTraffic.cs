@@ -61,7 +61,7 @@ public sealed partial class SimulationEngine
         }
 
         ApplyLiveTrafficFlightRules(ac, sample);
-        TrackShadowBeacon(codeBefore, ac.Transponder.Code);
+        TrackShadowBeacon(ac, codeBefore, ac.Transponder.Code);
         RecordAction(new RecordedLiveTrafficSample(now, callsign, sample, spawned ? spawnState : null));
         return true;
     }
@@ -95,7 +95,7 @@ public sealed partial class SimulationEngine
     /// aircraft must never be issued a real one) and forget the code it gave up — on spawn, on every change,
     /// and on removal.
     /// </summary>
-    private void TrackShadowBeacon(uint before, uint after)
+    private void TrackShadowBeacon(AircraftState shadow, uint before, uint after)
     {
         if (before == after)
         {
@@ -104,7 +104,7 @@ public sealed partial class SimulationEngine
 
         if (before != 0)
         {
-            BeaconCodePool.Release(before);
+            ReleaseGivenUpCode(shadow, before);
         }
 
         if (after != 0)
@@ -225,7 +225,7 @@ public sealed partial class SimulationEngine
     private void HideDeletedLiveTraffic(string callsign)
     {
         Scenario?.SuppressedLiveTraffic.Add(callsign);
-        Scenario?.DelayedQueue.RemoveAll(e => e.Aircraft.State.Callsign.Equals(callsign, StringComparison.OrdinalIgnoreCase));
+        DropQueuedSpawns(callsign);
     }
 
     /// <summary>Removes a shadow (never an assumed aircraft) and records the removal. Not a completion.</summary>
@@ -239,7 +239,7 @@ public sealed partial class SimulationEngine
 
         RegisterDisconnectCoast(ac);
         RemoveFromWorld(callsign);
-        TrackShadowBeacon(ac.Transponder.Code, 0);
+        TrackShadowBeacon(ac, ac.Transponder.Code, 0);
         RecordAction(new RecordedLiveTrafficRemoval(Scenario?.ElapsedSeconds ?? 0, callsign, reason));
         return true;
     }
@@ -448,7 +448,7 @@ public sealed partial class SimulationEngine
 
             ac = SpawnShadow(recorded.SpawnState);
             spawned = true;
-            TrackShadowBeacon(0, ac.Transponder.Code);
+            TrackShadowBeacon(ac, 0, ac.Transponder.Code);
         }
         else
         {
@@ -463,7 +463,7 @@ public sealed partial class SimulationEngine
                 return false;
             }
 
-            TrackShadowBeacon(codeBefore, ac.Transponder.Code);
+            TrackShadowBeacon(ac, codeBefore, ac.Transponder.Code);
         }
 
         ac.LiveTraffic!.AppliedAtSimSeconds = Scenario?.ElapsedSeconds ?? 0;
@@ -499,7 +499,7 @@ public sealed partial class SimulationEngine
         {
             RegisterDisconnectCoast(ac);
             RemoveFromWorld(recorded.Callsign);
-            TrackShadowBeacon(ac.Transponder.Code, 0);
+            TrackShadowBeacon(ac, ac.Transponder.Code, 0);
         }
 
         if (recorded.Reason == LiveTrafficRemovalReason.Deleted)

@@ -18,7 +18,7 @@ namespace Yaat.Client.UI.Tests.Views;
 [TestCaseOrderer(typeof(MethodNameOrderer))]
 public class PreferencesIsolationTests
 {
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void A_CommitsShowAllThroughSettings_ThenPutsTheFileBack()
     {
         (MainWindow main, MainViewModel _) = MainWindowHost.Boot();
@@ -42,7 +42,7 @@ public class PreferencesIsolationTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void B_AWindowAnEarlierTestLeftBehind_CannotWriteThisTestsPreferences()
     {
         WindowGeometryHelper.FlushAllSavedGeometries();

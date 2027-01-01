@@ -1,5 +1,4 @@
 using Xunit;
-using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
 
@@ -20,7 +19,7 @@ public class Issue1429SfoLfConnectorSpeedTests(ITestOutputHelper output)
     private const string Connector = "LF";
 
     /// <summary>Just after AAL436's last taxi instruction (TAXI H G L LF F 28L at t=1682), before it reaches LF (recorded at t=1801).</summary>
-    private const double StartSecond = 1683;
+    private const int StartSecond = 1683;
 
     /// <summary>The last second checked; the recording left LF at about t=1878.</summary>
     private const int LastSecond = 1900;
@@ -31,16 +30,15 @@ public class Issue1429SfoLfConnectorSpeedTests(ITestOutputHelper output)
     [Fact]
     public void LfConnector_FlownAtTaxiwaySpeed()
     {
-        SessionRecording? recording = RecordingLoader.Load(RecordingPath);
+        const string why = "a gentle chord-chain curve on today's SFO is flown at taxiway speed";
         TestVnasData.EnsureInitialized();
-        var groundData = RecordingGroundData.Evergreen("a gentle chord-chain curve on today's SFO is flown at taxiway speed");
-        if ((recording is null) || (groundData.GetLayout("SFO") is null))
+        if (
+            (RecordingGroundData.Evergreen(why).GetLayout("SFO") is null)
+            || (SharedReplayPrefix.NewEvergreenEngine(RecordingPath, StartSecond, why) is not { } engine)
+        )
         {
             return;
         }
-
-        var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
-        engine.Replay(recording, StartSecond);
 
         double? enteredAt = null;
         double? leftAt = null;

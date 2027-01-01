@@ -971,7 +971,7 @@ public static partial class GroundCommandHandler
         aircraft.Ground.CommandedTaxiSpeedKts = null;
         aircraft.Ground.ParkingSpot = null;
         aircraft.Ground.CurrentTaxiway = route.Segments[0].TaxiwayName;
-        PhaseList taxiPhases = InstallFreshTaxiPhaseList(aircraft, detectedRunway, prior, DepartureRunwayClearance.Taxi);
+        PhaseList taxiPhases = InstallFreshTaxiPhaseList(aircraft, detectedRunway, prior, DepartureRunwayClearance.Taxi, endsFollowWay: true);
         taxiPhases.Add(new TaxiingPhase());
         taxiPhases.Start(ctx);
     }

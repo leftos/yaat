@@ -13,7 +13,7 @@ plumbing on the server, see [server-rooms-and-hub.md](server-rooms-and-hub.md) a
 
 ## The two entry points
 
-`SoloTrainingEvaluator` is a per-room object held by the room's `ActiveSim`. It has two public surfaces plus two
+`SoloTrainingEvaluator` is a per-room object held by the room's `ActiveSim`. It has two public surfaces plus the
 state-mutators:
 
 | Method | Caller | Cadence | What it does |
@@ -21,6 +21,7 @@ state-mutators:
 | `Evaluate(aircraft, elapsed, airspace, serviceContext)` | `SimulationEngine.TickSoloTrainingEvaluation` (spine step `StepId.SoloTrainingEvaluation`, `Spine/SpineOrder.cs`) | every sim-second, on every run kind | Samples every airborne pair + runway op, upserts findings, deactivates stale ones, returns newly-raised notices. |
 | `BuildReport(soloMode, elapsed, approachReport, debriefContext)` | `TrainingHub.GetSessionReport` | on demand (poll) | Tallies the five score buckets, grades, builds coaching notes and per-aircraft debriefs. |
 | `RecordControllerCommand(aircraft, command, elapsed, knownAircraft)` | `SimulationEngine.RecordStudentCommand` (after a successful dispatch) | per accepted command not judged someone else's than the student's | Captures **proofs** (RTIS / SAFAL / CWT / field-in-sight) that clear findings. |
+| `RecordTakeoffClearanceBeforeCrossing(callsign, runways, elapsed)` | `SimulationEngine.JudgeTakeoffBeforeCrossing` (after a successful human dispatch in solo mode) | per takeoff clearance with a runway still to cross | Records the [finding](#runway--wake--takeoff-clearance-with-a-runway-still-to-cross). |
 | `Reset()` | see [Reset semantics](#reset-semantics) | scenario load / rewind / restore | Clears the evaluator's state. |
 
 ### Per-tick `Evaluate`
@@ -80,6 +81,9 @@ primary airport, then calls `SoloTrainingEvaluator.BuildReport`. That method:
 ```
 SimulationEngine.RecordStudentCommand (accepted human command, solo mode, issuer verdict not false)
         └─ SoloTrainingEvaluator.RecordControllerCommand  → proofs
+
+SimulationEngine.JudgeTakeoffBeforeCrossing (same dispatch, issuer verdict not false)
+        └─ SoloTrainingEvaluator.RecordTakeoffClearanceBeforeCrossing  → finding
 
 SimulationEngine.TickSoloTrainingEvaluation (spine step, every tick, solo mode)
         └─ SoloTrainingEvaluator.Evaluate(snapshot, elapsed, AirspaceDatabase.Default, ServiceContext)
@@ -344,6 +348,16 @@ The required text is "Runway clear of other aircraft." The rule reference is per
 - **Lifecycle** (`TrySampleRunwayUser`): the finding stays active, and its exposure grows, while the operation is under way (`IsOperationUnderWay`: a departure until airborne, a landing until it has exited, slowed below taxi speed or passed the runway end) and the user still uses the runway; either ending deactivates it. A hold-line overrun with no operation is not scored.
 
 Tests: `tests/Yaat.Sim.Tests/Training/SoloRunwayUserScoringTests.cs` (the runway-user rule on real KOAK and KSFO layouts) and `tests/Yaat.Sim.Tests/SoloTrainingEvaluatorTests.cs`.
+
+### Runway / Wake — takeoff clearance with a runway still to cross
+
+Judged once, as the clearance is given, not by `Evaluate`: `SimulationEngine.JudgeTakeoffBeforeCrossing` reads the route as the dispatch left it through `SituationFlagCalculator.RunwaysStillToCross` (7110.65 3-9-10.d). A runway being crossed, or whose crossing is cleared but not flown, still counts.
+
+The finding is a Warning titled "Takeoff clearance with a runway still to cross", with the id `CTO_BEFORE_CROSSING_<callsign>_<first runway>`, so repeating the clearance adds nothing. The next tick deactivates it, so it has no exposure add-on. In an RPO room the same judgement adds an amber `PendingWarnings` line and no finding.
+
+Not judged: a conditional takeoff clearance, `LUAW`, a runway a `CROSS` in the same transmission names (a bare one takes the first), a hold short of the departure runway (an intersection departure), and an aircraft lining up, lined up or taking off. AI controller and preset clearances do not reach it, and neither does an instructor's in a solo room.
+
+Tests: `tests/Yaat.Sim.Tests/Simulation/OakCtoBeforeCrossingTests.cs`.
 
 ### Approaches — the `ApproachEvaluator` boundary
 

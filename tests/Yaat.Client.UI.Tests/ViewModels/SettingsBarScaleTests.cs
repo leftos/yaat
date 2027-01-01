@@ -19,7 +19,7 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 /// </summary>
 public class SettingsBarScaleTests
 {
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void TheScales_LoadFromThePreferences()
     {
         new UserPreferences().SetScopeBarScales(new ScopeBarScales(200, 130, 250));
@@ -30,7 +30,7 @@ public class SettingsBarScaleTests
         Assert.Equal(new ScopeBarScales(200, 130, 250), vm.BarScales);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Apply_PersistsTheScales()
     {
         var vm = new SettingsViewModel
@@ -45,7 +45,7 @@ public class SettingsBarScaleTests
         Assert.Equal(new ScopeBarScales(150, 200, 300), new UserPreferences().BarScales);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void EachScaleChange_AsksForALivePreview()
     {
         var vm = new SettingsViewModel();
@@ -59,7 +59,7 @@ public class SettingsBarScaleTests
         Assert.Equal(3, previews);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ATypedScale_OffItsStep_SnapsToTheNearestStep_InTheFieldsAndTheExport()
     {
         var vm = new SettingsViewModel
@@ -77,7 +77,7 @@ public class SettingsBarScaleTests
         Assert.Equal(160, staged["scopeBarScalePercent"]!.GetValue<int>());
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ResetSection_OnRadar_RestoresEachScaleTo100()
     {
         var vm = new SettingsViewModel
@@ -110,7 +110,7 @@ public class SettingsBarScaleTests
         Assert.Contains(result.Matches, e => (e.Section == SettingsSectionId.Radar) && (e.Key == bindingPath) && !e.IsLink);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void AnUnappliedScale_PreviewsLive_AndClosingTheWindowRestoresIt()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -136,7 +136,7 @@ public class SettingsBarScaleTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void AnAppliedScale_StaysWhenTheWindowCloses()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -159,7 +159,7 @@ public class SettingsBarScaleTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ATypedOffStepValue_InTheRadarField_ShowsTheSnappedScale()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();

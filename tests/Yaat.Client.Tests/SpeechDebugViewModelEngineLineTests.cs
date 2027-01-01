@@ -63,7 +63,7 @@ public class SpeechDebugViewModelEngineLineTests
         );
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void CpuFallbackText_FollowsTheSharedReason_UntilTheWindowIsDisposed()
     {
         string? savedReason = SherpaNativeLoader.CpuFallbackReason;

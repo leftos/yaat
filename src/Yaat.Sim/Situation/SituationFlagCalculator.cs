@@ -15,7 +15,7 @@ namespace Yaat.Sim.Situation;
 /// situation itself. The latched flags read the previous second's bits, which <see cref="AircraftSituationState.Flags"/>
 /// stores; nothing else is remembered between seconds.
 /// </summary>
-public static class SituationFlagCalculator
+public static partial class SituationFlagCalculator
 {
     private static readonly ILogger Log = SimLog.CreateLogger("SituationFlagCalculator");
 

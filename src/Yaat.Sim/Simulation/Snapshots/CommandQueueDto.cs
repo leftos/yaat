@@ -144,6 +144,11 @@ public sealed class CommandBlockDto
     // clears on its new route. Additive, no schema bump: null (omitted) in older snapshots.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? RunwaysCrossedInTransmission { get; init; }
+
+    // Whether a HOLD was given after this block was queued, so a CROSS here does not end it. Additive, no schema bump: false
+    // (omitted) in older snapshots.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool GivenBeforeHold { get; init; }
 }
 
 public sealed class TrackedCommandDto
@@ -284,6 +289,13 @@ public sealed class DeferredDispatchDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ClosedPilotRequestDto? ClosedRequest { get; init; }
+
+    /// <summary>
+    /// Whether a HOLD was given after this deferral (<see cref="DeferredDispatch.GivenBeforeHold"/>). Additive, no schema bump: false
+    /// (omitted) when none was and in older snapshots.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool GivenBeforeHold { get; init; }
 }
 
 /// <summary>One block of <see cref="DeferredDispatchDto.KeptOfPayload"/> (<see cref="KeptOfBlock"/>).</summary>

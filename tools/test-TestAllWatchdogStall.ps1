@@ -8,10 +8,12 @@
 # hand to show a poll with held threads pauses it rather than resetting it; cases F and G wait on a
 # parent and on a child the machine holds, and must not read STALLED; cases H, I and J drive the
 # clock by hand for a host whose ancestor has a held thread at every poll, which pauses the clock only
-# while that ancestor's CPU stays under the progress bar, and for one idle window at most. Every wait
+# while that ancestor's CPU stays under the progress bar, and for one idle window at most; cases K and
+# L have two hosts of one name, as the shards of one test project have: each is judged on its own
+# clock, and the stall report names the suite of the one that hung and shows only its evidence. Every wait
 # is on a named event, a process handle, or a poll until the host has no held thread, each with a hang
 # guard, and no case reads the wall clock. Test-StalledHost is called with IdleSeconds 0 except in
-# cases E, H, I and J, so each of the other verdicts rests only on the progress it saw between two walks.
+# cases E, H, I, J and K, so each of the other verdicts rests only on the progress it saw between two walks.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
     Justification = 'The case results are the script''s console output, as in test-all.ps1.')]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -20,6 +22,7 @@ param([string]$WatchdogScript = (Join-Path $PSScriptRoot 'TestAllWatchdog.ps1'))
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . $WatchdogScript
+. (Join-Path $PSScriptRoot 'TestAllShards.ps1')
 
 Add-Type -Namespace WatchdogCase1767 -Name Nt -MemberDefinition @'
 [DllImport("ntdll.dll")] public static extern int NtSuspendProcess(System.IntPtr process);
@@ -109,14 +112,65 @@ function Get-AncestorCaseStallSecond([double]$cpuStep, [int]$polls) {
     }
     return $null
 }
+# Polls two synthetic hosts of one name every 10 s: the first works, the second does nothing. Returns
+# the pid called stalled and the second of that poll, or $null when none was in ten polls.
+function Get-SameNameStall {
+    $clockState = [pscustomobject]@{ Now = [datetime]::new(2026, 1, 1, 0, 0, 0, [DateTimeKind]::Utc) }
+    $clock = { $clockState.Now }.GetNewClosure()
+    $busy, $hung = foreach ($id in 4245, 4246) {
+        [pscustomobject]@{
+            Name = 'Synthetic.Tests'; Id = $id; StartTime = $clockState.Now.AddMinutes(-5); CpuSeconds = 1.0
+            Threads = 4; HeldThreads = 0; TreeCpuSeconds = 10.0; TreeKeys = ''
+        }
+    }
+    $state = @{}
+    for ($poll = 0; $poll -lt 10; $poll++) {
+        $stalled = Test-StalledHost -State $state -Hosts @($busy, $hung) -IdleSeconds 90 -CpuToleranceSeconds 0.5 -Clock $clock
+        if ($null -ne $stalled) {
+            return [pscustomobject]@{ Id = $stalled.Id; Second = $poll * 10 }
+        }
+        $clockState.Now = $clockState.Now.AddSeconds(10)
+        $busy.TreeCpuSeconds += 5.0
+    }
+    return $null
+}
+# A suite as test-all runs one: a job that prints a line of its own, starts a host and waits for it.
+# The host's pid goes to a file, so the case knows which host is whose without asking the watchdog.
+function Start-CaseSuite([string]$name, [object]$evt) {
+    $script = Join-Path $folder "$name.ps1"
+    Set-Content -Path $script -Value @"
+'output of $name'
+`$psi = [System.Diagnostics.ProcessStartInfo]::new('$shardHost', '/c pause')
+`$psi.UseShellExecute = `$false
+`$psi.RedirectStandardInput = `$true
+`$h = [System.Diagnostics.Process]::Start(`$psi)
+Set-Content -Path '$folder\$name.pid' -Value `$h.Id
+`$null = [System.Threading.EventWaitHandle]::OpenExisting('$($evt.Name)').Set()
+`$h.WaitForExit()
+"@
+    $logPath = Join-Path $folder "$name.log"
+    return New-Suite $name (Start-TestJob $folder "& '$script'" -LogPath $logPath) $logPath
+}
+# The job writes its output to the log as it arrives, which can be after its host has started.
+function Wait-LogLine([string]$path, [string]$line) {
+    $guard = [System.Diagnostics.Stopwatch]::StartNew()
+    while (@(Get-TestAllLogTail -Path $path -Count 40) -notcontains $line) {
+        if ($guard.ElapsedMilliseconds -gt $hangGuardMs) { throw "hung: '$line' never reached $path" }
+        Start-Sleep -Milliseconds 100
+    }
+}
 function Get-ThreadStateText([System.Diagnostics.Process]$p) {
     $p.Refresh()
     return ($p.Threads | ForEach-Object { if ($_.ThreadState -eq 'Wait') { "Wait:$($_.WaitReason)" } else { "$($_.ThreadState)" } }) -join ','
 }
 
+$shardHost = Join-Path $folder 'Shard.Tests.exe'
+Copy-Item $fakeHost $shardHost
+
 $failures = @()
 $started = @()
 $events = @()
+$suites = @()
 try {
     # Case A (run 1): the host waits on a child that keeps working, here starting a new process between
     # the walks, and a `cmd` whose name is outside the walk's pattern sits between host and child.
@@ -369,6 +423,52 @@ $hold2
     if (($null -eq $stallSecondJ) -or ($stallSecondJ -lt 90) -or ($stallSecondJ -gt 180)) {
         $failures += "case J: a host whose held ancestor's CPU crept under the progress bar was not called STALLED between 90 s and 180 s (got $(if ($null -ne $stallSecondJ) { "$($stallSecondJ) s" } else { 'none' }))"
     }
+
+    # Case K (clock): two hosts of one name, one working and one hung. The working one must not keep the
+    # hung one's clock back, nor be the one called stalled.
+    $stallK = Get-SameNameStall
+    $stallTextK = if ($null -ne $stallK) { "pid $($stallK.Id) STALLED at $($stallK.Second) s" } else { 'none stalled by 90 s' }
+    Write-Host "case K: of two hosts of one name, 4245 working and 4246 hung, $stallTextK"
+    if (($null -eq $stallK) -or ($stallK.Id -ne 4246) -or ($stallK.Second -ne 90)) {
+        $failures += "case K: of two hosts of one name the hung one (pid 4246) was not the one called STALLED at 90 s ($stallTextK)"
+    }
+
+    # Case L: two suites whose hosts have one name, and the second suite's host is the stalled one. The
+    # report must name that suite, show its log and not the other's, and dump that host alone.
+    foreach ($name in 'shard-1', 'shard-2') {
+        $up = New-CaseEvent "up-$name"
+        $events += $up
+        $suite = Start-CaseSuite $name $up
+        $suites += $suite
+        Wait-CaseEvent $up "case L: the host of $name never started"
+        $started += Get-Process -Id ([int](Get-Content "$folder\$name.pid"))
+        Wait-LogLine $suite.LogPath "output of $name"
+    }
+    $hungPid = [int](Get-Content "$folder\shard-2.pid")
+    $shardWalk = @{ RootPid = $PID; HostNamePattern = '^Shard\.Tests$'; ProcessNamePattern = $walkPattern }
+    $hostsL = @(Find-TestHost @shardWalk)
+    $response = @{
+        StalledHost           = $hostsL | Where-Object Id -EQ $hungPid
+        Suites                = $suites
+        CheckoutRoot          = $folder
+        IdleSeconds           = 90
+        CollectTimeoutSeconds = 60
+        AnalyzeTimeoutSeconds = 60
+    }
+    $reportL = @(Invoke-StallResponse @response @shardWalk 6>&1 | Where-Object { $_ -is [System.Management.Automation.InformationRecord] } |
+            ForEach-Object { "$_" })
+    $stalledLineL = @($reportL | Where-Object { $_ -like 'test-all: STALLED*' }) -join ' / '
+    Write-Host "case L: $($hostsL.Count) hosts of one name, pid $hungPid hung: $stalledLineL"
+    if (($hostsL.Count -ne 2) -or ($stalledLineL -notlike "*Shard.Tests pid $hungPid*shard-2*")) {
+        $failures += "case L: the stall of pid $hungPid did not name its suite, shard-2: $stalledLineL"
+    }
+    if (($reportL -notcontains '  output of shard-2') -or ($reportL -contains '  output of shard-1')) {
+        $failures += 'case L: the report did not show the log of the hung host''s suite alone'
+    }
+    $dumpedL = @($reportL | Where-Object { $_ -like 'test-all: dumping pid *' })
+    if (($dumpedL.Count -ne 1) -or ($dumpedL[0] -notlike "test-all: dumping pid $hungPid to *")) {
+        $failures += "case L: the report did not dump pid $hungPid alone: $($dumpedL -join ' / ')"
+    }
 } finally {
     foreach ($e in $events) { if ($e.Name -like '*release*') { $null = $e.Handle.Set() } }
     foreach ($p in $started) {
@@ -376,6 +476,7 @@ $hold2
         if (-not $p.WaitForExit($hangGuardMs)) { Write-Host "hung: pid $($p.Id) did not exit after its kill" }
         $p.Dispose()
     }
+    foreach ($suite in $suites) { Remove-Job -Job $suite.Job -Force }
     foreach ($e in $events) { $e.Handle.Dispose() }
     Remove-Item -Recurse -Force $folder
 }

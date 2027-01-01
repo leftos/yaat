@@ -47,7 +47,7 @@ public class MainViewModelScopeSinkTests
     private static async Task<MainViewModel> NewVmAsync()
     {
         var vm = new MainViewModel(new FakeFilePickerService());
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         await vm.CrcAliasLoad;
         vm.OnAircraftUpdated(IfrAircraft("UAL123"));
         vm.OnAircraftUpdated(IfrAircraft("UAL124"));

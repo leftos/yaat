@@ -40,11 +40,13 @@ public sealed class LayoutValidator(AirportGroundLayout layout)
                 GroundNode arcNode = arc.Nodes[k];
                 if (!_layout.Nodes.TryGetValue(arcNode.Id, out GroundNode? layoutNode))
                 {
-                    Warn(
-                        "arc-missing-node",
-                        $"Arc {arc.TaxiwayName} ({arc.Nodes[0].Id}->{arc.Nodes[1].Id}): "
-                            + $"Nodes[{k}] references #{arcNode.Id} which doesn't exist in layout.Nodes",
-                        arc
+                    _warnings.Add(
+                        About(
+                            "arc-missing-node",
+                            $"Arc {arc.TaxiwayName} ({arc.Nodes[0].Id}->{arc.Nodes[1].Id}): "
+                                + $"Nodes[{k}] references #{arcNode.Id} which doesn't exist in layout.Nodes",
+                            arc
+                        )
                     );
                     continue;
                 }
@@ -54,13 +56,15 @@ public sealed class LayoutValidator(AirportGroundLayout layout)
                 if ((dLat > 1e-9) || (dLon > 1e-9))
                 {
                     double dFt = GeoMath.DistanceNm(arcNode.Position, layoutNode.Position) * GeoMath.FeetPerNm;
-                    Warn(
-                        "arc-stale-node-ref",
-                        $"Arc {arc.TaxiwayName} ({arc.Nodes[0].Id}->{arc.Nodes[1].Id}): "
-                            + $"Nodes[{k}] (#{arcNode.Id}) at ({arcNode.Position.Lat:F6},{arcNode.Position.Lon:F6}) "
-                            + $"but layout.Nodes[{arcNode.Id}] at ({layoutNode.Position.Lat:F6},{layoutNode.Position.Lon:F6}) — "
-                            + $"{dFt:F1}ft apart. Stale object reference after node reposition?",
-                        arc
+                    _warnings.Add(
+                        About(
+                            "arc-stale-node-ref",
+                            $"Arc {arc.TaxiwayName} ({arc.Nodes[0].Id}->{arc.Nodes[1].Id}): "
+                                + $"Nodes[{k}] (#{arcNode.Id}) at ({arcNode.Position.Lat:F6},{arcNode.Position.Lon:F6}) "
+                                + $"but layout.Nodes[{arcNode.Id}] at ({layoutNode.Position.Lat:F6},{layoutNode.Position.Lon:F6}) — "
+                                + $"{dFt:F1}ft apart. Stale object reference after node reposition?",
+                            arc
+                        )
                     );
                 }
             }
@@ -74,11 +78,13 @@ public sealed class LayoutValidator(AirportGroundLayout layout)
                 GroundNode edgeNode = edge.Nodes[k];
                 if (!_layout.Nodes.TryGetValue(edgeNode.Id, out GroundNode? layoutNode))
                 {
-                    Warn(
-                        "edge-missing-node",
-                        $"Edge {edge.TaxiwayName} ({edge.Nodes[0].Id}->{edge.Nodes[1].Id}): "
-                            + $"Nodes[{k}] references #{edgeNode.Id} which doesn't exist in layout.Nodes",
-                        edge
+                    _warnings.Add(
+                        About(
+                            "edge-missing-node",
+                            $"Edge {edge.TaxiwayName} ({edge.Nodes[0].Id}->{edge.Nodes[1].Id}): "
+                                + $"Nodes[{k}] references #{edgeNode.Id} which doesn't exist in layout.Nodes",
+                            edge
+                        )
                     );
                     continue;
                 }
@@ -88,12 +94,14 @@ public sealed class LayoutValidator(AirportGroundLayout layout)
                 if ((dLat > 1e-9) || (dLon > 1e-9))
                 {
                     double dFt = GeoMath.DistanceNm(edgeNode.Position, layoutNode.Position) * GeoMath.FeetPerNm;
-                    Warn(
-                        "edge-stale-node-ref",
-                        $"Edge {edge.TaxiwayName} ({edge.Nodes[0].Id}->{edge.Nodes[1].Id}): "
-                            + $"Nodes[{k}] (#{edgeNode.Id}) is {dFt:F1}ft from layout.Nodes[{edgeNode.Id}]. "
-                            + $"Stale object reference?",
-                        edge
+                    _warnings.Add(
+                        About(
+                            "edge-stale-node-ref",
+                            $"Edge {edge.TaxiwayName} ({edge.Nodes[0].Id}->{edge.Nodes[1].Id}): "
+                                + $"Nodes[{k}] (#{edgeNode.Id}) is {dFt:F1}ft from layout.Nodes[{edgeNode.Id}]. "
+                                + $"Stale object reference?",
+                            edge
+                        )
                     );
                 }
             }
@@ -140,7 +148,7 @@ public sealed class LayoutValidator(AirportGroundLayout layout)
                 double misalignment = Math.Min(diff, 180.0 - diff);
                 if (misalignment > 15)
                 {
-                    Warn(
+                    ValidationWarning warning = About(
                         "arc-tangent-misaligned",
                         $"Arc {arc.TaxiwayName} ({arc.Nodes[0].Id}->{arc.Nodes[1].Id}): "
                             + $"tangent at Nodes[{k}] (#{node.Id}) is {tangentBearing:F1}° "
@@ -148,6 +156,7 @@ public sealed class LayoutValidator(AirportGroundLayout layout)
                             + $"(misalignment={misalignment:F1}°).",
                         arc
                     );
+                    _warnings.Add(warning with { AngleDeg = Whole(misalignment) });
                 }
             }
         }
@@ -170,13 +179,14 @@ public sealed class LayoutValidator(AirportGroundLayout layout)
 
             if (arc.MinRadiusOfCurvatureFt < DegenerateRadiusFt)
             {
-                Warn(
+                ValidationWarning warning = About(
                     "arc-degenerate-radius",
                     $"Arc {arc.TaxiwayName} ({arc.Nodes[0].Id}->{arc.Nodes[1].Id}): "
                         + $"turn={arc.TurnAngleDeg:F1}° but radius={arc.MinRadiusOfCurvatureFt:F1}ft "
                         + $"(< {DegenerateRadiusFt:F0}ft). Degenerate bezier for a genuine turn.",
                     arc
                 );
+                _warnings.Add(warning with { AngleDeg = Whole(arc.TurnAngleDeg), RadiusFt = Whole(arc.MinRadiusOfCurvatureFt) });
             }
         }
     }
@@ -188,7 +198,7 @@ public sealed class LayoutValidator(AirportGroundLayout layout)
         {
             if (edge.Nodes[0].Id == edge.Nodes[1].Id)
             {
-                Warn("self-loop-edge", $"Edge {edge.TaxiwayName}: self-loop at #{edge.Nodes[0].Id}", edge);
+                _warnings.Add(About("self-loop-edge", $"Edge {edge.TaxiwayName}: self-loop at #{edge.Nodes[0].Id}", edge));
             }
         }
 
@@ -196,7 +206,7 @@ public sealed class LayoutValidator(AirportGroundLayout layout)
         {
             if (arc.Nodes[0].Id == arc.Nodes[1].Id)
             {
-                Warn("self-loop-arc", $"Arc {arc.TaxiwayName}: self-loop at #{arc.Nodes[0].Id}", arc);
+                _warnings.Add(About("self-loop-arc", $"Arc {arc.TaxiwayName}: self-loop at #{arc.Nodes[0].Id}", arc));
             }
         }
     }
@@ -208,10 +218,12 @@ public sealed class LayoutValidator(AirportGroundLayout layout)
         {
             if (node.Edges.Count == 0)
             {
-                Warn(
-                    "orphan-node",
-                    $"Node #{node.Id} ({node.Type}) at ({node.Position.Lat:F6},{node.Position.Lon:F6}) " + $"has no edges. Origin: {node.Origin}",
-                    (GroundEdge?)null
+                _warnings.Add(
+                    new ValidationWarning(
+                        "orphan-node",
+                        $"Node #{node.Id} ({node.Type}) at ({node.Position.Lat:F6},{node.Position.Lon:F6}) " + $"has no edges. Origin: {node.Origin}",
+                        null
+                    )
                 );
             }
         }
@@ -253,18 +265,45 @@ public sealed class LayoutValidator(AirportGroundLayout layout)
                 nodeList += $", ... ({comp.Count} total)";
             }
 
-            Warn(
-                "disconnected-subgraph",
-                $"Disconnected taxiway subgraph with {comp.Count} node(s) on [{string.Join(", ", taxiways.OrderBy(t => t))}]: {nodeList}",
-                (GroundEdge?)null
+            string[] names = [.. taxiways.OrderBy(t => t)];
+            _warnings.Add(
+                new ValidationWarning(
+                    "disconnected-subgraph",
+                    $"Disconnected taxiway subgraph with {comp.Count} node(s) on [{string.Join(", ", names)}]: {nodeList}",
+                    null
+                )
+                {
+                    TaxiwayNames = names,
+                    NodeCount = comp.Count,
+                }
             );
         }
     }
 
-    private void Warn(string code, string message, GroundEdge? edge) => _warnings.Add(new ValidationWarning(code, message, edge?.Origin));
+    private static ValidationWarning About(string code, string message, IGroundEdge edge) =>
+        new(code, message, edge.Origin) { TaxiwayName = edge.TaxiwayName };
 
-    private void Warn(string code, string message, GroundArc? arc) =>
-        _warnings.Add(new ValidationWarning(code, message, (arc as IGroundEdge)?.Origin));
+    private static int Whole(double value) => (int)Math.Round(value, MidpointRounding.AwayFromZero);
 }
 
-public sealed record ValidationWarning(string Code, string Message, string? Origin);
+/// <summary>
+/// One warning of <see cref="LayoutValidator"/>. The members beside the message carry its values for a reader that words the
+/// warning itself; each is null where the code has no such value.
+/// </summary>
+public sealed record ValidationWarning(string Code, string Message, string? Origin)
+{
+    /// <summary>Gets the taxiway of the edge or arc the warning is about.</summary>
+    public string? TaxiwayName { get; init; }
+
+    /// <summary>Gets the whole degrees of a misaligned tangent, or of a degenerate arc's turn.</summary>
+    public int? AngleDeg { get; init; }
+
+    /// <summary>Gets a degenerate arc's tightest radius, whole feet.</summary>
+    public int? RadiusFt { get; init; }
+
+    /// <summary>Gets the taxiway names of a disconnected subgraph, in name order; empty when it has none.</summary>
+    public IReadOnlyList<string>? TaxiwayNames { get; init; }
+
+    /// <summary>Gets how many nodes a disconnected subgraph has.</summary>
+    public int? NodeCount { get; init; }
+}

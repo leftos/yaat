@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 # Idle watchdog for tools/test-all.ps1: names a test host that has stopped doing work.
 #
-# Dot-sourced by test-all.ps1. A test host that keeps its suite job alive while it stops making
+# Dot-sourced by test-all.ps1 beside TestAllShards.ps1, whose suites it watches. A test host that keeps its suite job alive while it stops making
 # progress is hung, not slow: without this the run goes on until the ceiling, with only a heartbeat to
 # show it is still there and nothing naming the process or the stack it is stuck on (YAAT-177).
 #
@@ -27,7 +27,7 @@
 # host that only looks hung; an ancestor whose CPU rises is serving a sibling host, not starved.
 # Ancestors' pauses extend one idle window by at most one more, so a hung host is cut within two.
 #
-# On a stall it prints the host, the tree and each suite log's tail, dumps the host with dotnet-dump
+# On a stall it prints the host and its suite, the tree and that suite's log tail, dumps the host with dotnet-dump
 # (Heap, its own timeout, and the partial dump deleted when the attach is cut short), prints the
 # dump's managed stacks next to the dump, then kills the watched test hosts and stops the suite jobs.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
@@ -688,7 +688,54 @@ function Get-TestAllLogTail {
     }
 }
 
-# Reports a stall and acts on it: the host and the tree, each suite log's tail, a heap dump of the
+# The suite whose job started $HostProcess, or $null when no ancestor of the host is a suite's job (the
+# job ended, or the walk lost the chain). Several hosts can have one name, the shards of one test
+# project, so only the process tree tells whose host it is.
+function Get-TestAllHostSuite {
+    param(
+        [Parameter(Mandatory)][object]$HostProcess,
+        [Parameter(Mandatory)][AllowEmptyCollection()][hashtable[]]$Suites
+    )
+    $ancestorPids = @($HostProcess.Ancestors | ForEach-Object { [int](($_.Key -split '\|')[0]) })
+    foreach ($suite in $Suites) {
+        $suitePid = Get-TestAllSuitePid -Suite $suite
+        if (($null -ne $suitePid) -and ($ancestorPids -contains $suitePid)) {
+            return $suite
+        }
+    }
+    return $null
+}
+
+# Prints the stalled host with the suite it belongs to, the run's process tree, and the tail of that
+# suite's log; of every suite's log when the host's suite is not known.
+function Write-TestAllStallReport {
+    param(
+        [Parameter(Mandatory)][object]$StalledHost,
+        [Parameter(Mandatory)][int]$RootPid,
+        [Parameter(Mandatory)][string]$ProcessNamePattern,
+        [Parameter(Mandatory)][AllowEmptyCollection()][hashtable[]]$Suites,
+        [Parameter(Mandatory)][int]$IdleSeconds
+    )
+    $hostSuite = Get-TestAllHostSuite -HostProcess $StalledHost -Suites $Suites
+    $suiteText = if ($null -eq $hostSuite) { '' } else { " in suite $($hostSuite.Name)" }
+    $shownSuites = if ($null -eq $hostSuite) { $Suites } else { @($hostSuite) }
+
+    Write-Host ''
+    Write-Host "test-all: STALLED $($StalledHost.Name) pid $($StalledHost.Id)${suiteText}: no CPU for $IdleSeconds s" -ForegroundColor Red
+    Write-Host "test-all: process tree under pid $RootPid" -ForegroundColor Red
+    foreach ($node in (Get-TestAllProcessTree -RootPid $RootPid -ProcessNamePattern $ProcessNamePattern)) {
+        Write-Host ('  {0} pid {1} parent {2} cpu {3:N1}s started {4:yyyy-MM-dd HH:mm:ss}' -f `
+                $node.Name, $node.Id, $node.ParentId, $node.CpuSeconds, $node.StartTime)
+    }
+    foreach ($suite in $shownSuites) {
+        Write-Host "test-all: last 40 lines of the $($suite.Name) suite log ($($suite.LogPath))" -ForegroundColor Red
+        foreach ($line in (Get-TestAllLogTail -Path $suite.LogPath -Count 40)) {
+            Write-Host "  $line"
+        }
+    }
+}
+
+# Reports a stall and acts on it: the host and the tree, its suite's log tail, a heap dump of the
 # host with its managed stacks beside it, then the kill of every watched host and of the suite jobs.
 # The report and the dump are one attempt; the kills run in `finally` so a failure in the report
 # cannot leave the stalled hosts running. Returns what it produced, for the caller's message and for
@@ -721,20 +768,8 @@ function Invoke-StallResponse {
     }
 
     try {
-        Write-Host ''
-        Write-Host "test-all: STALLED $($StalledHost.Name) pid $($StalledHost.Id): no CPU for $IdleSeconds s" -ForegroundColor Red
-        Write-Host "test-all: process tree under pid $RootPid" -ForegroundColor Red
-        foreach ($node in (Get-TestAllProcessTree -RootPid $RootPid -ProcessNamePattern $ProcessNamePattern)) {
-            Write-Host ('  {0} pid {1} parent {2} cpu {3:N1}s started {4:yyyy-MM-dd HH:mm:ss}' -f `
-                    $node.Name, $node.Id, $node.ParentId, $node.CpuSeconds, $node.StartTime)
-        }
-
-        foreach ($suite in $Suites) {
-            Write-Host "test-all: last 40 lines of the $($suite.Name) suite log ($($suite.LogPath))" -ForegroundColor Red
-            foreach ($line in (Get-TestAllLogTail -Path $suite.LogPath -Count 40)) {
-                Write-Host "  $line"
-            }
-        }
+        Write-TestAllStallReport -StalledHost $StalledHost -RootPid $RootPid -ProcessNamePattern $ProcessNamePattern `
+            -Suites $Suites -IdleSeconds $IdleSeconds
 
         $dumpsDirectory = Join-Path (Join-Path $CheckoutRoot '.tmp') 'dumps'
         $null = New-Item -ItemType Directory -Path $dumpsDirectory -Force

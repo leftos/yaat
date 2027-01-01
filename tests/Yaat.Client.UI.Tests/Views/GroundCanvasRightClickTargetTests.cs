@@ -288,8 +288,8 @@ public class GroundCanvasRightClickTargetTests
         new(
             "SFO",
             [
-                new GroundNodeDto(StandNodeId, FieldLat, FieldLon, "Parking", "A5", 280, null),
-                new GroundNodeDto(8, FieldLat + 0.01, FieldLon + 0.01, "TaxiwayIntersection", null, null, null),
+                new GroundNodeDto(StandNodeId, FieldLat, FieldLon, "Parking", "A5", 280, null, null),
+                new GroundNodeDto(8, FieldLat + 0.01, FieldLon + 0.01, "TaxiwayIntersection", null, null, null, null),
             ],
             [],
             null,

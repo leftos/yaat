@@ -150,9 +150,9 @@ public class GroundViewModelTaxiRouteVisibilityTests
         var dto = new GroundLayoutDto(
             "TST",
             [
-                new GroundNodeDto(1, lat, lon, "TaxiwayIntersection", null, null, null),
-                new GroundNodeDto(2, lat + 0.001, lon, "TaxiwayIntersection", null, null, null),
-                new GroundNodeDto(3, lat + 0.002, lon, "TaxiwayIntersection", null, null, null),
+                new GroundNodeDto(1, lat, lon, "TaxiwayIntersection", null, null, null, null),
+                new GroundNodeDto(2, lat + 0.001, lon, "TaxiwayIntersection", null, null, null, null),
+                new GroundNodeDto(3, lat + 0.002, lon, "TaxiwayIntersection", null, null, null, null),
             ],
             [
                 new GroundEdgeDto(1, 2, "C", DistanceNm: 0.06, IntermediatePoints: null),

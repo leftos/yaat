@@ -239,7 +239,7 @@ public sealed class DepartureClearanceInfo
         };
 }
 
-public sealed class PhaseList
+public sealed partial class PhaseList
 {
     private static readonly ILogger Log = SimLog.CreateLogger("PhaseList");
 

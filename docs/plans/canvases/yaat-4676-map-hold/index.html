@@ -1,0 +1,178 @@
+<!doctype html>
+<!-- Mock for YAAT-4676. Fixes: FAACIFP18 (repo test data), positions to 0.1 nm; variation 12.7 E (SUNOL). UAL238 stands on DYAMD5 between FLOWZ and CEDES; callsign, speed and altitude are illustrative. The racetrack is to scale at 270 kt true with a 25 degree bank. The MVA row and the view items under the menu are left out. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hold from the Map Menu</title><style>
+:root{--bg:#141518;--panel:#1c1d20;--ink:#ecedef;--muted:#9da3ad;--line:#34363b;--accent:#8eb8ff;--ok:#9fe0c0;--warn:#ffc062;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,"Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1760px;margin:0 auto;padding:28px 20px 56px}
+h1{font-size:26px;line-height:1.2;margin:0 0 6px;font-weight:600}
+h2{font-size:20px;line-height:1.3;margin:0 0 4px;font-weight:600}
+h3{font-size:15px;margin:0;font-weight:600}
+p{margin:0;color:var(--muted);max-width:88ch}
+section.q{margin-top:36px;border-top:1px solid var(--line);padding-top:22px}
+.lanes{display:flex;flex-wrap:wrap;gap:16px;margin-top:16px;align-items:stretch}
+.lane{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.lh{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.tag{font-weight:700;border:1px solid var(--accent);color:var(--accent);border-radius:4px;padding:0 7px}
+.rec{font-size:12px;background:#1f4d3a;color:#c8f3dd;border-radius:4px;padding:1px 7px}
+.states{display:flex;gap:6px;flex-wrap:wrap}
+.states button{font:13px Inter,"Segoe UI",sans-serif;color:var(--ink);background:#2d2f33;border:1px solid #3a3c41;border-radius:4px;padding:3px 10px;cursor:pointer}
+.states button[aria-pressed=true]{background:#24406a;border-color:#5b8def}
+.sent{border-top:1px dashed var(--line);padding-top:9px;font-size:13px;color:var(--muted);min-height:34px;margin-top:auto}
+.sent code{font:13px "JetBrains Mono",Consolas,monospace;color:var(--ok)}
+.fl{font-size:12px;color:var(--muted);margin-bottom:5px}
+.open{display:flex;gap:2px;align-items:flex-start}
+/* the app's menu, colours from Palette.axaml (Dark) */
+.menu{background:#252629;border:1px solid #3a3c41;border-radius:8px;padding:4px 0;width:310px;flex:none;box-shadow:0 8px 22px #0009;font-size:13px;line-height:18px;color:#ecedef}
+.fly{width:332px}
+.mi{display:flex;align-items:center;gap:8px;min-height:27px;margin:0 4px;padding:0 8px;border-radius:4px;white-space:nowrap}
+.mi[data-send],.mi[data-act],.cell,.part{cursor:pointer}
+.mi[data-send]:hover,.mi[data-act]:hover,.mi.hot{background:#2f4a6e}
+.mi .c,.cmd{margin-left:auto;font:12px "JetBrains Mono",Consolas,monospace;color:#9aa3ad}
+.t{font-weight:700;padding:4px 12px 0;white-space:nowrap}
+.d{color:#9da3ad;font-size:12px;padding:1px 12px;white-space:nowrap}
+.lab{min-height:19px;font-size:12px;padding:0 12px;white-space:nowrap;color:#cfd5dc}
+.lab code{font:12px "JetBrains Mono",Consolas,monospace;color:#9aa3ad}
+.sep{height:1px;background:#34363b;margin:4px 0}
+.strip{display:flex;gap:6px;padding:4px 12px}
+.cell{width:40px;height:40px;border-radius:4px;background:#1f2226;display:grid;place-items:center;position:relative;border:0;padding:0}
+.cell:hover,.cell.hot{background:#2f4a6e}.cell.on{background:#24406a;outline:1px solid #5b8def}
+.cell svg{display:block}.notch{position:absolute;right:3px;bottom:3px;border-left:6px solid transparent;border-bottom:6px solid #9da3ad}
+.split{display:flex;gap:1px}.split .cell{border-radius:4px 0 0 4px}
+.part{width:17px;height:40px;background:#1f2226;border-radius:0 4px 4px 0;border:0;color:#cfd5dc;padding:0;font-size:15px}
+.part:hover,.part.on{background:#2f4a6e}
+.chev{margin-left:auto;color:#9da3ad;font-size:15px}
+.row{display:grid;grid-template-columns:62px 1fr;align-items:center;padding:3px 12px;gap:6px}
+.row>.k{font-size:12px;color:#9da3ad}
+.seg{display:flex;width:max-content;border:1px solid #33383f;border-radius:4px;overflow:hidden}
+.seg button{font:12px Inter,"Segoe UI",sans-serif;color:#cfd5dc;background:#2d2f33;border:0;padding:4px 9px;cursor:pointer;white-space:nowrap}
+.seg button+button{border-left:1px solid #33383f}.seg button[aria-pressed=true]{background:#24406a;color:#fff}
+.tb{width:58px;font:13px "JetBrains Mono",Consolas,monospace;color:#fff;background:#16171a;border:1px solid #5a5d63;border-radius:4px;padding:3px 7px}
+.tb.bad{border-color:#e08a8a}.err{color:#e08a8a;font-size:12px}
+.draw{display:block;margin:5px 12px;background:#16171a;border:1px solid #33383f;border-radius:4px}
+.cap{font-size:12px;color:#cfd5dc;padding:2px 12px 5px;min-height:23px}
+.send{background:#24406a}.send.off{opacity:.45;pointer-events:none}
+.board{font-size:12px;color:#9da3ad;display:grid;gap:14px;align-content:start;padding:4px 0 0 18px}
+.trio{display:flex;gap:10px}.trio figure{margin:0;text-align:center;width:84px}.trio figcaption{margin-top:3px;line-height:15px}
+.map{display:block;background:#000;border:1px solid #3a3c41;border-radius:6px;cursor:crosshair;flex:none}
+</style></head><body><div class="wrap">
+<h1>A holding pattern from the map menu</h1>
+<p>UAL238, an A320 inbound to San Francisco at 11,000 ft, is selected on the Radar view. You right-click near SUNOL. Three separate choices; everything can be clicked.</p>
+<section class="q"><h2>1. How the hold is offered</h2><p>The default hold is the course from the aircraft, one-minute legs, right turns. A takes two clicks and shows it before it is sent. B and C send it in one.</p>
+<div class="lanes"><article class="lane" id="o1a" style="width:670px"><div class="lh"><span class="tag">A</span><h3>One item with a flyout</h3><span class="rec">Recommended</span></div><div class="states"><button type="button" data-o="0">Menu</button><button type="button" data-o="1">Flyout open</button></div><div class="body" style="display:grid;gap:14px"></div><div class="sent">Click the hold button, the chips or the send row.</div></article><article class="lane" id="o1b" style="width:670px"><div class="lh"><span class="tag">B</span><h3>Click sends, the chevron opens</h3></div><div class="states"><button type="button" data-o="0">Menu</button><button type="button" data-o="1">Flyout open</button></div><div class="body" style="display:grid;gap:14px"></div><div class="sent">Click the hold button, then its chevron.</div></article><article class="lane" id="o1c" style="width:336px"><div class="lh"><span class="tag">C</span><h3>Two rows, no flyout</h3></div><div class="body" style="display:grid;gap:14px"></div><div class="sent">Click a hold row.</div></article></div></section>
+<section class="q"><h2>2. The 360s beside it</h2><p>A 360 circles over the point; a hold flies a racetrack to it. A keeps a button for each. B puts all three behind the hold button, so a 360 takes three clicks instead of one.</p>
+<div class="lanes"><article class="lane" id="o2a" style="width:670px"><div class="lh"><span class="tag">A</span><h3>The 360s stay beside the hold</h3><span class="rec">Recommended</span></div><div class="states"><button type="button" data-o="0">Icons compared</button><button type="button" data-o="1">Flyout open</button></div><div class="body" style="display:grid;gap:14px"></div><div class="sent">Point at a button to read its name in the menu.</div></article><article class="lane" id="o2b" style="width:670px"><div class="lh"><span class="tag">B</span><h3>One button, a switch in the flyout</h3></div><div class="states"><button type="button" data-o="0">Menu</button><button type="button" data-o="1" data-m="track">Racetrack</button><button type="button" data-o="1" data-m="L">Left 360s</button><button type="button" data-o="1" data-m="R">Right 360s</button></div><div class="body" style="display:grid;gap:14px"></div><div class="sent">Click the switch, then the send row.</div></article></div></section>
+<section class="q"><h2>3. A click near a drawn fix</h2><p>The crosses are the real fixes there. In A, a click within 12 px of one means that fix. In B, only a click within 0.1 nm does. Click either map to move the pointer in both.</p>
+<div class="states" id="pre" style="margin-top:12px"><button type="button" data-p="near">Near SUNOL</button><button type="button" data-p="on">On SUNOL</button><button type="button" data-p="mid">Just outside 12 px</button><button type="button" data-p="open">Open map</button><button type="button" data-p="crowd">Two fixes close together</button></div>
+<div class="lanes"><article class="lane" id="o3a" style="width:748px"><div class="lh"><span class="tag">A</span><h3>The menu takes the fix</h3><span class="rec">Recommended</span></div><div class="body" style="display:grid;gap:14px"></div><div class="sent">The dashed circle is this page’s, not the app’s.</div></article><article class="lane" id="o3b" style="width:748px"><div class="lh"><span class="tag">B</span><h3>As today</h3></div><div class="body" style="display:grid;gap:14px"></div><div class="sent">The map labels the fix within 20 px, but the menu does not take it.</div></article></div></section>
+</div><script>
+"use strict";
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const R="M8 6h8a6 6 0 0 1 0 12H8a6 6 0 0 1 0-12z";
+const G={fh:["M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7l3 8-3-2-3 2z"],dct:["M3 21L16 8 M10 8h6v6 M19 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4"],
+l:[R+" M14 3l-3 3 3 3"],r:[R+" M10 3l3 3-3 3"],h0:[R+" M8 18l-2 3"],hold:["M6 3h11a4.5 4.5 0 0 1 0 9H6a4.5 4.5 0 0 1 0-9z M17 12l4.5 8.5h-9z"],warp:["M13 2L4 14h7l-1 8 9-12h-7z","#DCE2E8"]};
+const g=(k,s=32)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="'+(G[k][1]||"#A8CAFF")+'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+G[k][0]+'"/></svg>';
+const p3=n=>String(n).padStart(3,"0"), rad=Math.PI/180, sep='<div class="sep"></div>';
+const LEGS=[["1M","1 min",4.5,"1-minute leg"],["1.5M","1½ min",6.75,"1½-minute leg"],["5","5 nm",5,"5-mile leg"],["10","10 nm",10,"10-mile leg"]];
+const SIDES=["north","northeast","east","southeast","south","southwest","west","northwest"];
+const side=c=>SIDES[Math.round(((c+180)%360)/45)%8];
+const VAR=12.7;
+/* the racetrack to scale, north up: leg from the chip, turn width 4.6 nm */
+function track(c,leg,turns,name){
+  const W=306,H=150,s=8.4,L=LEGS.find(x=>x[0]===leg)[2]*s,D=4.6*s,sg=turns==="R"?1:-1;
+  const a=(c+VAR)*rad,u=[Math.sin(a),-Math.cos(a)],v=[-u[1]*sg,u[0]*sg]; /* u inbound, v to the holding side */
+  const P=(x,y)=>[x*u[0]+y*v[0],x*u[1]+y*v[1]];
+  const mid=P(-L/2,D/2),o=[W/2-mid[0],H/2-mid[1]],q=(x,y)=>{const p=P(x,y);return (p[0]+o[0]).toFixed(1)+" "+(p[1]+o[1]).toFixed(1)};
+  const r=(D/2).toFixed(1),sw=sg>0?1:0;
+  const d="M"+q(-L,0)+"L"+q(0,0)+"A"+r+" "+r+" 0 0 "+sw+" "+q(0,D)+"L"+q(-L,D)+"A"+r+" "+r+" 0 0 "+sw+" "+q(-L,0);
+  const ar=(x,y,dir)=>"M"+q(x-5*dir,y-4)+"L"+q(x,y)+"L"+q(x-5*dir,y+4);
+  const f=q(0,0).split(" ").map(Number);
+  const away=P(D/2+2,-9),anch=away[0]>6?"start":away[0]<-6?"end":"middle";
+  let tx=f[0]+u[0]*8-v[0]*11,ty=f[1]+u[1]*8-v[1]*11+4;
+  const an=(-v[0]+u[0])>.35?"start":(-v[0]+u[0])<-.35?"end":"middle";
+  const m=P(-L/2,-17),mx=m[0]+o[0],my=m[1]+o[1]+4,ma=-v[0]>.4?"start":-v[0]<-.4?"end":"middle";
+  return '<svg class="draw" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Racetrack '+side(c)+' of '+name+'"><g fill="none" stroke="#A8CAFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/><path d="'+ar(-L/2+3,0,1)+ar(-L/2-3,D,-1)+'"/></g><path d="M'+f[0]+' '+(f[1]-6)+'l5.5 9.5h-11z" fill="#FFC062"/><g font-family="Inter,Segoe UI,sans-serif" font-size="12" fill="#ecedef"><text x="'+tx.toFixed(1)+'" y="'+ty.toFixed(1)+'" text-anchor="'+an+'">'+name+'</text><text x="'+mx.toFixed(1)+'" y="'+my.toFixed(1)+'" text-anchor="'+ma+'" fill="#9da3ad">'+p3(c)+'°</text><text x="9" y="16" fill="#9da3ad">N</text><path d="M13.5 32V20m-3 3.5l3-3.5 3 3.5" stroke="#9da3ad" fill="none"/></g></svg>';
+}
+const menuTop=(detail,lab="")=>'<div class="t">UAL238 · A320 → this point</div><div class="lab">'+lab+'</div><div class="d">'+detail+'</div>'+sep;
+const mi=(t,cmd,o={})=>'<div class="mi'+(o.cls?" "+o.cls:"")+'"'+(cmd?' data-send="'+cmd+'"':"")+(o.act?' data-act="'+o.act+'"':"")+'>'+t+(o.chev?'<span class="chev">›</span>':"")+'</div>';
+const cell=(k,label,cmd,o={})=>'<button type="button" class="cell'+(o.on?" on":"")+'" aria-label="'+label+'" data-label="'+label+(cmd&&!o.act?" — "+cmd:" ›")+'"'+(o.act?' data-act="'+o.act+'"':' data-send="'+cmd+'"')+'>'+g(k)+(o.act&&!o.nonotch?'<i class="notch"></i>':"")+'</button>';
+const FROM="SUNOL · 14 nm, bearing 268 from the aircraft";
+const tail=f=>mi("Fly heading 270","FH 270")+'<div class="d">FH 270 · right turn, 21°</div>'+mi("Append direct to "+f,"ADCT "+f);
+const rest=sep+mi("Copy FRD")+mi("Pin marker here")+sep+mi("Measure from here");
+const warpRow=sep+mi("Warp here (SUNOL)","",{chev:1});
+const S={}; /* per lane: open, course, leg, turns, mode */
+const init=k=>S[k]={open:false,c:"268",leg:"1M",picked:false,turns:"R",mode:"track"};
+["1a","1b","2a","2b"].forEach(init);S["1a"].open=true;S["2b"].open=true;
+function flyout(k,sw){
+  const s=S[k],c=/^\d{1,3}$/.test(s.c.trim())&&+s.c>0&&+s.c<=360?+s.c:null;
+  const seg=(key,opts,on)=>'<div class="seg">'+opts.map(o=>'<button type="button" data-set="'+key+'" data-v="'+o[0]+'" aria-pressed="'+(o[0]===on)+'">'+o[1]+'</button>').join("")+'</div>';
+  const m360=s.mode!=="track",cmd=m360?(s.mode==="L"?"HFIXL SUNOL":"HFIXR SUNOL"):c?"HOLDP SUNOL "+p3(c)+" "+s.leg+" "+s.turns:null;
+  const name=m360?(s.mode==="L"?"Left 360s":"Right 360s"):"Hold";
+  let h='<div class="menu fly" role="dialog" aria-label="Hold flyout"><div class="t" style="display:flex;padding-bottom:4px">'+(m360?name+" at point":"Hold at point")+'<span style="margin-left:auto;font-weight:400;font-size:12px;color:#9da3ad">11,000 ft · IFR</span></div>';
+  if(sw)h+='<div style="padding:3px 12px 5px">'+seg("mode",[["track","Racetrack"],["L","Left 360s"],["R","Right 360s"]],s.mode)+'</div>';
+  h+='<div class="row"><span class="k">Point</span><b>SUNOL</b></div>';
+  if(!m360){
+    h+='<div class="row"><span class="k">Inbound course</span><span><input class="tb'+(c?"":" bad")+'" value="'+s.c.replace(/"/g,"")+'" aria-label="Inbound course" maxlength="3"> <span class="'+(c?"":"err")+'" style="margin-left:6px">'+(c?side(c):"Not a valid course")+'</span></span></div>';
+    h+='<div class="row"><span class="k">Legs</span>'+seg("leg",LEGS,s.leg)+'</div><div class="row"><span class="k">Turns</span>'+seg("turns",[["R","Right"],["L","Left"]],s.turns)+'</div>';
+    h+=track(c||268,s.leg,s.turns,"SUNOL");
+    h+='<div class="cap">'+(c?"Hold "+side(c)+" of SUNOL on the "+p3(c)+" course inbound"+(s.turns==="L"?", left turns":""):"")+'</div>';
+  } else h+='<div class="cap">Circles over SUNOL until told otherwise</div>';
+  return h+sep+'<div class="mi send'+(cmd?"":" off")+'"'+(cmd?' data-send="'+cmd+'"':"")+'>'+name+' at SUNOL<span class="c">'+(cmd||"HOLDP ···")+'</span></div></div>';
+}
+const hot='HOLDP SUNOL 268 1M R';
+const three=()=>cell("l","Left 360s at SUNOL","HFIXL SUNOL")+cell("r","Right 360s at SUNOL","HFIXR SUNOL");
+const strip=(mid)=>'<div class="strip">'+cell("fh","Fly heading 270","FH 270")+cell("dct","Direct to SUNOL","DCT SUNOL")+mid+cell("warp","Warp here (SUNOL)","",{act:"warp"})+'</div>'+sep;
+const icons=(mid,extra="",lab="")=>'<div class="menu">'+menuTop(FROM,lab)+strip(mid)+(extra)+tail("SUNOL")+rest+'</div>';
+const texts=(rows)=>'<div class="menu">'+menuTop(FROM)+mi("Fly heading 270","FH 270")+'<div class="d">FH 270 · right turn, 21°</div>'+mi("Direct to SUNOL","DCT SUNOL")+mi("Append direct to SUNOL","ADCT SUNOL")+rows+warpRow+'</div>';
+const t360=mi("Left 360s at SUNOL","HFIXL SUNOL")+mi("Right 360s at SUNOL","HFIXR SUNOL");
+const holdCell=k=>cell("hold","Hold at SUNOL…","",{act:"hold",on:S[k].open});
+const fr=(l,h)=>'<div><div class="fl">'+l+'</div>'+h+'</div>';
+const V={
+"1a":()=>fr("Icons on",'<div class="open">'+icons(holdCell("1a")+three(),"",S["1a"].open?"Hold at SUNOL… ›":"")+(S["1a"].open?flyout("1a"):"")+'</div>')+fr("Icons off",texts(mi("Hold at SUNOL…","",{chev:1,act:"hold",cls:"new"})+t360)),
+"1b":()=>fr("Icons on",'<div class="open">'+icons('<span class="split">'+cell("hold","Hold at SUNOL",hot).replace('class="cell','class="cell'+(S["1b"].open?"":" hot"))+'<button type="button" class="part'+(S["1b"].open?" on":"")+'" data-act="hold" aria-label="Hold at SUNOL, more choices" data-label="Hold at SUNOL… ›">›</button></span>'+three(),"",S["1b"].open?"Hold at SUNOL… ›":"Hold at SUNOL — <code>"+hot+"</code>")+(S["1b"].open?flyout("1b"):"")+'</div>')+fr("Icons off",texts('<div style="display:flex">'+mi("Hold at SUNOL",hot,{cls:"new"}).replace('class="mi','style="flex:1;margin-right:1px" class="mi')+'<div class="mi" data-act="hold" style="margin-left:0;border-left:1px solid #3a3c41;border-radius:0 4px 4px 0"><span class="chev">›</span></div></div>'+t360)),
+"1c":()=>fr("Icons on",icons(three(),mi("Hold at SUNOL, right turns",hot,{cls:"new"})+mi("Hold at SUNOL, left turns","HOLDP SUNOL 268 1M L",{cls:"new"})))+fr("Icons off",texts(mi("Hold at SUNOL, right turns",hot,{cls:"new"})+mi("Hold at SUNOL, left turns","HOLDP SUNOL 268 1M L",{cls:"new"})+t360)),
+"2a":()=>{const fig=(k,t,s)=>'<figure><span class="cell" style="display:inline-grid;cursor:default;'+(s?"width:80px;height:80px":"")+'">'+g(k,s||32)+'</span><figcaption>'+t+'</figcaption></figure>';
+ const trio=(h,s)=>'<div class="trio">'+fig(h,"Hold",s)+fig("l","Left 360s",s)+fig("r","Right 360s",s)+'</div>';
+ return '<div class="open">'+fr("Six buttons, one full row",icons(holdCell("2a")+three()))+(S["2a"].open?'<div style="margin-top:23px">'+flyout("2a")+'</div>':'<div class="board"><div>Today’s hold icon beside the 360s: hard to tell apart</div>'+trio("h0")+trio("h0",64)+'<div style="border-top:1px solid #34363b;padding-top:12px">Redrawn with the fix under the track</div>'+trio("hold")+trio("hold",64)+'</div>')+'</div>'},
+"2b":()=>'<div class="open">'+fr("Four buttons",icons(holdCell("2b")))+(S["2b"].open?'<div style="margin-top:23px">'+flyout("2b",true)+'</div>':"")+'</div>'};
+function draw(k){const L=$("#o"+k);$(".body",L).innerHTML=V[k]();
+  $$(".states button",L).forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.o==="1")===S[k].open&&(!b.dataset.m||b.dataset.m===S[k].mode))));}
+Object.keys(V).forEach(k=>{const L=$("#o"+k),out=$(".sent",L);
+  L.addEventListener("click",e=>{const st=e.target.closest(".states button"),set=e.target.closest("[data-set]"),act=e.target.closest("[data-act]"),snd=e.target.closest("[data-send]");
+    if(st){S[k].open=st.dataset.o==="1";if(st.dataset.m)S[k].mode=st.dataset.m;draw(k)}
+    else if(set){S[k][set.dataset.set]=set.dataset.v;draw(k)}
+    else if(act){if(act.dataset.act==="hold"&&S[k]){S[k].open=!S[k].open;draw(k)}else out.textContent="Opens the Warp here flyout, as today."}
+    else if(snd)out.innerHTML="Sends <code>"+snd.dataset.send+"</code>"});
+  L.addEventListener("input",e=>{if(e.target.matches(".tb")){S[k].c=e.target.value;const at=e.target.selectionStart;draw(k);const b=$(".tb",L);b.focus();b.setSelectionRange(at,at)}});
+  L.addEventListener("mouseover",e=>{const m=e.target.closest(".menu:not(.fly)"),l=m&&$(".lab",m);if(l){const c=e.target.closest("[data-label]");const t=c?c.dataset.label.split(" — "):[""];l.innerHTML=t[0]+(t[1]?" — <code>"+t[1]+"</code>":"")}});
+  if(!S[k])S[k]={open:false};draw(k)});
+/* ---- decision 3: a real piece of the map, 12 px to the nm ---- */
+const F=[["NUQ",-11.8,-10.4],["SJC",-6.4,-13.8],["ALTAM",3,12.4],["BLURZ",-1.6,-13.7],["BONNS",15.8,-10.1],["BOWER",-5.4,4.1],["BRRZI",2.8,14.4],["BUSHY",12,-12.8],["BYRON",16.2,13],["CATTY",5.8,2.6],["CEDES",8.8,-3.3],["CENIL",-10.5,-13.6],["CRTER",-1.5,-9.2],["DECOT",-11.3,0],["DGAME",14.7,9.7],["DIYEB",-11,-12.4],["DOKKS",-11.5,-1.9],["DOMAC",-5.3,-15],["ECUBE",0.9,3.7],["FFIST",5.9,0.6],["FIRKA",19.2,-15],["GINJU",-8,-3.7],["GIVEE",5.2,7.7],["HAGTO",-6.4,-13.6],["HELTO",-11.1,-4.6],["HOPII",-1.2,-10.3],["ICASA",-11.6,-11.3],["ILAWI",-11.5,3.2],["JINES",-10.7,-14.7],["KO45E",-9,-6.3],["LLETT",-4.3,7.7],["MABRY",0.7,-10.5],["MAGXY",18.3,5.7],["MARDL",18.3,5.7],["MCOVY",-9.7,-15],["MISON",-3.8,-6.5],["MOVDD",17.2,3.4],["MYHIP",9.3,-9.9],["MYNEE",5.9,-7.5],["MYRIB",12.8,-13.8],["NORCL",4.3,-5.3],["ONNIT",23.4,12.7],["ONVOE",-2.1,5.7],["OOMEN",-5.9,-7.7],["PRING",-8.1,14.9],["RATTO",8.6,-1.3],["RISTI",13.2,0.2],["SALAD",-7.1,10.1],["SITJI",-9.6,-0.1],["SIZXO",-8,-14.9],["SMONE",21.5,-4.2],["STEEV",12.4,-10.7],["SUNNE",-9.6,-10],["SUNOL",0,0],["TALOY",9.1,-5.3],["TOOOL",22.9,6.5],["TRACY",16.7,7.6],["TRBOW",-8.3,-6.7],["VINCO",4.5,-13.7],["VPALT",10.4,8],["VPBAB",-5.8,15.1],["VPBAM",-2.7,-13.8],["VPBAN",2.2,-9.8],["VPBAP",2.8,-7.2],["VPBAS",1.4,-2.4],["VPBAT",-2,-3.4],["VPBAV",-0.6,-7.9],["VPBAX",-5.8,-12.1],["VPBBZ",-7.3,-8],["VPBCB",-5.8,-3.8],["VPBCC",-7.1,5.5],["VPCAL",-0.2,-8.2],["VPCSH",-11.8,3.2],["VPDAM",3,0.6],["VPDUB",-5.3,5.7],["VPEMB",-3.9,-10.2],["VPMIN",-3,-2.2],["VPSLT",-10.5,-5.1],["VPTES",-6.3,-6.8],["YAWNS",4.7,-12.8]],K=12,OX=134,OY=178,MW=400,MH=356,AC=[13.6,-2.6];
+let ptr=[-.79,.43];
+const xy=(x,y)=>[OX+x*K,OY-y*K],near=(x,y)=>F.map(f=>[Math.hypot(f[1]-x,f[2]-y),f]).sort((a,b)=>a[0]-b[0]);
+const tb=(dx,dy)=>(Math.atan2(dx,dy)/rad+360)%360,mag=t=>{const m=Math.round(t-VAR+360)%360;return m||360};
+function frd(x,y){const [d,f]=near(x,y)[0];return d<.1?f[0]:f[0]+p3(mag(tb(x-f[1],y-f[2])))+p3(Math.max(1,Math.round(d)))}
+function map(snap){
+  const [px,py]=xy(...ptr),n=near(...ptr)[0],inR=n[0]*K<=12,lab=n[0]*K<=20?n[1][0]:"";
+  let s='<svg class="map" width="'+MW+'" height="'+MH+'" viewBox="0 0 '+MW+' '+MH+'"><g stroke="#6e6e6e" stroke-width="1">';
+  F.forEach(f=>{const [x,y]=xy(f[1],f[2]);if(x>-4&&x<MW+4&&y>-4&&y<MH+4)s+='<path d="M'+(x-4)+" "+y+"h8M"+x+" "+(y-4)+'v8"/>'});
+  const [ax,ay]=xy(...AC),ce=xy(8.8,-3.3);
+  s+='</g><path d="M'+(ax+3)+" "+(ay-.5)+"L"+ce[0]+" "+ce[1]+'" stroke="#fff" stroke-width="1"/><circle cx="'+ax+'" cy="'+ay+'" r="5" fill="none" stroke="#3aa0ff" stroke-width="2"/><g fill="#fff" font-family="JetBrains Mono,Consolas,monospace" font-size="12"><text x="'+(ax+12)+'" y="'+(ay-26)+'">UAL238</text><text x="'+(ax+12)+'" y="'+(ay-12)+'">110 29</text>';
+  if(lab){const [x,y]=xy(n[1][1],n[1][2]);s+='<text x="'+(x+6)+'" y="'+(y-4)+'">'+lab+'</text>'}
+  s+='</g>';
+  if(snap){const [x,y]=xy(n[1][1],n[1][2]);s+=inR?'<circle cx="'+x+'" cy="'+y+'" r="12" fill="none" stroke="#FFC062" stroke-dasharray="3 3"/>':""}
+  s+='<path transform="translate('+px+" "+py+')" d="M0 0v15l3.6-3.4 2.4 5.4 2.6-1.1-2.4-5.3h4.9z" fill="#fff" stroke="#000"/><path d="M'+(MW-26)+" "+(MH-14)+'v5h12v-5" fill="none" stroke="#9da3ad"/><text x="'+(MW-32)+'" y="'+(MH-8)+'" text-anchor="end" fill="#9da3ad" font-size="11" font-family="Inter,Segoe UI,sans-serif">12 px = 1 nm</text></svg>';
+  const fixed=snap&&inR,name=fixed?n[1][0]:frd(...ptr),at=fixed?[n[1][1],n[1][2]]:ptr,dx=at[0]-AC[0],dy=at[1]-AC[1],b=mag(tb(dx,dy)),h=Math.round(b/5)*5||360;
+  const cur=249,t=((h-cur+540)%360)-180,D=Math.hypot(dx,dy),ds=D<.95?D.toFixed(1):Math.round(D);
+  const m='<div class="menu"><div class="t">UAL238 · A320 → this point</div><div class="lab"></div><div class="d"><b style="color:'+(fixed?"#FFC062":"#ecedef")+'">'+name+'</b> · '+ds+' nm, bearing '+p3(b)+' from the aircraft</div>'+sep+mi("Fly heading "+p3(h),"FH "+p3(h))+'<div class="d">FH '+p3(h)+' · '+(t<0?"left":"right")+' turn, '+Math.abs(t)+'°</div>'+mi("Direct to "+name,"DCT "+name)+mi("Append direct to "+name,"ADCT "+name)+mi("Hold at "+name+"…","",{chev:1})+mi("Left 360s at "+name,"HFIXL "+name)+mi("Right 360s at "+name,"HFIXR "+name)+sep+mi("Warp here ("+name+")","",{chev:1})+'</div>';
+  return '<div class="open" style="gap:10px">'+s+m+'</div>';
+}
+const PRE={near:[-.79,.43],on:[-.05,0],mid:[-1.25,.62],open:[6.9,-1.9],crowd:[-.95,-7.6]};
+function draw3(){["3a","3b"].forEach(k=>$(".body",$("#o"+k)).innerHTML=map(k==="3a"));
+ $$("#pre button").forEach(b=>{const p=PRE[b.dataset.p];b.setAttribute("aria-pressed",String(p[0]===ptr[0]&&p[1]===ptr[1]))})}
+$("#pre").addEventListener("click",e=>{const b=e.target.closest("button");if(b){ptr=PRE[b.dataset.p];draw3()}});
+["3a","3b"].forEach(k=>{const L=$("#o"+k);const mv=e=>{const m=e.target.closest(".map");if(m){e.preventDefault();const r=m.getBoundingClientRect();ptr=[(e.clientX-r.left-OX)/K,(OY-(e.clientY-r.top))/K];draw3();return}
+  const s=e.target.closest("[data-send]");if(s)$(".sent",L).innerHTML="Sends <code>"+s.dataset.send+"</code>"};
+ L.addEventListener("click",mv);L.addEventListener("contextmenu",e=>{if(e.target.closest(".map"))mv(e)})});
+draw3();
+</script></body></html>

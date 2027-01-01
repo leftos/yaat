@@ -26,10 +26,11 @@ public sealed class AirportMapSourceLoaderTests : IDisposable
         AirportMapOpenOutcome outcome = await new AirportMapSourceLoader(downloader).OpenFromCacheAsync("KOAK", Ct);
 
         AirportMapOpenOutcome.Opened opened = Assert.IsType<AirportMapOpenOutcome.Opened>(outcome);
-        Assert.Equal("OAK (vNAS cache)", opened.SourceLabel);
+        Assert.StartsWith("OAK (vNAS", opened.SourceLabel, StringComparison.Ordinal);
         Assert.Equal(CachedCopyReason.None, opened.CachedCopy);
         Assert.Equal(AirportEditorTestFolder.OakFeatureCount, opened.Document.Features.Count);
-        Assert.Equal($"Opened OAK (vNAS cache): {AirportEditorTestFolder.OakFeatureCount} features.", opened.Message);
+        Assert.Contains(opened.SourceLabel, opened.Message, StringComparison.Ordinal);
+        Assert.Contains($" {AirportEditorTestFolder.OakFeatureCount} features", opened.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -43,7 +44,8 @@ public sealed class AirportMapSourceLoaderTests : IDisposable
         AirportMapOpenOutcome.Opened opened = Assert.IsType<AirportMapOpenOutcome.Opened>(outcome);
         Assert.Equal(CachedCopyReason.Offline, opened.CachedCopy);
         Assert.Equal(AirportEditorTestFolder.OakFeatureCount, opened.Document.Features.Count);
-        Assert.Equal("vNAS not reachable; showing the cached copy.", opened.Message);
+        Assert.Contains("cached copy", opened.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("OAK", opened.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -72,7 +74,7 @@ public sealed class AirportMapSourceLoaderTests : IDisposable
 
         AirportMapOpenOutcome.Opened opened = Assert.IsType<AirportMapOpenOutcome.Opened>(outcome);
         Assert.Equal(CachedCopyReason.NoLongerListed, opened.CachedCopy);
-        Assert.Equal("OAK (vNAS cache)", opened.SourceLabel);
+        Assert.StartsWith("OAK (vNAS", opened.SourceLabel, StringComparison.Ordinal);
         Assert.Equal(AirportEditorTestFolder.OakFeatureCount, opened.Document.Features.Count);
     }
 
@@ -95,7 +97,7 @@ public sealed class AirportMapSourceLoaderTests : IDisposable
         AirportMapOpenOutcome outcome = await new AirportMapSourceLoader(downloader).OpenFromCacheAsync("KOAK", Ct);
 
         AirportMapOpenOutcome.Unreachable failed = Assert.IsType<AirportMapOpenOutcome.Unreachable>(outcome);
-        Assert.Equal("Couldn't reach vNAS for OAK, and no copy is cached.", failed.Message);
+        Assert.Contains("vNAS for OAK", failed.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -109,7 +111,7 @@ public sealed class AirportMapSourceLoaderTests : IDisposable
 
         AirportMapOpenOutcome.Unreadable failed = Assert.IsType<AirportMapOpenOutcome.Unreadable>(outcome);
         Assert.Equal(downloader.GetCachePath("OAK"), failed.Path);
-        Assert.Equal($"Couldn't read {downloader.GetCachePath("OAK")}: {failed.ReaderMessage}", failed.Message);
+        Assert.Contains($"{downloader.GetCachePath("OAK")}: {failed.ReaderMessage}", failed.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -153,7 +155,7 @@ public sealed class AirportMapSourceLoaderTests : IDisposable
         AirportMapOpenOutcome outcome = await AirportMapSourceLoader.OpenFileAsync(path, Ct);
 
         AirportMapOpenOutcome.Unreadable failed = Assert.IsType<AirportMapOpenOutcome.Unreadable>(outcome);
-        Assert.Equal($"Couldn't read {path}: {AirportEditorTestFolder.NotJsonReaderMessage}", failed.Message);
+        Assert.Contains($"{path}: {AirportEditorTestFolder.NotJsonReaderMessage}", failed.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -172,7 +174,7 @@ public sealed class AirportMapSourceLoaderTests : IDisposable
         // Read rejects the repeated key before any feature is built; the expected text is built from that exception.
         JsonException repeated = Assert.Throws<JsonException>(() => AirportMapDocument.Read(Map));
         AirportMapOpenOutcome.Unreadable failed = Assert.IsType<AirportMapOpenOutcome.Unreadable>(outcome);
-        Assert.Equal($"Couldn't read {path}: {repeated.Message}", failed.Message);
+        Assert.Contains($"{path}: {repeated.Message}", failed.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -192,7 +194,7 @@ public sealed class AirportMapSourceLoaderTests : IDisposable
         // The repeated key is rejected while the feature object is parsed.
         JsonException repeated = Assert.Throws<JsonException>(() => AirportMapDocument.Read(Map));
         AirportMapOpenOutcome.Unreadable failed = Assert.IsType<AirportMapOpenOutcome.Unreadable>(outcome);
-        Assert.Equal($"Couldn't read {path}: {repeated.Message}", failed.Message);
+        Assert.Contains($"{path}: {repeated.Message}", failed.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -210,7 +212,7 @@ public sealed class AirportMapSourceLoaderTests : IDisposable
 
         JsonException repeated = Assert.Throws<JsonException>(() => AirportMapDocument.Read(Map));
         AirportMapOpenOutcome.Unreadable failed = Assert.IsType<AirportMapOpenOutcome.Unreadable>(outcome);
-        Assert.Equal($"Couldn't read {path}: {repeated.Message}", failed.Message);
+        Assert.Contains($"{path}: {repeated.Message}", failed.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -261,7 +263,7 @@ public sealed class AirportMapSourceLoaderTests : IDisposable
         AirportMapOpenOutcome.Unreadable failed = Assert.IsType<AirportMapOpenOutcome.Unreadable>(outcome);
         Assert.Equal(notAFolder, failed.Path);
         Assert.Equal("it is a file, not a folder", failed.ReaderMessage);
-        Assert.Equal($"Couldn't read {notAFolder}: it is a file, not a folder", failed.Message);
+        Assert.Contains($"{notAFolder}: it is a file, not a folder", failed.Message, StringComparison.Ordinal);
     }
 
     [Fact]

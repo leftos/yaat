@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Yaat.Sim.Asdex;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
@@ -100,6 +101,11 @@ public sealed class ScenarioSnapshotDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool RadioCollisions { get; init; }
 
+    // Optional and left out while Sequential, so a snapshot or recording without it goes on giving codes in order; no migrator
+    // step.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public BeaconAllocation BeaconAllocation { get; init; }
+
     // Optional — absent reads Instant, so older snapshots and pre-ramp recordings replay with instant-rate turns.
     public TurnModel TurnModel { get; init; }
 
@@ -112,6 +118,10 @@ public sealed class ScenarioSnapshotDto
     // Optional — defaults to false so older snapshots and bundles preserve the original
     // orange-Warning behavior for sim-initiated pilot transmissions.
     public bool RpoShowPilotSpeech { get; init; }
+
+    // Optional — absent reads false, so older snapshots and recordings replay with no descent line in an RPO room.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PilotsSayWhenToDescend { get; init; }
 
     // Command-run delay (pilot-reaction). Optional — defaults to 0 (disabled) so older snapshots and
     // bundles replay with no command-run delay.

@@ -108,6 +108,7 @@ RecordingArchive.cs            # v4 ZIP archive reader: on-demand snapshot loadi
                                # ReadToweredAirportIds (towered-airports.json.br, manifest HasToweredAirports; null in an older recording, whose replay rebuilds the set from the bundled own config)
                                # ReadBookmarks / static WriteBookmarks (client-injected bookmarks.json; optional, manifest-untracked)
 TimelineBookmark.cs            # TimelineBookmark (Callsign: the aircraft a FLAG names) + RecordingBookmarks records (the bookmarks.json payload)
+RecordingArchive.SessionSwitches.cs # Partial: the recorded session's switches a replay must run on, read from its first snapshot
 RecordingArchiveWriter.cs      # v4 ZIP archive writer (an ILayoutBundleWriter): streaming snapshots + layouts/source GeoJSON + missing-map airport list + bundled ArtccConfig; WriteToweredAirports (towered-airports.json.br);
                                # static WriteLayoutEntry / WriteAirportGeoJsonEntry, which the room checkpoint writer shares
                                # WriteWindGrid(hash, grib2): one Brotli wind-grids/ entry per distinct hash, listed in the manifest's WindGridHashes (over the static WriteWindGridEntry, which the room checkpoint shares); public static WriteReferencedWindGrids(writer, initialWeatherJson, actions, snapshotWeatherJsons) writes every grid the weather names (a server export and the soak sink call it)
@@ -189,6 +190,7 @@ Detectors/PhysicsSanityDetector.cs # physics-sanity: HardFailure findings keyed 
 Detectors/SimLogErrorDetector.cs # simlog-error: a HardFailure finding per (level, category, message template) of captured Error-or-above log records, counting repeats
 
 # Testing/
+TestRunFolder.cs               # One test process's temp app-data folder, marked with its pid (`Create`), and the sweep of ended processes' folders (`SweepStaleDirs`; one-hour grace for a folder without a marker), shared by the client test assemblies' ModuleInit
 TestVnasData.cs                # Shared test data loader: NavData and CIFP pinned to the committed TestData files (`PinnedNavDataOptions`, `PinnedCifpOptions`, `PinCommittedData`), AircraftSpecs, AircraftCwt, FaaAcd, AircraftProfiles, FacilityOpsDatabase (from Data/FacilityOps). The AircraftSpecs, AircraftCwt and FaaAcd loaders throw on a missing or empty file. EnsureAircraftDataInitialized loads just the aircraft tables once per process without touching the NavigationDatabase singleton, for a harness (e.g. yaat-server's RoomEngineTestHarness) that installs its own
 
 Proto/nav_data.proto           # Compiled by Grpc.Tools → NavDataSet

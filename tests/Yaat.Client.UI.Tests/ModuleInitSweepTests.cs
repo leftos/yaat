@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Xunit;
 using Yaat.Client.UI.Tests.Helpers;
+using Yaat.Sim.Testing;
 
 namespace Yaat.Client.UI.Tests;
 
@@ -34,7 +35,7 @@ public sealed class ModuleInitSweepTests : IDisposable
     {
         string subdir = NewSubfolder();
 
-        ModuleInit.SweepStaleDirs(_root);
+        TestRunFolder.SweepStaleDirs(_root);
 
         Assert.True(Directory.Exists(subdir), $"a folder with no marker yet is not provably stale, but the sweep reaped {subdir}");
     }
@@ -45,7 +46,7 @@ public sealed class ModuleInitSweepTests : IDisposable
         string subdir = NewSubfolder();
         File.WriteAllText(Path.Combine(subdir, PidMarker), string.Empty);
 
-        ModuleInit.SweepStaleDirs(_root);
+        TestRunFolder.SweepStaleDirs(_root);
 
         Assert.True(Directory.Exists(subdir), $"a marker written but not yet filled in is not provably stale, but the sweep reaped {subdir}");
     }
@@ -56,7 +57,7 @@ public sealed class ModuleInitSweepTests : IDisposable
         string subdir = NewSubfolder();
         Directory.SetLastWriteTimeUtc(subdir, DateTime.UtcNow.AddHours(-2));
 
-        ModuleInit.SweepStaleDirs(_root);
+        TestRunFolder.SweepStaleDirs(_root);
 
         Assert.False(Directory.Exists(subdir), $"a folder with no marker for two hours is stale, but the sweep kept {subdir}");
     }
@@ -71,7 +72,7 @@ public sealed class ModuleInitSweepTests : IDisposable
         process.WaitForExit();
         File.WriteAllText(Path.Combine(subdir, PidMarker), process.Id.ToString(CultureInfo.InvariantCulture));
 
-        ModuleInit.SweepStaleDirs(_root);
+        TestRunFolder.SweepStaleDirs(_root);
 
         Assert.False(Directory.Exists(subdir), $"an exited process left {subdir} behind, but the sweep kept it");
     }
@@ -82,7 +83,7 @@ public sealed class ModuleInitSweepTests : IDisposable
         string subdir = NewSubfolder();
         File.WriteAllText(Path.Combine(subdir, PidMarker), Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
 
-        ModuleInit.SweepStaleDirs(_root);
+        TestRunFolder.SweepStaleDirs(_root);
 
         Assert.True(Directory.Exists(subdir), $"a live process owns {subdir}, but the sweep reaped it");
     }
@@ -104,7 +105,7 @@ public sealed class ModuleInitSweepTests : IDisposable
         string subdir = NewSubfolder();
         File.WriteAllText(Path.Combine(subdir, PidMarker), systemPid.ToString(CultureInfo.InvariantCulture));
 
-        ModuleInit.SweepStaleDirs(_root);
+        TestRunFolder.SweepStaleDirs(_root);
 
         Assert.True(Directory.Exists(subdir), $"a running process holds the pid in {subdir}, but the sweep reaped it");
     }
@@ -150,7 +151,7 @@ public sealed class ModuleInitSweepTests : IDisposable
                 + $"inside xUnit's 11 s exit watchdog; exit {child.ExitCode}; stderr: {errors}"
         );
 
-        ModuleInit.SweepStaleDirs(runsRoot);
+        TestRunFolder.SweepStaleDirs(runsRoot);
 
         Assert.False(Directory.Exists(childDir), $"the child has exited, but the next run's sweep kept {childDir}");
     }

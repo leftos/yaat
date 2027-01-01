@@ -177,6 +177,10 @@ The second is `CrossFeedsFollowingClearance` (bool, whether a takeoff or line-up
 
 The third is `RunwaysCrossedInTransmission` (list of runways, those every `CROSS` ahead of the block in its transmission cleared, which a `TAXI` there clears on its new route; absent restores none).
 
+`GivenBeforeHold` (bool, written only when true, absent on older snapshots; no schema bump) is on both `CommandBlockDto` and `DeferredDispatchDto`: a `HOLD` was given while the block or deferral waited, so a `CROSS` in it clears its crossing and leaves the `HOLD` standing. It is never taken back; absent restores false, and such a `CROSS` ends the `HOLD`.
+
+`HoldingShortPhaseDto.ToldToHoldShort` (bool?, written only when true, absent on older snapshots; no schema bump) is an `HS` of the runway the aircraft is held at, given there: a `RES` after the restore leaves it at the bar. Absent restores none, and the `RES` crosses.
+
 These `AircraftProcedureDto` fields carry the via clearances and the speed memory, omitted at the default and absent on older snapshots, with no schema bump: `ClimbViaTargetFt` (int?, the top altitude the climb via flies to; null restores no climb via), `StarViaTransmissionId` / `ClimbViaTransmissionId` (int?, the transmission whose DVIA or CVIA is in force, so a CFIX in that transmission restored mid-chain still reads the via clearance as its own), `ClimbViaTopFromTdls` (bool, written only when true: the climb via's top is the TDLS default and is worked out again at each line-up or takeoff clearance), `SentPdcAltitudeKind` / `SentPdcAltitudeFt` (`TdlsDepartureAltitudeKind` by ordinal and int?, written only when set: the altitude the sent PDC clears the aircraft to fly after takeoff, which a line-up or takeoff clearance reads before the facility default; an older snapshot restores none), `LastCrossedPublishedSpeedKts` (double?, the last published speed crossed on the procedure; an older snapshot restores no memory, so a resume holds no ceiling until the next published speed is crossed), and `DestinationRunwayFromStar` (bool, written only when true: a STAR's own runway transition set `DestinationRunway`, so ending the STAR clears it; an older snapshot reads false and keeps the runway as an approach's or pattern's).
 
 `HoldShortPointDto.StopMoved` (bool?, written only when true, absent on older snapshots; no schema bump) latches that the taxi phase has moved a bar's stop forward (an unable bar's, or a taxiway bar's whose firm-rate stop fell in the wingtip-envelope window), so a restored taxi does not move it again. The latch lives on the bar rather than the phase, so `TaxiingPhaseDto` carries no unable-stop node.
@@ -185,7 +189,7 @@ These `AircraftProcedureDto` fields carry the via clearances and the speed memor
 
 `HoldingInPositionPhaseDto` no longer carries `NotClearReportPositions` (schema 51): the hold's not-clear report goes to the position the pilot is tuned to, so there is no list to restore. An older snapshot that still carries the member loads fine and the member is ignored.
 
-`HoldingInPositionPhaseDto.EndsBrokenOffFollow` (bool?, written only when true, absent on older snapshots; no schema bump, still 40) marks the hold a `HOLD` that broke off a `FOLLOWG` follow ends in, so a restored aircraft still refuses `RES` there (`GroundCommandHandler.RefusesResumeTaxi`); a lead-gone hold in position is not marked.
+`HoldingInPositionPhaseDto.EndsBrokenOffFollow` (bool?, written only when true, absent on older snapshots; no schema bump, still 40) marks the hold a `HOLD` that broke off a `FOLLOWG` follow ends in, so a restored aircraft still refuses `RES` there (`GroundCommandHandler.HasNothingToResume`); a lead-gone hold in position is not marked.
 
 `LowApproachPhaseDto` carries no `GoAroundAgl`, `ThresholdLat` or `ThresholdLon`: the level-off height is derived from the category and field elevation and the phase no longer measures to the threshold. Older snapshots that still hold those members load, the extra properties being ignored.
 
@@ -237,6 +241,10 @@ A restore that kept no latch would let the stop go once the aircraft had slowed 
 
 The aircraft's own `AircraftGroundOps.TaxiEdgeTrail` is `[JsonIgnore]`; this DTO field is its carrier.
 
+`AircraftGroundOpsDto.IsOnFollowWay` (bool: the aircraft's way on the ground is a `FOLLOWG` follow's, whatever has happened to the follow since; optional, no schema bump) is written only when true; an earlier snapshot restores false.
+
+`AircraftGroundOpsDto.RunwayHoldShorts` (`List<RunwayHoldShortDto>?`: each runway a controller told a `FOLLOWG` follower to hold short of, which auto-cross never crosses, with the lead it was given under, null while none was followed; optional, no schema bump) is written only when there is one; an earlier snapshot restores none.
+
 `AircraftGroundOpsDto.CrabRemovalSecondsLeft` (the time left to swing the nose out of the crab after a crabbed touchdown; optional, no schema bump, left out of the JSON while null) restores null from an earlier snapshot: no removal.
 
 `AircraftGroundOpsDto` carries the ground conflict detector's cross-pass state the same additive way (no schema bump; each is written only when non-default, so a snapshot with none set is byte-identical to an older one, and an older snapshot restores them false or 0): `CrossingStopCurveCarry` (the crossing stop curve limited the aircraft last pass, so the next pass gives it the curve again), `CrossingStopCurveBoundClosureTravelFt` (the travel of traffic the curve counted since the carry began, which decides when a crosser held at its ground speed is released), `BrakedByDetectorLastPass` (the detector's limit was below the aircraft's ground speed) and `HeldBySweptPairLastPass` (the detector held the aircraft short of a tug move's swept path last pass, so a routeless mover it brought to rest keeps its swept path). A replay that dropped them would brake a carried crosser differently, so they round-trip bit-exact ([conflict-and-visual-detection.md](conflict-and-visual-detection.md)). `GiveWayStoppedTrafficReported` (the pilot has said "holding for … it appears stopped" under the current GIVEWAY) is written the same way and restored after `Hold`, since the latch belongs to that directive.
@@ -263,11 +271,19 @@ Absent fields restore as no route and no latch, and a follow restored with no fo
 
 **The radio-collision switch is carried the same way.** `SimScenarioState.RadioCollisions` ([solo-training-pilot-speech.md](solo-training-pilot-speech.md) § Colliding calls) rides `ScenarioSnapshotDto.RadioCollisions`. `RecordingArchive.ReadInitialRadioCollisions` reads the first snapshot's value (false for a recording with no snapshots or one that predates the field) into `SessionRecording.RadioCollisions`, and `ReplayDriver` sets it with the turn model. Only the server's fresh live load sets it on.
 
+**The beacon-code switch is carried the same way.** `SimScenarioState.BeaconAllocation` (`Sequential` | `Banked`, [scenario-loading-and-generation.md](scenario-loading-and-generation.md)) rides `ScenarioSnapshotDto.BeaconAllocation`, and `RecordingArchive.ReadInitialBeaconAllocation` reads it into `SessionRecording.BeaconAllocation` (`Sequential` for a recording that predates it). Only the server's fresh live load sets `Banked`.
+
+A random draw depends on which codes are free, so a `Banked` session's `BeaconCodePoolDto` carries the pool's random stream (`Rng`) and its own list of codes in use (`UsedCodes`, ascending, the codes of flights still to spawn included). A restore puts that list back in place of `AssignedCodes`, which names only the aircraft present. Both are left out of the JSON in a `Sequential` session, with no schema bump.
+
+A replayed `RecordedAircraftSpawn` of a `Banked` session draws a code as the live generator did, so the stream and the free codes move alike. When the draw differs from the recorded code, the recorded one wins, the drawn one is released and a `[replay-fidelity]` warning says so.
+
 **The run profile is not a field.** `SimulationEngine.RunProfile` (live / replay / test / soak — [tick-loop.md](tick-loop.md) § the engine's partial files) is host state: the host that drives the engine sets it, and it is never captured into or restored from a snapshot. Restoring a live snapshot into a replaying room must not make the room live.
 
 **An "on by default" scenario setting still defaults to `false` on the Sim side.** `SimScenarioState.AutoCrossRunwayMode` (enum, `Off`) and `AutoPullUpToParallel` (bare `bool`, false) default off, the `PhaseContext` fallback is `Scenario?.X ?? false`, and the `ScenarioSnapshotDto` field is the same.
 
 `SimScenarioState.RunScenarioStripMoves` is the exception: it defaults to `true` on the Sim side, as does `ScenarioSnapshotDto.RunScenarioStripMoves` (optional, no schema bump), so a recording or snapshot that predates it keeps running scenario strip moves.
+
+`SimScenarioState.PilotsSayWhenToDescend` is off on the Sim side, in `ScenarioSnapshotDto` (optional, no schema bump) and in a room checkpoint without it, so a recording made without the setting replays with no start-down line.
 
 The on-by-default for the settings above lives only in the client's `UserPreferences` (`AutoPullUpToParallel` defaults true there), which pushes the value to the server at scenario bootstrap (`MainViewModel.SendAutoCrossRunwayMode` / `SendAutoPullUpToParallel`).
 
@@ -415,7 +431,7 @@ A restore applies it to the parsed payload. When the counts no longer match the 
 
 A mismatch drops the playback with a warning and builds the segment afresh from the aircraft's pose; a virtual (negative-id) from-node is not compared: its id hashes its position (`VirtualNode.IdFor`), but it sits at the aircraft's pose when the route was built (`RunwayExitPhase`'s approach leg), so a rebuild puts it somewhere else.
 
-More fields are the same kind (nullable, written only when set, null on older snapshots; no schema bump): `HoldingShortPhaseDto.WaitingForLead` (bool?, the hold, cleared across, is waiting at its bar for the lead of the follow armed behind it) with `SaidWaitForLead` (bool?, the "waiting for the traffic to pass" call made for the current wait; a restore does not repeat it), both omitted when null.
+More fields are the same kind (nullable, written only when set, null on older snapshots; no schema bump): `HoldingShortPhaseDto.WaitingForLead` (bool?, the hold, cleared across, is waiting at its bar for the lead of the follow armed behind it) with `SaidWaitForLead` (bool?, the "waiting for the traffic to pass" call made for the current wait; a restore does not repeat it) and `SaidNoWayAcross` (bool?, auto-cross found no way across for the follower held there and the log said so; a restore does not log it again), each omitted when null.
 
 `HoldingShortPhaseDto.DisplayEnd` (string, `1R`) is the end the phase's `Name` gives its runway, chosen once when the hold starts from the room's active runways and kept to the hold's end; omitted when no end was active (the name carries the combined id) and on older snapshots (no schema bump).
 
@@ -831,7 +847,7 @@ ReplayDriver.cs                # Drives a recording forward (range / one second 
                                # (SimulationEngine.InitializeFromArtcc — the coordination channels too) once the config and student position are restored, so the mutations
                                # find what they assume exists. Internal — SimulationEngine.Replay.cs is the public surface over it.
                                # Takes its own Repin() of the recording's WindGridPins before LoadScenario and hands them to SimScenarioState.ReplaceWindGridPins.
-                               # Sets SimScenarioState.TurnModel and RadioCollisions from the SessionRecording before the load's presets dispatch.
+                               # Sets SimScenarioState.TurnModel, RadioCollisions and BeaconAllocation from the SessionRecording before the load's presets dispatch.
 ReplayHost.cs                  # The bare host plus pre-tick recorded actions and post-second action application through the pump and
                                # Actions.ApplyRecorded (unless the caller supplies its own applier); as an IActionHost it delegates every member to the bare host
 ScenarioQueues.cs              # DelayedSpawn (+ HeldForRelease), ScheduledTrigger, ScheduledPreset, ScheduledRelease, ActiveTimer (TIMER countdowns),
@@ -851,8 +867,11 @@ PhaseSnapshotDto.cs            # Polymorphic PhaseDto with [JsonDerivedType] for
                                # FollowingPhaseDto: FollowRoute (TaxiRouteDto) + MergeSegmentIndex + LeadEdgeIntoMerge (TaxiSegmentDto), GivingWay, Unjoinable, ExitingRunways, LeadWaitVerdicts + LeadWaitSecond, LeadDepartureBarNodeId + LeadDepartureRunwayEnd + LeadSeenDeparting, ControllerHoldShorts,
                                # ClearingRoute + ClearingBarNodeId + ClearingAttemptedRunways, Navigator (null with neither route); additive, no schema bump
                                # RunwayInfoDto, ApproachClearanceDto, DepartureClearanceDto, PatternWaypointsDto, etc.
+HoldingShortPhaseDto.AutoCross.cs # Partial of HoldingShortPhaseDto: SaidNoWayAcross
+LandingPhaseDto.LevelHold.cs   # Partial of LandingPhaseDto: the level hold over the runway
 LinedUpAndWaitingPhaseDto.cs   # LinedUpAndWaitingPhase's DTO: the departure instruction and assigned altitude, and BuiltForTakeoff (omitted while false)
-ScenarioSnapshotDto.cs         # SimScenarioState DTO: queues (DelayedSpawnDto carries a full AircraftSnapshotDto from schema 54), generators, settings (TurnModel: absent reads Instant; RadioCollisions: absent reads off), coordination channels; ControllerAi (ControllerAiConfigDto, null when off);
+RpoDescentPromptDto.cs         # Snapshot form of Pilot.RpoDescentPrompt
+ScenarioSnapshotDto.cs         # SimScenarioState DTO: queues (DelayedSpawnDto carries a full AircraftSnapshotDto from schema 54), generators, settings (TurnModel: absent reads Instant; RadioCollisions: absent reads off; BeaconAllocation: absent reads Sequential), coordination channels; ControllerAi (ControllerAiConfigDto, null when off);
                                # AtcPositions (AtcPositionDto: the resolved ATC roster — scenario atc record + owner + TCP; null in a pre-feature snapshot leaves the loader's roster);
                                # AsdexSafetyLogicConfigs (Dictionary<facility id, AsdexSafetyLogicConfigDto + AsdexRunwayConfigDto>, the DTO carrying RunwayConfigurationChosen, omitted while false, and InhibitStartSeconds / SupersededConfigurationIds, omitted while empty, no schema bump (an inhibited position with no start restores as set at the snapshot's second); null-absent when empty — a restore replaces, so null restores as no config);
                                # LegacyAsdexSafetyLogicConfig (the pre-schema-36 single config, JSON name AsdexSafetyLogicConfig; SnapshotSchemaMigrator files it under the primary airport and nulls it);

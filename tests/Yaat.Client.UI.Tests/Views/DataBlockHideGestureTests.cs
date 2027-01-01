@@ -149,8 +149,8 @@ public class DataBlockHideGestureTests
             canvas.Layout = new GroundLayoutDto(
                 "SFO",
                 [
-                    new GroundNodeDto(1, startLat, startLon, "TaxiwayIntersection", null, null, null),
-                    new GroundNodeDto(2, endLat, endLon, "TaxiwayIntersection", null, null, null),
+                    new GroundNodeDto(1, startLat, startLon, "TaxiwayIntersection", null, null, null, null),
+                    new GroundNodeDto(2, endLat, endLon, "TaxiwayIntersection", null, null, null, null),
                 ],
                 [],
                 null,

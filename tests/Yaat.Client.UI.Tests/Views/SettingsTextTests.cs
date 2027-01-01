@@ -50,6 +50,8 @@ public partial class SettingsTextTests
     [InlineData(SettingsSectionId.ScenarioDefaults, "AutoRejectTakeoffOnOccupiedRunway", "auto rejected takeoff")]
     [InlineData(SettingsSectionId.ScenarioDefaults, "AutoArrivalSpacingOnOccupiedRunwayTwr", "auto arrival spacing")]
     [InlineData(SettingsSectionId.ScenarioDefaults, "RpoShowPilotSpeech", "sim-initiated pilot transmissions")]
+    [InlineData(SettingsSectionId.ScenarioDefaults, "PilotsSayWhenToDescendApp", "top of descent")]
+    [InlineData(SettingsSectionId.ScenarioDefaults, "PilotsSayWhenToDescendCtr", "request lower")]
     [InlineData(SettingsSectionId.ScenarioDefaults, "ValidateDctFixes", "validate programmed route")]
     [InlineData(SettingsSectionId.ScenarioEditor, "ResetHiddenMetricCardsCommand", "reset hidden metric cards")]
     [InlineData(SettingsSectionId.ScenarioEditor, "NNumberFinderExcludeHelicopters", "finder hides helicopters")]
@@ -91,7 +93,7 @@ public partial class SettingsTextTests
     }
 
     /// <summary>The Export button for the selected macros says what it needs while it is grayed, and only then.</summary>
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ExportSelectedMacros_SaysWhatItNeedsWhileGrayed()
     {
         var window = new SettingsWindow();
@@ -127,7 +129,7 @@ public partial class SettingsTextTests
     }
 
     /// <summary>The note that Cancel does not undo a download or a delete stands above both groups, so it shows while they are collapsed.</summary>
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Speech_SaysCancelDoesNotUndoADownload_AboveItsGroups()
     {
         var window = new SettingsWindow();

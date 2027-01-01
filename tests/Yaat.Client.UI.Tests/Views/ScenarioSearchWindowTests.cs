@@ -117,7 +117,7 @@ public class ScenarioSearchWindowTests
             ScenarioSearchWindow search = Assert.Single(SearchesOf(window));
 
             browser.SelectedArtcc = other;
-            await browser.ArtccSwitch.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(browser.ArtccSwitch, "the ARTCC switch");
             MainWindowHost.Pump();
 
             Assert.Empty(SearchesOf(window));
@@ -175,7 +175,7 @@ public class ScenarioSearchWindowTests
             vm.Replace.Pairs[0].Find = "IFR";
             vm.Replace.Pairs[0].ReplaceWith = "VFR";
 
-            await vm.PreviewCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(vm.PreviewCommand.ExecuteAsync(null), "the preview command");
             MainWindowHost.Pump();
 
             Assert.NotEmpty(vm.Rows);
@@ -214,7 +214,7 @@ public class ScenarioSearchWindowTests
     {
         window.Show();
         MainWindowHost.Pump();
-        await window.BrowserReady.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.BrowserReady, "the scenario browser's start");
         MainWindowHost.Pump();
     }
 
@@ -224,7 +224,7 @@ public class ScenarioSearchWindowTests
         browser.SelectedTab = ScenarioBrowserTab.Local;
         browser.SelectedLocalRow = browser.LocalRows.Single(row => row.Id == id);
         await browser.OpenCommand.ExecuteAsync(null);
-        await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
         MainWindowHost.Pump();
     }
 

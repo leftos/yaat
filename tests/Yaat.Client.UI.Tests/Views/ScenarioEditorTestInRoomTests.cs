@@ -52,12 +52,12 @@ public class ScenarioEditorTestInRoomTests
             using IDisposable link = ScenarioBrowserRoomLink.Follow(room, window.Browser);
             SelectLocal(window.Browser, MirrorId);
             await window.Browser.OpenCommand.ExecuteAsync(null);
-            await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
 
             // Offline, another copy is deleted; the open one stays open.
             SelectLocal(window.Browser, CopyId);
             prompts.AnswerDelete = true;
-            await window.Browser.DeleteCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(window.Browser.DeleteCommand.ExecuteAsync(null), "the delete command");
             MainWindowHost.Pump();
             Assert.Equal(MirrorId, window.Editor.Session?.ScenarioId);
 
@@ -143,7 +143,7 @@ public class ScenarioEditorTestInRoomTests
     {
         MainViewModel room = MentorInRoom();
         room.ActiveScenarioId = "scenario-1";
-        await room.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(room.NavDataInitialization, "the startup nav-data load");
         LocalScenarioStore store = SeededStore(withServerCopy: true);
         (ScenarioEditorWindow window, YesPrompts prompts, List<(string, string, string?)> loads) = NewWindow(room, store);
         List<string> begun = BeginsOf(room);
@@ -153,7 +153,7 @@ public class ScenarioEditorTestInRoomTests
             SelectLocal(window.Browser, MirrorId);
             Assert.True(window.Browser.TestInRoomCommand.CanExecute(null));
 
-            await window.Browser.TestInRoomCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(window.Browser.TestInRoomCommand.ExecuteAsync(null), "the Test in Room command");
             MainWindowHost.Pump();
 
             Assert.Equal([MirrorName], prompts.ReplaceRunningAsked);
@@ -180,7 +180,7 @@ public class ScenarioEditorTestInRoomTests
         Assert.False(room.ShowScenarioSwitchConfirmation);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task LoadTestScenario_CancelsAnOrdinaryLoadParkedAtTheSetupDialog()
     {
         // MainViewModel's own UserPreferences reads the per-test file this instance wrote ([PreferencesFilePerTest]).
@@ -205,7 +205,7 @@ public class ScenarioEditorTestInRoomTests
     {
         MainViewModel room = MentorInRoom();
         room.ActiveScenarioId = "scenario-1";
-        await room.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(room.NavDataInitialization, "the startup nav-data load");
         List<bool> rememberedAtBegin = RememberAtEachBegin(room, "A1");
 
         await room.LoadTestScenarioAsync(Scenario("T1", "Tango"), "Tango", "A1", null);
@@ -218,7 +218,7 @@ public class ScenarioEditorTestInRoomTests
         Assert.Contains(room.Preferences.RecentScenarios, r => r.ApiId == "A1");
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task LoadTestScenario_ThroughTheSetupDialog_NeverEntersRecent()
     {
         // MainViewModel's own UserPreferences reads the per-test file this instance wrote ([PreferencesFilePerTest]).
@@ -237,7 +237,7 @@ public class ScenarioEditorTestInRoomTests
         Assert.Contains(room.Preferences.RecentScenarios, r => r.ApiId == "A1");
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task LoadTestScenario_ThroughTheSetupDialog_SendsTheCarriedSidecar_AndTheNextOrdinaryLoadSendsNone()
     {
         // MainViewModel's own UserPreferences reads the per-test file this instance wrote ([PreferencesFilePerTest]).
@@ -256,7 +256,7 @@ public class ScenarioEditorTestInRoomTests
         Assert.Equal([CarriedSidecar, null], sent);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task LoadTestScenario_SetupDialogCancelled_TheNextOrdinaryLoadSendsNoSidecar()
     {
         // MainViewModel's own UserPreferences reads the per-test file this instance wrote ([PreferencesFilePerTest]).
@@ -274,7 +274,7 @@ public class ScenarioEditorTestInRoomTests
         Assert.Equal([null], sent);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task OrdinaryLoad_WhileATestInRoomLoadIsBeingSent_SendsNoSidecar()
     {
         MainViewModel room = MentorInRoom();
@@ -294,7 +294,7 @@ public class ScenarioEditorTestInRoomTests
         };
 
         Task testLoad = room.LoadTestScenarioAsync(Scenario("T1", "Tango"), "Tango", "A1", CarriedSidecar);
-        await reached.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(reached.Task, "the held load's send");
         await room.LoadScenarioFromJsonAsync(Scenario("O1", "Oscar"), "Oscar", "O1", []);
         release.SetResult(Failed);
         await testLoad;
@@ -434,7 +434,7 @@ public class ScenarioEditorTestInRoomTests
     {
         window.Show();
         MainWindowHost.Pump();
-        await window.BrowserReady.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.BrowserReady, "the scenario browser's start");
         MainWindowHost.Pump();
     }
 

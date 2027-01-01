@@ -55,10 +55,7 @@ public class PointMenuTests
         Assert.Equal([Strip, Separator, fly], body[..3]);
         Assert.StartsWith($"FH {new MagneticHeading(heading).ToDisplayString()} · ", body[3]);
         Assert.Equal([$"Append direct to {Frd}"], body[4..]);
-        Assert.Equal(
-            [MenuIds.PointFlyHeading, MenuIds.PointDirectTo, MenuIds.PointHoldLeft, MenuIds.PointHoldRight, MenuIds.PointWarpHere],
-            StripTags(menu)
-        );
+        Assert.Equal(PointHoldMenuTests.AirborneStrip, StripTags(menu));
 
         foreach (string id in (string[])[MenuIds.PointFlyHeading, MenuIds.PointDirectTo, MenuIds.PointHoldLeft, MenuIds.PointHoldRight])
         {
@@ -952,7 +949,7 @@ public class PointMenuTests
     }
 
     /// <summary>An unnamed taxiway intersection, the node the recording-host Taxi here tests click; its choices are the host's.</summary>
-    private static GroundNodeDto TaxiNode { get; } = new(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null);
+    private static GroundNodeDto TaxiNode { get; } = new(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null, null);
 
     private static MenuPoint NodePoint(string? runwayEnd) => new(new LatLon(TaxiNode.Latitude, TaxiNode.Longitude), TaxiNode, runwayEnd, [], null);
 
