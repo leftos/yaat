@@ -20,7 +20,10 @@ public static partial class CommandDispatcher
         bool firedFromQueue
     )
     {
+        GroundCommandHandler.CommitUnmakeableCoveredRunways(command, aircraft, ctx);
         CommandResult? result = TryApplyTowerCommandCore(command, aircraft, currentPhase, ctx, firedFromQueue);
+        GroundCommandHandler.LiftCrossedRunwayHoldShorts(command, aircraft, result);
+        GroundCommandHandler.EndRunwayHoldShortsForDeparture(command, aircraft, result);
         EmitProcedureAdvisory(result, aircraft, ctx);
 
         // Any tower or ground instruction ends a CLANDF rollout's licence to backtrack on its own: from here the
@@ -826,7 +829,7 @@ public static partial class CommandDispatcher
             case AssignRunwayCommand assignRwy:
                 return GroundCommandHandler.TryAssignRunway(aircraft, assignRwy.RunwayId);
             case FollowGroundCommand followG:
-                return GroundCommandHandler.TryFollow(aircraft, followG, groundLayout, ctx.FindAircraft, ctx.ListAircraft, ctx.ActiveRunways);
+                return GroundCommandHandler.FollowGround(aircraft, followG, groundLayout, ctx);
             case GiveWayCommand gw:
                 return GroundCommandHandler.TryGiveWay(aircraft, gw.TargetCallsign);
             case ExitLeftCommand el:

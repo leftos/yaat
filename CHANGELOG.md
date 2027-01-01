@@ -24,6 +24,7 @@
 - The GPU runtime YAAT once downloaded for its old speech engine is deleted at startup; the one today's speech model uses stays.
 - A new TAXI drops any CROSS not given in the same line.
 - Auto-cross clears every runway crossing, the landing runway's too, and releases aircraft already waiting at one; only HS still holds them.
+- Auto-cross also takes an aircraft on FOLLOWG across each runway it covers; only HS holds it, for any runway of the airport, until CROSS, RES, TAXI or another lead.
 - The scenario windows use one name for each field, and grayed controls say what they need.
 - The Airport Editor lists a map's issues in plain words, naming the taxiway or runway, and its menus, tooltips and notices are reworded to match.
 - TAXI is refused, naming the missing taxiway, when its first taxiway can only be reached by turning back over one the clearance leaves out.

@@ -1945,11 +1945,11 @@ public class FollowingPhaseHoldShortTests(ITestOutputHelper output)
 
     /// <summary>
     /// <c>RES HS 28R 15</c> to a rolling follower whose follow has planned no route, cleared across both, with an assigned route that
-    /// reaches 28R and not 15: every hold short is judged before any is applied, so 15's refusal is the answer and nothing is
-    /// revoked.
+    /// reaches 28R and not 15: 15 is a runway of the airport, so both are taken. With a runway the airport has not in its place, every
+    /// hold short is judged before any is applied, so that one's refusal is the answer and nothing is revoked.
     /// </summary>
     [Fact]
-    public void Following_ResWithTwoRunwayHoldShortsOneUnreachable_RevokesNothing()
+    public void Following_ResWithTwoRunwayHoldShorts_TakesBothOrRevokesNothing()
     {
         if (StartRunwayRun() is not { } run)
         {
@@ -1965,13 +1965,13 @@ public class FollowingPhaseHoldShortTests(ITestOutputHelper output)
         run.Follower.Ground.AssignedTaxiRoute = assigned;
         follow.ClearToCross(RunwayIdentifier.Parse("28R"));
         follow.ClearToCross(RunwayIdentifier.Parse("15"));
-
-        CommandResult res = run.Engine.SendCommand(FollowerCs, "RES HS 28R 15");
-        output.WriteLine($"RES HS 28R 15: {res.Success} {res.Message}");
-        Assert.False(res.Success, res.Message);
-        Assert.Equal("No match for HS 15 in follow route or taxi route", res.Message);
-        Assert.Contains(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28R")));
-        Assert.Contains(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("15")));
+        CommandResult refused = run.Engine.SendCommand(FollowerCs, "RES HS 28R 9");
+        Assert.False(refused.Success, refused.Message);
+        Assert.Equal("No match for HS 9 in follow route or taxi route", refused.Message);
+        Assert.Equal(["28R", "15"], follow.CrossingClearedRunways.Select(static r => r.End1));
+        CommandResult taken = run.Engine.SendCommand(FollowerCs, "RES HS 28R 15");
+        Assert.True(taken.Success, taken.Message);
+        Assert.Empty(follow.CrossingClearedRunways);
     }
 
     /// <summary>

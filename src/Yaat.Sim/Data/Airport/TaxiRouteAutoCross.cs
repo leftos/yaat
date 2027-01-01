@@ -43,7 +43,8 @@ public static class TaxiRouteAutoCross
                 continue;
             }
 
-            if (PreClears(mode, hs, activeAtAirport))
+            RunwayIdentifier? crossed = hs.TargetName is { Length: > 0 } target ? RunwayIdentifier.Parse(target) : null;
+            if (Covers(mode, crossed, activeAtAirport))
             {
                 if (!hs.IsCleared)
                 {
@@ -59,31 +60,23 @@ public static class TaxiRouteAutoCross
         }
     }
 
-    private static bool PreClears(AutoCrossRunwayMode mode, HoldShortPoint crossing, IReadOnlyList<ActiveRunway> activeAtAirport) =>
+    /// <summary>
+    /// Whether <paramref name="mode"/> takes an aircraft across the runway <paramref name="crossed"/> without a <c>CROSS</c>: the one
+    /// rule a taxi route's bars and a <c>FOLLOWG</c> follower's are both judged by. Null is a crossing with no runway name.
+    /// </summary>
+    public static bool Covers(AutoCrossRunwayMode mode, RunwayIdentifier? crossed, IReadOnlyList<ActiveRunway> activeAtAirport) =>
         mode switch
         {
             AutoCrossRunwayMode.All => true,
-            AutoCrossRunwayMode.InactiveOnly => !IsActive(crossing, activeAtAirport),
+            AutoCrossRunwayMode.InactiveOnly => !IsActive(crossed, activeAtAirport),
             _ => false,
         };
 
     /// <summary>
-    /// The crossing's runway overlaps an end in <paramref name="activeAtAirport"/>. A crossing with no runway name cannot be told
+    /// The crossed runway overlaps an end in <paramref name="activeAtAirport"/>. A crossing with no runway name cannot be told
     /// inactive, so it counts as active whenever the airport has any active runway.
     /// </summary>
-    private static bool IsActive(HoldShortPoint crossing, IReadOnlyList<ActiveRunway> activeAtAirport)
-    {
-        if (activeAtAirport.Count == 0)
-        {
-            return false;
-        }
-
-        if (crossing.TargetName is not { Length: > 0 } target)
-        {
-            return true;
-        }
-
-        var crossed = RunwayIdentifier.Parse(target);
-        return activeAtAirport.Any(active => crossed.Overlaps(RunwayIdentifier.Parse(active.Designator)));
-    }
+    private static bool IsActive(RunwayIdentifier? crossed, IReadOnlyList<ActiveRunway> activeAtAirport) =>
+        (activeAtAirport.Count > 0)
+        && ((crossed is not { } runway) || activeAtAirport.Any(active => runway.Overlaps(RunwayIdentifier.Parse(active.Designator))));
 }

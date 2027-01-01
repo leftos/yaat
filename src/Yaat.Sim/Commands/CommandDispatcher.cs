@@ -911,11 +911,10 @@ public static partial class CommandDispatcher
             {
                 // Tower command handled the first block. Enqueue remaining blocks
                 // so they execute after phases complete (UpdateCommandQueue picks them
-                // up once CurrentPhase becomes null) — except phase-modifier blocks
-                // (SA / MNA), which we dispatch immediately via the tower path so
-                // they actually arm the just-installed pattern. Otherwise they sit
-                // in the queue forever (UpdateCommandQueue short-circuits while a
-                // phase is active).
+                // up once CurrentPhase becomes null) — except what a FOLLOWG takes from right behind it, and
+                // phase-modifier blocks (SA / MNA), which we dispatch immediately via the tower path so they
+                // actually arm the just-installed pattern. Otherwise they sit in the queue forever
+                // (UpdateCommandQueue short-circuits while a phase is active).
                 //
                 // A single block supersedes the queue only when it is a fresh taxi or pushback clearance: an
                 // amendment to the movement in progress (HOLD / RES / HS / CROSS / a mid-push PUSH FACE) keeps the
@@ -927,11 +926,11 @@ public static partial class CommandDispatcher
                 {
                     List<CommandBlock> phasePreserved = SupersedeForPhase(compound, aircraft, ctx, clearsQueue: true);
 
-                    var modifierMessages = new List<string>();
+                    FollowTake<ParsedBlock> behindFollow = TakeBehindFollow(compound, aircraft, ctx);
+                    List<string> modifierMessages = [.. behindFollow.Said];
                     var remainingBlocks = new List<ParsedBlock>();
-                    for (int i = 1; i < compound.Blocks.Count; i++)
+                    foreach (ParsedBlock pb in behindFollow.Remaining)
                     {
-                        ParsedBlock pb = compound.Blocks[i];
                         if (IsImmediatePhaseModifierBlock(pb))
                         {
                             ParsedCommand modCmd = pb.Commands[0];
@@ -977,6 +976,7 @@ public static partial class CommandDispatcher
                         hadPendingCrossingBeforeDispatch,
                         ctx
                     );
+                    AttachFollowCrossingTrigger(aircraft.Queue.Blocks.Skip(firstRemainingIdx), behindFollow.AfterCrossing);
                     // Ahead of the compound's own blocks, not behind them: a preserved block predates this
                     // transmission and goes back to its place in queue order. Each transmission advances on its own
                     // (its blocks share its TransmissionId), so the order does not decide when it fires.

@@ -16,7 +16,7 @@ namespace Yaat.Sim.Phases.Ground;
 /// </summary>
 /// <param name="holdShort">The bar held at.</param>
 /// <param name="arrival">Where the aircraft came to rest against the bar's point, judged as the hold was taken.</param>
-public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival arrival) : Phase
+public sealed partial class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival arrival) : Phase
 {
     private static readonly ILogger Log = SimLog.CreateLogger("HoldingShortPhase");
 
@@ -62,13 +62,15 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
 
     /// <summary>
     /// Releases this crossing hold when auto-cross has cleared its bar on <paramref name="route"/>, with the way across prepared as a
-    /// <c>CROSS</c> prepares it: a follow armed behind the hold gets its crossing in front, or it would stop at this bar again. The
-    /// aircraft stays held when there is no way across.
+    /// <c>CROSS</c> prepares it: a completed route gets its crossing to the far side. The
+    /// aircraft stays held when there is no way across. A hold with a follow armed behind it is left alone: it reads the mode itself
+    /// each tick (<see cref="CrossesByAutoCross"/>).
     /// </summary>
     internal void ReleaseIfAutoCrossed(AircraftState aircraft, TaxiRoute route, ActiveRunways activeRunways)
     {
         if (
             (_holdShort.Reason != HoldShortReason.RunwayCrossing)
+            || (ArmedFollow(aircraft.Phases) is not null)
             || !route.HoldShortPoints.Exists(point => (point.NodeId == _holdShort.NodeId) && point.ClearedByAutoCross)
         )
         {
@@ -322,6 +324,11 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
             }
         }
 
+        if (CrossesByAutoCross(ctx))
+        {
+            return true;
+        }
+
         RetryWithheldReadyCall(ctx);
         if (
             (ElapsedSeconds >= InitialCallupCall.AfterTaxiArrivalDelaySeconds(ctx.Aircraft.Callsign)) && (PresetTaxiStopLocation(ctx) is { } location)
@@ -353,7 +360,7 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
             && (ctx.GroundLayout is { } layout)
             && layout.Nodes.TryGetValue(_holdShort.NodeId, out GroundNode? bar)
             && (ctx.AircraftLookup?.Invoke(follow.TargetCallsign) is { IsOnGround: true } lead)
-            && FollowingPhase.WaitsAtBarForLead(ctx, layout, lead, new FollowingPhase.BarCrossing(bar, follow.CrossingClearedRunways));
+            && FollowingPhase.WaitsAtBarForLead(ctx, layout, lead, new FollowingPhase.BarCrossing(bar, follow.CrossableRunways(ctx)));
         if (waiting != _waitingForLead)
         {
             _waitingForLead = waiting;
@@ -669,6 +676,7 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
             ReadyCallWithheld = _readyCallWithheld ? true : null,
             WaitingForLead = _waitingForLead ? true : null,
             SaidWaitForLead = _saidWaitForLead ? true : null,
+            SaidNoWayAcross = _saidNoWayAcross ? true : null,
             DisplayEnd = _displayEnd,
             Arrival = Arrival == HoldShortArrival.HeldShort ? null : Arrival,
         };
@@ -688,6 +696,7 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
             _readyCallWithheld = dto.ReadyCallWithheld ?? false,
             _waitingForLead = dto.WaitingForLead ?? false,
             _saidWaitForLead = dto.SaidWaitForLead ?? false,
+            _saidNoWayAcross = dto.SaidNoWayAcross ?? false,
             _displayEnd = dto.DisplayEnd,
             Status = (PhaseStatus)dto.Status,
             ElapsedSeconds = dto.ElapsedSeconds,

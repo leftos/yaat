@@ -2671,7 +2671,7 @@ public sealed class RunwayExitPhase : Phase
 
         if (ctx.Aircraft.Phases is { PreClearedCrossing: { } dropped } phases)
         {
-            phases.PreClearedCrossing = null;
+            phases.SpendPreClearedCrossing();
             DropPreClearedCrossing(ctx, dropped);
         }
 
@@ -2935,7 +2935,7 @@ public sealed class RunwayExitPhase : Phase
             return;
         }
 
-        phases.PreClearedCrossing = null;
+        phases.SpendPreClearedCrossing();
         if (nearBars.FirstOrDefault(bar => (bar.RunwayId is { } runway) && runway.Contains(cleared)) is not { } nearBar)
         {
             DropPreClearedCrossing(ctx, cleared);
@@ -2981,7 +2981,7 @@ public sealed class RunwayExitPhase : Phase
             return false;
         }
 
-        phases.PreClearedCrossing = null;
+        phases.SpendPreClearedCrossing();
         route.CurrentSegmentIndex = route.Segments.Count;
         ctx.Aircraft.Ground.AssignedTaxiRoute = route;
         ctx.Aircraft.Ground.CurrentTaxiway = taxiway;

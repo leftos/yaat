@@ -2672,8 +2672,7 @@ internal static class FlightCommandHandler
             TugReleasePhase.StopDead(aircraft);
             aircraft.Phases = null;
         }
-        aircraft.Ground.AssignedTaxiRoute = null;
-        aircraft.Ground.TaxiEdgeTrail.Clear();
+        aircraft.Ground.ForgetGroundWay();
         aircraft.Targets.TurnRateOverride = null;
         aircraft.Targets.HasExplicitTurnRate = false;
         aircraft.Position = new LatLon(cmd.Latitude, cmd.Longitude);
@@ -2768,8 +2767,7 @@ internal static class FlightCommandHandler
             TugReleasePhase.StopDead(aircraft);
             aircraft.Phases = null;
         }
-        aircraft.Ground.AssignedTaxiRoute = null;
-        aircraft.Ground.TaxiEdgeTrail.Clear();
+        aircraft.Ground.ForgetGroundWay();
         aircraft.Queue.Blocks.Clear();
         aircraft.Ground.Hold = null;
         aircraft.Targets.TurnRateOverride = null;

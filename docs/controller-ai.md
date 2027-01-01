@@ -42,5 +42,5 @@ ControllerAi/Rules/AnswerTaxiInRule.cs   # Ground rule 4: a taxi-in request nami
 ControllerAi/Rules/RunwayCrossingRule.cs  # Ground rule 2: the next uncleared crossing bar (holding at it or within 500 ft) → CROSS <crossing end: the active end, else the nearer> as a combined position when nobody holds Local, else one terminal request line + CoordinationTimeout after 120 s
 ControllerAi/Rules/RunwayCrossingGate.cs  # May a combined tower let an aircraft cross now: no departing/landing/on-surface/short-final occupant, no arrival inside the final gate (3 NM or 90 s within 10 NM, on the course, not climbing, < 2,500 ft AGL), crosser not held
 ControllerAi/Rules/HandToLocalRule.cs  # Ground rule 5: CT <Local callsign> while taxiing, every crossing behind, within 1,200 ft of the departure-runway bar
-ControllerAi/Rules/TaxiRouteProgress.cs  # Reads a taxi route for the brain: next uncleared crossing bar + along-route distance, distance to the departure bar, the crossing end to name (CrossingEnd: active end, else nearest)
+ControllerAi/Rules/TaxiRouteProgress.cs  # Reads a taxi route for the brain: next uncleared crossing bar + along-route distance (none at a bar a FOLLOWG aircraft's runway HS holds), distance to the departure bar, the crossing end to name (CrossingEnd: active end, else nearest)
 ```

@@ -22,6 +22,21 @@ public sealed class TowJudgedNeighbourDto
     public string? StandName { get; init; }
 }
 
+/// <summary>A <see cref="RunwayHoldShort"/>: a runway a follower was told to hold short of, and the lead it was given under.</summary>
+public sealed class RunwayHoldShortDto
+{
+    /// <summary>The runway, by its identifier.</summary>
+    public required string Runway { get; init; }
+
+    /// <summary>The callsign of the aircraft followed as it was given; null, and not written, while none was.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Lead { get; init; }
+
+    internal static RunwayHoldShortDto Of(RunwayHoldShort held) => new() { Runway = held.Runway.ToString(), Lead = held.Lead };
+
+    internal RunwayHoldShort ToHoldShort() => new(RunwayIdentifier.Parse(Runway), Lead);
+}
+
 /// <summary>A <see cref="PresetTaxiStop"/>: the stop a spawn's timed TAXI preset ends at.</summary>
 public sealed class PresetTaxiStopDto
 {
@@ -106,6 +121,21 @@ public sealed class AircraftGroundOpsDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? TaxierHeldFor { get; init; }
+
+    /// <summary>
+    /// Whether the aircraft's way on the ground is a follow's (<see cref="AircraftGroundOps.IsOnFollowWay"/>). Optional — earlier
+    /// snapshots restore false. Written only when true, so a snapshot of any other aircraft is byte-identical to one taken before the
+    /// field existed.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsOnFollowWay { get; init; }
+
+    /// <summary>
+    /// The runways the controller told a <c>FOLLOWG</c> follower to hold short of (<see cref="AircraftGroundOps.RunwayHoldShorts"/>);
+    /// null when there are none. Optional — earlier snapshots restore none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<RunwayHoldShortDto>? RunwayHoldShorts { get; init; }
 
     /// <summary>
     /// Seconds the taxier has been held for a tug move while at rest; optional — earlier snapshots restore 0. Written only when

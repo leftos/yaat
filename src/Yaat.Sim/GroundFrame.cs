@@ -102,11 +102,12 @@ public static class GroundFrame
 
     /// <summary>
     /// Ground → air for a helicopter's air taxi: the frame conversion of <see cref="LeaveGround"/>, but the aircraft stays under
-    /// ground control, so a MON's monitoring mark stays.
+    /// ground control, so a MON's monitoring mark stays. The runways its follow holds short of go: it is off the ground they lie on.
     /// </summary>
     public static void LiftIntoAirTaxi(AircraftState aircraft, double iasKts)
     {
         aircraft.IsOnGround = false;
+        aircraft.Ground.EndFollowWay();
         aircraft.IndicatedAirspeed = iasKts;
     }
 }

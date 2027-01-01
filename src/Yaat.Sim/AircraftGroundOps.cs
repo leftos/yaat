@@ -11,7 +11,7 @@ namespace Yaat.Sim;
 /// hold flags, conflict-detection overrides, pushback heading, and the spawn-readback
 /// gate.
 /// </summary>
-public class AircraftGroundOps
+public partial class AircraftGroundOps
 {
     /// <summary>
     /// Cached ground layout for the airport this aircraft is currently at (or about to land at).
@@ -628,6 +628,8 @@ public class AircraftGroundOps
                 ],
             TowHeldWarnings = TowHeldWarnings.Count == 0 ? null : [.. TowHeldWarnings.Order(StringComparer.Ordinal)],
             TaxierHeldFor = TaxierHeldFor.Count == 0 ? null : [.. TaxierHeldFor.Order(StringComparer.Ordinal)],
+            IsOnFollowWay = IsOnFollowWay,
+            RunwayHoldShorts = RunwayHoldShorts.Count == 0 ? null : [.. RunwayHoldShorts.Select(RunwayHoldShortDto.Of)],
             TowHoldElapsedSeconds = TowHoldElapsedSeconds,
             ConflictBreakRemainingSeconds = ConflictBreakRemainingSeconds,
             SpeedLimit = SpeedLimit,
@@ -693,6 +695,8 @@ public class AircraftGroundOps
             TowJudgedNeighbours = dto.TowJudgedNeighbours?.ToFrozenDictionary(n => n.Callsign, n => n.StandName, StringComparer.OrdinalIgnoreCase),
             TowHeldWarnings = (dto.TowHeldWarnings ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
             TaxierHeldFor = (dto.TaxierHeldFor ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
+            IsOnFollowWay = dto.IsOnFollowWay,
+            RunwayHoldShorts = [.. (dto.RunwayHoldShorts ?? []).Select(static held => held.ToHoldShort())],
             TowHoldElapsedSeconds = dto.TowHoldElapsedSeconds,
             ConflictBreakRemainingSeconds = dto.ConflictBreakRemainingSeconds,
             SpeedLimit = dto.SpeedLimit,

@@ -34,9 +34,15 @@ internal static class FollowCornerGeometry
 
     /// <summary>
     /// A C560 spawned on B at <c>Chain[2]</c> facing the 28R bar, cleared <c>TAXI B W 30</c> (crossings pre-cleared) and ticked
-    /// until its trail holds at least two edges.
+    /// until its trail holds at least two edges. Auto-cross is off from the moment its taxi is accepted: the lead keeps the crossings
+    /// that taxi cleared, and a follower holds at every runway bar until a <c>CROSS</c>.
     /// </summary>
-    internal static LeadRun? StartTaxiingLead(ITestOutputHelper output)
+    internal static LeadRun? StartTaxiingLead(ITestOutputHelper output) => StartTaxiingLead(output, AutoCrossRunwayMode.Off);
+
+    /// <summary>
+    /// <see cref="StartTaxiingLead(ITestOutputHelper)"/>, auto-cross in <paramref name="followerMode"/> once the lead's taxi is accepted.
+    /// </summary>
+    internal static LeadRun? StartTaxiingLead(ITestOutputHelper output, AutoCrossRunwayMode followerMode)
     {
         if (NewEngine(output, autoCrossMode: AutoCrossRunwayMode.All) is not { } setup)
         {
@@ -46,6 +52,11 @@ internal static class FollowCornerGeometry
         (SimulationEngine engine, AirportGroundLayout layout) = setup;
         List<GroundNode> chain = BChain(layout);
         AircraftState lead = AddTaxiing(setup, "N1LED", "C560", (chain[2], chain[1]), "TAXI B W 30");
+        engine.Scenario!.AutoCrossRunwayMode = followerMode;
+        Assert.DoesNotContain(
+            lead.Ground.AssignedTaxiRoute!.HoldShortPoints,
+            static bar => (bar.Reason == HoldShortReason.RunwayCrossing) && !bar.IsCleared
+        );
         for (int second = 0; (second < 120) && (lead.Ground.TaxiEdgeTrail.Edges.Count < 2); second++)
         {
             engine.TickOneSecond();

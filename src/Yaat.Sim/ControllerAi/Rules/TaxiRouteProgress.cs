@@ -1,3 +1,4 @@
+using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
@@ -24,7 +25,7 @@ public static class TaxiRouteProgress
     {
         if (aircraft.Phases?.CurrentPhase is HoldingShortPhase { HoldShort: { Reason: HoldShortReason.RunwayCrossing, IsCleared: false } bar })
         {
-            return new PendingHoldShort(bar, 0);
+            return GroundCommandHandler.IsHeldByHoldShortOnFollow(aircraft, bar) ? null : new PendingHoldShort(bar, 0);
         }
 
         if (aircraft.Phases?.CurrentPhase is not TaxiingPhase)

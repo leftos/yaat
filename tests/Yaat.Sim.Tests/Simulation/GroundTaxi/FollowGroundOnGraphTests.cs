@@ -744,7 +744,7 @@ public class FollowGroundOnGraphTests(ITestOutputHelper output)
     [Fact]
     public void Following_GivingWay_LeadReroutedOffThePath_ReplansThatTickAndIsReleased()
     {
-        if (FollowCornerGeometry.StartTaxiingLead(output) is not { } run)
+        if (FollowCornerGeometry.StartTaxiingLead(output, AutoCrossRunwayMode.All) is not { } run)
         {
             return;
         }

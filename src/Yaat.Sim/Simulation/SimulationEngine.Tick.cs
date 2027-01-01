@@ -1939,6 +1939,7 @@ public sealed partial class SimulationEngine
             GroundLayout = groundLayout,
             // No scenario loaded: the room has named no active runways.
             ActiveRunways = Scenario?.ActiveRunways ?? ActiveRunways.Empty,
+            AutoCrossRunwayMode = Scenario?.AutoCrossRunwayMode ?? AutoCrossRunwayMode.Off,
             ToweredAirports = Scenario?.ToweredAirports ?? ToweredAirports.Empty,
             Weather = World.Weather,
             ScenarioElapsedSeconds = Scenario?.ElapsedSeconds ?? 0,
@@ -1969,8 +1970,7 @@ public sealed partial class SimulationEngine
             MarkHoldShortNodeOccupied = (occupiedNodes is not null) ? nodeId => occupiedNodes.Add(nodeId) : null,
             JoinExitSegmentOccupants = (occupiedNodes is not null) ? () => AddExitSegmentOccupancy(aircraft, ref _exitSegmentOccupants) : null,
             TowerPosition = (Scenario?.IsStudentTowerPosition == true) ? Scenario.StudentPosition : null,
-            // Phases that consult follow targets (pattern spacing, VfrFollowPhase)
-            // need a way to resolve the lead aircraft by callsign.
+            // Phases that consult follow targets (pattern spacing, VfrFollowPhase) need a way to resolve the lead aircraft by callsign.
             AircraftLookup = AircraftLookupLive,
         };
     }
