@@ -177,6 +177,7 @@
         DrawnRoutePreview="{Binding DrawnRoutePreview}"
         DrawHoverPreview="{Binding DrawHoverPreview}"
         PushRoutePreview="{Binding PushRoutePreview}"
+        TowPreview="{Binding TowPreview}"
         IsDrawingRoute="{Binding IsDrawingRoute}"
         IsMeasuring="{Binding Measure.IsMeasuring}"
         RangeBearingLines="{Binding Measure.Lines}"

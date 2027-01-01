@@ -81,10 +81,6 @@ public sealed partial class GroundCanvas : MapCanvasBase, IDisposable
         nameof(DrawHoverPreview)
     );
 
-    public static readonly StyledProperty<TugPlan?> PushRoutePreviewProperty = AvaloniaProperty.Register<GroundCanvas, TugPlan?>(
-        nameof(PushRoutePreview)
-    );
-
     public static readonly StyledProperty<IReadOnlyList<PushWaypointMark>?> PushWaypointMarksProperty = AvaloniaProperty.Register<
         GroundCanvas,
         IReadOnlyList<PushWaypointMark>?
@@ -721,13 +717,6 @@ public sealed partial class GroundCanvas : MapCanvasBase, IDisposable
         set => SetValue(DrawHoverPreviewProperty, value);
     }
 
-    /// <summary>The planned tug move being drawn, each move with the path it flies, or null when none is.</summary>
-    public TugPlan? PushRoutePreview
-    {
-        get => GetValue(PushRoutePreviewProperty);
-        set => SetValue(PushRoutePreviewProperty, value);
-    }
-
     /// <summary>
     /// The push route's point markers, aligned with <see cref="DrawWaypoints"/> (positions, marked-point facings, forced
     /// kinds), or null when no push route is being drawn — which is also how the canvas tells push-draw from taxi-draw.
@@ -909,6 +898,7 @@ public sealed partial class GroundCanvas : MapCanvasBase, IDisposable
             || change.Property == DrawHoverPreviewProperty
             || change.Property == DrawWaypointsProperty
             || change.Property == PushRoutePreviewProperty
+            || change.Property == TowPreviewProperty
             || change.Property == ShownTaxiRoutesProperty
             || change.Property == ShowDebugInfoProperty
             || change.Property == ShowRunwayLabelsProperty
@@ -1013,6 +1003,7 @@ public sealed partial class GroundCanvas : MapCanvasBase, IDisposable
         IReadOnlyList<int>? DrawWaypoints,
         IReadOnlyList<PushWaypointMark>? PushWaypointMarks,
         TugPlan? PushRoutePreview,
+        TowPreview? TowPreview,
         bool IsDrawingRoute,
         IReadOnlyDictionary<string, SKPoint> DataBlockOffsets,
         IReadOnlyDictionary<string, SKPoint> DeconflictOffsets,
@@ -1078,6 +1069,7 @@ public sealed partial class GroundCanvas : MapCanvasBase, IDisposable
             DrawWaypoints,
             DrawnPushWaypointMarks,
             PushRoutePreview,
+            TowPreview,
             IsDrawingRoute,
             new Dictionary<string, SKPoint>(state.ManualOffsets),
             shippedOffsets,
@@ -1373,6 +1365,7 @@ public sealed partial class GroundCanvas : MapCanvasBase, IDisposable
             s.DrawWaypoints,
             s.PushWaypointMarks,
             s.PushRoutePreview,
+            s.TowPreview,
             s.DataBlockOffsets,
             s.DeconflictOffsets,
             s.ShowDebugInfo,

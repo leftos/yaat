@@ -77,6 +77,7 @@ public class GroundRendererClockLineTests
             drawWaypoints: null,
             pushWaypointMarks: null,
             pushPlan: null,
+            towPreview: null,
             dataBlockOffsets: null,
             deconflictOffsets: null,
             showDebugInfo: false,

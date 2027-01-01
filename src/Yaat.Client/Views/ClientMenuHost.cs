@@ -706,6 +706,26 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
         }
     }
 
+    /// <summary>
+    /// Has every ground view plan and draw the tow of <paramref name="row"/> (<see cref="GroundViewModel.ShowTowPreview"/>), as
+    /// <see cref="SetRoutePreview"/> previews on every one; clears it with null, or when <paramref name="callsign"/> is not in the list.
+    /// </summary>
+    public void SetTowPreview(string callsign, PushPastRow? row)
+    {
+        AircraftModel? towed = FindAircraft(callsign);
+        foreach (GroundViewModel ground in main.AllGroundViews)
+        {
+            if ((row is not null) && (towed is not null))
+            {
+                ground.ShowTowPreview(towed, row);
+            }
+            else
+            {
+                ground.ClearTowPreview();
+            }
+        }
+    }
+
     /// <summary>Asks every ground view, as <see cref="SetRoutePreview"/> previews on every one.</summary>
     public bool IsRouteUnder(TaxiRoute route, IReadOnlyList<PixelRect> screenAreas) =>
         main.AllGroundViews.Any(ground => ground.IsRouteUnder(route, screenAreas));

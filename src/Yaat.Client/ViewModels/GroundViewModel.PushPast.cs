@@ -1,3 +1,5 @@
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
 using Yaat.Sim.Commands;
@@ -5,7 +7,15 @@ using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.ViewModels;
 
-/// <summary>The points behind a stopped aircraft a tug can push it back past, as the simulation lists them.</summary>
+/// <summary>The tow of a pointed Push back past row, drawn with the aircraft where it ends.</summary>
+/// <param name="Plan">The planned tow.</param>
+/// <param name="AircraftType">The towed aircraft's type, which its outline at the end is sized by.</param>
+public sealed record TowPreview(TugPlan Plan, string AircraftType);
+
+/// <summary>
+/// The points behind a stopped aircraft a tug can push it back past, as the simulation lists them, and the tow to one drawn while
+/// its menu row is pointed at.
+/// </summary>
 public partial class GroundViewModel
 {
     /// <summary>The distances shown are rounded to this, feet.</summary>
@@ -13,6 +23,16 @@ public partial class GroundViewModel
 
     /// <summary>The search <see cref="GetPushPastAsync"/> runs off the UI thread; a test replaces it to see where it runs.</summary>
     internal Func<AirportGroundLayout, PushPastStance, PushPastOffers?> PushPastSearch { get; set; } = GroundCommandHandler.FindPushPastOffers;
+
+    /// <summary>
+    /// The tow drawn while a Push back past row is pointed at, or null when none is or its tow is refused. Apart from
+    /// <see cref="PushRoutePreview"/>, so a closing menu never takes a drawn push route away.
+    /// </summary>
+    [ObservableProperty]
+    private TowPreview? _towPreview;
+
+    /// <summary>Counts the tow previews asked for and cleared: a background plan is drawn only while its own request is the latest.</summary>
+    private int _towPreviewVersion;
 
     /// <summary>
     /// Whether <paramref name="ac"/> is in a phase and on a taxiway a push back could start from
@@ -62,4 +82,99 @@ public partial class GroundViewModel
 
     private static int RoundedPushPastFt(double distanceFt) =>
         (int)(Math.Round(distanceFt / PushPastRoundingFt, MidpointRounding.AwayFromZero) * PushPastRoundingFt);
+
+    /// <summary>
+    /// Plans the tow of <paramref name="row"/> for <paramref name="ac"/> and shows it as <see cref="TowPreview"/> once planned,
+    /// unless a later call or <see cref="ClearTowPreview"/> came first. Called on the UI thread, where the aircraft and its
+    /// neighbours are read; the plan runs off it.
+    /// </summary>
+    public void ShowTowPreview(AircraftModel ac, PushPastRow row)
+    {
+        ClearTowPreview();
+        if (_domainLayout is not { } layout)
+        {
+            return;
+        }
+
+        int version = _towPreviewVersion;
+        TowPreviewSettled = PlanTugInBackground(
+            TowInputsOf(layout, ac, [row.Goal], ServerWorldCandidates()),
+            answer =>
+            {
+                if ((version == _towPreviewVersion) && (answer.Plan is { } plan))
+                {
+                    TowPreview = new TowPreview(plan, ac.AircraftType);
+                }
+            }
+        );
+    }
+
+    /// <summary>Takes the tow preview away, and drops one still being planned.</summary>
+    public void ClearTowPreview()
+    {
+        _towPreviewVersion++;
+        TowPreview = null;
+    }
+
+    /// <summary>
+    /// Completes once the last tow preview asked for has landed on the UI thread, drawn or dropped; complete from the start when
+    /// none has been.
+    /// </summary>
+    internal Task TowPreviewSettled { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// What <see cref="PlanPushPreview"/> plans a tow of <paramref name="aircraft"/> off any stand, to <paramref name="goals"/> and no
+    /// facing to end on, from. Read on the UI thread; the result holds no aircraft model.
+    /// </summary>
+    private static PushMoveInputs TowInputsOf(
+        AirportGroundLayout layout,
+        AircraftModel aircraft,
+        IReadOnlyList<TugGoal> goals,
+        IReadOnlyList<NeighbourCandidate> others
+    )
+    {
+        // The neighbours are chosen by the same body the simulation plans the executed move with, from the aircraft
+        // the server's world holds, so a push the server would refuse for a neighbour shows that refusal here.
+        NeighbourCandidate subject = TugCandidateOf(aircraft);
+        var request = new TugRequest
+        {
+            Start = new PushbackPose(aircraft.Position, aircraft.Heading.Degrees),
+            StartsAtStand = false,
+            StandName = null,
+            Footprint = AircraftFootprint.FromType(aircraft.AircraftType),
+            MovementArea = MovementAreaClassification.For(layout),
+            Goals = goals,
+            ParkedNeighbours = TugParkedNeighbours.Build(subject, others),
+            DistantNeighbours = TugParkedNeighbours.BuildDistant(subject, others),
+            FinalFacingTrueDeg = null,
+            PreviousKind = null,
+            Forced = false,
+        };
+        return new PushMoveInputs(layout, request, subject, others);
+    }
+
+    /// <summary>
+    /// Plans <paramref name="inputs"/> on a background thread and hands the answer to <paramref name="land"/> on the UI thread.
+    /// </summary>
+    /// <returns>A task that completes once <paramref name="land"/> has run, also when it throws.</returns>
+    private Task PlanTugInBackground(PushMoveInputs inputs, Action<(TugPlan? Plan, string? Refusal)> land)
+    {
+        var settled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = Task.Run(() =>
+        {
+            (TugPlan? Plan, string? Refusal) answer = PlanPushPreviewOrLog(inputs);
+            Dispatcher.UIThread.Post(() =>
+            {
+                try
+                {
+                    land(answer);
+                }
+                finally
+                {
+                    settled.SetResult();
+                }
+            });
+        });
+        return settled.Task;
+    }
 }

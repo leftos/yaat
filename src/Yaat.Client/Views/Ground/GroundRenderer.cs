@@ -209,7 +209,7 @@ public readonly record struct PendingPushPoint(LatLon Point, LatLon Cursor, int 
 /// All SKPaint objects are pre-allocated and reused.
 /// Labels are collected during geometry passes and drawn last with overlap culling.
 /// </summary>
-public sealed class GroundRenderer : IDisposable
+public sealed partial class GroundRenderer : IDisposable
 {
     // Customizable colors — updated via SetColors()
     private SKColor _backgroundColor = SKColor.Parse(GroundColorScheme.DefaultBackground);
@@ -786,6 +786,7 @@ public sealed class GroundRenderer : IDisposable
         IReadOnlyList<int>? drawWaypoints,
         IReadOnlyList<PushWaypointMark>? pushWaypointMarks,
         TugPlan? pushPlan,
+        TowPreview? towPreview,
         IReadOnlyDictionary<string, SKPoint>? dataBlockOffsets,
         IReadOnlyDictionary<string, SKPoint>? deconflictOffsets,
         bool showDebugInfo,
@@ -865,6 +866,7 @@ public sealed class GroundRenderer : IDisposable
             DrawDrawnRoute(canvas, vp, layout, drawnRoutePreview, drawWaypoints, pushWaypointMarks);
             DrawDrawHoverPreview(canvas, vp, layout, drawHoverPreview);
             DrawPushLegs(canvas, vp, pushPlan, _pushLegPaint, _pullLegPaint, _reversalDotPaint);
+            DrawTowPreview(canvas, vp, towPreview);
             DrawNodes(canvas, vp, layout, hoveredNodeId, showDebugInfo, showHoldShort, showParking, showSpot);
             DrawLabels(canvas, hoveredOnly: false);
 
@@ -1747,77 +1749,6 @@ public sealed class GroundRenderer : IDisposable
         float dy = ay - fromScreen.Y;
         float length = MathF.Sqrt((dx * dx) + (dy * dy));
         return length < 1e-3f ? null : (dx / length, dy / length);
-    }
-
-    /// <summary>
-    /// Draws a planned tug move: each move's flown path, as the planner sampled it, with an arrowhead where the
-    /// move ends and a filled dot where the tug stops and reverses. These are free-space paths
-    /// (docs/ground/pushback.md), so they never touch the ground graph the taxi overlays walk. The colour says
-    /// whether the tug reverses the aircraft tail-first (push) or tows it nose-first (pull).
-    /// </summary>
-    private static void DrawPushLegs(SKCanvas canvas, MapViewport vp, TugPlan? plan, SKPaint pushPaint, SKPaint pullPaint, SKPaint dotPaint)
-    {
-        const float reversalDotRadiusPx = 5f;
-
-        if (plan is null)
-        {
-            return;
-        }
-
-        foreach (TugMoveTrace trace in plan.Moves)
-        {
-            if (trace.Samples.Count == 0)
-            {
-                continue;
-            }
-
-            var screen = new List<(float X, float Y)>(trace.Samples.Count);
-            foreach (PushbackPose sample in trace.Samples)
-            {
-                screen.Add(vp.LatLonToScreen(sample.Position.Lat, sample.Position.Lon));
-            }
-
-            SKPaint paint = trace.Move.Kind == PushbackLegKind.Push ? pushPaint : pullPaint;
-            using var path = new SKPath();
-            path.MoveTo(screen[0].X, screen[0].Y);
-            for (int i = 1; i < screen.Count; i++)
-            {
-                path.LineTo(screen[i].X, screen[i].Y);
-            }
-
-            canvas.DrawPath(path, paint);
-            DrawLegArrowHead(canvas, ArrowAnchor(screen), screen[^1], paint);
-
-            // A dwell before the move is a stop-and-reverse: the tug changes direction here.
-            if (trace.Move.DwellBefore)
-            {
-                dotPaint.Color = paint.Color;
-                canvas.DrawCircle(screen[0].X, screen[0].Y, reversalDotRadiusPx, dotPaint);
-            }
-        }
-    }
-
-    /// <summary>
-    /// The point the arrowhead at the end of a sampled path takes its direction from: the last sample far enough
-    /// back for the head to have a direction at all. The samples are about 5 ft apart, so the neighbouring one is
-    /// a pixel or two away at most ground-view zooms and would leave the arrowhead pointing at noise.
-    /// </summary>
-    private static (float X, float Y) ArrowAnchor(List<(float X, float Y)> screen)
-    {
-        const float minAnchorPx = 12f;
-
-        (float X, float Y) end = screen[^1];
-        for (int i = screen.Count - 2; i >= 0; i--)
-        {
-            float dx = end.X - screen[i].X;
-            float dy = end.Y - screen[i].Y;
-            if (((dx * dx) + (dy * dy)) >= (minAnchorPx * minAnchorPx))
-            {
-                return screen[i];
-            }
-        }
-
-        return screen[0];
     }
 
     /// <summary>Two strokes back off the target end of a leg, forming an arrowhead in the leg's direction.</summary>
@@ -3199,6 +3130,8 @@ public sealed class GroundRenderer : IDisposable
         _pushLegPaint.Dispose();
         _pullLegPaint.Dispose();
         _reversalDotPaint.Dispose();
+        _towEndFillPaint.Dispose();
+        _towEndOutlinePaint.Dispose();
         _waypointMarkerPaint.Dispose();
         _waypointTextPaint.Dispose();
         _forcedLegLabelPaint.Dispose();

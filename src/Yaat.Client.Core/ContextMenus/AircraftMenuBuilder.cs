@@ -89,6 +89,7 @@ public static class AircraftMenuBuilder
             host.SetScopePreview(null);
             host.SetMapCue(null);
             host.SetRoutePreview(null);
+            host.SetTowPreview(context.Callsign, null);
         };
         SharedMenuGroups.AddHeader(menu.Items, aircraft, context);
 
@@ -180,6 +181,7 @@ public static class AircraftMenuBuilder
     {
         var host = new PointMenuHostCache(realHost, context.Click.Behind);
         var menu = new ContextMenu();
+        menu.Closed += (_, _) => host.SetTowPreview(context.Callsign, null);
         MenuPoint point = context.Click.Point ?? throw new ArgumentException("The point menu needs a point click.", nameof(context));
         if (context.Click.Behind is { } traffic)
         {

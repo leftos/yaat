@@ -44,11 +44,21 @@ public static partial class MenuCatalog
     private static bool AtNodeStoppedOnTaxiway(IMenuAircraft? aircraft, MenuContext context) =>
         (context.Click.Point?.Node is not null) && CanPushBackPast(aircraft) && (aircraft is { } ac) && !IsRolling(ac);
 
-    /// <summary>The host's one row for the node, or null when it is no point to push back past from here.</summary>
-    private static MenuItem? BuildPointPushPast(IMenuAircraft aircraft, MenuPoint point, MenuContext context, IMenuHost host) =>
-        (point.Node is { } node) && (host.GetPushPastAt(context.Callsign, node).Rows is [{ } row, ..])
-            ? BuildSend("Push back past here", row.Command, context, host)
-            : null;
+    /// <summary>
+    /// The host's one row for the node, which draws its tow while pointed at or focused; null when it is no point to push back past
+    /// from here.
+    /// </summary>
+    private static MenuItem? BuildPointPushPast(IMenuAircraft aircraft, MenuPoint point, MenuContext context, IMenuHost host)
+    {
+        if ((point.Node is not { } node) || (host.GetPushPastAt(context.Callsign, node).Rows is not [{ } row, ..]))
+        {
+            return null;
+        }
+
+        MenuItem item = BuildSend("Push back past here", row.Command, context, host);
+        new PushPastTow(context.Callsign, host).Follow(item, row);
+        return item;
+    }
 
     /// <summary>A click on a named stand or spot with an aircraft that can push back, which Push to sends there.</summary>
     private static bool AtNodePushable(IMenuAircraft? aircraft, MenuContext context) =>

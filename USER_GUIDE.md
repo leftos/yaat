@@ -1224,6 +1224,8 @@ Each row shows the point, the tow's length (`300 ft tow`, with `, long` past 1,0
 
 On the Ground view, with the stopped aircraft selected, right-click a taxi node behind it on its taxiway, or the marker of one of that taxiway's spots, and choose **Push back past here**.
 
+Point at or focus a row of **Push back past…**, or **Push back past here**, and every Ground view draws the tow's path and an outline of the aircraft where the tow ends. Leaving the row or closing the menu takes the drawing away; a push route you have drawn stays. If the tow cannot be planned, nothing is drawn.
+
 A crew already on the taxiway reads back `push back on A, past G, face north`.
 
 The tug is there at once. The push ends the hold and the taxi route, and the answer ends `(taxi route cleared)`. A takeoff, line-up or landing clearance it was holding ends too and is named, as in `(dropped: takeoff clearance for 28R)`. A refused push changes nothing. `PUSH` and `PUSHM` still need a parked aircraft or one holding after a pushback.

@@ -416,6 +416,11 @@ internal sealed class RecordingMenuHost(string input) : IMenuHost
 
     public void SetRoutePreview(TaxiRoute? route) => RoutePreviews.Add(route);
 
+    /// <summary>Every tow asked to be drawn, in order, with its aircraft; the row null for a clear.</summary>
+    public List<(string Callsign, PushPastRow? Row)> TowPreviews { get; } = [];
+
+    public void SetTowPreview(string callsign, PushPastRow? row) => TowPreviews.Add((callsign, row));
+
     /// <summary>The routes <see cref="IsRouteUnder"/> answers yes for, wherever the areas are; none by default.</summary>
     public HashSet<TaxiRoute> CoveredRoutes { get; } = new(ReferenceEqualityComparer.Instance);
 

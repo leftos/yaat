@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -16,8 +17,8 @@ namespace Yaat.Client.ContextMenus;
 /// Commands submenu and the quick commands' row. The host is asked when the submenu first opens, never while the menu
 /// is built; until it answers the submenu shows <see cref="FindingText"/>, and after an answer with no point
 /// <see cref="NoPointText"/>. Otherwise a disabled header says which way the aircraft stays facing, and each row names a point
-/// with its tow's length and command, and under the name what the simulation says of the stop. Clicking a row sends its
-/// command.
+/// with its tow's length and command, and under the name what the simulation says of the stop. A row pointed at or focused
+/// draws its tow (<see cref="PushPastTow"/>). Clicking a row sends its command.
 /// </summary>
 public static class PushPastSubmenu
 {
@@ -82,6 +83,7 @@ public static class PushPastSubmenu
     /// </summary>
     private sealed class LivePoints(MenuItem entry, MenuContext context, IMenuHost host)
     {
+        private readonly PushPastTow _tow = new(context.Callsign, host);
         private Task<PushPastMenu>? _asked;
         private bool _shown;
         private bool _following;
@@ -105,6 +107,7 @@ public static class PushPastSubmenu
                 else
                 {
                     _following = false;
+                    _tow.Clear();
                 }
             };
         }
@@ -165,6 +168,7 @@ public static class PushPastSubmenu
             MenuCommandText.SetCommand(item, point.Command);
             AutomationProperties.SetName(item, row.ToString());
             item.Click += async (_, _) => await ChooseAsync(point.Command);
+            _tow.Follow(item, point);
             return item;
         }
 
@@ -272,6 +276,65 @@ public static class PushPastSubmenu
             TextBlock note = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }.UseBody();
             note.Bind(TextBlock.ForegroundProperty, note.GetResourceObservable(SubtleTextBrushKey));
             return note;
+        }
+    }
+}
+
+/// <summary>
+/// The tow drawn for the one Push back past row of a menu that is pointed at or focused
+/// (<see cref="IMenuHost.SetTowPreview"/>): leaving that row takes it away, unless another row has taken over.
+/// </summary>
+/// <param name="callsign">The aircraft towed.</param>
+/// <param name="host">The host that draws the tow.</param>
+internal sealed class PushPastTow(string callsign, IMenuHost host)
+{
+    private PushPastRow? _drawn;
+
+    /// <summary>Draws <paramref name="point"/>'s tow while <paramref name="item"/> is pointed at or focused.</summary>
+    public void Follow(MenuItem item, PushPastRow point)
+    {
+        item.PointerEntered += (_, _) => Draw(point);
+        item.PointerExited += (_, _) => Leave(point);
+        // The menu's own focus handling may mark focus events handled before handlers added the plain way see them.
+        item.AddHandler(InputElement.GotFocusEvent, (_, _) => Draw(point), handledEventsToo: true);
+        item.AddHandler(
+            InputElement.LostFocusEvent,
+            (_, _) =>
+            {
+                if (!item.IsPointerOver)
+                {
+                    Leave(point);
+                }
+            },
+            handledEventsToo: true
+        );
+    }
+
+    /// <summary>Takes the drawn tow away, if there is one.</summary>
+    public void Clear()
+    {
+        if (_drawn is not null)
+        {
+            _drawn = null;
+            host.SetTowPreview(callsign, null);
+        }
+    }
+
+    private void Draw(PushPastRow point)
+    {
+        // Pointing at a row also focuses it: one tow, asked for once.
+        if (!ReferenceEquals(_drawn, point))
+        {
+            _drawn = point;
+            host.SetTowPreview(callsign, point);
+        }
+    }
+
+    private void Leave(PushPastRow point)
+    {
+        if (ReferenceEquals(_drawn, point))
+        {
+            Clear();
         }
     }
 }

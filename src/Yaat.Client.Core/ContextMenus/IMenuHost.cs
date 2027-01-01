@@ -261,6 +261,12 @@ public interface IMenuHost
     void SetRoutePreview(TaxiRoute? route);
 
     /// <summary>
+    /// Draws the tow <paramref name="row"/> sends <paramref name="callsign"/> on, and the aircraft where it ends, on the ground
+    /// views, replacing the one drawn before; null clears it. A tow the planner refuses draws nothing.
+    /// </summary>
+    void SetTowPreview(string callsign, PushPastRow? row);
+
+    /// <summary>
     /// Whether <paramref name="route"/>, as a ground view draws its preview, runs under one of
     /// <paramref name="screenAreas"/>, rectangles in screen pixels: true when any ground view on show draws a part of it there.
     /// A menu fades on it while it covers the route it previews (<see cref="RoutePreviewFade"/>).

@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Xunit;
 using Yaat.Client.ContextMenus;
@@ -205,6 +206,65 @@ public class PushPastMenuTests
         Assert.Equal([PushPastSubmenu.NoPointText], Texts(submenu));
         Assert.False(((MenuItem)submenu.Items[0]!).IsEnabled);
     }
+
+    /// <summary>A pointed or focused row draws its tow, and leaving it takes the tow away, unless another row has taken over.</summary>
+    [AvaloniaFact]
+    public void PointingAtARow_DrawsItsTow_UntilItIsLeftWithNoOtherRowTakingOver()
+    {
+        (RecordingMenuHost host, MenuItem submenu, PushPastRow[] points) = OpenedOnTwoPoints();
+        (MenuItem first, MenuItem second) = ((MenuItem)submenu.Items[1]!, (MenuItem)submenu.Items[2]!);
+
+        Raise(first, InputElement.PointerEnteredEvent);
+        first.RaiseEvent(new FocusChangedEventArgs(InputElement.GotFocusEvent));
+        Assert.Equal([(Callsign, points[0])], host.TowPreviews);
+
+        Raise(first, InputElement.PointerExitedEvent);
+        Assert.Equal([(Callsign, points[0]), (Callsign, null)], host.TowPreviews);
+
+        host.TowPreviews.Clear();
+        Raise(first, InputElement.PointerEnteredEvent);
+        second.RaiseEvent(new FocusChangedEventArgs(InputElement.GotFocusEvent));
+        Raise(first, InputElement.PointerExitedEvent);
+        Assert.Equal([(Callsign, points[0]), (Callsign, points[1])], host.TowPreviews);
+
+        second.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent));
+        Assert.Equal((Callsign, null), host.TowPreviews[^1]);
+    }
+
+    [AvaloniaFact]
+    public void ClosingTheSubmenu_TakesTheTowAway()
+    {
+        (RecordingMenuHost host, MenuItem submenu, PushPastRow[] points) = OpenedOnTwoPoints();
+        ((MenuItem)submenu.Items[2]!).RaiseEvent(new FocusChangedEventArgs(InputElement.GotFocusEvent));
+
+        submenu.IsSubMenuOpen = false;
+
+        Assert.Equal([(Callsign, points[1]), (Callsign, null)], host.TowPreviews);
+    }
+
+    private static (RecordingMenuHost Host, MenuItem Submenu, PushPastRow[] Points) OpenedOnTwoPoints()
+    {
+        PushPastRow[] points = [Point("B5"), Point("B4")];
+        var host = new RecordingMenuHost("") { OnPushTaxiway = true, PushPast = new PushPastMenu("B", "southwest", points) };
+        MenuItem submenu = Entry(AircraftMenu(OnB("Taxiing"), host))!;
+        submenu.IsSubMenuOpen = true;
+        Assert.Equal(3, submenu.Items.Count);
+        return (host, submenu, points);
+    }
+
+    private static void Raise(Control target, RoutedEvent routedEvent) =>
+        target.RaiseEvent(
+            new PointerEventArgs(
+                routedEvent,
+                target,
+                new Pointer(0, PointerType.Mouse, isPrimary: true),
+                rootVisual: null,
+                rootVisualPosition: default,
+                timestamp: 0,
+                properties: default,
+                modifiers: KeyModifiers.None
+            )
+        );
 
     private static PushPastRow Point(string name) =>
         new(name, 300, $"PUSHP B {name} SW", TugGoal.TaxiwayLine(SfoLayout.Value.Nodes[B5], "B", 0), null, []);

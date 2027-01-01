@@ -191,6 +191,8 @@ internal sealed class PointMenuHostCache(IMenuHost inner, string? behind) : IMen
 
     public void SetRoutePreview(TaxiRoute? route) => inner.SetRoutePreview(route);
 
+    public void SetTowPreview(string callsign, PushPastRow? row) => inner.SetTowPreview(callsign, row);
+
     public bool IsRouteUnder(TaxiRoute route, IReadOnlyList<PixelRect> screenAreas) => inner.IsRouteUnder(route, screenAreas);
 
     public TaxiRoute? GetRemainingTaxiRoute(string callsign) => inner.GetRemainingTaxiRoute(callsign);

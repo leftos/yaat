@@ -1,5 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.ContextMenus;
@@ -175,6 +177,217 @@ public class ClientMenuHostPushPastTests
 
         Assert.Equal([(Callsign, null), (Callsign, first.Id), (Callsign, second.Id)], inner.PushPastRequests);
     }
+
+    /// <summary>
+    /// A pointed row's tow, as the simulation would plan it, is drawn on the docked and the extra ground view until the menu closes.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task HoveringARow_SetsThePlannedTowOnEveryGroundView_AndCloseClearsIt()
+    {
+        TowStage stage = StageTow();
+        PushPastRow row = (await PointsOf(stage.Host, Callsign)).Rows[0];
+        ContextMenu menu = AircraftMenuBuilder.Build(stage.Target, new MenuClick(Callsign, null, null, []), stage.Host, _ => []);
+        Window window = Opened(menu);
+        MenuItem item = await RowItem(menu, row);
+
+        Raise(item, InputElement.PointerEnteredEvent);
+        await Landed(stage);
+
+        Assert.Equal(2, stage.Grounds.Count);
+        Assert.All(stage.Grounds, ground => AssertTow(ExpectedTow(stage, row), ground.TowPreview));
+        menu.Close();
+        Assert.All(stage.Grounds, ground => Assert.Null(ground.TowPreview));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task HoveringPushBackPastHere_SetsItsTowOnEveryGroundView_AndLeavingOrClosingClearsIt()
+    {
+        TowStage stage = StageTow();
+        GroundNodeDto node = B5Node();
+        PushPastRow row = Assert.Single(stage.Host.GetPushPastAt(Callsign, node).Rows);
+        var point = new MenuPoint(new LatLon(node.Latitude, node.Longitude), node, null, [], null);
+        ContextMenu menu = AircraftMenuBuilder.Build(stage.Target, new MenuClick(Callsign, null, point, []), stage.Host, _ => []);
+        Window window = Opened(menu);
+        MenuItem item = menu.Items.OfType<MenuItem>().Single(i => MenuCommandText.GetCommand(i) == row.Command);
+
+        Raise(item, InputElement.PointerEnteredEvent);
+        await Landed(stage);
+        Assert.All(stage.Grounds, ground => AssertTow(ExpectedTow(stage, row), ground.TowPreview));
+        Raise(item, InputElement.PointerExitedEvent);
+        Assert.All(stage.Grounds, ground => Assert.Null(ground.TowPreview));
+
+        item.RaiseEvent(new FocusChangedEventArgs(InputElement.GotFocusEvent));
+        await Landed(stage);
+        Assert.All(stage.Grounds, ground => Assert.NotNull(ground.TowPreview));
+        menu.Close();
+        Assert.All(stage.Grounds, ground => Assert.Null(ground.TowPreview));
+        window.Close();
+    }
+
+    /// <summary>The plan lands after the pointer has gone, or has gone on to another row: only the latest request's tow is ever drawn.</summary>
+    [AvaloniaFact]
+    public async Task ATowPlannedAfterThePointerLeft_IsDropped()
+    {
+        TowStage stage = StageTow();
+        IReadOnlyList<PushPastRow> rows = (await PointsOf(stage.Host, Callsign)).Rows;
+        GroundViewModel ground = stage.Grounds[0];
+        List<TowPreview?> shown = [];
+        ground.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(GroundViewModel.TowPreview))
+            {
+                shown.Add(ground.TowPreview);
+            }
+        };
+
+        stage.Host.SetTowPreview(Callsign, rows[0]);
+        stage.Host.SetTowPreview(Callsign, null);
+        await Landed(stage);
+        Assert.Empty(shown);
+
+        stage.Host.SetTowPreview(Callsign, rows[0]);
+        Task first = ground.TowPreviewSettled;
+        stage.Host.SetTowPreview(Callsign, rows[1]);
+        await HangGuard.AwaitOrHangAsync(first, "the first row's tow");
+        await Landed(stage);
+        AssertTow(ExpectedTow(stage, rows[1]), Assert.Single(shown));
+    }
+
+    [AvaloniaFact]
+    public async Task ADrawnPushRoute_SurvivesAMenuThatShowsATowAndCloses()
+    {
+        TowStage stage = StageTow();
+        PushPastRow row = (await PointsOf(stage.Host, Callsign)).Rows[0];
+        TugPlan drawn = ExpectedTow(stage, row);
+        stage.Grounds[0].PushRoutePreview = drawn;
+        ContextMenu menu = AircraftMenuBuilder.Build(stage.Target, new MenuClick(Callsign, null, null, []), stage.Host, _ => []);
+        Window window = Opened(menu);
+
+        Raise(await RowItem(menu, row), InputElement.PointerEnteredEvent);
+        await Landed(stage);
+        Assert.NotNull(stage.Grounds[0].TowPreview);
+        Assert.Same(drawn, stage.Grounds[0].PushRoutePreview);
+        menu.Close();
+
+        Assert.Null(stage.Grounds[0].TowPreview);
+        Assert.Same(drawn, stage.Grounds[0].PushRoutePreview);
+        window.Close();
+    }
+
+    /// <summary>An aircraft parked on top of the towed one has the planner refuse every tow, which draws nothing.</summary>
+    [AvaloniaFact]
+    public async Task ARefusedTow_DrawsNothing()
+    {
+        TowStage stage = StageTow();
+        PushPastRow row = (await PointsOf(stage.Host, Callsign)).Rows[0];
+        AircraftModel parked = Aircraft("At Parking", stage.Target.Position, stage.Target.Heading);
+        parked.Callsign = "SWA1";
+        stage.Main.Aircraft.Add(parked);
+
+        stage.Host.SetTowPreview(Callsign, row);
+        await Landed(stage);
+
+        Assert.All(stage.Grounds, ground => Assert.Null(ground.TowPreview));
+    }
+
+    /// <summary>The aircraft on taxiway B with the docked ground view and an extra one, both on OAK.</summary>
+    private sealed record TowStage(MainViewModel Main, AircraftModel Target, ClientMenuHost Host)
+    {
+        internal IReadOnlyList<GroundViewModel> Grounds => [.. Main.AllGroundViews];
+    }
+
+    private static TowStage StageTow()
+    {
+        AircraftModel target = OnB("Holding In Position");
+        MainViewModel main = MainWith(target);
+        main.OpenExtraGroundView("OAK");
+        foreach (GroundViewModel ground in main.AllGroundViews)
+        {
+            ground.SetLayoutForTesting(MenuGoldenFixtures.OakLayoutForClient);
+        }
+
+        return new TowStage(main, target, new ClientMenuHost(main, target, new Border()));
+    }
+
+    private static async Task Landed(TowStage stage)
+    {
+        foreach (GroundViewModel ground in stage.Grounds)
+        {
+            await HangGuard.AwaitOrHangAsync(ground.TowPreviewSettled, "the tow preview");
+        }
+    }
+
+    private static Window Opened(ContextMenu menu)
+    {
+        var window = new Window { Width = 600, Height = 900 };
+        window.Show();
+        menu.Open(window);
+        return window;
+    }
+
+    /// <summary>The item of <paramref name="row"/> under All commands, its submenu opened and filled.</summary>
+    private static async Task<MenuItem> RowItem(ContextMenu menu, PushPastRow row)
+    {
+        MenuItem entry = AllCommandsPath
+            .FindGroup(menu, MenuCategory.Taxi)!
+            .Items.OfType<MenuItem>()
+            .Single(item => item.Header?.ToString() == "Push back past…");
+        entry.IsSubMenuOpen = true;
+        await HangGuard.UntilAsync(() => entry.Items.Count > 1, "the list of points");
+        return entry.Items.OfType<MenuItem>().Single(item => MenuCommandText.GetCommand(item) == row.Command);
+    }
+
+    /// <summary>What the simulation plans for <paramref name="row"/> with no other aircraft about.</summary>
+    private static TugPlan ExpectedTow(TowStage stage, PushPastRow row)
+    {
+        AirportGroundLayout layout = stage.Grounds[0].DomainLayout!;
+        var request = new TugRequest
+        {
+            Start = new PushbackPose(stage.Target.Position, stage.Target.Heading.Degrees),
+            StartsAtStand = false,
+            StandName = null,
+            Footprint = AircraftFootprint.FromType(stage.Target.AircraftType),
+            MovementArea = MovementAreaClassification.For(layout),
+            Goals = [row.Goal],
+            ParkedNeighbours = [],
+            DistantNeighbours = [],
+            FinalFacingTrueDeg = null,
+            PreviousKind = null,
+            Forced = false,
+        };
+        TugPlan? plan = TugMovePlanner.Plan(layout, request, out string refusal);
+        Assert.True(plan is not null, refusal);
+        return plan;
+    }
+
+    private static void AssertTow(TugPlan expected, TowPreview? shown)
+    {
+        Assert.NotNull(shown);
+        Assert.Equal("B738", shown.AircraftType);
+        Assert.Equal(expected.Moves.Select(m => m.Move), shown.Plan.Moves.Select(m => m.Move));
+        Assert.Equal(expected.End, shown.Plan.End);
+    }
+
+    private static GroundNodeDto B5Node()
+    {
+        GroundNode junction = MenuGoldenFixtures.OakLayoutForSim.FindStraightIntersectionNodes("B", "B5")[0];
+        return MenuGoldenFixtures.OakLayoutForClient.Nodes.Single(n => n.Id == junction.Id);
+    }
+
+    private static void Raise(Control target, RoutedEvent routedEvent) =>
+        target.RaiseEvent(
+            new PointerEventArgs(
+                routedEvent,
+                target,
+                new Pointer(0, PointerType.Mouse, isPrimary: true),
+                rootVisual: null,
+                rootVisualPosition: default,
+                timestamp: 0,
+                properties: default,
+                modifiers: KeyModifiers.None
+            )
+        );
 
     private static Task<PushPastMenu> PointsOf(IMenuHost host, string callsign) =>
         HangGuard.AwaitOrHangAsync(host.GetPushPastAsync(callsign), "the search for the points to push back past");

@@ -4785,27 +4785,17 @@ public partial class GroundViewModel : ObservableObject
     {
         int version = _pushRoutePreviewVersion;
         _isPushRoutePreviewPending = true;
-        var settled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = Task.Run(() =>
-        {
-            (TugPlan? Plan, string? Refusal) answer = PlanPushPreviewOrLog(inputs);
-            Dispatcher.UIThread.Post(() =>
+        return PlanTugInBackground(
+            inputs,
+            answer =>
             {
-                try
+                if (version == _pushRoutePreviewVersion)
                 {
-                    if (version == _pushRoutePreviewVersion)
-                    {
-                        _isPushRoutePreviewPending = false;
-                        ShowPushRouteAnswer(answer);
-                    }
+                    _isPushRoutePreviewPending = false;
+                    ShowPushRouteAnswer(answer);
                 }
-                finally
-                {
-                    settled.SetResult();
-                }
-            });
-        });
-        return settled.Task;
+            }
+        );
     }
 
     /// <summary>
@@ -4869,25 +4859,9 @@ public partial class GroundViewModel : ObservableObject
             return (null, goalRefusal);
         }
 
-        // The neighbours are chosen by the same body the simulation plans the executed move with, from the aircraft
-        // the server's world holds, so a push the server would refuse for a neighbour shows that refusal here.
-        NeighbourCandidate subject = TugCandidateOf(aircraft);
-        var request = new TugRequest
-        {
-            Start = new PushbackPose(aircraft.Position, aircraft.Heading.Degrees),
-            StartsAtStand = AircraftCommandApplicability.IsOnItsStand(aircraft),
-            StandName = null,
-            Footprint = AircraftFootprint.FromType(aircraft.AircraftType),
-            MovementArea = MovementAreaClassification.For(layout),
-            Goals = goals,
-            ParkedNeighbours = TugParkedNeighbours.Build(subject, others),
-            DistantNeighbours = TugParkedNeighbours.BuildDistant(subject, others),
-            FinalFacingTrueDeg = finalFacingTrueDeg,
-            PreviousKind = null,
-            Forced = false,
-        };
-
-        return (new PushMoveInputs(layout, request, subject, others), null);
+        PushMoveInputs inputs = TowInputsOf(layout, aircraft, goals, others);
+        bool startsAtStand = AircraftCommandApplicability.IsOnItsStand(aircraft);
+        return (inputs with { Request = inputs.Request with { StartsAtStand = startsAtStand, FinalFacingTrueDeg = finalFacingTrueDeg } }, null);
     }
 
     /// <summary>Everything one plan of a drawn tug move reads, so it can be made off the UI thread.</summary>
