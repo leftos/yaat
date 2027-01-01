@@ -99,13 +99,13 @@ public class GroundViewModelPushbackDirectionTests
     // A parking node at Center with one spoke per (taxiway, true bearing) pair.
     private static GroundLayoutDto SpokeLayout(params (string Taxiway, double TrueBearing)[] spokes)
     {
-        var nodes = new List<GroundNodeDto> { new(1, Center.Lat, Center.Lon, "Parking", "A1", null, null) };
+        var nodes = new List<GroundNodeDto> { new(1, Center.Lat, Center.Lon, "Parking", "A1", null, null, null) };
         var edges = new List<GroundEdgeDto>();
         int nextId = 2;
         foreach ((string? taxiway, double trueBearing) in spokes)
         {
             LatLon end = GeoMath.ProjectPoint(Center, new TrueHeading(trueBearing), SpokeLengthNm);
-            nodes.Add(new GroundNodeDto(nextId, end.Lat, end.Lon, "TaxiwayIntersection", null, null, null));
+            nodes.Add(new GroundNodeDto(nextId, end.Lat, end.Lon, "TaxiwayIntersection", null, null, null, null));
             edges.Add(new GroundEdgeDto(1, nextId, taxiway, SpokeLengthNm, null));
             nextId++;
         }

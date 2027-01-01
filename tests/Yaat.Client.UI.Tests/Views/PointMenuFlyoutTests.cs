@@ -500,7 +500,7 @@ public class PointMenuFlyoutTests
     // --- Helpers ----------------------------------------------------------------------------
 
     /// <summary>An unnamed taxiway intersection; the recording host answers its choices for every node.</summary>
-    private static GroundNodeDto TaxiNode { get; } = new(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null);
+    private static GroundNodeDto TaxiNode { get; } = new(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null, null);
 
     private static MenuPoint NodePoint() => new(new LatLon(TaxiNode.Latitude, TaxiNode.Longitude), TaxiNode, null, [], null);
 

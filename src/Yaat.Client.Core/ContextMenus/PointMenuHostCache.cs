@@ -9,7 +9,7 @@ using Yaat.Sim.Phases;
 namespace Yaat.Client.ContextMenus;
 
 /// <summary>
-/// The host one point menu is built over: it answers each Taxi here, Taxi to runway and Custom taxi… question once per
+/// The host one point menu is built over: it answers each Taxi here, Taxi to runway, Custom taxi… and push back question once per
 /// argument set and replays the answer, so the menu's icon strip and its text items, which build those items each in
 /// turn, ask the real host (and its route search) once. Every other member goes straight to the host it wraps. It lives
 /// as long as one menu build. Built for a menu armed behind <paramref name="behind"/> (<see cref="MenuClick.Behind"/>), it sends every
@@ -24,6 +24,8 @@ internal sealed class PointMenuHostCache(IMenuHost inner, string? behind) : IMen
     > _holdShortTargets = [];
     private readonly Dictionary<(int NodeId, string? RunwayEnd), MenuTextSeed> _customTaxiSeeds = [];
     private readonly Dictionary<(string Callsign, int NodeId), bool> _tugReach = [];
+    private readonly Dictionary<string, PushPastMenu> _pushPast = [];
+    private readonly Dictionary<(string Callsign, int NodeId), PushPastMenu> _pushPastAt = [];
 
     public MenuSession Session => inner.Session;
 
@@ -79,6 +81,29 @@ internal sealed class PointMenuHostCache(IMenuHost inner, string? behind) : IMen
         }
 
         return reaches;
+    }
+
+    public PushPastMenu GetPushPast(string callsign)
+    {
+        if (!_pushPast.TryGetValue(callsign, out PushPastMenu? menu))
+        {
+            menu = inner.GetPushPast(callsign);
+            _pushPast[callsign] = menu;
+        }
+
+        return menu;
+    }
+
+    public PushPastMenu GetPushPastAt(string callsign, GroundNodeDto node)
+    {
+        (string, int) key = (callsign, node.Id);
+        if (!_pushPastAt.TryGetValue(key, out PushPastMenu? menu))
+        {
+            menu = inner.GetPushPastAt(callsign, node);
+            _pushPastAt[key] = menu;
+        }
+
+        return menu;
     }
 
     public Task SendAsync(string callsign, string command, string initials) => Disarmed(inner.SendAsync(callsign, Behind(command), initials));

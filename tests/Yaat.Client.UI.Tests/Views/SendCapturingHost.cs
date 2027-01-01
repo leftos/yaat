@@ -48,6 +48,13 @@ internal sealed class SendCapturingHost(IMenuHost inner, string sessionInitials)
 
     public bool CanTugReach(string callsign, GroundNodeDto node) => inner.CanTugReach(callsign, node);
 
+    /// <summary>What both push back past questions answer, whatever they ask about, not the real host's answer; empty by default.</summary>
+    public PushPastMenu PushPast { get; set; } = PushPastMenu.Empty;
+
+    public PushPastMenu GetPushPast(string callsign) => PushPast;
+
+    public PushPastMenu GetPushPastAt(string callsign, GroundNodeDto node) => PushPast;
+
     public Task<CommandResultDto?> SendForResultAsync(string callsign, string command, string initials) =>
         inner.SendForResultAsync(callsign, command, initials);
 

@@ -959,11 +959,11 @@ public class GroundViewModelPushRouteTests
         new(
             "TST",
             [
-                new GroundNodeDto(1, Lat0, Lon0, "Parking", "8B", null, null),
-                new GroundNodeDto(2, Lat0 + 0.0005, Lon0, "Spot", "A", null, null),
-                new GroundNodeDto(3, Lat0 + 0.0010, Lon0, "Spot", "B", null, null),
-                new GroundNodeDto(4, Lat0 + 0.0015, Lon0, "TaxiwayIntersection", null, null, null),
-                new GroundNodeDto(5, Lat0 + 0.0300, Lon0, "Parking", "FAR", null, null),
+                new GroundNodeDto(1, Lat0, Lon0, "Parking", "8B", null, null, null),
+                new GroundNodeDto(2, Lat0 + 0.0005, Lon0, "Spot", "A", null, null, null),
+                new GroundNodeDto(3, Lat0 + 0.0010, Lon0, "Spot", "B", null, null, null),
+                new GroundNodeDto(4, Lat0 + 0.0015, Lon0, "TaxiwayIntersection", null, null, null, null),
+                new GroundNodeDto(5, Lat0 + 0.0300, Lon0, "Parking", "FAR", null, null, null),
             ],
             [
                 new GroundEdgeDto(1, 2, "RAMP", 0.03, null),

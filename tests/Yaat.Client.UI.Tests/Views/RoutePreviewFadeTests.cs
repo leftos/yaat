@@ -523,7 +523,7 @@ public sealed class RoutePreviewFadeTests : IDisposable
         return (open, row, submenu, over);
     }
 
-    private static readonly GroundNodeDto TaxiNode = new(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null);
+    private static readonly GroundNodeDto TaxiNode = new(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null, null);
 
     private static MenuPoint NodePoint() => new(new LatLon(TaxiNode.Latitude, TaxiNode.Longitude), TaxiNode, null, [], null);
 

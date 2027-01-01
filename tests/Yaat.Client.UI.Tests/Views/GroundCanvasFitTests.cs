@@ -269,10 +269,10 @@ public class GroundCanvasFitTests
         // Four corners of the SFO-ish bounding box. Enough to drive FitBounds.
         var nodes = new List<GroundNodeDto>
         {
-            new(1, MinLat, MinLon, "Taxiway", null, null, null),
-            new(2, MaxLat, MinLon, "Taxiway", null, null, null),
-            new(3, MinLat, MaxLon, "Taxiway", null, null, null),
-            new(4, MaxLat, MaxLon, "Taxiway", null, null, null),
+            new(1, MinLat, MinLon, "Taxiway", null, null, null, null),
+            new(2, MaxLat, MinLon, "Taxiway", null, null, null, null),
+            new(3, MinLat, MaxLon, "Taxiway", null, null, null, null),
+            new(4, MaxLat, MaxLon, "Taxiway", null, null, null, null),
         };
         return new GroundLayoutDto("SFO", nodes, [], null, null, null, IsRunwaysOnly: false);
     }
@@ -288,7 +288,8 @@ public class GroundCanvasFitTests
                     [MinLat, MinLon],
                     [MaxLat, MaxLon],
                 ],
-                150
+                150,
+                HoldShortStandoffFt: null
             ),
             new(
                 "1/19",
@@ -296,7 +297,8 @@ public class GroundCanvasFitTests
                     [MaxLat, MinLon],
                     [MinLat, MaxLon],
                 ],
-                150
+                150,
+                HoldShortStandoffFt: null
             ),
         };
         return new GroundLayoutDto("SFO", [], [], null, runways, null, IsRunwaysOnly: true);

@@ -445,22 +445,12 @@ public static partial class GroundCommandHandler
     private static CommandResult PlanPushPast(PushPastContext ctx, PushPastStop stop)
     {
         AircraftState aircraft = ctx.Aircraft;
-        var footprint = AircraftFootprint.FromType(aircraft.AircraftType);
-
-        TugGoal goal = PushPastGoal(stop, footprint);
-        var request = new TugRequest
+        TugRequest request = PushPastRequest(stop, aircraft.AircraftType, PoseOf(aircraft)) with
         {
-            Start = PoseOf(aircraft),
             StartsAtStand = ctx.AtStand,
             StandName = ctx.AtStand ? aircraft.Ground.ParkingSpot : null,
-            Footprint = footprint,
-            MovementArea = stop.Line.Classification,
-            Goals = [goal],
             ParkedNeighbours = ParkedNeighboursNear(aircraft, ctx.ListAircraft),
             DistantNeighbours = ParkedNeighboursBeyond(aircraft, ctx.ListAircraft),
-            FinalFacingTrueDeg = null,
-            PreviousKind = null,
-            Forced = false,
         };
 
         // No forced form of PUSHP exists, so a planner refusal is returned as it stands.
@@ -475,8 +465,7 @@ public static partial class GroundCommandHandler
             return refused;
         }
 
-        // The sanity guard measures the whole planned tow, the stretch along the taxiway to the stop included.
-        double towFt = plan.Moves.Sum(t => t.PathLengthFt);
+        double towFt = PushPastTowFt(plan);
         if (towFt > TugMovePlanner.MaxGoalDistanceFt)
         {
             string guard = $"past the {TugMovePlanner.MaxGoalDistanceFt:0} ft sanity guard on a tug move";

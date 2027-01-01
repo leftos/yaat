@@ -591,7 +591,8 @@ internal static class MenuGoldenFixtures
                     node.Type.ToString(),
                     node.Name,
                     node.TrueHeading?.Degrees,
-                    node.RunwayId?.ToString()
+                    node.RunwayId?.ToString(),
+                    node.IsShortBar
                 )
             );
         }
@@ -618,7 +619,8 @@ internal static class MenuGoldenFixtures
                     arc.P2Lon,
                     arc.MinRadiusOfCurvatureFt,
                     arc.DistanceNm,
-                    arc.TurnAngleDeg
+                    arc.TurnAngleDeg,
+                    arc.CornerNodeId
                 )
             );
         }
@@ -626,7 +628,10 @@ internal static class MenuGoldenFixtures
         return new GroundLayoutDto(layout.AirportId, nodes, edges, arcs, ToRunwayDtos(layout), AdwMarks: null, IsRunwaysOnly: false);
     }
 
-    /// <summary>The layout's runways as the server's <c>DtoConverter.ToGroundLayoutDto</c> sends them: name, coordinates and width.</summary>
+    /// <summary>
+    /// The layout's runways as the server's <c>DtoConverter.ToGroundLayoutDto</c> sends them: name, coordinates, width and
+    /// hold-short distance.
+    /// </summary>
     private static List<GroundRunwayDto> ToRunwayDtos(AirportGroundLayout layout)
     {
         var runways = new List<GroundRunwayDto>(layout.Runways.Count);
@@ -638,7 +643,7 @@ internal static class MenuGoldenFixtures
                 coords.Add([lat, lon]);
             }
 
-            runways.Add(new GroundRunwayDto(rwy.Name, coords, rwy.WidthFt));
+            runways.Add(new GroundRunwayDto(rwy.Name, coords, rwy.WidthFt, rwy.HoldShortStandoffFt ?? rwy.HoldShortDistanceFt));
         }
 
         return runways;

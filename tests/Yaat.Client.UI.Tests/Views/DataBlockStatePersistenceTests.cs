@@ -352,10 +352,10 @@ public class DataBlockStatePersistenceTests
     {
         var nodes = new List<GroundNodeDto>
         {
-            new(1, 37.61, -122.39, "Taxiway", null, null, null),
-            new(2, 37.63, -122.39, "Taxiway", null, null, null),
-            new(3, 37.61, -122.36, "Taxiway", null, null, null),
-            new(4, 37.63, -122.36, "Taxiway", null, null, null),
+            new(1, 37.61, -122.39, "Taxiway", null, null, null, null),
+            new(2, 37.63, -122.39, "Taxiway", null, null, null, null),
+            new(3, 37.61, -122.36, "Taxiway", null, null, null, null),
+            new(4, 37.63, -122.36, "Taxiway", null, null, null, null),
         };
         return new GroundLayoutDto("SFO", nodes, [], null, null, null, IsRunwaysOnly: false);
     }

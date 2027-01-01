@@ -25,7 +25,7 @@ public class RightClickPickerLabelTests
     [InlineData("Helipad", "H1", "Helipad H1")]
     public void RightClickPicker_StandNode_IsLabelledTypeAndName(string type, string name, string expected)
     {
-        var target = RightClickTarget.ForNode(new GroundNodeDto(12, 37.62, -122.39, type, name, null, null));
+        var target = RightClickTarget.ForNode(new GroundNodeDto(12, 37.62, -122.39, type, name, null, null, null));
 
         Assert.Equal(expected, target.Label);
         Assert.Equal(12, target.NodeId);
@@ -34,5 +34,5 @@ public class RightClickPickerLabelTests
 
     [Fact]
     public void RightClickPicker_UnnamedStandNode_IsLabelledTypeAndIdToken() =>
-        Assert.Equal("Parking #12", RightClickTarget.ForNode(new GroundNodeDto(12, 37.62, -122.39, "Parking", null, null, null)).Label);
+        Assert.Equal("Parking #12", RightClickTarget.ForNode(new GroundNodeDto(12, 37.62, -122.39, "Parking", null, null, null, null)).Label);
 }

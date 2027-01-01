@@ -1046,7 +1046,7 @@ public class MenuCatalogCommandTests
     public void WarpHere_AtATaxiNode_SendsWarpgOnTheGround()
     {
         var host = new RecordingMenuHost("");
-        var node = new GroundNodeDto(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null);
+        var node = new GroundNodeDto(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null, null);
         MenuContext context = PointContext(new MenuPoint(new LatLon(node.Latitude, node.Longitude), node, null, [], null));
         var aircraft = new FakeMenuAircraft { IsOnGround = true };
         MenuCatalogEntry warpHere = MenuCatalog.Get(MenuIds.PointWarpHere);
@@ -1063,7 +1063,7 @@ public class MenuCatalogCommandTests
     [AvaloniaFact]
     public void WarpHere_AtATaxiNode_AliasIsWarpgAlone()
     {
-        var node = new GroundNodeDto(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null);
+        var node = new GroundNodeDto(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null, null);
         MenuContext context = PointContext(new MenuPoint(new LatLon(node.Latitude, node.Longitude), node, null, [], null));
         MenuItem item = Assert.IsType<MenuItem>(
             MenuCatalog.Get(MenuIds.PointWarpHere).Build(new FakeMenuAircraft { IsOnGround = true }, context, new RecordingMenuHost(""))

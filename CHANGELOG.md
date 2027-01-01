@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- "Exit at" in Exit left and Exit right no longer lists exits too short to hold an aircraft clear of the runway.
+- Push and taxi route previews use the airport's real runways, so the stops they draw match where the aircraft stops.
+
 ## v0.22.3-beta [2027/01/01]
 
 ### Highlights

@@ -119,6 +119,23 @@ public interface IMenuHost
     bool CanTugReach(string callsign, GroundNodeDto node);
 
     /// <summary>
+    /// The points behind <paramref name="callsign"/>, stopped on a taxiway, that a tug can push it back past: the crossing
+    /// taxiways and the taxiway's own spots, nearest first, each with its finished <c>PUSHP</c> command. A point whose tow the
+    /// sim would refuse for what is in the way is still a row. <see cref="PushPastMenu.Empty"/> when the aircraft is unknown,
+    /// no layout is loaded, it stands on no taxiway or holds over a runway, or its phase is one <c>PUSHP</c> is refused in:
+    /// holding short of a runway, crossing or leaving one, following, lining up or lined up, or under tow. An aircraft still
+    /// rolling in a taxi has its rows, which the sim refuses until it stops.
+    /// </summary>
+    PushPastMenu GetPushPast(string callsign);
+
+    /// <summary>
+    /// The one row for pushing <paramref name="callsign"/> back past <paramref name="node"/>, with the command
+    /// <see cref="GetPushPast"/>'s row has where a taxiway crosses or a spot sits there; <see cref="PushPastMenu.Empty"/> also
+    /// when the node is not behind the aircraft on the taxiway it stands on.
+    /// </summary>
+    PushPastMenu GetPushPastAt(string callsign, GroundNodeDto node);
+
+    /// <summary>
     /// The minimum vectoring altitude sector covering <paramref name="position"/>: its name and floor in feet MSL; null
     /// when none covers it.
     /// </summary>

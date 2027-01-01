@@ -822,7 +822,7 @@ public class QuickCommandStripTests
     public void TaxiNodePointMenu_KeepsALineUnderItsTitleThatTheLabelFills()
     {
         using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
-        var node = new GroundNodeDto(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null);
+        var node = new GroundNodeDto(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null, null);
         var ac = new AircraftModel
         {
             Callsign = "AAL202",

@@ -27,9 +27,9 @@ public class GroundViewModelHoldShortNodeTests
         var dto = new GroundLayoutDto(
             "TST",
             [
-                new GroundNodeDto(1, StartLat, StartLon, "TaxiwayIntersection", null, null, null),
-                new GroundNodeDto(2, StartLat + 0.001, StartLon, "RunwayHoldShort", null, null, "28L/10R"),
-                new GroundNodeDto(3, StartLat + 0.005, StartLon, "RunwayHoldShort", null, null, "28L/10R"),
+                new GroundNodeDto(1, StartLat, StartLon, "TaxiwayIntersection", null, null, null, null),
+                new GroundNodeDto(2, StartLat + 0.001, StartLon, "RunwayHoldShort", null, null, "28L/10R", null),
+                new GroundNodeDto(3, StartLat + 0.005, StartLon, "RunwayHoldShort", null, null, "28L/10R", null),
             ],
             [
                 new GroundEdgeDto(1, 2, "A", DistanceNm: 0.05, IntermediatePoints: null),
@@ -58,9 +58,9 @@ public class GroundViewModelHoldShortNodeTests
         var dto = new GroundLayoutDto(
             "TST",
             [
-                new GroundNodeDto(1, StartLat, StartLon, "TaxiwayIntersection", null, null, null),
-                new GroundNodeDto(2, StartLat + 0.001, StartLon, "RunwayHoldShort", null, null, "19L/01R"),
-                new GroundNodeDto(3, StartLat + 0.005, StartLon, "RunwayHoldShort", null, null, "28L/10R"),
+                new GroundNodeDto(1, StartLat, StartLon, "TaxiwayIntersection", null, null, null, null),
+                new GroundNodeDto(2, StartLat + 0.001, StartLon, "RunwayHoldShort", null, null, "19L/01R", null),
+                new GroundNodeDto(3, StartLat + 0.005, StartLon, "RunwayHoldShort", null, null, "28L/10R", null),
             ],
             [
                 new GroundEdgeDto(1, 2, "A", DistanceNm: 0.05, IntermediatePoints: null),
@@ -87,8 +87,8 @@ public class GroundViewModelHoldShortNodeTests
         var dto = new GroundLayoutDto(
             "TST",
             [
-                new GroundNodeDto(1, StartLat, StartLon, "TaxiwayIntersection", null, null, null),
-                new GroundNodeDto(2, StartLat + 0.001, StartLon, "RunwayHoldShort", null, null, "19L/01R"),
+                new GroundNodeDto(1, StartLat, StartLon, "TaxiwayIntersection", null, null, null, null),
+                new GroundNodeDto(2, StartLat + 0.001, StartLon, "RunwayHoldShort", null, null, "19L/01R", null),
             ],
             [new GroundEdgeDto(1, 2, "A", DistanceNm: 0.05, IntermediatePoints: null)],
             null,

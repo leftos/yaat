@@ -96,7 +96,8 @@ public class GroundRendererRunwaysOnlyTests
                 [lat1, lon1],
                 [lat2, lon2],
             ],
-            widthFt
+            widthFt,
+            HoldShortStandoffFt: null
         );
     }
 
@@ -148,7 +149,8 @@ public class GroundRendererRunwaysOnlyTests
                 [info.Lat1, info.Lon1],
                 [info.Lat2, info.Lon2],
             ],
-            info.WidthFt
+            info.WidthFt,
+            HoldShortStandoffFt: null
         );
     }
 

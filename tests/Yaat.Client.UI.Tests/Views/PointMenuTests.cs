@@ -949,7 +949,7 @@ public class PointMenuTests
     }
 
     /// <summary>An unnamed taxiway intersection, the node the recording-host Taxi here tests click; its choices are the host's.</summary>
-    private static GroundNodeDto TaxiNode { get; } = new(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null);
+    private static GroundNodeDto TaxiNode { get; } = new(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null, null);
 
     private static MenuPoint NodePoint(string? runwayEnd) => new(new LatLon(TaxiNode.Latitude, TaxiNode.Longitude), TaxiNode, runwayEnd, [], null);
 

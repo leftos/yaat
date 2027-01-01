@@ -56,8 +56,8 @@ public class GroundCanvasCtrlHoverTests
         canvas.Layout = new GroundLayoutDto(
             "SFO",
             [
-                new GroundNodeDto(1, NodeALat, NodeALon, "TaxiwayIntersection", null, null, null),
-                new GroundNodeDto(7, NodeALat, NodeALon + 0.001, "Parking", "A7", 280, null),
+                new GroundNodeDto(1, NodeALat, NodeALon, "TaxiwayIntersection", null, null, null, null),
+                new GroundNodeDto(7, NodeALat, NodeALon + 0.001, "Parking", "A7", 280, null, null),
             ],
             [],
             null,
@@ -87,7 +87,7 @@ public class GroundCanvasCtrlHoverTests
     [AvaloniaFact]
     public void FormatCtrlNodeLabel_WithName()
     {
-        string label = GroundCanvas.FormatCtrlNodeLabel(new GroundNodeDto(123, NodeALat, NodeALon, "Parking", "A7", 280, null));
+        string label = GroundCanvas.FormatCtrlNodeLabel(new GroundNodeDto(123, NodeALat, NodeALon, "Parking", "A7", 280, null, null));
 
         Assert.Equal("#123 · Parking A7", label);
         Assert.True(NodeRefToken.IsNodeReference(label.Split(' ')[0]));
@@ -96,7 +96,7 @@ public class GroundCanvasCtrlHoverTests
     [AvaloniaFact]
     public void FormatCtrlNodeLabel_WithoutName()
     {
-        string label = GroundCanvas.FormatCtrlNodeLabel(new GroundNodeDto(42, NodeALat, NodeALon, "RunwayHoldShort", null, null, "28L"));
+        string label = GroundCanvas.FormatCtrlNodeLabel(new GroundNodeDto(42, NodeALat, NodeALon, "RunwayHoldShort", null, null, "28L", null));
 
         Assert.Equal("#42 · RunwayHoldShort", label);
         Assert.True(NodeRefToken.IsNodeReference(label.Split(' ')[0]));
@@ -105,7 +105,7 @@ public class GroundCanvasCtrlHoverTests
     [AvaloniaFact]
     public void FormatCtrlNodeLabel_EmptyName_OmitsName()
     {
-        string label = GroundCanvas.FormatCtrlNodeLabel(new GroundNodeDto(5, NodeALat, NodeALon, "Spot", "", null, null));
+        string label = GroundCanvas.FormatCtrlNodeLabel(new GroundNodeDto(5, NodeALat, NodeALon, "Spot", "", null, null, null));
 
         Assert.Equal("#5 · Spot", label);
     }
@@ -253,8 +253,8 @@ public class GroundCanvasCtrlHoverTests
         new(
             "SFO",
             [
-                new GroundNodeDto(1, NodeALat, NodeALon, "TaxiwayIntersection", null, null, null),
-                new GroundNodeDto(2, NodeBLat, NodeBLon, "TaxiwayIntersection", null, null, null),
+                new GroundNodeDto(1, NodeALat, NodeALon, "TaxiwayIntersection", null, null, null, null),
+                new GroundNodeDto(2, NodeBLat, NodeBLon, "TaxiwayIntersection", null, null, null, null),
             ],
             [],
             null,

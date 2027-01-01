@@ -2596,8 +2596,6 @@ public record GroundLayoutDto(
 /// </summary>
 public record LayoutOverrideUploadResultDto(string Id, List<string> Warnings);
 
-public record GroundNodeDto(int Id, double Latitude, double Longitude, string Type, string? Name, double? Heading, string? RunwayId);
-
 public record GroundEdgeDto(int FromNodeId, int ToNodeId, string TaxiwayName, double DistanceNm, List<double[]>? IntermediatePoints)
 {
     public bool IsRunway => TaxiwayName.StartsWith("RWY", StringComparison.OrdinalIgnoreCase);
@@ -2619,10 +2617,11 @@ public record GroundArcDto(
     double MinRadiusOfCurvatureFt,
     double DistanceNm,
     double TurnAngleDeg,
+    int? CornerNodeId,
     bool HiddenInGroundView = false
 );
 
-public record GroundRunwayDto(string Name, List<double[]> Coordinates, double WidthFt);
+public record GroundRunwayDto(string Name, List<double[]> Coordinates, double WidthFt, double? HoldShortStandoffFt);
 
 /// <summary>
 /// One Arrival/Departure Window reference mark, resolved server-side into a line across the arrival

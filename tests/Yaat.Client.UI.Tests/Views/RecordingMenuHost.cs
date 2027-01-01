@@ -137,6 +137,27 @@ internal sealed class RecordingMenuHost(string input) : IMenuHost
 
     public bool CanTugReach(string callsign, GroundNodeDto node) => TugReaches;
 
+    /// <summary>The points to push back past, whatever the callsign asked about; empty by default.</summary>
+    public PushPastMenu PushPast { get; set; } = PushPastMenu.Empty;
+
+    /// <summary>The one row per node to push back past, whatever the callsign; a node with none answers empty.</summary>
+    public Dictionary<int, PushPastMenu> PushPastAt { get; } = [];
+
+    /// <summary>The callsign and node each push back past question named, in order; the node null for the whole list.</summary>
+    public List<(string Callsign, int? NodeId)> PushPastRequests { get; } = [];
+
+    public PushPastMenu GetPushPast(string callsign)
+    {
+        PushPastRequests.Add((callsign, null));
+        return PushPast;
+    }
+
+    public PushPastMenu GetPushPastAt(string callsign, GroundNodeDto node)
+    {
+        PushPastRequests.Add((callsign, node.Id));
+        return PushPastAt.GetValueOrDefault(node.Id, PushPastMenu.Empty);
+    }
+
     /// <summary>The sim's answer every <see cref="SendForResultAsync"/> hands back; an accepted command by default.</summary>
     public CommandResultDto? SendResult { get; set; } = new(true, null);
 

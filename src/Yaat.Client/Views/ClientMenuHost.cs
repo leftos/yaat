@@ -360,6 +360,13 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     /// <summary>The primary ground view model's tug planner check (<see cref="GroundViewModel.CanPushRouteTo"/>).</summary>
     public bool CanTugReach(string callsign, GroundNodeDto node) => (FindAircraft(callsign) is { } ac) && main.Ground.CanPushRouteTo(ac, node.Id);
 
+    /// <summary>The primary ground view model's points to push the aircraft back past (<see cref="GroundViewModel.GetPushPast"/>).</summary>
+    public PushPastMenu GetPushPast(string callsign) => FindAircraft(callsign) is { } ac ? main.Ground.GetPushPast(ac) : PushPastMenu.Empty;
+
+    /// <summary>The primary ground view model's answer for the one node (<see cref="GroundViewModel.GetPushPastAt"/>).</summary>
+    public PushPastMenu GetPushPastAt(string callsign, GroundNodeDto node) =>
+        FindAircraft(callsign) is { } ac ? main.Ground.GetPushPastAt(ac, node.Id) : PushPastMenu.Empty;
+
     /// <summary>The server's result, or, for a staged command (<see cref="Stage"/>), a success with no message.</summary>
     public Task<CommandResultDto?> SendForResultAsync(string callsign, string command, string initials) =>
         Staged(callsign, command)

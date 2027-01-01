@@ -56,17 +56,16 @@ public static partial class GroundCommandHandler
         aircraft.GroundSpeed > TugReleasePhase.AtRestKts ? "Unable, still taxiing; HOLD first" : null;
 
     /// <summary>Whether the aircraft holds, in position or short of a bar, with any part of its body over a runway's pavement.</summary>
-    private static bool HoldsOverRunway(AircraftState aircraft, AirportGroundLayout? layout)
-    {
-        if (aircraft.Phases?.CurrentPhase is not (HoldingInPositionPhase or HoldingShortPhase))
-        {
-            return false;
-        }
+    private static bool HoldsOverRunway(AircraftState aircraft, AirportGroundLayout? layout) =>
+        (aircraft.Phases?.CurrentPhase is HoldingInPositionPhase or HoldingShortPhase)
+        && IsOverRunway(aircraft.AircraftType, (aircraft.Position, aircraft.TrueHeading.Degrees), layout?.AirportId);
 
-        var body = AircraftBody.Of(aircraft.AircraftType);
-        (LatLon Position, double HeadingDeg) pose = (aircraft.Position, aircraft.TrueHeading.Degrees);
+    /// <summary>Whether any part of an aircraft of this type at <paramref name="pose"/> is over a runway's pavement.</summary>
+    private static bool IsOverRunway(string aircraftType, (LatLon Position, double HeadingDeg) pose, string? airportId)
+    {
+        var body = AircraftBody.Of(aircraftType);
         return RunwayOccupancy
-            .AirportRunways(layout?.AirportId)
+            .AirportRunways(airportId)
             .Any(runway => RunwayOccupancy.AnyPartOverStrictPavement(body, AircraftBody.AllParts, pose, runway));
     }
 
@@ -94,10 +93,12 @@ public static partial class GroundCommandHandler
 
     /// <summary>Whether a crew at <paramref name="position"/> is on <paramref name="taxiway"/> already, so it pushes back along it.</summary>
     private static bool IsOnPushTaxiway(AirportGroundLayout layout, string taxiway, LatLon position) =>
-        layout.Edges.Any(edge =>
-            edge.MatchesTaxiway(taxiway)
-            && (GeoMath.DistanceToSegmentFt(position, edge.Nodes[0].Position, edge.Nodes[^1].Position) <= OnPushTaxiwayFt)
-        );
+        layout.Edges.Any(edge => edge.MatchesTaxiway(taxiway) && IsWithinPushTaxiway(edge, position));
+
+    private static bool IsWithinPushTaxiway(GroundEdge edge, LatLon position) => OffEdgeFt(edge, position) <= OnPushTaxiwayFt;
+
+    private static double OffEdgeFt(GroundEdge edge, LatLon position) =>
+        GeoMath.DistanceToSegmentFt(position, edge.Nodes[0].Position, edge.Nodes[^1].Position);
 
     /// <summary>
     /// Ends the taxi an accepted push replaces: its route with the hold shorts on it, its speed and expedite, and the hold,

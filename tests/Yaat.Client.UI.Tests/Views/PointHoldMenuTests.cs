@@ -68,7 +68,7 @@ public class PointHoldMenuTests
     [AvaloniaFact]
     public void GroundViewNode_AirborneAircraft_ListsTheHoldInTheSameOrder()
     {
-        var node = new GroundNodeDto(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null);
+        var node = new GroundNodeDto(7, 37.7210, -122.2200, "TaxiwayIntersection", null, null, null, null);
         var point = new MenuPoint(new LatLon(node.Latitude, node.Longitude), node, null, [], null);
 
         Assert.Equal(AirborneRows, PointRows(Build(Airborne(), point, Host(Frd))));

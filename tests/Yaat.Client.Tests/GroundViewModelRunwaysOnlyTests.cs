@@ -28,7 +28,8 @@ public class GroundViewModelRunwaysOnlyTests
                     [r.Lat1, r.Lon1],
                     [r.Lat2, r.Lon2],
                 ],
-                r.WidthFt
+                r.WidthFt,
+                HoldShortStandoffFt: null
             )),
         ];
         GroundViewModel vm = NewViewModel();
@@ -48,8 +49,8 @@ public class GroundViewModelRunwaysOnlyTests
         GroundViewModel vm = NewViewModel();
         var nodes = new List<GroundNodeDto>
         {
-            new(1, 38.69, -121.60, "Taxiway", null, null, null),
-            new(2, 38.71, -121.58, "Taxiway", null, null, null),
+            new(1, 38.69, -121.60, "Taxiway", null, null, null, null),
+            new(2, 38.71, -121.58, "Taxiway", null, null, null, null),
         };
 
         vm.ApplyLoadedLayout(new GroundLayoutDto("SMF", nodes, [], null, null, null, IsRunwaysOnly: false));
