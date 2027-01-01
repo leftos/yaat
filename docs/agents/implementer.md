@@ -47,7 +47,11 @@ pwsh tools/gate.ps1 run --cd <worktree>/yaat --log .tmp/<name>.log --timeout <se
 
 - **Timeouts**: 30 for a filtered test, 300 for a build, 660 for one whole test project. They are counted on a clock adjusted for load. `~/.claude/docs/gate.md` says how to read a `STALLED`, `TIMED OUT` or `BACKSTOP` verdict.
 - Never pass `--local`: the run belongs on a builder. Paths after `--` are relative to the worktree root.
-- **The whole suite of both repositories** is `pwsh tools/test-all.ps1`, called bare from the worktree's yaat root: it gates itself. A `Yaat.Sim` change needs it, since a signature change that breaks `yaat-server` does not show in a yaat build. Before renaming or re-signing a public `Yaat.Sim` member, search its name in `../yaat-server` and edit that side too.
+- **The last gate of a run** is three things, and never the whole suite: `pwsh tools/test-all.ps1 -BuildOnly` (both repositories build; a signature change that breaks `yaat-server` does not show in a yaat build), the test classes the change reaches, the at-risk ones of the brief included, and the **convention tests**, which fail for a change anywhere:
+  - yaat: `--filter-class "*.RecordingCorpusRoutingCensusTests" "*.GroundPhaseConvention*" "*.PrecomputeSourceHashesTests" "*.SplitBlockPreservationTests" "*.ClassifyCommandCompletenessTests" "*.TickPerformanceRegressionTests" "*.SnapshotSchema*"` on `tests/Yaat.Sim.Tests`;
+  - `yaat-server`: `--filter-class "*.ScenarioLoadPrepareCommitTests"` on `tests/Yaat.Server.Tests`.
+- **The whole suite of both repositories** is `pwsh tools/test-all.ps1`, called bare from the worktree's yaat root: it gates itself. An item runs it once, on its final state, and once more after a red one. That run is the orchestrator's, at the landing; run it only when the brief says so.
+- Before renaming or re-signing a public `Yaat.Sim` member, search its name in `../yaat-server` and edit that side too.
 - **Runner options** come after `--` (Microsoft.Testing.Platform): `--filter-method "*Name*"`, `--filter-class "*.Class"`, `--filter-trait "Category=Nightly"`, `--report-xunit-trx`. The VSTest forms (`--filter`, `--logger`) are refused.
 - Never pass `-q` to a `dotnet` command.
 - **Format** each file you touched with `pwsh tools/gate.ps1 csharp format <file>`. The format verb skips an untracked file without a word, so `git add -N` a new file first. No bare `dotnet format`, and no `prek run`: the orchestrator's commit runs the hooks.
