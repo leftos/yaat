@@ -105,6 +105,7 @@ RecordingArchive.cs            # v4 ZIP archive reader: on-demand snapshot loadi
                                # ReadToweredAirportIds (towered-airports.json.br, manifest HasToweredAirports; null in an older recording, whose replay rebuilds the set from the bundled own config)
                                # ReadBookmarks / static WriteBookmarks (client-injected bookmarks.json; optional, manifest-untracked)
 TimelineBookmark.cs            # TimelineBookmark + RecordingBookmarks records (the bookmarks.json payload)
+RecordingArchive.SessionSwitches.cs # Partial: the recorded session's switches a replay must run on, read from its first snapshot
 RecordingArchiveWriter.cs      # v4 ZIP archive writer (an ILayoutBundleWriter): streaming snapshots + layouts/source GeoJSON + missing-map airport list + bundled ArtccConfig; WriteToweredAirports (towered-airports.json.br);
                                # static WriteLayoutEntry / WriteAirportGeoJsonEntry, which the room checkpoint writer shares
                                # WriteWindGrid(hash, grib2): one Brotli wind-grids/ entry per distinct hash, listed in the manifest's WindGridHashes (over the static WriteWindGridEntry, which the room checkpoint shares); public static WriteReferencedWindGrids(writer, initialWeatherJson, actions, snapshotWeatherJsons) writes every grid the weather names (a server export and the soak sink call it)

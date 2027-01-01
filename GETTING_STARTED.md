@@ -54,7 +54,7 @@ Your **[ARTCC](#glossary)** is filled in automatically from your VATSIM/VATUSA p
 2. Leave **YAAT1** selected: it's the public YAAT server every VATSIM controller and student uses. Change the server only if your instructor runs a separate one and gives you its URL.
 3. Click **Connect**. The first time you connect to a given server, your browser opens to **VATSIM sign-in** — authorize, and YAAT receives your verified identity. YAAT remembers both the URL and your sign-in, so you don't repeat either next time.
 4. The **room list** appears. Either:
-   - **Create** a new room (give it a name), or
+   - **Create room** to start a new one (it is listed under your ARTCC and initials), or
    - **Join** an existing room that another instructor created
 
    ![The room list after connecting, ready to create or join a room](docs/user-guide/img/main-window-connected-empty.png)
@@ -65,14 +65,14 @@ Your **[ARTCC](#glossary)** is filled in automatically from your VATSIM/VATUSA p
 
 1. **Scenario > Load scenario…** opens the scenario browser
 
-   ![The Scenario menu open, with Load Scenario and the weather items](docs/user-guide/img/menu-scenario.png)
+   ![The Scenario menu open, with Load scenario and the weather items](docs/user-guide/img/menu-scenario.png)
 
 2. Two tabs:
-   - **ARTCC Scenarios** — training scenarios from the [vNAS](#glossary) data API for your ARTCC. Use the Airport filter to narrow results.
-   - **Local Files** — browse for ATCTrainer-format JSON scenario files on your machine, or load one scenario file directly. Recent scenarios are listed; a moved or deleted file is marked missing, and **Remove** drops one from the list.
+   - **ARTCC scenarios** — training scenarios from the [vNAS](#glossary) data API for your ARTCC. Use the Facility filter to narrow results.
+   - **Local files** — browse for ATCTrainer-format JSON scenario files on your machine, or load one scenario file directly. Recent scenarios are listed; a moved or deleted file is marked missing, and **Remove** drops one from the list.
 3. Select a scenario and click **Load** (or double-click)
 
-   ![The Load Scenario dialog with the ARTCC Scenarios tab](docs/user-guide/img/load-scenario-dialog.png)
+   ![The Load Scenario dialog with the ARTCC scenarios tab](docs/user-guide/img/load-scenario-dialog.png)
 
 4. In a room that is not solo training, the mentor is then asked for the scenario's **Active Runways**, pre-filled from its spawns, presets and expected approaches, unless the scenario already sets them (its sidecar, or ARWY triggers at time 0). Confirm or change them, then click **OK**.
 

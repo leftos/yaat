@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.22.3-beta [2027/01/01]
+
+### Highlights
+
+- In solo sessions, two pilots calling at once block each other; answer with SAY AGAIN, BLOCKED or STBY to sort them out.
+- "Hold at {point}…" on the map menu sends an aircraft into a real holding pattern, with its course, legs and turns drawn first.
+- When a typed callsign matches several aircraft, Enter lists them and a number key picks the one you meant.
+- Winds blow from their real direction, live weather follows each airport's own report, and arrivals hold the centreline in a crosswind.
 
 ### Added
 
@@ -14,7 +21,7 @@
 - PUSHP also moves an aircraft stopped on a taxiway, or holding short of one, back past a point behind it; the answer names an aircraft close behind.
 - The map menu's "Hold at {point}…" opens a flyout with course, legs, turns and a drawing, and sends a real holding pattern.
 - HOLDP takes a fix-radial-distance, as in HOLDP OAK106035 286 1M R.
-- In RPO sessions, arrivals say when they near and pass their top of descent; the setting is on for CTR students and off for APP.
+- In RPO sessions, IFR arrivals say when they near and pass their top of descent; the setting is on for CTR students and off for APP.
 
 ### Changed
 
@@ -23,7 +30,7 @@
 - YAAT no longer downloads or uses a language model for speech; one downloaded earlier stays in the LM-Kit folder in your user data, and you can delete it.
 - The GPU runtime YAAT once downloaded for its old speech engine is deleted at startup; the one today's speech model uses stays.
 - A new TAXI drops any CROSS not given in the same line.
-- Auto-cross clears every runway crossing, the landing runway's too, and releases aircraft already waiting at one; only HS still holds them.
+- Auto-cross clears every crossing its setting covers, the landing runway's too, and releases aircraft already waiting at one; only HS still holds them.
 - Auto-cross also takes an aircraft on FOLLOWG across each runway it covers; only HS holds it, for any runway of the airport, until CROSS, RES, TAXI or another lead.
 - The scenario windows use one name for each field, and grayed controls say what they need.
 - The Airport Editor lists a map's issues in plain words, naming the taxiway or runway, and its menus, tooltips and notices are reworded to match.
@@ -33,7 +40,7 @@
 - On a taxi route back over the line it leaves a runway by, HS and CROSS {runway} mean the way back, and TAXI with CROSS reads the crossing back.
 - On such a route the ground view's crossing choices, "Hold short of…" list and drawn routes also stop on the way back, not on the way out.
 - Light aircraft add half the gust to their approach speed and nothing for headwind; helicopters add nothing; a variable wind's gust now counts.
-- An aircraft on final goes around behind slower traffic when its real approach speed, wind included, would keep closing on it.
+- An aircraft following another goes around from final when its real approach speed, wind included, would keep closing on it.
 - In Discord, an edited GitHub comment now updates in its thread, and a long one is split over several messages instead of cut off.
 - Menus, buttons, tooltips and errors read in one style: sentence case, one name for each thing, and errors that say why and what to do.
 - "Take control" of an aircraft is now "Assign self as RPO", and the map menu's "Hold at…" is now "Left 360s at…" or "Right 360s at…".
@@ -58,7 +65,7 @@
 - A full scenario export says which of YAAT's own parts are in the file and which stay in the scenario sidecar; it used to call them all kept.
 - TAXI onto a taxiway straight across a runway, such as TAXI F from D at OAK, crosses there instead of turning back.
 - Aircraft can taxi to and from stands whose lead-in line splits off beside a neighbouring stand's, such as SFO E3T.
-- An arriving pilot no longer asks for a gate no taxi route reaches, or for one another arrival has already asked for.
+- In solo sessions, an arriving pilot no longer asks for a gate no taxi route reaches, or for one another arrival has already asked for.
 - When a pilot turns out to be unable to follow an instruction they had read back, their request opens again and they call again.
 - In solo sessions, a pilot told to change frequency makes no more calls to you, and takes none of your commands, while the change is pending.
 - In solo sessions, a delayed or queued CT, MON or FCA is read back on the frequency it was given on, and your other pilots wait for it.

@@ -137,7 +137,7 @@ If you skip step 2, the [User Guide: Connecting CRC for Students](USER_GUIDE.md#
 Once CRC is connected:
 
 1. Load a scenario in YAAT (Solo Training mode on).
-2. In YAAT, click the **Pop Out** button at the top right of the terminal panel. The terminal becomes its own window so you can keep it on top of CRC.
+2. In YAAT, choose **View > Windows > Terminal** (**Ctrl+Shift+E**). The terminal becomes its own window so you can keep it on top of CRC.
 3. Minimize or move the rest of the YAAT main window off-screen. You will not need its radar view, ground view, or aircraft list during the session. Keep the **Session Report** window open if you want live coaching feedback alongside CRC.
 4. Position the popped-out terminal where you can see both the YAAT pilot replies (`SAY`) and CRC's scope.
 5. From CRC, take the position the scenario expects. CRC will see and own the simulated traffic that YAAT is feeding the room.

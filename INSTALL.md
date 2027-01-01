@@ -57,6 +57,8 @@ Speech recognition is optional and needs a one-time download, and an NVIDIA GPU 
 
 **GPU for the speech model.** With an NVIDIA card, **Settings › Speech › Device** offers **Download GPU runtime** (~1.1 GB). It needs NVIDIA driver 580 or newer on Windows or Linux x64; until it is installed, the GPU option reads "Needs the GPU runtime below". Restart YAAT after choosing GPU. **Remove GPU runtime** from the same screen reclaims the disk space.
 
+**Upgrading from an earlier YAAT.** YAAT does not use a language model. One you downloaded for an earlier version stays in the LM-Kit folder in your YAAT user data, and you can delete it. The GPU runtime of the old speech engine is deleted at startup.
+
 ### Linux prerequisites
 
 SkiaSharp needs system fonts to render text. Install these packages before launching YAAT:

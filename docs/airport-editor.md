@@ -145,6 +145,7 @@ Opening a map clears the history; Write sidecar and Discard do not touch it. Aft
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorMode.cs` | `AirportEditorMode` and the mode names |
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorPropertyEditor.cs` | Editable property rows and their parsing |
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorMarkPanel.cs` | Movement area section state and texts |
+| `src/Yaat.Client/ViewModels/Authoring/AirportEditorIssueNames.cs` | What the issue list calls the taxiways, runways and apron behind a ground-graph edge name |
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorGateAreaPanel.cs` | Gate area section state |
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorCornerPanel.cs` | Fillet corner panel state and texts |
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorAirportId.cs`, `AirportEditorArtccResolver.cs` | The airport id of an open map and its ARTCC |
@@ -160,4 +161,5 @@ Opening a map clears the history; Write sidecar and Discard do not touch it. Aft
 | `src/Yaat.Sim/Authoring/Gates/` | Gate area rules and fit used by the gate area panel |
 | `src/Yaat.Sim/Authoring/Imagery/` | USGS tile maths, coverage and zoom choice for the imagery |
 | `src/Yaat.Sim/Data/AirportSidecarWriter.cs` | Edits the airport sidecar keys the editor owns |
+| `src/Yaat.Sim/Data/AirportSidecarWriter.Listings.cs` | What the airport's other sidecars list under the movement keys, which apply whatever the write target says |
 | `src/Yaat.Sim/Authoring/YaatCheckout.cs` | Validates the sidecar checkout folder |

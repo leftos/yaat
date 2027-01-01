@@ -456,7 +456,7 @@
       "id": "keys-command-input",
       "name": "Keys — Command Input",
       "rows": [
-        { "verb": "Enter", "aliases": [], "description": "Send command (expands the highlighted suggestion first if that option is on)" },
+        { "verb": "Enter", "aliases": [], "description": "Send command (expands the highlighted suggestion first if that option is on); when a typed callsign matches several aircraft, lists them: a number key, or arrows and Enter, picks one and sends" },
         { "verb": "Tab", "aliases": [], "description": "Accept the highlighted suggestion (first if none highlighted)" },
         { "verb": "Up / Down", "aliases": [], "description": "Navigate suggestions, otherwise recall command history" },
         { "verb": "Esc", "aliases": [], "description": "Dismiss suggestions, else deselect aircraft and clear input" },
@@ -470,7 +470,7 @@
       "name": "Keys — Global / Window",
       "rows": [
         { "verb": "~", "aliases": [], "description": "Focus the command input from anywhere" },
-        { "verb": "Ctrl+T", "aliases": [], "description": "Take control of the selected aircraft" },
+        { "verb": "Ctrl+T", "aliases": [], "description": "Assign self as RPO of the selected aircraft" },
         { "verb": "Ctrl+B", "aliases": [], "description": "Drop a quick timeline bookmark" },
         { "verb": "Right Ctrl", "aliases": [], "description": "Push-to-talk (speech recognition)" }
       ],
