@@ -335,6 +335,13 @@ public sealed class SimScenarioState
     public bool RadioCollisions { get; set; }
 
     /// <summary>
+    /// How the session gives out beacon codes. Defaults to <see cref="Data.Vnas.BeaconAllocation.Sequential"/> here so recordings
+    /// and checkpoints made before the switch keep their codes; the server sets Banked for a fresh live load, every rebuild of a
+    /// session keeps the session's own value, and the snapshots and recordings carry it.
+    /// </summary>
+    public BeaconAllocation BeaconAllocation { get; set; }
+
+    /// <summary>
     /// How airborne aircraft roll into and out of turns (<see cref="Sim.TurnModel"/>). Defaults to
     /// <see cref="TurnModel.Instant"/> here so recordings and checkpoints made before the ramp replay faithfully; the server
     /// sets <see cref="TurnModel.Ramp"/> for a fresh live load, every rebuild of a session keeps the session's own value, and
@@ -723,6 +730,7 @@ public sealed class SimScenarioState
             SoloGoAroundProbabilityPercent = SoloGoAroundProbabilityPercent,
             FinalApproachSpeedVarietyEnabled = FinalApproachSpeedVarietyEnabled,
             RadioCollisions = RadioCollisions,
+            BeaconAllocation = BeaconAllocation,
             TurnModel = TurnModel,
             HasSoloParkingInitialCallupSource = HasSoloParkingInitialCallupSource,
             HasSoloArrivalGeneratorSource = HasSoloArrivalGeneratorSource,

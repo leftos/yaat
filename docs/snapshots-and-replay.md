@@ -247,6 +247,12 @@ Absent fields restore as no route and no latch, and a follow restored with no fo
 
 **The radio-collision switch is carried the same way.** `SimScenarioState.RadioCollisions` ([solo-training-pilot-speech.md](solo-training-pilot-speech.md) § Colliding calls) rides `ScenarioSnapshotDto.RadioCollisions`. `RecordingArchive.ReadInitialRadioCollisions` reads the first snapshot's value (false for a recording with no snapshots or one that predates the field) into `SessionRecording.RadioCollisions`, and `ReplayDriver` sets it with the turn model. Only the server's fresh live load sets it on.
 
+**The beacon-code switch is carried the same way.** `SimScenarioState.BeaconAllocation` (`Sequential` | `Banked`, [scenario-loading-and-generation.md](scenario-loading-and-generation.md)) rides `ScenarioSnapshotDto.BeaconAllocation`, and `RecordingArchive.ReadInitialBeaconAllocation` reads it into `SessionRecording.BeaconAllocation` (`Sequential` for a recording that predates it). Only the server's fresh live load sets `Banked`.
+
+A random draw depends on which codes are free, so a `Banked` session's `BeaconCodePoolDto` carries the pool's random stream (`Rng`) and its own list of codes in use (`UsedCodes`, ascending, the codes of flights still to spawn included). A restore puts that list back in place of `AssignedCodes`, which names only the aircraft present. Both are left out of the JSON in a `Sequential` session, with no schema bump.
+
+A replayed `RecordedAircraftSpawn` of a `Banked` session draws a code as the live generator did, so the stream and the free codes move alike. When the draw differs from the recorded code, the recorded one wins, the drawn one is released and a `[replay-fidelity]` warning says so.
+
 **The run profile is not a field.** `SimulationEngine.RunProfile` (live / replay / test / soak — [tick-loop.md](tick-loop.md) § the engine's partial files) is host state: the host that drives the engine sets it, and it is never captured into or restored from a snapshot. Restoring a live snapshot into a replaying room must not make the room live.
 
 **An "on by default" scenario setting still defaults to `false` on the Sim side.** `SimScenarioState.AutoCrossRunwayMode` (enum, `Off`) and `AutoPullUpToParallel` (bare `bool`, false) default off, the `PhaseContext` fallback is `Scenario?.X ?? false`, and the `ScenarioSnapshotDto` field is the same.
@@ -796,7 +802,7 @@ ReplayDriver.cs                # Drives a recording forward (range / one second 
                                # (SimulationEngine.InitializeFromArtcc — the coordination channels too) once the config and student position are restored, so the mutations
                                # find what they assume exists. Internal — SimulationEngine.Replay.cs is the public surface over it.
                                # Takes its own Repin() of the recording's WindGridPins before LoadScenario and hands them to SimScenarioState.ReplaceWindGridPins.
-                               # Sets SimScenarioState.TurnModel and RadioCollisions from the SessionRecording before the load's presets dispatch.
+                               # Sets SimScenarioState.TurnModel, RadioCollisions and BeaconAllocation from the SessionRecording before the load's presets dispatch.
 ReplayHost.cs                  # The bare host plus pre-tick recorded actions and post-second action application through the pump and
                                # Actions.ApplyRecorded (unless the caller supplies its own applier); as an IActionHost it delegates every member to the bare host
 ScenarioQueues.cs              # DelayedSpawn (+ HeldForRelease), ScheduledTrigger, ScheduledPreset, ScheduledRelease, ActiveTimer (TIMER countdowns),
@@ -815,7 +821,7 @@ PhaseSnapshotDto.cs            # Polymorphic PhaseDto with [JsonDerivedType] for
                                # FollowingPhaseDto: FollowRoute (TaxiRouteDto) + MergeSegmentIndex + LeadEdgeIntoMerge (TaxiSegmentDto), GivingWay, Unjoinable, ExitingRunways, LeadWaitVerdicts + LeadWaitSecond, LeadDepartureBarNodeId + LeadDepartureRunwayEnd + LeadSeenDeparting, ControllerHoldShorts,
                                # ClearingRoute + ClearingBarNodeId + ClearingAttemptedRunways, Navigator (null with neither route); additive, no schema bump
                                # RunwayInfoDto, ApproachClearanceDto, DepartureClearanceDto, PatternWaypointsDto, etc.
-ScenarioSnapshotDto.cs         # SimScenarioState DTO: queues (DelayedSpawnDto carries a full AircraftSnapshotDto from schema 54), generators, settings (TurnModel: absent reads Instant; RadioCollisions: absent reads off), coordination channels; ControllerAi (ControllerAiConfigDto, null when off);
+ScenarioSnapshotDto.cs         # SimScenarioState DTO: queues (DelayedSpawnDto carries a full AircraftSnapshotDto from schema 54), generators, settings (TurnModel: absent reads Instant; RadioCollisions: absent reads off; BeaconAllocation: absent reads Sequential), coordination channels; ControllerAi (ControllerAiConfigDto, null when off);
                                # AtcPositions (AtcPositionDto: the resolved ATC roster — scenario atc record + owner + TCP; null in a pre-feature snapshot leaves the loader's roster);
                                # AsdexSafetyLogicConfigs (Dictionary<facility id, AsdexSafetyLogicConfigDto + AsdexRunwayConfigDto>, the DTO carrying RunwayConfigurationChosen, omitted while false, and InhibitStartSeconds / SupersededConfigurationIds, omitted while empty, no schema bump (an inhibited position with no start restores as set at the snapshot's second); null-absent when empty — a restore replaces, so null restores as no config);
                                # LegacyAsdexSafetyLogicConfig (the pre-schema-36 single config, JSON name AsdexSafetyLogicConfig; SnapshotSchemaMigrator files it under the primary airport and nulls it);

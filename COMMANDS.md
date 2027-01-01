@@ -439,7 +439,9 @@ limited/partial, minified, and the EuroScope tag. The Ground view does not show 
 
 **Automatic beacon-code assignment.** YAAT picks a discrete code for an aircraft in two places: when the aircraft **spawns with a flight plan** (`ADD` IFR, the arrival generator, scenario-file aircraft) and when a **flight plan is filed or amended** without an explicit code (`FP`, `VP`, `DA`).
 
-Both draw from the facility's beacon-code banks in the ARTCC config — IFR traffic from the `Ifr` banks, VFR traffic from the `Vfr` banks, each falling through to the `Any` banks — and drop to sequential octal codes from `0001` when the facility defines no matching bank or the bank is exhausted. Every assigned code is tracked, so no two live aircraft hold the same one. An aircraft that spawns **without** a flight plan (a VFR cold call) gets no assigned code and squawks `1200`.
+Both take a free code at random from the beacon-code banks of the student's facility in the ARTCC config, or of the first facility above it that has any (a tower uses its TRACON's). A center's banks go by destination: the `Internal` ones for a flight bound for an airport of the ARTCC, the `External` ones for any other. A TRACON's go by flight rules: the `Ifr` or the `Vfr` banks, then the `Any` ones.
+
+With no banks, or with all of them full, codes are given in order from `0001`. Codes in use are tracked, those a controller typed and those of flights still to spawn included, so none of them is given to another aircraft; a code is free again when the last aircraft that has it gets another or leaves. An aircraft that spawns **without** a flight plan (a VFR cold call) gets no assigned code and squawks `1200`.
 
 Codes that would raise a false indication on a controller's scope are never assigned automatically, and `RANDSQ` never picks one either:
 
@@ -2827,7 +2829,9 @@ Name any other helicopter explicitly to override it (e.g. `ADD V S H @H1 H60`, `
 
 IFR aircraft get a random airline callsign (e.g., UAL1234); an explicit `*airline` always wins. VFR aircraft — and helicopters, which no scheduled airline operates — get an N-number (e.g., N1234A).
 
-**Beacon codes.** An IFR spawn squawks a discrete code drawn from the facility's IFR code banks — the same allocator that assigns a code when you file a flight plan — so it never duplicates a live aircraft's code and never lands on a reserved one. A VFR spawn is a cold call: no assigned code, squawking `1200` until you file a flight plan for it. See [Automatic beacon-code assignment](#squawk--transponder).
+**Beacon codes.** An IFR spawn squawks a discrete code picked at random from the code banks of the student's facility, or of the first facility above it that has any: a center's `Internal` or `External` banks by destination, a TRACON's IFR banks, or in order from `0001` when there are none.
+
+It is the same allocator that assigns a code when you file a flight plan, so it never duplicates a live aircraft's code and never lands on a reserved one. A VFR spawn is a cold call: no assigned code, squawking `1200` until you file a flight plan for it. See [Automatic beacon-code assignment](#squawk--transponder).
 
 ### Global Commands
 

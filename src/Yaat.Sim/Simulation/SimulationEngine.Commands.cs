@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.Data.Airspace;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation.Actions;
@@ -864,6 +865,7 @@ public sealed partial class SimulationEngine
         }
 
         ClearSentPdcAltitudeOnFacilityChange(ac, amendment.Departure);
+        uint codeBefore = ac.Transponder.AssignedCode;
         bool filed = ApplyFlightPlanAmendment(ac, amendment);
 
         // Resolve ground layout if departure/destination changed
@@ -872,21 +874,7 @@ public sealed partial class SimulationEngine
             ac.Ground.Layout = ResolveGroundLayout(ac);
         }
 
-        // Filing a plan on a radar-only (no-plan) target issues a discrete beacon code (VFR draws from the VFR bank, IFR
-        // from the IFR bank). Don't flip Transponder.Code — the pilot keeps squawking their current code until the
-        // controller issues SQ. An amendment that deletes the beacon code (ERAM AM BCN deletion) leaves the plan with no
-        // code, so nothing is drawn for it.
-        if (filed && (ac.Transponder.AssignedCode == 0) && !amendment.ClearBeaconCode)
-        {
-            // Attribute the filing draw to whatever the amendment carries: the ERAM VP path stamps
-            // its sector (7110.65 §5-2-7.a); instructor/STARS filing paths carry null.
-            ac.Transponder.AssignCode(
-                BeaconCodePool.AssignNextCode(ac.FlightPlan.IsVfr),
-                amendment.BeaconAssignedByFacilityId,
-                amendment.BeaconAssignedBySectorId
-            );
-        }
-
+        SettleAmendedBeaconCode(ac, amendment, filed, codeBefore);
         ExpireItemsAtOtherFacilities(callsign);
         MarkTdlsItemsChanged(callsign);
         return new CommandResult(true, $"Amended {callsign}");
@@ -1182,7 +1170,7 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Releases the aircraft's current assigned beacon code back to the pool and draws a fresh
-    /// discrete code (VFR bank for VFR, IFR bank for IFR). Does not flip <c>Transponder.Code</c> —
+    /// discrete code, by the plan's rules and destination. Does not flip <c>Transponder.Code</c> —
     /// the pilot keeps squawking their current code until the controller issues <c>SQ</c>. The
     /// assigner is the acting ERAM sector when the request came from an ERAM position (bare
     /// <c>QB</c>), else null. Returns the new assigned code, or 0 if the aircraft is unknown or has no
@@ -1203,8 +1191,8 @@ public sealed partial class SimulationEngine
             return 0;
         }
 
-        BeaconCodePool.Release(ac.Transponder.AssignedCode);
-        uint newCode = BeaconCodePool.AssignNextCode(ac.FlightPlan.IsVfr);
+        ReleaseBeforeRecycle(ac);
+        uint newCode = BeaconCodePool.AssignCode(new BeaconFlight(ac.FlightPlan.IsVfr, ac.FlightPlan.Destination));
         ac.Transponder.AssignCode(newCode, assignedByFacilityId, assignedBySectorId);
         return newCode;
     }

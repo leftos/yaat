@@ -213,6 +213,8 @@ internal sealed class ReplayDriver(SimulationEngine engine)
                     scenario.TurnModel = recording.TurnModel;
                     // The recording's own collision switch, so a session recorded without it replays with no collision.
                     scenario.RadioCollisions = recording.RadioCollisions;
+                    // The recording's own way of giving beacon codes, which the load reads to draw the spawn codes.
+                    scenario.BeaconAllocation = recording.BeaconAllocation;
                     RestorePositionsAndArtccState(recording, scenario);
                 }
             );

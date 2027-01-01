@@ -18,6 +18,9 @@ public sealed class BeaconCodePool
     private List<BeaconCodeBankConfig> _anyBanks = [];
     private bool _hasBanks;
 
+    // Null while codes are handed out in order from the configured banks.
+    private RandomDraw? _draw;
+
     public BeaconCodePool() { }
 
     public BeaconCodePool(List<BeaconCodeBankConfig> banks)
@@ -66,7 +69,7 @@ public sealed class BeaconCodePool
     }
 
     /// <summary>
-    /// Replaces the bank configuration. Clears per-bank cursors; does not release already-assigned codes.
+    /// Replaces the bank configuration. Clears per-bank cursors and ends a random draw; does not release already-assigned codes.
     /// </summary>
     public void ConfigureBanks(List<BeaconCodeBankConfig> banks)
     {
@@ -75,6 +78,63 @@ public sealed class BeaconCodePool
         _anyBanks = [.. banks.Where(b => b.Type.Equals("Any", StringComparison.OrdinalIgnoreCase))];
         _hasBanks = banks.Count > 0;
         _bankCursors.Clear();
+        _draw = null;
+    }
+
+    /// <summary>
+    /// Makes <see cref="AssignCode"/> pick at random from <paramref name="banks"/>, with a stream of the pool's own started at
+    /// <paramref name="seed"/>.
+    /// </summary>
+    public void DrawFromBanks(BeaconBankSet banks, int seed) => _draw = new RandomDraw(banks, seed, new SerializableRandom(seed));
+
+    /// <summary>Whether codes are picked at random from banks, rather than given in order.</summary>
+    public bool DrawsAtRandom => _draw is not null;
+
+    /// <summary>
+    /// Whether the session using the pool draws at random where it has banks. Without banks it gives codes in order, but no recording
+    /// of it holds a code a refused spawn used up. Set by whoever configures the pool; a bare pool is in no such session.
+    /// </summary>
+    public bool InBankedSession { get; set; }
+
+    /// <summary>The state of the random stream, for snapshot serialization; null while codes are handed out in order.</summary>
+    public RngState? DrawState => _draw?.Rng.GetState();
+
+    /// <summary>
+    /// Continues the random stream where a snapshot left it. With no state, or while codes are handed out in order, the stream
+    /// stays as it is.
+    /// </summary>
+    public void RestoreDraw(RngState? state)
+    {
+        if ((state is not null) && (_draw is not null))
+        {
+            _draw = _draw with { Rng = new SerializableRandom(state.S0, state.S1, state.S2, state.S3) };
+        }
+    }
+
+    /// <summary>
+    /// Assigns a beacon code to <paramref name="flight"/>. After <see cref="DrawFromBanks"/> it is a random free code of the first
+    /// of the flight's ranges that has one, else the next sequential code; otherwise it is the next code in order.
+    /// Returns 0 only when no code is left to give.
+    /// </summary>
+    public uint AssignCode(BeaconFlight flight)
+    {
+        if (_draw is null)
+        {
+            return AssignNextCode(flight.IsVfr);
+        }
+
+        foreach (BeaconCodeRange range in _draw.Banks.For(flight))
+        {
+            List<uint> free = FreeCodes(range);
+            if (free.Count > 0)
+            {
+                uint code = free[_draw.Rng.Next(free.Count)];
+                _assigned.Add(code);
+                return code;
+            }
+        }
+
+        return AssignSequential();
     }
 
     /// <summary>
@@ -87,7 +147,7 @@ public sealed class BeaconCodePool
     /// cases yield 0, which callers would write straight onto a transponder as the illegal all-zeros squawk.
     /// Returns 0 only when all 4096 codes are in use.
     /// </summary>
-    public uint AssignNextCode(bool isVfr)
+    private uint AssignNextCode(bool isVfr)
     {
         if (!_hasBanks)
         {
@@ -99,7 +159,7 @@ public sealed class BeaconCodePool
     }
 
     /// <summary>
-    /// Resets all assignment state (assigned codes, cursors) without clearing bank configuration.
+    /// Resets all assignment state (assigned codes, cursors, the random stream) without clearing bank configuration.
     /// Used during snapshot restore to rebuild assignments from the snapshot.
     /// </summary>
     public void Clear()
@@ -107,6 +167,7 @@ public sealed class BeaconCodePool
         _assigned.Clear();
         _nextCandidate = 0001;
         _bankCursors.Clear();
+        _draw = _draw is null ? null : _draw with { Rng = new SerializableRandom(_draw.Seed) };
     }
 
     public void MarkUsed(uint code) => _assigned.Add(code);
@@ -115,6 +176,9 @@ public sealed class BeaconCodePool
 
     /// <summary>Whether <paramref name="code"/> is currently assigned to an aircraft.</summary>
     public bool IsAssigned(uint code) => _assigned.Contains(code);
+
+    /// <summary>The codes in use, ascending.</summary>
+    public List<uint> UsedCodes => [.. _assigned.Order()];
 
     /// <summary>Sequential-fallback cursor, for snapshot serialization.</summary>
     public uint NextCandidate => _nextCandidate;
@@ -140,6 +204,25 @@ public sealed class BeaconCodePool
     }
 
     // --- Private ---
+
+    private sealed record RandomDraw(BeaconBankSet Banks, int Seed, SerializableRandom Rng);
+
+    /// <summary>The codes of <paramref name="range"/> that may be given and are not, in ascending order.</summary>
+    private List<uint> FreeCodes(BeaconCodeRange range)
+    {
+        List<uint> free = [];
+        for (int code = Math.Max(range.Start, 0); code <= Math.Min(range.End, 7777); code++)
+        {
+            if (IsOctal(code) && IsAssignableCode((uint)code) && !_assigned.Contains((uint)code))
+            {
+                free.Add((uint)code);
+            }
+        }
+
+        return free;
+    }
+
+    private static bool IsOctal(int code) => ((code % 10) < 8) && ((code / 10 % 10) < 8) && ((code / 100 % 10) < 8) && ((code / 1000 % 10) < 8);
 
     private uint AssignSequential()
     {

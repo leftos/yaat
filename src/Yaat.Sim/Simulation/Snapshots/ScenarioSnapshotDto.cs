@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Yaat.Sim.Asdex;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
@@ -99,6 +100,11 @@ public sealed class ScenarioSnapshotDto
     // snapshot of a session without them stays byte-identical; no migrator step.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool RadioCollisions { get; init; }
+
+    // Optional and left out while Sequential, so a snapshot or recording without it goes on giving codes in order; no migrator
+    // step.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public BeaconAllocation BeaconAllocation { get; init; }
 
     // Optional — absent reads Instant, so older snapshots and pre-ramp recordings replay with instant-rate turns.
     public TurnModel TurnModel { get; init; }

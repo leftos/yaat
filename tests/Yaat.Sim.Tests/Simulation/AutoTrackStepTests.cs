@@ -262,6 +262,23 @@ public class AutoTrackStepTests
     }
 
     [Fact]
+    public void HandoffPlan_TakesItsCodeFromTheStudentFacilitysVfrBank()
+    {
+        if (Engine(ColdCallScenario(1403, Say, HandoffJson), []) is not { } engine)
+        {
+            return;
+        }
+
+        engine.Scenario!.BeaconAllocation = BeaconAllocation.Banked;
+        engine.ConfigureBeaconCodes();
+        LoadedAircraft loaded = ColdCallAircraft(engine, 1403, Handoff);
+
+        engine.ApplyAutoTrackConditions(loaded);
+
+        Assert.InRange(loaded.State.Transponder.AssignedCode, 301u, 377u);
+    }
+
+    [Fact]
     public void HandoffPlan_SuffixedType_KeepsItsEquipment()
     {
         string scenarioJson = ColdCallScenario(0, Say, HandoffJson).Replace("\"C210\"", "\"BE36/G\"", StringComparison.Ordinal);

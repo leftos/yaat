@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Yaat.Sim.Simulation.Eram;
 
 namespace Yaat.Sim.Simulation.Snapshots;
@@ -149,4 +150,15 @@ public sealed class BeaconCodePoolDto
 
     /// <summary>Per-bank draw cursors, keyed by the deterministic bank key (Start*10000+End).</summary>
     public Dictionary<int, uint>? BankCursors { get; init; }
+
+    /// <summary>The random stream of a pool that draws at random; absent while codes are handed out in order.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RngState? Rng { get; init; }
+
+    /// <summary>
+    /// Every code the pool holds as used, ascending, those of flights that have not spawned included; a restore puts this list back
+    /// in place of <see cref="AssignedCodes"/>, which names only the aircraft present. Absent in a session that gives codes in order.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<uint>? UsedCodes { get; init; }
 }

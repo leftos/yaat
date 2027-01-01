@@ -41,7 +41,7 @@ public sealed partial class SimulationEngine
         string facilityAirport = NavigationDatabase.NormalizeAirport(facility);
         state.FlightPlan.Departure = NavigationDatabase.Instance.GetAirportPosition(facilityAirport) is null ? "" : facilityAirport;
 
-        uint code = BeaconCodePool.AssignNextCode(true);
+        uint code = BeaconCodePool.AssignCode(new BeaconFlight(true, state.FlightPlan.Destination));
         if (code == 0)
         {
             _logger.BeaconCodePoolExhaustedFilingOn(state.Callsign);

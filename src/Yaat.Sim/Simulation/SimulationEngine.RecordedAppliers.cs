@@ -53,7 +53,7 @@ public sealed partial class SimulationEngine
             derived.ScenarioId = scenario.ScenarioId;
             derived.Ground.Layout = groundLayout;
             ScratchpadRuleEngine.Apply(derived, scenario.ArtccConfig?.GetStarsConfigForFacility(scenario.StudentPosition?.FacilityId ?? ""));
-            World.AddAircraft(derived);
+            AddToWorld(derived);
         }
 
         if (recorded is null)
@@ -95,7 +95,7 @@ public sealed partial class SimulationEngine
             BeaconCodePool.MarkUsed(state.Transponder.AssignedCode);
         }
 
-        World.AddAircraft(state);
+        AddToWorld(state);
         return state;
     }
 
@@ -124,7 +124,7 @@ public sealed partial class SimulationEngine
         state.SpawnedAtSeconds = scenario.ElapsedSeconds;
         // A ground departure manually spawned under an armed airport still holds short until released.
         HeldReleaseService.MarkHeldOnSpawnIfArmed(scenario, state);
-        World.AddAircraft(state);
+        AddToWorld(state);
         DispatchPresetCommands(entry.Aircraft);
         foreach (string msg in entry.Aircraft.AutoTrackMessages)
         {

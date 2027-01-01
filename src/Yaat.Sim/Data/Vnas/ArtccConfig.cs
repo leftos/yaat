@@ -164,6 +164,14 @@ public class EramFacilityConfig
     /// </summary>
     [JsonPropertyName("airportSingleChars")]
     public List<EramAirportSingleChar> AirportSingleChars { get; set; } = [];
+
+    /// <summary>The center's beacon code banks; empty when the config lists none.</summary>
+    [JsonPropertyName("beaconCodeBanks")]
+    public List<EramBeaconCodeBankConfig> BeaconCodeBanks { get; set; } = [];
+
+    /// <summary>The airports whose arrivals take an Internal beacon code; empty when the config lists none.</summary>
+    [JsonPropertyName("internalAirports")]
+    public List<string> InternalAirports { get; set; } = [];
 }
 
 /// <summary>A latitude and longitude in a vNAS config (vNAS <c>GeoPoint</c>).</summary>
@@ -765,21 +773,6 @@ public class AtpaScratchpadConfig
     /// <summary>"Exclude" (remove from sequence) or "Ineligible" (not eligible for ATPA).</summary>
     [JsonPropertyName("type")]
     public string Type { get; set; } = "";
-}
-
-public class BeaconCodeBankConfig
-{
-    [JsonPropertyName("id")]
-    public string Id { get; set; } = "";
-
-    [JsonPropertyName("type")]
-    public string Type { get; set; } = "";
-
-    [JsonPropertyName("start")]
-    public int Start { get; set; }
-
-    [JsonPropertyName("end")]
-    public int End { get; set; }
 }
 
 public class ScratchpadRuleConfig

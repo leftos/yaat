@@ -128,7 +128,7 @@ elevation + 1000 ft (+1500 ft for jets and turboprops — the AIM 4-3-3 pattern 
 authored rate capped at the type's own `AircraftPerformance.DescentRate`.
 
 **Flight plans.** A generated VFR arrival files a VFR plan to the primary airport and draws a discrete code
-from the VFR beacon bank — modelling a VFR aircraft already receiving radar service, which is what a Class C
+by its rules and that destination — modelling a VFR aircraft already receiving radar service, which is what a Class C
 arrival must be (7110.65 §7-8-2.a.1). That is also what lets the destination-matching auto-delete
 (`SimulationEngine.TickAutoDelete`, the `AutoDelete` spine step on every run kind) clean it up after landing.
 Overflights stay cold calls on 1200; they leave via the same step's exit-radius branch instead, which skips any
@@ -260,13 +260,21 @@ See [phases.md](phases.md) for what each seeded phase does once the aircraft sta
   destination matches the primary airport (or has no destination, or there's no primary airport). The destination match
   compares them with `NavigationDatabase.AirportIdsMatch` (the navdata's ICAO/FAA pairs, so `HNL` and `PHNL` are one airport). An aircraft destined elsewhere never inherits the
   primary's approach, even if the same approach id exists at its destination.
-- **Beacon.** Assigned by `ScenarioLoader.AssignSpawnBeacons(beaconPool, result.AllAircraftStates)`, a **post-load pass** rather
-  than an inline step: the pool's banks come from the ARTCC config, which can only be resolved once the load has parsed the
-  scenario's ARTCC and student position. Callers must invoke it after configuring banks — `SimulationEngine.LoadScenario` does so
-  immediately after `ScenarioLoader.Load` (no banks reach Yaat.Sim, so it falls back to sequential codes), and the server calls it
-  right after `ConfigureBeaconCodePool` in `ScenarioLifecycleService`. An aircraft with a filed FP draws a discrete code from
-  `BeaconCodePool.AssignNextCode(isVfr)` — the same allocator `AmendFlightPlan` uses, so codes come from the facility's IFR/VFR
-  banks and never duplicate a live aircraft's. A cold-call aircraft gets no `AssignedCode` and squawks 1200 (VFR conspicuity), unless it is owned and handed to the student: `ApplyAutoTrackConditions` then files its plan and a discrete code at spawn (see "AutoTrack at spawn"). A preset `SQV` still leaves Code on 1200 with that discrete code assigned.
+- **Beacon.** Assigned by `ScenarioLoader.AssignSpawnBeacons(beaconPool, result.AllAircraftStates)`, a **post-load pass** rather than an inline step: the pool's banks depend on the ARTCC config and the student position, known only once the scenario is parsed. `SimulationEngine.LoadScenario` runs it right after its `configureBeforePresets` callback, and the server's `ScenarioLifecycleService.PopulateRoom` after it has resolved the student position; both set the pool up first with `SimulationEngine.ConfigureBeaconCodes`.
+
+  *Whose banks*: `BeaconBankSource.For` goes from the student's facility up through its parents and takes the first that has any, ERAM banks at a center and STARS banks at a TRACON. A tower has none, so it takes its TRACON's. With no student position the ARTCC's own are used. With no bank found, or no ARTCC config, codes are given in order from `0001`.
+
+  *Which bank, in what order* (`BeaconBankSet`): ERAM banks are Internal for a flight bound for an airport of the ARTCC, wherever it came from, and External for any other, one with no destination included; each category is used by priority, then subset. STARS banks are those of the flight's rules, then the `Any` ones, in the order of the config. The airports of the ARTCC are the ids of its facilities, the `internalAirports` of its STARS configs and the ERAM config's own.
+
+  *Which code*: a free code picked at random from the first bank that has one, with a stream of the pool's own seeded from the session's seed, so no draw moves `World.Rng`; when every bank is full, the next code in order. `BeaconCodePool.AssignCode(BeaconFlight)` is the one allocator for spawns, filings and recycles, so no code it gives is one it has already given to a live aircraft, after a restore too.
+
+  *Codes in use* (`SimulationEngine.BeaconCodes.cs`, `Banked` sessions alone): a code is used from the draw on, for a flight still waiting to spawn as well. A code typed by a controller is marked used. A code is released when its aircraft gets another, leaves the world (`RemoveFromWorld`, or `AddToWorld` for one a same-callsign spawn replaces) or is dropped from the spawn queue (`DropQueuedSpawns`), unless another aircraft has it.
+
+  The snapshot carries the list, and a replayed generator spawn draws again as the live one did ([snapshots-and-replay.md](snapshots-and-replay.md)).
+
+  *Old recordings*: `SimScenarioState.BeaconAllocation` is `Banked` for the server's fresh live load alone. A session recorded without the switch is `Sequential` and keeps its codes: in order, from the STARS banks of the student's own facility in yaat-server, from `0001` in a `LoadScenario` replay. In order, a refused `ADD` still uses up a code, since recordings hold their refused `ADD`s and run them again.
+
+  A cold-call aircraft gets no `AssignedCode` and squawks 1200 (VFR conspicuity), unless it is owned and handed to the student: `ApplyAutoTrackConditions` then files its plan and a discrete code at spawn (see "AutoTrack at spawn"). A preset `SQV` still leaves Code on 1200 with that discrete code assigned.
   `InferFlightRules` (`:161`) returns the explicit `rules` if set, else `VFR` when there's no FP or cruise altitude ≤ 0, else
   `IFR`.
 
@@ -410,7 +418,7 @@ tokens. The `SpawnRequest` shape and field-per-variant usage is in `src/Yaat.Sim
    trailing letters, `I`/`O` excluded); else `GenerateAirlineCallsign` (`{airline}{3-or-4 digits}`). Both retry up to 100 times
    against the existing-callsign set, then fall back to a wide random.
 4. **Beacon / transponder.** Parking spawns sit on `Standby`; everything else squawks Mode C. VFR gets no assigned code and
-   squawks 1200 (until auto-track files a plan and discrete code for one handed to the student); IFR gets a discrete `GenerateBeaconCode`.
+   squawks 1200 (until auto-track files a plan and discrete code for one handed to the student); an IFR aircraft, or a VFR one with a filed destination, takes its discrete code from the pool by the plan it was built with, once its position is built.
 5. **Position.** Switches on `SpawnPositionType` to the matching `Generate*` method, each of which uses the same
    `AircraftInitializer` / `GlideSlopeGeometry` as the loader.
 

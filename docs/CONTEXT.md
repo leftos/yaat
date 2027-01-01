@@ -1784,6 +1784,10 @@ _Avoid_: lock, resource pin (that holds a room's airport layouts and ARTCC confi
 **ARTCC config**:
 One ARTCC's whole vNAS configuration (facility tree, positions, airports, maps) as data-api serves it at `/api/artccs/{ID}`, held on disk at `cache/artcc/{ID}.json` under `YaatPaths` and read by `ArtccConfigSource` and `ArtccAirportResolver`; not the `Data/ARTCCs/{ARTCC}/` sidecar folder.
 
+**Beacon code bank**:
+A run of discrete beacon codes a facility's config sets aside for its flights: a center's ERAM banks are Internal or External with a priority, a TRACON's STARS banks are for IFR, VFR or any flight.
+_Avoid_: beacon pool (the pool is the session's allocator, which draws from the banks)
+
 **Child STARS facility** (of a facility):
 A descendant facility in the ARTCC config tree that has a facility-level STARS configuration or a position with one (in ZOA, NCT's tower facilities such as OAK and SFO); a STARS conflict alert owned by a facility is also shown to its child STARS facilities (`ArtccConfigResolver.StarsViewingFacilities`).
 

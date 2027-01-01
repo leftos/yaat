@@ -304,15 +304,13 @@ public static class ScenarioLoader
     }
 
     /// <summary>
-    /// Assigns spawn beacon codes to freshly loaded scenario aircraft. Aircraft with a filed flight plan
-    /// draw a discrete code from <paramref name="beaconPool"/> — the same allocator filing a plan uses, so
-    /// codes come from the facility's configured banks and never duplicate a live aircraft's. Cold-call
-    /// aircraft (no flightplan field in the scenario JSON) get no AssignedCode and squawk 1200 (FAA VFR
-    /// conspicuity code); controllers file via DA / VP later, which assigns the discrete code.
+    /// Assigns spawn beacon codes to new aircraft, loaded or generated. One with a filed flight plan takes a discrete code
+    /// from <paramref name="beaconPool"/>, the allocator filing a plan uses, so no two live aircraft share one: a new
+    /// session's come from the banks of the student's facility, by the plan's rules and destination. A cold call (no plan)
+    /// gets no AssignedCode and squawks 1200; filing its plan assigns the discrete code.
     ///
-    /// Runs as a post-load pass rather than inline during <see cref="Load"/> because the pool's banks come
-    /// from the ARTCC config, which can only be resolved after the scenario's ARTCC and student position
-    /// are known — i.e. after the load has already parsed them.
+    /// A load runs it after <see cref="Load"/> rather than inline, since the banks depend on the ARTCC config and the
+    /// student position, known only once the scenario is parsed.
     /// </summary>
     public static void AssignSpawnBeacons(BeaconCodePool beaconPool, IEnumerable<AircraftState> aircraft)
     {
@@ -321,7 +319,7 @@ public static class ScenarioLoader
             if (state.FlightPlan.HasFlightPlan)
             {
                 // 0 means every code is in use. Squawk 1200 rather than the illegal all-zeros code.
-                uint code = beaconPool.AssignNextCode(state.FlightPlan.IsVfr);
+                uint code = beaconPool.AssignCode(new BeaconFlight(state.FlightPlan.IsVfr, state.FlightPlan.Destination));
                 if (code == 0)
                 {
                     Log.BeaconCodePoolExhaustedLoadingOn(state.Callsign);
@@ -1284,6 +1282,6 @@ public static class ScenarioLoader
 
 internal static partial class ScenarioLoaderLog
 {
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Beacon code pool exhausted; loading {Callsign} on 1200 without a discrete code")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Beacon code pool exhausted; {Callsign} starts on 1200 without a discrete code")]
     internal static partial void BeaconCodePoolExhaustedLoadingOn(this ILogger logger, string callsign);
 }

@@ -35,7 +35,8 @@ public sealed partial class SimulationEngine
             NormalizeSyntheticAircraftSpawn(state);
         }
 
-        World.AddAircraft(state);
+        AddToWorld(state);
+        TakeRecordedSpawnBeaconCode(state, spawn.IsSynthetic);
     }
 
     /// <summary>The ground layout a recorded aircraft taxis on: the one it was captured with, else the scenario's primary airport's.</summary>

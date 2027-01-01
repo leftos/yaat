@@ -22,7 +22,7 @@ public class BeaconCodePoolFallbackTests
             },
         ]);
 
-        uint code = pool.AssignNextCode(isVfr: true);
+        uint code = pool.AssignCode(new BeaconFlight(true, ""));
 
         Assert.NotEqual(0u, code);
         Assert.True(BeaconCodePool.IsAssignableCode(code), $"fallback produced non-assignable code {code:D4}");
@@ -40,7 +40,7 @@ public class BeaconCodePoolFallbackTests
             },
         ]);
 
-        uint code = pool.AssignNextCode(isVfr: false);
+        uint code = pool.AssignCode(new BeaconFlight(false, ""));
 
         Assert.NotEqual(0u, code);
         Assert.True(BeaconCodePool.IsAssignableCode(code), $"fallback produced non-assignable code {code:D4}");
@@ -59,9 +59,9 @@ public class BeaconCodePoolFallbackTests
             },
         ]);
 
-        Assert.Equal(401u, pool.AssignNextCode(isVfr: false));
+        Assert.Equal(401u, pool.AssignCode(new BeaconFlight(false, "")));
 
-        uint second = pool.AssignNextCode(isVfr: false);
+        uint second = pool.AssignCode(new BeaconFlight(false, ""));
         Assert.NotEqual(0u, second);
         Assert.NotEqual(401u, second);
         Assert.True(BeaconCodePool.IsAssignableCode(second), $"fallback produced non-assignable code {second:D4}");
@@ -85,7 +85,7 @@ public class BeaconCodePoolFallbackTests
             },
         ]);
 
-        Assert.Equal(401u, pool.AssignNextCode(isVfr: false));
-        Assert.InRange(pool.AssignNextCode(isVfr: false), 601u, 610u);
+        Assert.Equal(401u, pool.AssignCode(new BeaconFlight(false, "")));
+        Assert.InRange(pool.AssignCode(new BeaconFlight(false, "")), 601u, 610u);
     }
 }
