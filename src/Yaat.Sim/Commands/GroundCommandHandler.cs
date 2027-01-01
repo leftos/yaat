@@ -1730,9 +1730,10 @@ public static partial class GroundCommandHandler
         return SegmentLeaving(route, released);
     }
 
-    /// <summary>Whether the aircraft is following, or has a follow armed behind its hold.</summary>
+    /// <summary>Whether the way on is a follow's, under way or queued, or the end of one a HOLD broke off: never the taxi route.</summary>
     private static bool IsFollowing(PhaseList? phases) =>
-        (phases?.CurrentPhase is FollowingPhase) || ((phases is not null) && (ArmedFollowBehindHold(phases) is not null));
+        (phases is not null)
+        && phases.Phases.Skip(phases.CurrentIndex).Any(static p => p is FollowingPhase or HoldingInPositionPhase { EndsBrokenOffFollow: true });
 
     /// <summary>
     /// The first segment of <paramref name="route"/> from the current one that leaves <paramref name="released"/> after a pass that holds
@@ -7814,38 +7815,6 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>
-    /// Whether a <c>RES</c> is refused (<see cref="RefuseResumeAfterBreakOff"/>) because a <c>HOLD</c> broke off a <c>FOLLOWG</c>
-    /// follow and nothing comes after the hold it ends in: holding in that hold with no phase after it, or held short with that
-    /// hold the only phase after the hold short. A hold short of a departure runway or at the end of a route keeps its own refusal
-    /// of <c>RES</c>. Everywhere else a <c>RES</c> takes its usual path.
-    /// </summary>
-    public static bool RefusesResumeTaxi(AircraftState aircraft)
-    {
-        if (aircraft.Phases is not { } phases)
-        {
-            return false;
-        }
-
-        int remaining = phases.Phases.Count - phases.CurrentIndex;
-        return phases.CurrentPhase switch
-        {
-            HoldingInPositionPhase { EndsBrokenOffFollow: true } => remaining == 1,
-            HoldingShortPhase
-            {
-                HoldShort: { Reason: not (HoldShortReason.DestinationRunway or HoldShortReason.RouteIncomplete), EndsNoDestinationRoute: false },
-            } => (remaining == 2) && (phases.Phases[^1] is HoldingInPositionPhase { EndsBrokenOffFollow: true }),
-            _ => false,
-        };
-    }
-
-    /// <summary>The refusal of a <c>RES</c> where <see cref="RefusesResumeTaxi"/> holds: no route or follow is left to resume.</summary>
-    internal static CommandResult RefuseResumeAfterBreakOff(AircraftState aircraft)
-    {
-        const string reason = "request taxi instructions";
-        return new CommandResult(false, $"unable, {reason}") { PilotUnable = PilotResponder.BuildUnable(aircraft, reason) };
-    }
-
-    /// <summary>
     /// RES. Releases a HOLD/GIVEWAY, and — for an aircraft that is not held at all but has been stopped or
     /// pinned to a crawl by the ground conflict detector this tick (<see cref="AircraftGroundOps.SpeedLimit"/>
     /// is at or below <see cref="GroundConflictDetector.SlowTaxiSpeedKts"/>, which the detector clears and
@@ -7860,7 +7829,7 @@ public static partial class GroundCommandHandler
     /// </summary>
     internal static CommandResult TryResumeTaxi(AircraftState aircraft)
     {
-        if (RefusesResumeTaxi(aircraft))
+        if (HasNothingToResume(aircraft))
         {
             return RefuseResumeAfterBreakOff(aircraft);
         }
@@ -7893,19 +7862,6 @@ public static partial class GroundCommandHandler
         aircraft.Ground.Hold = null;
         EndRouteExpedite(aircraft);
         return CommandDispatcher.Ok("Resume taxi");
-    }
-
-    /// <summary>
-    /// A RES that releases a runway hold short clears a HOLD held at it, as <see cref="TryResumeTaxi"/> clears one for an immobile
-    /// aircraft: without it the released crossing starts at rest and never moves. Only a <see cref="HoldKind.HoldPosition"/> goes;
-    /// a GIVEWAY carries across the release exactly as it carries across CROSS, and no directive is left alone.
-    /// </summary>
-    internal static void ReleaseHoldPosition(AircraftState aircraft)
-    {
-        if (aircraft.Ground.Hold is { Kind: HoldKind.HoldPosition })
-        {
-            aircraft.Ground.Hold = null;
-        }
     }
 
     /// <summary>
@@ -8261,14 +8217,14 @@ public static partial class GroundCommandHandler
 
     /// <summary>
     /// Applies a combined set of runway-crossing clearances and hold-short targets to the
-    /// aircraft's taxi route — the shared core behind both RES and CROSS. Both halves are planned
+    /// aircraft's taxi route, past a hold short of the bar it is held at (<see cref="TryApplyRouteCrossingsAndHoldShorts"/>). Both halves are planned
     /// before either is applied (<see cref="PlanRouteCrossings"/>, <see cref="PlanExplicitHoldShorts"/>),
     /// so a refused hold-short leaves no runway pre-cleared: a refused <c>CROSS 28L HS 28R</c> changes
     /// nothing. The first failure is returned unchanged. On success the crossings are pre-cleared first
     /// and the hold-shorts then added or re-armed, so <c>CROSS 28L HS 28L</c> ends with the bar armed.
     /// Empty lists are a no-op success.
     /// </summary>
-    internal static CommandResult TryApplyRouteCrossingsAndHoldShorts(
+    private static CommandResult TryApplyPastTheHeldBar(
         AircraftState aircraft,
         AirportGroundLayout? layout,
         IReadOnlyList<string> crossRunways,
@@ -8276,9 +8232,12 @@ public static partial class GroundCommandHandler
         ActiveRunways activeRunways
     )
     {
-        if (FollowerRunwayHoldShortRefusal(aircraft, layout, holdShorts) is { } followerRefusal)
+        if (
+            (TryApplyToEndedFollow(aircraft, layout, crossRunways, holdShorts) ?? FollowerRunwayHoldShortRefusal(aircraft, layout, holdShorts)) is
+            { } answered
+        )
         {
-            return followerRefusal;
+            return answered;
         }
 
         // A follower held at a controller taxiway point crosses on the follow queued behind the hold, never on the assigned route
@@ -8586,7 +8545,7 @@ public static partial class GroundCommandHandler
     /// takes the marks back. A release from a stop without EXP ends a route expedite, as every release without EXP does; a
     /// pre-clearance while rolling leaves it running.
     /// </summary>
-    internal static CommandResult TryCrossRunway(
+    private static CommandResult TryCrossMarkingExpedites(
         AircraftState aircraft,
         CrossRunwayCommand cross,
         AirportGroundLayout? layout,
@@ -8613,7 +8572,7 @@ public static partial class GroundCommandHandler
             marked.ForEach(static hs => hs.IsExpedited = true);
         }
 
-        CommandResult result = TryCrossRunwayCore(aircraft, cross, layout, findAircraft, activeRunways);
+        CommandResult result = TryCrossForTheWay(aircraft, cross, layout, findAircraft, activeRunways);
         if (!result.Success)
         {
             marked.ForEach(static hs => hs.IsExpedited = false);
@@ -8640,17 +8599,6 @@ public static partial class GroundCommandHandler
         bool describesItself = (cross.RunwayIds.Count > 1) || (cross.HoldShorts.Count > 0);
         return describesItself ? result : result with { Message = result.Message + CommandDescriber.WithoutDelaySuffix };
     }
-
-    /// <summary>
-    /// Whether <paramref name="cross"/> releases the hold <paramref name="holdPhase"/> holds the aircraft at: a bare CROSS, or
-    /// one naming the held bar's runway. False when the aircraft is not holding short.
-    /// </summary>
-    private static bool CrossReleasesHold(HoldingShortPhase? holdPhase, CrossRunwayCommand cross) =>
-        (holdPhase is not null)
-        && (
-            ((cross.RunwayIds.Count == 0) && (cross.HoldShorts.Count == 0))
-            || cross.RunwayIds.Any(r => HoldShortAnnotator.TargetMatches(holdPhase.HoldShort.TargetName, r))
-        );
 
     /// <summary>
     /// A CROSS without EXP restates the crossing clearance without the expedite, which cancels it (7110.65 §2-1-5.b, by
@@ -8684,7 +8632,7 @@ public static partial class GroundCommandHandler
 
         foreach (CrossingRunwayPhase crossing in aircraft.Phases?.Phases.OfType<CrossingRunwayPhase>() ?? [])
         {
-            crossing.EndExpedite();
+            crossing.SetExpedited(false);
         }
     }
 
@@ -8697,7 +8645,7 @@ public static partial class GroundCommandHandler
         {
             if (approachNodeIds.Contains(crossing.ApproachNodeId))
             {
-                crossing.EndExpedite();
+                crossing.SetExpedited(false);
             }
         }
     }
@@ -9178,8 +9126,9 @@ public static partial class GroundCommandHandler
 
     /// <summary>
     /// Prepare what follows the hold a crossing clearance is about to release: a follow armed behind it gets a
-    /// crossing in front of it, and a completed route gets a synthetic crossing to the far side. Anything else —
-    /// a route still in progress — already queues its own crossing. <paramref name="clearedRunways"/> are the
+    /// crossing in front of it, and a completed route gets a synthetic crossing to the far side, and so does an aircraft
+    /// whose follow a HOLD ended (<see cref="HasEndedFollow"/>), whatever route the follow left: its crossing went with the
+    /// follow. Anything else — a route still in progress — already queues its own crossing. <paramref name="clearedRunways"/> are the
     /// runways the clearance names (the held runway included), which a released follow keeps crossing without
     /// stopping. Refused with "No ground layout available" when neither the aircraft nor the dispatch context
     /// (<paramref name="layout"/>) carries a layout: a released hold with no crossing to drive strands the aircraft and
@@ -9203,12 +9152,7 @@ public static partial class GroundCommandHandler
             return TryPrepareCrossingIntoArmedFollow(aircraft, holdPhase, armedFollow, clearedRunways, groundLayout, activeRunways);
         }
 
-        if (aircraft.Ground.AssignedTaxiRoute is { IsComplete: false })
-        {
-            return CommandDispatcher.Ok("");
-        }
-
-        if (aircraft.Phases is not { } phases || phases.Phases.Skip(phases.CurrentIndex + 1).Any(static p => p is CrossingRunwayPhase))
+        if ((aircraft.Phases is not { } phases) || HasItsCrossingAhead(aircraft, phases))
         {
             return CommandDispatcher.Ok("");
         }
@@ -9228,13 +9172,11 @@ public static partial class GroundCommandHandler
         // IsComplete readers see for the whole crossing.
         crossing.Route.CurrentSegmentIndex = crossing.Route.Segments.Count;
         aircraft.Ground.AssignedTaxiRoute = crossing.Route;
-        phases.ReplaceUpcoming([
-            new CrossingRunwayPhase(holdPhase.HoldShort.NodeId, crossing.ExitNodeId, runwayId.ToString())
-            {
-                IsExpedited = holdPhase.HoldShort.IsExpedited,
-            },
-            new HoldingInPositionPhase(),
-        ]);
+        var across = new CrossingRunwayPhase(holdPhase.HoldShort.NodeId, crossing.ExitNodeId, runwayId.ToString())
+        {
+            IsExpedited = holdPhase.HoldShort.IsExpedited,
+        };
+        phases.ReplaceUpcoming(CrossingThenHold(aircraft, across));
         return CommandDispatcher.Ok("");
     }
 
@@ -9706,7 +9648,8 @@ public static partial class GroundCommandHandler
         Func<string, AircraftState?>? findAircraft,
         ActiveRunways activeRunways
     ) =>
-        RunwayOffTaxiwayPointRoute(aircraft, resume.CrossRunways, layout, findAircraft)
+        TryResumeWaitingForTheLead(aircraft, layout, resume, findAircraft)
+        ?? RunwayOffTaxiwayPointRoute(aircraft, resume.CrossRunways, layout, findAircraft)
         ?? TryApplyRouteCrossingsAndHoldShorts(aircraft, layout, resume.CrossRunways, resume.HoldShorts, activeRunways);
 
     /// <summary>
@@ -9978,7 +9921,9 @@ public static partial class GroundCommandHandler
                 DescribeHoldShortRelease(aircraft, holdPhase.HoldShort.TargetName, ResolvedLayout(aircraft, layout), activeRunways)
             ) with
             {
-                PilotReadback = CrossContinuationReadback(aircraft, queued, holdPhase.HoldShort, CrossClearance(cross, activeRunways), layout),
+                PilotReadback =
+                    CrossContinuationReadback(aircraft, queued, holdPhase.HoldShort, CrossClearance(cross, activeRunways), layout)
+                    ?? BareCrossReadback(aircraft, holdPhase, cross, queued, activeRunways),
             };
         }
 
@@ -10102,6 +10047,11 @@ public static partial class GroundCommandHandler
         if (TryHoldShortOnAFollow(aircraft, hs.Target, groundLayout, activeRunways) is { } onAFollow)
         {
             return onAFollow;
+        }
+
+        if (TryHoldShortAtHeldBar(aircraft, hs.Target, groundLayout, activeRunways) is { } atTheBar)
+        {
+            return atTheBar;
         }
 
         if (TryHoldShortOffRoute(aircraft, hs.Target, groundLayout, activeRunways) is { } offRoute)
@@ -10638,7 +10588,12 @@ public static partial class GroundCommandHandler
 
         string leader = follow.TargetCallsign;
         HandRunwayHoldShortsTo(aircraft, leader);
-        aircraft.Phases!.ReplaceUpcoming([new FollowingPhase(leader)]);
+        var armed = new FollowingPhase(leader);
+        aircraft.Phases!.ReplaceUpcoming([armed]);
+        if (TryKeepCrossingUnderHold(aircraft, hold, armed, groundLayout, activeRunways))
+        {
+            return CommandDispatcher.Ok($"Follow {leader}");
+        }
 
         // Names the runway as the pilot's readback of this FOLLOWG does (PilotResponder's armed-follow clause), so the terminal and
         // the voice agree.

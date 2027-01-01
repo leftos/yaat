@@ -93,13 +93,23 @@ It counts as held short only while its nose rests short of that bar line (`Clear
 
 With the follow armed behind a bar hold, or queued behind a crossing, `HOLD` drops the armed follow and keeps the hold or crossing; the kept chain ends with `HoldingInPosition`, and a crossing in it ends at rest, tail clear.
 
-`RES` is refused "unable, request taxi instructions" (`GroundCommandHandler.RefusesResumeTaxi`, checked in `CommandDispatcher` before the hold-short release and again in `TryResumeTaxi`) only when the hold in position is the break-off's (`HoldingInPositionPhase.EndsBrokenOffFollow`) with nothing after it, or at a non-departure hold short whose only successor is that hold.
+`RES` is refused "unable, request taxi instructions" (`GroundCommandHandler.HasNothingToResume`, checked in `CommandDispatcher` before the hold-short release and again in `TryResumeTaxi`) only when the hold in position is the break-off's (`HoldingInPositionPhase.EndsBrokenOffFollow`) with nothing after it, or at a non-departure hold short, not cleared across, whose only successor is that hold.
+
+Cleared across such a bar before its follow ended, the aircraft has its crossing to resume: `RES` builds and starts it (`BuildEndedFollowsCrossing`).
+
+`HOLD` at a runway bar against a `CROSS`, `RES` or `HS` there is `GroundCommandHandler.BarHold.cs`: `TryCrossRunway`, the one place every `CROSS` passes, ends the `HOLD` when the `CROSS` is for the runway held at or begun (`IsForTheRunwayHeldAt`) or starts the crossing from a stand.
+
+`CommandDispatcher.ApplyCross` takes `TryCrossKeepingHold` for one given before the `HOLD` (`DispatchContext.GivenBeforeHold`, `HoldNewerThan`) ([ground/navigator.md](ground/navigator.md#followg-driving-the-follow-route)), and puts the `HOLD` back over any taxi the `CROSS` started, at a taxiway bar or after a LAHSO stop.
+
+**`RES` and `HS` at a runway bar** are `GroundCommandHandler.BarResume.cs`. An `HS` of the runway held at (`HeldBarAmong`), typed or carried in a `RES` or `CROSS`, asks nothing of the taxi route: `HoldingShortPhase.HoldShortHere` takes back a crossing not begun and marks the hold (`IsToldToHoldShort`).
+
+A later `RES` at a hold so marked ends a `HOLD` and leaves the aircraft at the bar (`TryResumeToldToHoldShort`). With no `HOLD` to end it is refused, and `RefusesResumeTaxi`, which the hub publishes, is true.
 
 At a departure-runway bar the hold short's own refusal stands ("issue CTO or LUAW"), and a lead-gone stop is not a break-off: `RES` there gives "Resume taxi" when held and "Aircraft is not held" otherwise. The hub carries the refusal as `ResumeTaxiRefused` so the menus hide "Resume taxi".
 
 A follower's driven route carries no hold short of the leader's, so a bare `RES` to one answers `No upcoming hold short to clear`, or `Aircraft is not held` while it waits for its lead with neither route. A controller `HS` on the follow route (`TryFollowerHoldShort`, `IsFollowerControllerHold`) is not pre-cleared by a bare `RES`: it answers `Hold short of {target} stays until the aircraft holds there; RES then releases it`. The hub's `BareResPreClearsAhead` flag is `GroundCommandHandler.BareResMayPreClearAhead`, false for a follower whose next bar is such a hold; `HasTaxiwayHoldShortAhead` still reports that bar. With no route at all `RES` still answers `Aircraft is not held`.
 
-`RES` at a runway bar the aircraft is already holding short of (`HoldingShortPhase`) is not this arm (its `currentPhase is not HoldingShortPhase` guard): the held runway bar keeps being released by `RES` exactly as before, with no held-bar refusal.
+`RES` at a runway bar the aircraft is already holding short of (`HoldingShortPhase`) is not this arm (its `currentPhase is not HoldingShortPhase` guard): the held runway bar is released by `RES`, unless an `HS` of that runway was given there.
 
 > If you add a phase-interactive verb to **only** `ApplyCommandCore`, an immediate dispatch may work, but a *queued/triggered* instance of that verb that
 > re-fires after a phase transition will hit the no-dispatcher-arm fallback in `BuildApplyAction` (see [Triggered re-dispatch](#triggered-re-dispatch-buildapplyaction)). Add it to both, or to `TryApplyTowerCommandCore` only if it always requires a phase.
@@ -693,6 +703,8 @@ Commands/GroundCommandHandler.cs    # Ground operation command logic (taxi, push
                                     # runway bar) probes the follow with FollowRoutePlanner.PlanForCommand (Plan, but a follower standing at a node of the lead's route ahead of it away from a runway bar is FollowerAhead) before installing it (RejectUnjoinableFollow): NoPath → "unable, no taxi
                                     # route to {lead}'s route", FollowerAhead → "unable, ahead of {lead} on its route — issue HOLD, GIVEWAY or TAXI first"; Joinable and
                                     # WaitForLead go ahead, and the probe is skipped with no layout or no lead lookup
+Commands/GroundCommandHandler.BarHold.cs  # Partial of GroundCommandHandler: HOLD at a runway bar against the CROSS, RES and HS given there (HoldPosition, HoldNewerThan, TryCrossRunway, TryCrossKeepingHold, TakeBackCrossing), and what an aircraft whose follow a HOLD ended may cross (HasEndedFollow, SecondRunwayRefusal)
+Commands/GroundCommandHandler.BarResume.cs  # Partial of GroundCommandHandler: RES and HS at the runway bar held at (RefusesResumeTaxi, HasNothingToResume, TryResumeToldToHoldShort, TryResumeAtBarCleared, ResumeAtHoldShort, TryHoldShortAtHeldBar), and the readbacks that name the runway a bare RES or CROSS enters
 Commands/GroundCommandHandler.CarriedCrossing.cs  # Partial of GroundCommandHandler: what a new TAXI/TAXIAUTO route keeps cleared of the runway the aircraft is at, on or crossing (CarryPriorRunwayCrossing, CarriedCrossing).
                                     # A held bar carries only if TaxiDispatch.ClearsHeldCrossing (never solo, AI controller or RTAXI) or a CROSS came with the TAXI (TaxiDispatch.CrossGivenWithTaxi), a CROSS in an earlier transmission lapsing with the TAXI; CommandResult.CarriedCrossingLabel names it, and CarriedCrossingLine: its terminal line
                                     # Also RunwaysClearedBy (what a CROSS clears) and ClearCrossingsGivenAhead (the CROSS runways ahead of a TAXI, on its new route)

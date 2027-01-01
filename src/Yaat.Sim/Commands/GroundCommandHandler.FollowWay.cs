@@ -58,14 +58,23 @@ public static partial class GroundCommandHandler
         FollowingPhase follow,
         AirportGroundLayout layout,
         DispatchContext ctx
+    ) =>
+        ctx.FindAircraft?.Invoke(follow.TargetCallsign) is { } lead
+            ? WayBehind(aircraft, lead, layout, () => NeighbourCandidate.OnGround(ctx.ListAircraft?.Invoke()))
+            : null;
+
+    /// <summary>
+    /// The way from where the aircraft is to the path of <paramref name="lead"/> and along it (<see cref="FollowWay"/>), planned past
+    /// <paramref name="others"/>.
+    /// </summary>
+    private static IReadOnlyList<DirectionalEdge>? WayBehind(
+        AircraftState aircraft,
+        AircraftState lead,
+        AirportGroundLayout layout,
+        Func<IReadOnlyList<NeighbourCandidate>> others
     )
     {
-        if (ctx.FindAircraft?.Invoke(follow.TargetCallsign) is not { } lead)
-        {
-            return null;
-        }
-
-        FollowRoutePlan plan = FollowRoutePlanner.Plan(layout, aircraft, lead, () => NeighbourCandidate.OnGround(ctx.ListAircraft?.Invoke()));
+        FollowRoutePlan plan = FollowRoutePlanner.Plan(layout, aircraft, lead, others);
         return plan is FollowRoutePlan.Joinable joinable
             ? [.. joinable.PathToMerge.Segments.Select(static segment => segment.Edge), .. joinable.LeadPathFromMerge]
             : FollowRoutePlanner.LeadPathOf(layout, lead, aircraft);

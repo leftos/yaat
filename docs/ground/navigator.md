@@ -280,7 +280,17 @@ A `CROSS {rwy}` or `RES CROSS {rwy}` naming the held runway releases the hold an
 
 The follow is handed on to a fresh `FollowingPhase` that keeps the unused pre-clearances (`FollowingPhase.PreClearedRunways`) and adds the runways the command named, and the crossed runway starts as been-on, so its clearance is spent once the follower is clear of its pavement. With no route to read (no layout, the lead gone, pushing back, parked or off every taxiway) it takes today's shortest crossing.
 
-A `HOLD` given after that `CROSS` keeps the aircraft at the bar. A `FOLLOWG` there ends the `HOLD` (`GroundCommandHandler.ReleaseHoldAheadOfFollow`), so the bar hands straight over to the follow, and its answer carries no hold short.
+Waiting at a cleared bar for its lead, its crossing queued and not begun (`FollowBehindCrossingNotBegun`), the other runways a `CROSS` or `RES CROSS` names join the follow behind that crossing (`TryCrossWaitingForTheLead`, `TryResumeWaitingForTheLead`, `PreClearOnFollow`), judged on the way planned to the lead's path and along it (`WayBehind`). No second crossing is built.
+
+**`HOLD` at a runway bar.** A cleared `HoldingShortPhase` does not complete while a `HOLD` stands (`HoldingShortPhase.WaitsUnderHold`), unless a line-up follows it, so the crossing has not begun: an `HS` takes it back (`GroundCommandHandler.TakeBackCrossing` after a follow, `HoldingShortPhase.HoldShortHere` on the aircraft's own taxi) and `RES` starts it.
+
+A `CROSS` for the runway held at, or for the `CrossingRunwayPhase` a `HOLD` stopped, ends the `HOLD` (`GroundCommandHandler.TryCrossRunway`). A `GIVEWAY` is never ended so.
+
+A `CROSS` given before the `HOLD` and applied after it goes through `TryCrossKeepingHold` and leaves the `HOLD`. `GroundCommandHandler.HoldPosition` marks what waits at that moment (`DeferredDispatch.GivenBeforeHold`, `CommandBlock.GivenBeforeHold`), except the blocks of its own or a later transmission and the deferrals typed after a `HOLD` that itself waited.
+
+With the follow ended by the `HOLD`, a `CROSS` at a bar not cleared builds the crossing as for an aircraft with no route, whatever route the follow left (`PrepareOnwardAfterCrossingRelease`, `HasEndedFollow`), and the break-off hold stays behind it. A second runway has no way to be judged on and is refused as `RES` is there (`SecondRunwayRefusal`), nothing applied.
+
+A `FOLLOWG` under a `HOLD` at a cleared bar ends the `HOLD` (`GroundCommandHandler.ReleaseHoldAheadOfFollow`) and keeps the crossing in front of the new follow (`TryKeepCrossingUnderHold`), and its answer carries no hold short.
 
 **Auto-cross and a follower.** The follow reads the room's mode and active runways from `PhaseContext` at each bar, each time it judges it (`FollowingPhase.IsCoveredByAutoCross`), by the one rule a taxi route's bars are judged by (`TaxiRouteAutoCross.Covers`). A covered bar does not stop it, and the room beyond a bar is measured past the cleared and the covered runways together (`CrossableRunways`).
 
@@ -342,7 +352,7 @@ A tail still inside makes the pilot say "holding short of runway {other} at {tax
 
 A follower broken off that rests with its tail inside a runway holds the same way, with no held-short runway. `CrossingRunwayPhaseDto.HeldShortBarNodeId` is snapshotted so a restore plans with the stored bar, and logs a Warning and plans with none when the bar is not in the layout. At SFO on F (1L then 1R) a B763 ends clear of both runways; a B744 stops with its nose 1.18 ft short of 1R's bar and its tail about 46 ft onto 1L.
 
-An uncleared or explicit hold short of the next runway always binds. `RES` is refused "unable, request taxi instructions" (`GroundCommandHandler.RefusesResumeTaxi`) only where the hold in position is a break-off's (`HoldingInPositionPhase.EndsBrokenOffFollow`, snapshotted without a schema bump) and nothing follows it, or at a non-departure hold short whose only successor is that hold; the hub carries it as `ResumeTaxiRefused`.
+An uncleared or explicit hold short of the next runway always binds. `RES` is refused "unable, request taxi instructions" (`GroundCommandHandler.HasNothingToResume`) only where the hold in position is a break-off's (`HoldingInPositionPhase.EndsBrokenOffFollow`, snapshotted without a schema bump) and nothing follows it, or at a non-departure hold short, not cleared across, whose only successor is that hold; the hub carries it as `ResumeTaxiRefused` (`RefusesResumeTaxi`).
 
 At a departure-runway bar the hold short's own refusal stands ("issue CTO or LUAW"). A lead-gone stop is not a break-off: `RES` there gives "Resume taxi" when held and "Aircraft is not held" otherwise, as it does at the end of a finished `TAXI`. The refusal never resumes the follow; only a new `FOLLOWG` or `TAXI` moves the aircraft on.
 

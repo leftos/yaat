@@ -968,9 +968,9 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     }
 
     /// <summary>
-    /// Ends this crossing's expedite: whatever ended the route expedite, or a <c>CROSS</c> without <c>EXP</c> naming it (YAAT-658).
+    /// Sets this crossing's expedite: ended by whatever ended the route's or a <c>CROSS</c> without <c>EXP</c>, set by one with it.
     /// </summary>
-    internal void EndExpedite() => _expedited = false;
+    internal void SetExpedited(bool expedited) => _expedited = expedited;
 
     /// <summary>
     /// Makes this crossing the last move before a <see cref="HoldingInPositionPhase"/>, for a <c>HOLD</c> that breaks off the

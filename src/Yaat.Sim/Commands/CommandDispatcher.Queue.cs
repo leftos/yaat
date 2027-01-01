@@ -614,6 +614,7 @@ public static partial class CommandDispatcher
             CrossingsClearedInTransmission = ctx.CrossingsClearedInTransmission,
             CrossFeedsFollowingClearance = ctx.CrossFeedsFollowingClearance,
             RunwaysCrossedInTransmission = ctx.RunwaysCrossedInTransmission,
+            GivenBeforeHold = ctx.GivenBeforeHold,
         };
         block.ApplyAction = BuildApplyAction(applyCommands, ctx, block);
         return block;
@@ -880,20 +881,7 @@ public static partial class CommandDispatcher
         var labels = new BlockLabels(block.DescriptionPrefix, block.NaturalDescriptionPrefix);
 
         // The kept commands still belong to the transmission that queued them, not to the superseding one.
-        CommandBlock rebuilt = CreateBlock(
-            keptParsed,
-            block.Trigger,
-            labels,
-            block.SourceCommandText,
-            ctx with
-            {
-                TransmissionId = block.TransmissionId,
-                CrossingsClearedInTransmission = block.CrossingsClearedInTransmission,
-                CrossFeedsFollowingClearance = block.CrossFeedsFollowingClearance,
-                RunwaysCrossedInTransmission = block.RunwaysCrossedInTransmission,
-                FacilityHint = block.FacilityHint,
-            }
-        );
+        CommandBlock rebuilt = CreateBlock(keptParsed, block.Trigger, labels, block.SourceCommandText, AsQueuedWith(block, ctx));
 
         // Runtime state the surviving commands cannot describe, which CreateBlock returns defaulted: a partially-elapsed wait, the
         // guard that stops an already-dispatched track command from firing twice, and how far the block's trigger has progressed.

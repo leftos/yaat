@@ -71,6 +71,7 @@ public static partial class CommandDispatcher
                 IsControllerAi = ctx.IsControllerAi,
                 FacilityHint = ctx.FacilityHint,
                 ActingAs = ctx.ActingAs,
+                GivenBeforeHold = ctx.GivenBeforeHold,
             };
             timerDesc = $"{waitCmd.Seconds}s";
         }
@@ -83,6 +84,7 @@ public static partial class CommandDispatcher
                 IsControllerAi = ctx.IsControllerAi,
                 FacilityHint = ctx.FacilityHint,
                 ActingAs = ctx.ActingAs,
+                GivenBeforeHold = ctx.GivenBeforeHold,
             };
             timerDesc = $"{waitDistCmd.DistanceNm}nm";
         }
@@ -208,6 +210,7 @@ public static partial class CommandDispatcher
                 IsControllerAi = ctx.IsControllerAi,
                 FacilityHint = ctx.FacilityHint,
                 ActingAs = ctx.ActingAs,
+                GivenBeforeHold = ctx.GivenBeforeHold,
             }
         );
         return new CommandResult(true, $"After {gw.TargetCallsign} passes: {payloadDesc}");

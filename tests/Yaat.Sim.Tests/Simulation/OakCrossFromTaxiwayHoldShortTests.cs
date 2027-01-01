@@ -146,6 +146,31 @@ public class OakCrossFromTaxiwayHoldShortTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// Held short of J on D, <c>CROSS 28R</c> given before a HOLD: the way on along J and its crossing are cleared as it comes due, and
+    /// the aircraft stays under the HOLD until the RES.
+    /// </summary>
+    [Fact]
+    public void HeldShortOfJ_ACross28ROlderThanAHold_WaitsForTheRes()
+    {
+        SimulationEngine engine = EngineHoldingShortOf("J", "TAXI D C HS J RWY 28R");
+        Assert.True(engine.SendCommand(Callsign, "WAIT 30 CROSS 28R").Success);
+        Assert.True(engine.SendCommand(Callsign, "HOLD").Success);
+        LatLon held = engine.FindAircraft(Callsign)!.Position;
+        TickSeconds(engine, 60);
+
+        AircraftState aircraft = engine.FindAircraft(Callsign)!;
+        TaxiRoute route = Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
+        Assert.Equal("J", route.Segments[^1].TaxiwayName, ignoreCase: true);
+        Assert.Contains(route.HoldShortPoints, hs => (hs.Reason == HoldShortReason.RunwayCrossing) && hs.IsCleared && IsRunway(hs, "28R"));
+        Assert.Equal(HoldKind.HoldPosition, aircraft.Ground.Hold?.Kind);
+        Assert.True(DistanceFt(held, aircraft.Position) < StillStandingFt, $"{Callsign} moved on under the HOLD");
+
+        CommandResult resumed = engine.SendCommand(Callsign, "RES");
+        Assert.True(resumed.Success, resumed.Message);
+        TickUntil(engine, a => DistanceFt(held, a.Position) > 100, CrossLimitSeconds, "moving on along J after the RES");
+    }
+
+    /// <summary>
     /// Sends <c>CROSS 28R</c> to N45912 held short of J and asserts it applied as a taxi on along J with the crossing of 28R cleared.
     /// </summary>
     private AircraftState Cross28RFromTheJHold(SimulationEngine engine)

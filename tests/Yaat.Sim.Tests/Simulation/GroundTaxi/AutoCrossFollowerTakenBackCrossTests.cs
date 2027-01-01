@@ -10,7 +10,7 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// An <c>HS</c> of the runway a <c>FOLLOWG</c> follower waits at, already cleared across it, takes that clearance back: it holds there
 /// however far its lead gets ahead, until a new <c>CROSS</c>.
 /// </summary>
-public sealed class AutoCrossFollowerTakenBackCrossTests(ITestOutputHelper output) : AutoCrossFollowerTestBase(output)
+public sealed partial class AutoCrossFollowerTakenBackCrossTests(ITestOutputHelper output) : AutoCrossFollowerTestBase(output)
 {
     private static readonly RunwayIdentifier OneLeft = RunwayIdentifier.Parse("1L");
     private static readonly RunwayIdentifier OneRight = RunwayIdentifier.Parse("1R");
@@ -28,6 +28,9 @@ public sealed class AutoCrossFollowerTakenBackCrossTests(ITestOutputHelper outpu
     [InlineData(Crossing.Typed, AutoCrossRunwayMode.Off, "HS 1L", true)]
     [InlineData(Crossing.Typed, AutoCrossRunwayMode.Off, "RES HS 1L", false)]
     [InlineData(Crossing.Typed, AutoCrossRunwayMode.Off, "CROSS 1R HS 1L", false)]
+    [InlineData(Crossing.Typed, AutoCrossRunwayMode.Off, "CROSS 1R HS 1L", true)]
+    [InlineData(Crossing.Typed, AutoCrossRunwayMode.Off, "RES CROSS 1R HS 1L", false)]
+    [InlineData(Crossing.Chained, AutoCrossRunwayMode.Off, "RES CROSS 1R HS 1L", true)]
     [InlineData(Crossing.Chained, AutoCrossRunwayMode.Off, "HS 1L", false)]
     [InlineData(Crossing.Chained, AutoCrossRunwayMode.Off, "RES HS 1L", true)]
     [InlineData(Crossing.Chained, AutoCrossRunwayMode.Off, "CROSS 1R HS 1L", false)]
@@ -62,6 +65,10 @@ public sealed class AutoCrossFollowerTakenBackCrossTests(ITestOutputHelper outpu
             static crossing => RunwayIdentifier.Parse(crossing.RunwayId!).Overlaps(OneLeft)
         );
         Assert.False(follower.Ground.IsToldToHoldShortOf(OneLeft));
+        if ((mode == AutoCrossRunwayMode.Off) && holdShort.Contains("CROSS 1R", StringComparison.Ordinal))
+        {
+            AssertGetsOnOneRight(ground, follower);
+        }
     }
 
     /// <summary>At a bar its follow reached already cleared across, no crossing is queued yet, and the clearance goes all the same.</summary>

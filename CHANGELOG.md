@@ -6,6 +6,9 @@
 
 - "Exit at" in Exit left and Exit right no longer lists exits too short to hold an aircraft clear of the runway.
 - Push and taxi route previews use the airport's real runways, so the stops they draw match where the aircraft stops.
+- CROSS of the runway an aircraft is held at ends a HOLD given there, and the aircraft crosses at once instead of reading it back and staying.
+- HS given at a runway hold short takes back a crossing not yet begun, and RES no longer crosses that runway; only CROSS does.
+- CROSS 1R HS 1L to an aircraft following another keeps both: it holds short of 1L, and later crosses 1R.
 
 ## v0.22.3-beta [2027/01/01]
 

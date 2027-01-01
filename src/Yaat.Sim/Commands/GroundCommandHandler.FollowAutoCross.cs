@@ -50,7 +50,7 @@ public static partial class GroundCommandHandler
     /// </summary>
     private static void ReleaseHoldAheadOfFollow(AircraftState aircraft)
     {
-        if (RunwayHoldWithArmedFollow(aircraft) is { IsCrossingCleared: true })
+        if ((RunwayHoldWithArmedFollow(aircraft) is { IsCrossingCleared: true }) || (FollowBehindCrossingNotBegun(aircraft) is not null))
         {
             ReleaseHoldPosition(aircraft);
         }
@@ -199,7 +199,7 @@ public static partial class GroundCommandHandler
         bool entered =
             (FollowOf(aircraft) is { } follow) && !WaitsToCross(aircraft, runway)
                 ? follow.HasEnteredRunway(aircraft, layout, runway)
-                : FollowingPhase.IsInsideRunway(aircraft, layout, runway);
+                : (HasBegunCrossing(aircraft, runway) || FollowingPhase.IsInsideRunway(aircraft, layout, runway));
         return entered ? AlreadyEnteredFailure(target) : null;
     }
 
@@ -348,13 +348,16 @@ public static partial class GroundCommandHandler
     /// <summary>
     /// Keeps the runway <paramref name="target"/> names on the aircraft (<see cref="AircraftGroundOps.RunwayHoldShorts"/>), and arms its
     /// bar on the taxi route where that reaches it: the aircraft may be driving the route, its lead gone, and the bar is then the
-    /// controller's, which no change of the auto-cross mode releases. Whether it can no longer brake for that bar.
+    /// controller's, which no change of the auto-cross mode releases. Held at that runway's bar it loses a crossing not used yet
+    /// (<see cref="TakeBackCrossing"/>). Whether it can no longer brake for the bar.
     /// </summary>
     private static bool KeepForTheNextFollow(AircraftState aircraft, HoldShortTarget target, AirportGroundLayout? layout, ActiveRunways activeRunways)
     {
         HoldShortArming arming = layout is null ? default : ArmOnRoute(aircraft, aircraft.ActiveOrStoredTaxiRoute, target, layout, activeRunways);
         NotifyTaxiHoldShortsChanged(aircraft);
-        aircraft.Ground.HoldShortOfRunway(RunwayIdentifier.Parse(target.Target), lead: null);
+        var runway = RunwayIdentifier.Parse(target.Target);
+        TakeBackCrossing(aircraft, runway);
+        aircraft.Ground.HoldShortOfRunway(runway, lead: null);
         return arming.Unable;
     }
 

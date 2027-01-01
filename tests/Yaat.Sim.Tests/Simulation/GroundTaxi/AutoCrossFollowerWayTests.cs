@@ -158,6 +158,59 @@ public sealed class AutoCrossFollowerWayTests(ITestOutputHelper output) : AutoCr
         HoldAtTheBar(ground, follower, TickToHoldAt(ground, follower, "1R"));
     }
 
+    /// <summary>
+    /// Back on its own taxi once the lead is gone, the aircraft told at the 1L bar to hold short there stays at it through a RES, as any
+    /// taxier does, and the next follow has the hold short too.
+    /// </summary>
+    [Theory]
+    [InlineData("HS 1L")]
+    [InlineData("RES HS 1L")]
+    public void AnHsAtTheBarOfItsOwnTaxi_WinsOverTheRes(string holdShort)
+    {
+        if (StageAfter(Since.LeadGoneRolling, TaxiToOneLeftBar) is not { } staged)
+        {
+            return;
+        }
+
+        (SfoGround ground, AircraftState follower) = staged;
+        TickUpTo(ground, follower, () => IsHeldAt(follower, "1L"));
+        AssertSent(ground, Follower, holdShort);
+        Assert.True(follower.Ground.IsToldToHoldShortOf(RunwayIdentifier.Parse("1L")));
+        CommandResult resume = ground.Engine.SendCommand(Follower, "RES");
+        for (int second = 0; second < 20; second++)
+        {
+            ground.Engine.TickOneSecond();
+        }
+
+        Assert.True(IsHeldAt(follower, "1L"), $"left the bar: {follower.Phases?.CurrentPhase?.Name}");
+        Assert.False(resume.Success, resume.Message);
+        AssertSent(ground, Follower, "CROSS 1L");
+        AssertGetsOn(ground, follower, "1L");
+    }
+
+    /// <summary>Its follow ended by a HOLD at a taxiway's bar, the aircraft cleared past that bar still has nothing to resume.</summary>
+    [Fact]
+    public void AResAtAClearedTaxiwayBar_IsRefusedOnceTheFollowHasEnded()
+    {
+        if (StageAfter(Since.Nothing, "TAXI A") is not { } staged)
+        {
+            return;
+        }
+
+        (SfoGround ground, AircraftState follower) = staged;
+        TickUpTo(ground, follower, () => follower.Phases?.CurrentPhase is FollowingPhase { FollowRoute: not null });
+        AssertSent(ground, Follower, "HS F");
+        TickUpTo(ground, follower, () => follower.Phases?.CurrentPhase is HoldingShortPhase);
+        AssertSent(ground, Follower, "HOLD");
+        AssertSent(ground, Follower, "CROSS F");
+        Assert.True(Assert.IsType<HoldingShortPhase>(follower.Phases?.CurrentPhase).IsCrossingCleared, "the CROSS gave no clearance");
+
+        CommandResult resume = ground.Engine.SendCommand(Follower, "RES");
+
+        Assert.False(resume.Success, resume.Message);
+        Assert.Equal("unable, request taxi instructions", resume.Message);
+    }
+
     /// <summary>A hold short given right behind the crossing clearance, before the aircraft has rolled, takes the runway out of it.</summary>
     [Theory]
     [InlineData(null)]
@@ -242,14 +295,12 @@ public sealed class AutoCrossFollowerWayTests(ITestOutputHelper output) : AutoCr
     }
 
     /// <summary>
-    /// The routes the follower may have had as it was told to follow. A GIVEWAY needs one; with one still unfinished a CROSS after the
-    /// HOLD rolls nowhere, so only with none is the aircraft ever on the runway.
+    /// The routes the follower may have had as it was told to follow. A GIVEWAY needs one.
     /// </summary>
     private static string?[] RoutesLeftBehind(Since since) =>
         since switch
         {
             Since.GiveWay => ["TAXI A", TaxiToOneLeftBar],
-            Since.HoldThenHeldCrossing or Since.HoldThenCrossing => [null],
             _ => [null, "TAXI A", TaxiToOneLeftBar],
         };
 
@@ -318,7 +369,7 @@ public sealed class AutoCrossFollowerWayTests(ITestOutputHelper output) : AutoCr
         ground.Engine.TickOneSecond();
         AssertSent(ground, Follower, $"FOLLOWG {Leader}");
         ground.Engine.TickOneSecond();
-        Happen(ground, follower, since, ownTaxi);
+        Happen(ground, follower, since);
         return (ground, follower);
     }
 
@@ -333,7 +384,7 @@ public sealed class AutoCrossFollowerWayTests(ITestOutputHelper output) : AutoCr
         return staged;
     }
 
-    private void Happen(SfoGround ground, AircraftState follower, Since since, string? ownTaxi)
+    private void Happen(SfoGround ground, AircraftState follower, Since since)
     {
         switch (since)
         {
@@ -357,12 +408,12 @@ public sealed class AutoCrossFollowerWayTests(ITestOutputHelper output) : AutoCr
                 break;
             default:
                 TickUpTo(ground, follower, () => IsHeldAt(follower, "1L"));
-                HappenAtTheBar(ground, follower, since, ownTaxi);
+                HappenAtTheBar(ground, follower, since);
                 break;
         }
     }
 
-    private void HappenAtTheBar(SfoGround ground, AircraftState follower, Since since, string? ownTaxi)
+    private void HappenAtTheBar(SfoGround ground, AircraftState follower, Since since)
     {
         if (since == Since.LeadGoneAtTheBar)
         {
@@ -378,17 +429,14 @@ public sealed class AutoCrossFollowerWayTests(ITestOutputHelper output) : AutoCr
         }
         else if (since != Since.HoldAtTheBar)
         {
-            // The HOLD outlives the crossing clearance: only the RES lets the aircraft roll.
+            // The CROSS of the runway it is held at ends the HOLD and lets the aircraft roll.
             AssertSent(ground, Follower, "CROSS 1L");
             if (since == Since.HoldThenHeldCrossing)
             {
+                TickUpTo(ground, follower, () => follower.Phases?.CurrentPhase is CrossingRunwayPhase);
+                AssertSent(ground, Follower, "HOLD");
                 ground.Engine.TickOneSecond();
                 return;
-            }
-
-            if (ownTaxi is null)
-            {
-                AssertSent(ground, Follower, "RES");
             }
 
             if (since == Since.HoldThenCrossing)

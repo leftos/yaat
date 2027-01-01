@@ -238,6 +238,8 @@ public static partial class CommandDispatcher
             AwaitReadbacks = null,
             PilotRetuned = null,
             ScriptedArm = ctx.ScriptedArm is null ? null : static (_, _) => new CommandResult(true, ""),
+            // These are the aircraft's own, not the clone's: a HOLD judged on the clone would mark them.
+            DeferralsGivenBefore = [],
         };
     }
 
@@ -323,6 +325,7 @@ public static partial class CommandDispatcher
                 IsControllerAi = pending.IsControllerAi,
                 FacilityHint = pending.FacilityHint,
                 ActingAs = pending.ActingAs,
+                GivenBeforeHold = pending.GivenBeforeHold,
             };
             CompoundCommand payload = CutOvertaken(pending).Payload;
             if (payload.Blocks.Count == 0)

@@ -310,7 +310,7 @@ public sealed partial class HoldingShortPhase(HoldShortPoint holdShort, HoldShor
             if (req.IsSatisfied)
             {
                 _holdShort.IsCleared = true;
-                if (HoldsForFollowLead(ctx))
+                if (StaysCleared(ctx))
                 {
                     return false;
                 }
@@ -677,6 +677,7 @@ public sealed partial class HoldingShortPhase(HoldShortPoint holdShort, HoldShor
             WaitingForLead = _waitingForLead ? true : null,
             SaidWaitForLead = _saidWaitForLead ? true : null,
             SaidNoWayAcross = _saidNoWayAcross ? true : null,
+            ToldToHoldShort = _toldToHoldShort ? true : null,
             DisplayEnd = _displayEnd,
             Arrival = Arrival == HoldShortArrival.HeldShort ? null : Arrival,
         };
@@ -697,6 +698,7 @@ public sealed partial class HoldingShortPhase(HoldShortPoint holdShort, HoldShor
             _waitingForLead = dto.WaitingForLead ?? false,
             _saidWaitForLead = dto.SaidWaitForLead ?? false,
             _saidNoWayAcross = dto.SaidNoWayAcross ?? false,
+            _toldToHoldShort = dto.ToldToHoldShort ?? false,
             _displayEnd = dto.DisplayEnd,
             Status = (PhaseStatus)dto.Status,
             ElapsedSeconds = dto.ElapsedSeconds,

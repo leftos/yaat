@@ -1076,6 +1076,14 @@ A typed `BEHIND X PUSH`, `PUSHF`, `PUSHP` or `FOLLOWG` keeps the aircraft where 
 
 `HOLD` (Hold position) while an aircraft is crossing stops it where the braking takes it: a jet or turboprop at the taxi rate, a piston aircraft or helicopter more firmly, short of the near line when that is still possible, otherwise on the runway. The readback says "holding position on runway 28R" whenever any part of the aircraft is past the near line or the `HOLD` cannot stop it short of it, so the instructor knows it is occupying the runway.
 
+**`HOLD` at a runway's hold line.** The newest instruction counts. `CROSS` of that runway ends the `HOLD` and the aircraft crosses at once; you need no `RES`. The same goes for an aircraft a `HOLD` stopped in its crossing. A `CROSS` of another runway leaves the `HOLD`, and a `GIVEWAY` is never ended by a `CROSS`.
+
+A delayed `CROSS` you gave before the `HOLD` (`WAIT 30 CROSS 1L`) clears the crossing when it comes due but does not end the `HOLD`: `RES` starts the crossing. What counts is which you typed last, not which applies last.
+
+A following aircraft told to `HOLD` has no route left: it can cross the runway it is held at, but a second runway (`CROSS 1L 1R`) is answered `unable, request taxi instructions`.
+
+Until the crossing has begun, `HS 1L` takes a crossing of 1L back. `RES` does not release an aircraft at a runway you told it there to hold short of: it ends a `HOLD`, and the aircraft waits for your `CROSS`. The menus offer no **Resume taxi** there unless a `HOLD` stands.
+
 **Clearing multiple crossings at once.** When a taxi route crosses two closely-spaced parallels (e.g. taxiway B across 28R/10L then 28L/10R at OAK), a single `CROSS 28R 28L` clears the crossing the aircraft is holding short of and pre-clears the next, so it taxis straight through without a second command.
 
 Add a hold-short in the same clearance — `CROSS 28R HS 20` crosses 28R then holds short of taxiway 20. The command is all-or-nothing: every named runway must be an upcoming crossing on the route and none may be the assigned departure runway (use `CTO`/`LUAW` for that). `RES CROSS 28R 28L` does the same while also resuming a held taxi.
