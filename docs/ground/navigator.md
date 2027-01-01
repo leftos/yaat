@@ -476,9 +476,23 @@ Note the floor: an arc aimed at a node *behind* the aircraft must sweep **more**
 
 **A reversal on a taxiway is a turn about within the taxiway's width.** `BuildEntryAlignmentArc` tries `BuildTaxiwayTurnAbout` first for any entry at or past `ReversalEntryThresholdDeg`, ahead of the painted-leg aim above and the free-space aim below.
 
-`TurnAboutTaxiwayEdge` admits it only when the aircraft stands strictly inside a straight edge (`AirportGroundLayout.FindOccupiedTaxiEdge`: within `OnTaxiEdgeMaxOffsetFt` of its centreline with its foot inside the edge, so not at a node) and more than the turn radius from both of the edge's end nodes. The route must reverse back over that same edge: a free-space leg running to one of its end nodes, or the painted segment being the edge itself.
+`TurnAboutTaxiwayEdge` admits it only when the aircraft stands strictly inside a straight edge (`AirportGroundLayout.FindOccupiedTaxiEdge`: within `OnTaxiEdgeMaxOffsetFt` of its centreline with its foot inside the edge, so not at a node) and more than the turn radius from both of the edge's end nodes. The route must reverse back over that same edge: a leg from a virtual node, the route's first or a turn-about point, running to one of its end nodes, or the painted segment being the edge itself.
 
 The edge must also be a turn-about taxiway (`IsTurnAboutTaxiway`: a named movement-area taxiway, not a ramp connector or a runway centreline, touching no parking or helipad node). Otherwise the comfortable-radius aims run: a mid-route reversal at a junction, where the aircraft arrives at the node or at a tangent point short of it, keeps rounding the corner at its corner speed, as do reversals on aprons, stand lead-ins and runways, and on a ramp lane where the room rule below fails (`TaxiwayTurnAboutJunctionTests`).
+
+**A turn-about point is where a route runs out to open taxiway and comes straight back.** `TaxiRoute.IsTurnAboutPoint` is true for a virtual node whose way in starts at the node its way out ends at; nothing is stored, so a restored route has it too.
+
+`PullClearLeg` builds the piece of route that has one: from a runway's exit bar out along the taxiway (`TailWalk.Append`) until every part of the aircraft is past the line, and back over the same nodes to the bar. `PullClearLeg.Compose` puts it between the approach to the bar and the route on over the runway. The bar is then an exit on the way out and an entry on the way back, so its hold binds only on the way back. No command builds such a route yet.
+
+`TaxiingPhase.IsHoldShortCleared` answers false for the point, so the navigator plans a stop there and arrives at it exactly, as at a bar. Without that, the 180° corner would make the whole leg into it the arrival threshold. `ArriveAtNode` finds no hold there and sets up the way back, whose first leg starts at the virtual node, so `ReversalTaxiwayEdge` admits the turn about.
+
+The aircraft reaches the point still rolling, so the turn's brake leg runs on past it. `PullClearLeg.RollPastFt` is the room kept for that: the point lies more than the turn radius plus that from the edge's node ahead, and at least that before the place where the nose would reach another runway's bar. It may also get there a little short, so `ShortArrivalFt` is kept behind the point besides the turn radius.
+
+From the ordinary clear point (half the length plus `RunwayTailClearance.MarginFt`) the search steps on until there is that room and a dry run of the whole leg says the aircraft does it. `GroundNavigator.FlyPullClear` flies a throwaway aircraft, from the live one's pose and speed, with the taxi phase and the ground physics the engine runs, on a route of its own: out, about and back to the hold at the bar.
+
+The place is taken only when the aircraft turns about there, its first arc starting within `RollPastFt` of the point, no part of it comes back inside the line once all of it was out, and it holds at the bar in time, its turn flown to the end and its nose toward the runway. With the bar cleared it must turn the same way round. Nothing live changes, and nothing is logged while a dry run is on (`InDryRun`, `SilentInDryRuns`).
+
+The search passes the nodes where a junction's corner fillets leave the taxiway and ends at the junction itself (`IsJunction`: a node with a third straight edge, or one of another taxiway), or after `MaxPlacesFlown` places flown. The type then does not fit there. A helicopter never does: it turns about without the jog. Pins: `PullClearLegTests`, `PullClearExitTests`, `TaxiRouteTurnAboutPointTests`; every exit of six airports nightly in `PullClearSweepTests`.
 
 **A reversal on a ramp lane turns about at the node when the room allows.** A same-edge reversal on a ramp taxilane (`RampLaneTurnAboutSite`: the route's previous segment arrived along the same straight edge, and it is a ramp taxilane per `RampLaneReposition.IsRampTaxilane`) is turned about with the turn-about solver (`SolveTurnAboutAt`) at the reversal node, facing on along the edge it arrived on, rather than the comfortable-radius arc. This is the turn a spot line-up from past the spot ends its run-out with ([pathfinder.md](./pathfinder.md), "From past the spot, the line-up turns about beyond it").
 
@@ -601,6 +615,8 @@ That is the Dubins arc-then-tangent-line, at the comfortable main-gear turn radi
 The straight's line is then re-anchored at the arc exit (`_segmentFromLat/Lon` = the live position, also on a snapshot restore, where the virtual node is rebuilt at its *original* position), so the straight runs exactly onto the node and the fillet that follows starts on-centerline. Aiming at the bearing alone left the arc exit ~30 ft abeam the line and the fillet's closed-form playback then wrote the aircraft onto its start point — the OAK gate-15 "rotated in place, then snapped to T" report.
 
 Only the route's first segment counts as free space (`_segmentFromIsVirtual` needs `CurrentSegmentIndex == 0`, also on restore). A virtual node further along, such as a straight-over leg's corner points ([pathfinder.md](./pathfinder.md), offset runway crossings), is an ordinary route point: its corner is rounded onto the segment's line and the line stays anchored at that node. A node-aimed reversal into the leg still re-anchors it.
+
+The one exception is the turn about on a taxiway, which `ReversalTaxiwayEdge` also admits from a turn-about point (above). Any other virtual corner is rounded, however sharp (`VirtualCornerReversalTests`).
 
 **Adaptive rounding radius.** The entry-alignment slow-turn and the incoming tangent-rounding both use an *adaptive* radius (`GroundNavigator.AdaptiveCornerRadiusFt`), not a fixed main-gear turn radius.
 
@@ -996,6 +1012,9 @@ Adding new navigator runtime state means deciding whether it must round-trip; mo
 | `src/Yaat.Sim/Phases/Ground/GroundNavigator.Speed.cs` | Target speed from corner, arc and braking limits, `BuildSpeedConstraints`, `ClampBySpeedLimit`, `UpdateDiag` |
 | `src/Yaat.Sim/Phases/Ground/ChordChainPursuit.cs` | Gentle-curve speed cap (circumradius, 0.13 g) and the chord-chain steering lead: which nodes lead, the chain tangent, the lead angle |
 | `src/Yaat.Sim/Phases/Ground/LoneBendArc.cs` | A 15°–45° bend between straights as a tangent arc: its radius from the apex budget, tangent points, steer and tangent bearing along it, and its curve speed cap |
+| `src/Yaat.Sim/Phases/Ground/PullClearLeg.cs` | The way out past a runway's exit bar to a turn-about point and back: where the point lies, whether the type fits, and the whole route put together (`Compose`) |
+| `src/Yaat.Sim/Phases/Ground/GroundNavigator.PullClearRun.cs` | `FlyPullClear`, the dry run of that way out and back that judges each place to turn about |
+| `src/Yaat.Sim/Data/Airport/TaxiRoute.TurnAboutPoints.cs` | `IsTurnAboutPoint`: a virtual node the route comes straight back from |
 | `src/Yaat.Sim/Phases/Ground/TurnAboutFit.cs` | A type's gear fit for a turn about on a taxiway, its turn-about radius and its taxiway half-width, shared with the taxi gate |
 | `src/Yaat.Sim/Phases/Ground/PathPrimitive.cs` | Immutable straight / Bézier / slow-turn primitives |
 | `src/Yaat.Sim/Phases/Ground/PathPrimitiveBuilder.cs` | Segment → primitive compilation (GroundArc Bézier → PathPrimitiveBezier) |

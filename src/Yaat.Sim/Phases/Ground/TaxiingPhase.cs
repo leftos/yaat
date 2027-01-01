@@ -22,7 +22,7 @@ namespace Yaat.Sim.Phases.Ground;
 /// </summary>
 public sealed class TaxiingPhase : Phase
 {
-    private static readonly ILogger Log = SimLog.CreateLogger("TaxiingPhase");
+    private static readonly ILogger Log = GroundNavigator.SilentInDryRuns(SimLog.CreateLogger("TaxiingPhase"));
 
     private const double LogIntervalSeconds = 3.0;
 
@@ -1811,7 +1811,7 @@ public sealed class TaxiingPhase : Phase
     private static bool IsHoldShortCleared(TaxiRoute route, int nodeId)
     {
         HoldShortPoint? hs = route.HoldAtNextPass(nodeId);
-        return hs is null || hs.IsCleared;
+        return hs is null ? !route.IsTurnAboutPoint(nodeId) : hs.IsCleared;
     }
 
     /// <summary>

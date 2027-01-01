@@ -716,9 +716,9 @@ public sealed partial class GroundNavigator
     /// rounding over the fillet at its corner speed, as do reversals on ramps, aprons, stand lead-ins and runways.
     /// </para>
     /// </summary>
-    private GroundEdge? TurnAboutTaxiwayEdge(TaxiRouteSegment seg, PhaseContext ctx, double radiusFt, LatLon position)
+    private GroundEdge? TurnAboutTaxiwayEdge(TaxiRoute route, TaxiRouteSegment seg, PhaseContext ctx, double radiusFt, LatLon position)
     {
-        if (ReversalTaxiwayEdge(seg, ctx, position) is not { } edge)
+        if (ReversalTaxiwayEdge(route, seg, ctx, position) is not { } edge)
         {
             return null;
         }
@@ -728,19 +728,19 @@ public sealed partial class GroundNavigator
     }
 
     /// <summary>
-    /// The turn-about taxiway edge (<see cref="IsTurnAboutTaxiway"/>) <paramref name="position"/> stands inside
-    /// (<see cref="AirportGroundLayout.FindOccupiedTaxiEdge"/>) when the route reverses back over it — a free-space leg running
-    /// to one of its end nodes, or the painted segment being the edge itself — whatever its distance from the edge's ends;
-    /// null otherwise.
+    /// The turn-about taxiway edge (<see cref="IsTurnAboutTaxiway"/>) <paramref name="position"/> stands inside, whatever its distance
+    /// from the ends, when the route reverses back over it: the painted segment is the edge itself, or a leg from a virtual node, the
+    /// route's first or a turn-about point (<see cref="TaxiRoute.IsTurnAboutPoint"/>), runs to one of its end nodes. Null otherwise.
     /// </summary>
-    private GroundEdge? ReversalTaxiwayEdge(TaxiRouteSegment seg, PhaseContext ctx, LatLon position)
+    private GroundEdge? ReversalTaxiwayEdge(TaxiRoute route, TaxiRouteSegment seg, PhaseContext ctx, LatLon position)
     {
         if ((ctx.GroundLayout is not { } layout) || (layout.FindOccupiedTaxiEdge(position) is not { } edge))
         {
             return null;
         }
 
-        bool reversesOverIt = _segmentFromIsVirtual ? edge.Nodes.Any(n => n.Id == seg.ToNodeId) : ReferenceEquals(seg.Edge.Edge, edge);
+        bool fromVirtual = _segmentFromIsVirtual || route.IsTurnAboutPoint(seg.FromNodeId);
+        bool reversesOverIt = fromVirtual ? edge.Nodes.Any(n => n.Id == seg.ToNodeId) : ReferenceEquals(seg.Edge.Edge, edge);
         return (reversesOverIt && IsTurnAboutTaxiway(edge, layout)) ? edge : null;
     }
 
