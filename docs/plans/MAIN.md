@@ -4,7 +4,6 @@
 
 ## Do first
 
-- [ ] YAAT-4797 Flaky test: KillTreeAsync_ReturnsTrue_NoStageHoldsItsLog finds sort.log still held after the kill — Urgent · Client-driver MCP and automation pipe
 - [/] YAAT-4444 Controller AI decides from a plain picture of the traffic, filled by one adapter (border for a shared library) · ships when ready — High · Controller AI (feat/controller-ai)
 
 ## Controller AI (feat/controller-ai)
@@ -38,7 +37,6 @@
   - [ ] YAAT-4220 AI Ground: hand a far-parallel departure to Local at the near runway; Local owns taxiways between active runways · ships when ready
   - [/] YAAT-4222 AI Ground: issue "behind" and "give way" in taxi and push instructions, with a head-on route check · ships when ready
     - [ ] YAAT-4432 AI Ground says "behind" and "give way" in taxi instructions for one moving aircraft · ships when ready
-      - [/] YAAT-4779 Behind and give way 3: AI Ground picks a conditional taxi for one rolling aircraft · ships when ready
       - [ ] YAAT-4780 Behind and give way 4: conditional taxis end to end at Oakland and San Francisco · ships when ready
       - [ ] YAAT-4804 AI Ground: a GIVEWAY waits for a second crossing of the two routes too, however far on · ships when ready
     - [ ] YAAT-4433 AI Ground re-judges a wait that never ends, and tells the cut-off aircraft to give way · ships when ready
@@ -108,6 +106,7 @@
   - [ ] YAAT-4701 Tower keeps an aircraft that stands between two active runways and crosses it before it calls Ground · ships when ready
   - [ ] YAAT-4722 An arrival off 28L that stops and asks to taxi again can be sent across both 28s
   - [ ] YAAT-4728 Pilots at a field without a tower announce and coordinate through the shared words and core (airport-life)
+  - [ ] YAAT-4813 The controller-AI branch allocates 29% more per simulated second than main, with no AI staffed · ships when ready
 - [ ] YAAT-4638 The same-runway warning at the start of a takeoff roll misses live traffic ahead
 - [ ] YAAT-4707 APREQ DEP and APREQ ATXI: a Ground student asks the simulated Tower for a departure or an air taxi · ships when ready
 
@@ -371,8 +370,7 @@
 - [ ] YAAT-4783 CROSS of a second runway still lands on a follower's stale taxi route in two rare states
 - [ ] YAAT-4789 CROSS of another runway to a follower at a bar is read back and lost on its stale taxi route
 
-### 2 Refinements and rulings (9/12 done)
-- [ ] YAAT-4776 After a HOLD ended its FOLLOWG, CROSS at a runway bar pulls up to the next parallel runway, or crosses both · release vNext
+### 2 Refinements and rulings (10/12 done)
 - [ ] YAAT-4790 HS is refused as already entered while the nose is still short of the holding line
 
 ### 3 Hygiene and tests (5/5 done)
@@ -931,7 +929,7 @@
   - [ ] YAAT-2113 Catch a hold-short stub swallowed by a later push sample
 - [ ] YAAT-4782 PUSHP past a taxiway that leaves at a shallow angle tows far beyond it (SFO A past AY1: 1,895 ft)
 
-### 2 Refinements and rulings (24/56 done)
+### 2 Refinements and rulings (27/56 done)
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
 - [ ] YAAT-2108 Give the push outline's fuselage its half-width
@@ -956,9 +954,6 @@
 - [ ] YAAT-4247 Investigate PUSH for a taxiing aircraft: a tug arrives and pushes it back along the taxiway · release vNext+1
   - [ ] YAAT-4674 A ground standoff costs a solo student points, and the ground view offers PUSHP to a stopped taxiing aircraft · release vNext+1
     - [ ] YAAT-4741 A ground standoff costs a solo student points · release vNext+1
-    - [ ] YAAT-4742 The ground view offers a push back to an aircraft stopped on a taxiway · release vNext
-      - [/] YAAT-4769 Push back past 2: the two menu items, the quick lists and the preferences migration · release vNext
-      - [ ] YAAT-4770 Push back past 3: the tow and its end are drawn while a row is pointed at · release vNext
 - [ ] YAAT-4784 In a ground standoff RES is refused and names the traffic, and PUSHP starts when its path leads away · release vNext+1
 - [ ] YAAT-4785 Two aircraft meeting head-on on a taxiway both stop, instead of creeping nose to nose · release vNext+1
 - [ ] YAAT-3391 PUSHP: refuse a too-sharp turn and a search-limit miss with their own reasons, not "A ends before we clear X" (sub-issue of YAAT-4381)
@@ -1486,18 +1481,16 @@
 - [ ] YAAT-1228 Fill missing airline telephonies (JSX Big Stripe) from JO 7340.2 ch. 3
 - [ ] YAAT-1581 Run airport-keyed auto-track scratchpad rules after the handoff plan is filed
 
-### 3 Hygiene and tests (4/11 done)
+### 3 Hygiene and tests (5/11 done)
 - [ ] YAAT-2363 Bring ArrivalRouteResolver.AppendStarRunwayTransition under complexity 8
 - [ ] YAAT-1999 Split ApplyAutoTrackConditions under the 100-line limit
 - [ ] YAAT-4273 Sweep every vNAS training scenario headless with no AI and name each load or spawn failure · ships when ready
   - [ ] YAAT-4669 Scenario sweep: the full pass over every ARTCC, the first committed report, and an issue per real defect class · ships when ready
   - [ ] YAAT-4670 Scenario sweep: the sweep command, its parallel and resumable runs, the committed report and a pilot run on ZOA · ships when ready
-    - [ ] YAAT-4786 Scenario sweep: refused track and strip presets and dropped command parts are logged, and the sweep names them · ships when ready
     - [ ] YAAT-4787 Scenario sweep: the sweep command with parallel, resumable runs, and the pilot run on ZOA · ships when ready
 
 ### No milestone
 - [ ] YAAT-3838 Check whether a scenario initialization trigger other than ARWY or a squawk command should run (ADD does nothing today)
-- [ ] YAAT-4807 Write a balanced IFR and VFR version of the training scenario S2-OAK-5
 
 ## Live traffic
 
@@ -1704,6 +1697,9 @@
 - [ ] YAAT-4557 Add an early-morning Oakland cargo scenario, both ways on B, to the AI Ground soak · ships when ready
 - [ ] YAAT-4717 HS right after a line-up clearance puts a follower back on its old taxi route · ships when ready
 - [ ] YAAT-4792 Ground and the pilot name the same traffic alike, and tell two aircraft of one airline apart
+- [ ] YAAT-4808 AI Ground drops the crossing of an aircraft outside the circle of waits · ships when ready
+- [ ] YAAT-4809 A follower that must yield at a junction still counts as merely in line behind its leader · ships when ready
+- [ ] YAAT-4810 AI Ground tells an aircraft to wait for one that will stop at an uncleared runway bar first · ships when ready
 
 ## Solo training: simulated controllers and call-ups
 
@@ -1910,7 +1906,7 @@
 
 ## Client-driver MCP and automation pipe
 
-### 1 Defects (1/23 done)
+### 1 Defects (2/23 done)
 - [ ] YAAT-1233 Client-driver MCP: keep its stdout handle out of every child it starts
 - [ ] YAAT-1249 wait_until answers met:false when its final log read finds the match after the last poll
 - [ ] YAAT-302 Client driver: prepare_take selects the Radar View tab
@@ -2131,7 +2127,7 @@
 - [ ] YAAT-4667 Discord bot: quick edits of one GitHub comment are applied in order, none lost or posted twice
 - [ ] YAAT-4671 Discord bot: a refused archive is retried, and /unresolve cancels a waiting one
 - [ ] YAAT-4694 What 7110.65CC changes for the simulation: visual separation, multiple runways, parallel patterns, ATIS
-- [/] YAAT-4793 Audit the open issues: cancel the cases nobody would reach, with the owner's approval by group · ships when ready
+- [ ] YAAT-4793 Audit the open issues: cancel the cases nobody would reach, with the owner's approval by group · ships when ready
 
 ## GuideCapture, release and Discord tooling
 
