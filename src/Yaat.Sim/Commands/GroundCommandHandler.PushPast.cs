@@ -807,7 +807,7 @@ public static partial class GroundCommandHandler
     /// A <see cref="TugStopsInTaxiwayClearanceWarning"/> for each other movement-area taxiway meeting the push taxiway whose
     /// junction lies, along the line, within its half object-free area of the stopped airframe.
     /// </summary>
-    private static IEnumerable<TugPlanWarning> StopsInClearanceWarnings(PushPastStop stop, PushbackPose end)
+    private static IEnumerable<TugStopsInTaxiwayClearanceWarning> StopsInClearanceWarnings(PushPastStop stop, PushbackPose end)
     {
         PushPastLine line = stop.Line;
         return line

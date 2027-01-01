@@ -146,10 +146,21 @@ internal sealed class RecordingMenuHost(string input) : IMenuHost
     /// <summary>The callsign and node each push back past question named, in order; the node null for the whole list.</summary>
     public List<(string Callsign, int? NodeId)> PushPastRequests { get; } = [];
 
-    public PushPastMenu GetPushPast(string callsign)
+    /// <summary>Whether every aircraft stands on a taxiway a push back could start from; false by default.</summary>
+    public bool OnPushTaxiway { get; set; }
+
+    public bool StandsOnPushTaxiway(string callsign) => OnPushTaxiway;
+
+    /// <summary>
+    /// The answer still in flight that <see cref="GetPushPastAsync"/> hands back while set, which the test completes; null
+    /// (answer <see cref="PushPast"/> at once) by default.
+    /// </summary>
+    public TaskCompletionSource<PushPastMenu>? PendingPushPast { get; set; }
+
+    public Task<PushPastMenu> GetPushPastAsync(string callsign)
     {
         PushPastRequests.Add((callsign, null));
-        return PushPast;
+        return PendingPushPast?.Task ?? Task.FromResult(PushPast);
     }
 
     public PushPastMenu GetPushPastAt(string callsign, GroundNodeDto node)

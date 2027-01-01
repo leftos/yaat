@@ -401,7 +401,7 @@ public class MenuHeaderTests
     {
         List<string> items = TopLevel(view, "taxiing", out ContextMenu _);
 
-        Assert.Equal(["SWA104 · B738", "Taxiing", "---", QuickCommands, StripRow, "---"], items[..6]);
+        Assert.Equal(["SWA104 · B738", "Taxiing", "---", QuickCommands, StripRow, "Push back past…", "---"], items[..7]);
         AssertCommandNoteAllCommandsFavorites(items);
     }
 

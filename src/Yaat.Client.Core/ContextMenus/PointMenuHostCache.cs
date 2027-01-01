@@ -24,7 +24,7 @@ internal sealed class PointMenuHostCache(IMenuHost inner, string? behind) : IMen
     > _holdShortTargets = [];
     private readonly Dictionary<(int NodeId, string? RunwayEnd), MenuTextSeed> _customTaxiSeeds = [];
     private readonly Dictionary<(string Callsign, int NodeId), bool> _tugReach = [];
-    private readonly Dictionary<string, PushPastMenu> _pushPast = [];
+    private readonly Dictionary<string, Task<PushPastMenu>> _pushPast = [];
     private readonly Dictionary<(string Callsign, int NodeId), PushPastMenu> _pushPastAt = [];
 
     public MenuSession Session => inner.Session;
@@ -83,11 +83,13 @@ internal sealed class PointMenuHostCache(IMenuHost inner, string? behind) : IMen
         return reaches;
     }
 
-    public PushPastMenu GetPushPast(string callsign)
+    public bool StandsOnPushTaxiway(string callsign) => inner.StandsOnPushTaxiway(callsign);
+
+    public Task<PushPastMenu> GetPushPastAsync(string callsign)
     {
-        if (!_pushPast.TryGetValue(callsign, out PushPastMenu? menu))
+        if (!_pushPast.TryGetValue(callsign, out Task<PushPastMenu>? menu))
         {
-            menu = inner.GetPushPast(callsign);
+            menu = inner.GetPushPastAsync(callsign);
             _pushPast[callsign] = menu;
         }
 

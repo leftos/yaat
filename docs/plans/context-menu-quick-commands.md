@@ -31,9 +31,9 @@ Reviewed by `aviation-sim-expert` against 7110.65 / AIM (2026-09-28). Order is m
 |---|---|---|---|
 | 1 | At parking | AtParking | Push back ▸, Taxi preset ▸, Draw taxi route…, Push back to…, Check release window |
 | 2 | Pushing back | Pushback | Hold position, Push route… |
-| 3 | Holding on ground | HoldingInPosition / AfterExit / AfterPushback | Resume taxi, Draw taxi route…, Follow…, Give way…, Cross runway (when holding short of a runway) |
-| 4 | Taxiing | Taxiing, ground Following | Hold position, Hold short of…, Cross runway (next hold-short is a runway), Follow…, Give way…, Break conflict, Cleared for takeoff ▸ (only nearing the departure runway's hold line) |
-| 5 | Holding short | `Holding Short *` | Departure runway: Cleared for takeoff ▸, Line up and wait. Any other runway: Cross runway, Resume taxi |
+| 3 | Holding on ground | HoldingInPosition / AfterExit / AfterPushback | Resume taxi, Draw taxi route…, Follow…, Give way…, Cross runway (when holding short of a runway), Push back past… |
+| 4 | Taxiing | Taxiing, ground Following | Hold position, Hold short of…, Cross runway (next hold-short is a runway), Follow…, Give way…, Break conflict, Cleared for takeoff ▸ (only nearing the departure runway's hold line), Push back past… |
+| 5 | Holding short | `Holding Short *` | Departure runway: Cleared for takeoff ▸, Line up and wait. Any other runway: Cross runway, Resume taxi. A taxiway or spot: Push back past… |
 | 6 | Lined up | LineUp, LinedUpAndWaiting | Cleared for takeoff ▸, Cancel takeoff clearance (once cleared), Exit left/right, Draw taxi route… |
 | 7 | Departing | Takeoff (airborne), InitialClimb, DepartureProcedure | Fly heading ▸, Maintain ▸, Climb via SID (IFR, SID assigned), Direct to…, Speed ▸ |
 | 8a | IFR enroute / climbing | airborne IFR, no special phase, not inbound | Fly heading ▸, Maintain ▸, Direct to…, Speed ▸, Hold ▸, Cross fix |

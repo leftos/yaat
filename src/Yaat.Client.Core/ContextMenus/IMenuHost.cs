@@ -119,18 +119,26 @@ public interface IMenuHost
     bool CanTugReach(string callsign, GroundNodeDto node);
 
     /// <summary>
+    /// Whether <paramref name="callsign"/> stands on a taxiway a push back could start from, cheap enough to ask while a menu is
+    /// built; <see cref="GetPushPastAsync"/> may still find no point behind it. False wherever that is
+    /// <see cref="PushPastMenu.Empty"/> by the aircraft, its phase or where it stands.
+    /// </summary>
+    bool StandsOnPushTaxiway(string callsign);
+
+    /// <summary>
     /// The points behind <paramref name="callsign"/>, stopped on a taxiway, that a tug can push it back past: the crossing
     /// taxiways and the taxiway's own spots, nearest first, each with its finished <c>PUSHP</c> command. A point whose tow the
     /// sim would refuse for what is in the way is still a row. <see cref="PushPastMenu.Empty"/> when the aircraft is unknown,
     /// no layout is loaded, it stands on no taxiway or holds over a runway, or its phase is one <c>PUSHP</c> is refused in:
     /// holding short of a runway, crossing or leaving one, following, lining up or lined up, or under tow. An aircraft still
-    /// rolling in a taxi has its rows, which the sim refuses until it stops.
+    /// rolling in a taxi has its rows, which the sim refuses until it stops. Asked on the UI thread; the search, too slow for it,
+    /// runs off it.
     /// </summary>
-    PushPastMenu GetPushPast(string callsign);
+    Task<PushPastMenu> GetPushPastAsync(string callsign);
 
     /// <summary>
     /// The one row for pushing <paramref name="callsign"/> back past <paramref name="node"/>, with the command
-    /// <see cref="GetPushPast"/>'s row has where a taxiway crosses or a spot sits there; <see cref="PushPastMenu.Empty"/> also
+    /// <see cref="GetPushPastAsync"/>'s row has where a taxiway crosses or a spot sits there; <see cref="PushPastMenu.Empty"/> also
     /// when the node is not behind the aircraft on the taxiway it stands on.
     /// </summary>
     PushPastMenu GetPushPastAt(string callsign, GroundNodeDto node);

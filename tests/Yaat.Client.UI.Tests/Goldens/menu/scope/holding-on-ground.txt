@@ -4,12 +4,16 @@ Holding in position [disabled]
 ---
 QUICK COMMANDS [disabled]
 strip row 1: Taxi: ground.draw-taxi-route ground.follow
+Push back past… alias:PUSHP
+  Finding points… [disabled]
 ---
 COMMANDS [disabled]
 Command…
 Note…
 All commands
   Taxi
+    Push back past… alias:PUSHP
+      Finding points… [disabled]
     Taxi to runway alias:TAXI
       Finding runway entries…
     Preset taxi route alias:TAXI

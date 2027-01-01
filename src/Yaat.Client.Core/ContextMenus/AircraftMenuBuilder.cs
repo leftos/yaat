@@ -152,6 +152,7 @@ public static class AircraftMenuBuilder
         MenuIds.PointTaxiToRunway,
         MenuIds.PointPushTo,
         MenuIds.PointCustomTaxi,
+        MenuIds.PointPushPast,
     ];
 
     /// <summary>
@@ -162,7 +163,7 @@ public static class AircraftMenuBuilder
     /// Direct to, the hold, the two 360s and Warp here, and the text items are Fly heading, with its turn row under it
     /// (<see cref="AddFlyHeadingTurn"/>), and Append direct to. Otherwise the strip holds the ground point items and the
     /// text items are: airborne, Fly heading, Direct to, Append direct to, the hold and the 360s; at a taxi node, Taxi here,
-    /// Push to and Custom taxi…; on a runway surface, Taxi to runway — then Warp here after a separator. With the icons off
+    /// Push to, Custom taxi… and Push back past here; on a runway surface, Taxi to runway — then Warp here after a separator. With the icons off
     /// (<see cref="MenuContext.ShowQuickCommandIcons"/>) there is no strip, and the radar point's icons become text rows
     /// (<see cref="AddRadarPointRows"/>).
     /// While the aircraft is armed behind traffic (<see cref="MenuClick.Behind"/>) the header and items are those of
@@ -692,6 +693,7 @@ public static class AircraftMenuBuilder
     [
         MenuIds.GroundPushbackTo,
         MenuIds.GroundPushRoute,
+        MenuIds.GroundPushPast,
         MenuIds.GroundHoldPosition,
         MenuIds.GroundTaxiToRunway,
         MenuIds.GroundTaxiPreset,
@@ -706,11 +708,12 @@ public static class AircraftMenuBuilder
     ];
 
     /// <summary>
-    /// The ground-movement block, each item by its predicate: Push back, the face items, Push back to…, Push route…, Hold
-    /// position, Taxi to runway, Preset taxi route, Air taxi (a helicopter on the ground), Land (an airborne helicopter), Hold
+    /// The ground-movement block, each item by its predicate: Push back, the face items, Push back to…, Push route…, Push
+    /// back past…, Hold position, Taxi to runway, Preset taxi route, Air taxi (a helicopter on the ground), Land (an airborne helicopter), Hold
     /// short of…, Follow…, Give way to…, Ignore ground conflicts (15 s), Resume taxi, then Cross. A submenu with nothing to
     /// list (no other ground traffic, no stand, no hold-short target, no preset route) is left out; Taxi to runway, Air taxi
-    /// and Land build their rows only when they open, so each is there whenever its predicate allows it. Push route…
+    /// and Land build their rows only when they open, so each is there whenever its predicate allows it, and so does Push back
+    /// past…, on a taxiway a push back could start from. Push route…
     /// starts its tug move on the primary ground view, which the host shows first.
     /// </summary>
     private static void AddGroundMovement(ItemCollection items, IMenuAircraft? aircraft, MenuContext context, IMenuHost host)

@@ -160,6 +160,7 @@ public class MenuCatalogCommandTests
         MenuIds.GroundPushbackFace,
         MenuIds.GroundPushbackTo,
         MenuIds.GroundPushRoute,
+        MenuIds.GroundPushPast,
         MenuIds.GroundTaxiPreset,
         MenuIds.GroundTaxiToRunway,
         MenuIds.GroundAirTaxi,
@@ -203,8 +204,7 @@ public class MenuCatalogCommandTests
         MenuIds.HoldPattern,
         MenuIds.HoldFixLeft,
         MenuIds.HoldFixRight,
-        // Join airway… opens the Join airway flyout and the two join-radial entries the Join radial flyout; JoinAirwayFlyoutTests and
-        // JoinRadialFlyoutTests click them.
+        // Join airway… and the two join-radial entries open flyouts; JoinAirwayFlyoutTests and JoinRadialFlyoutTests click them.
         MenuIds.ProceduresJoinAirway,
         MenuIds.ProceduresJoinRadialOutbound,
         MenuIds.ProceduresJoinRadialInbound,
@@ -219,8 +219,7 @@ public class MenuCatalogCommandTests
         MenuIds.PatternFollow,
         // Report field in sight… opens the field advisory flyout over the destination field; FieldAdvisoryFlyoutTests clicks it.
         MenuIds.ApproachReportFieldInSight,
-        // Report when… and its aliases At N-mile final… and At fix… open the Report when… flyout; ReportWhenFlyoutTests clicks its
-        // rows, chips and boxes.
+        // Report when…, At N-mile final… and At fix… open the Report when… flyout; ReportWhenFlyoutTests clicks it.
         MenuIds.ApproachReportWhen,
         MenuIds.ApproachReportNMileFinal,
         MenuIds.ApproachReportAtFix,
@@ -242,6 +241,7 @@ public class MenuCatalogCommandTests
         MenuIds.PointTaxiToRunway,
         MenuIds.PointPushTo,
         MenuIds.PointCustomTaxi,
+        MenuIds.PointPushPast,
         MenuIds.PointWarpHere,
     ];
 

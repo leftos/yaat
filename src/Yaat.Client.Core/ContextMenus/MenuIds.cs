@@ -402,6 +402,9 @@ public static class MenuIds
     /// <summary>Draw a tug move on the surface (<c>PUSH</c> / <c>PUSHM</c> to the drawn targets).</summary>
     public const string GroundPushRoute = "ground.push-route";
 
+    /// <summary>Push back along the taxiway the aircraft stands on, past a point behind it (<c>PUSHP</c>), from the host's points.</summary>
+    public const string GroundPushPast = "ground.push-past";
+
     /// <summary>Taxi along one of the airport's preset routes (<c>TAXI</c>), the ones walkable from the aircraft's node.</summary>
     public const string GroundTaxiPreset = "ground.taxi-preset";
 
@@ -479,6 +482,9 @@ public static class MenuIds
 
     /// <summary>Type a taxi command, prefilled for the right-clicked taxi node.</summary>
     public const string PointCustomTaxi = "point.custom-taxi";
+
+    /// <summary>Push back along the taxiway the aircraft stands on, past the right-clicked taxi node (<c>PUSHP</c>).</summary>
+    public const string PointPushPast = "point.push-past";
 
     /// <summary>Warp to the right-clicked taxi node (<c>WARPG</c>) or map point (<c>WARP</c>, through the Warp flyout).</summary>
     public const string PointWarpHere = "point.warp-here";

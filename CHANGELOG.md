@@ -6,6 +6,8 @@
 
 - CTO with a runway still to cross on the taxi route shows the RPO an amber line naming it; the clearance is taken as before.
 - In solo sessions, that CTO costs 6 points in the session report; wait until the aircraft is across.
+- "Push back past…" in a stopped taxiing aircraft's menu and quick commands lists the points behind it, each with its tow length.
+- "Push back past here" on a point behind a stopped aircraft in the ground view pushes it back past that point.
 
 ### Fixed
 

@@ -7,6 +7,8 @@ TAXI [disabled]
 Hold position alias:HOLD
 Follow… · no other aircraft on the ground [disabled]
 Ignore ground conflicts (15 s) alias:BREAK
+Push back past… alias:PUSHP
+  Finding points… [disabled]
 TRACK AND COORDINATION [disabled]
 Release (HFR) alias:REL
 ---
@@ -24,6 +26,8 @@ All commands
       ---
       Custom — CTO
   Taxi
+    Push back past… alias:PUSHP
+      Finding points… [disabled]
     Hold position alias:HOLD
     Taxi to runway alias:TAXI
       Finding runway entries…

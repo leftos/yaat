@@ -51,7 +51,12 @@ internal sealed class SendCapturingHost(IMenuHost inner, string sessionInitials)
     /// <summary>What both push back past questions answer, whatever they ask about, not the real host's answer; empty by default.</summary>
     public PushPastMenu PushPast { get; set; } = PushPastMenu.Empty;
 
-    public PushPastMenu GetPushPast(string callsign) => PushPast;
+    /// <summary>Whether the aircraft stands on a taxiway a push back could start from, not the real host's answer; false by default.</summary>
+    public bool OnPushTaxiway { get; set; }
+
+    public bool StandsOnPushTaxiway(string callsign) => OnPushTaxiway;
+
+    public Task<PushPastMenu> GetPushPastAsync(string callsign) => Task.FromResult(PushPast);
 
     public PushPastMenu GetPushPastAt(string callsign, GroundNodeDto node) => PushPast;
 

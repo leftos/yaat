@@ -39,7 +39,7 @@ namespace Yaat.Client.ContextMenus;
 /// selection of two or more assumable shadows adds "Assume selected live traffic (N)" after Delete
 /// (<see cref="SharedMenuGroups.AddAssumeSelected"/>, built by <see cref="BuildAssumeSelected"/>).
 /// </summary>
-public static class MenuCatalog
+public static partial class MenuCatalog
 {
     /// <summary>The approach entries, in Approach submenu order, each opening its verb's approach flyout (<see cref="ApproachSpec"/>).</summary>
     internal static IReadOnlyList<string> ApproachPickerIds { get; } =
@@ -258,6 +258,7 @@ public static class MenuCatalog
             (label, _, context, host) => PushbackToMenu.Build(label, host.GetPushbackTargets(context.Callsign), context, host)
         ),
         HostLeaf(MenuIds.GroundPushRoute, "Push route…", (ac, _) => AircraftCommandApplicability.CanPushBack(ac), BuildPushRoute),
+        PushPastEntry,
         Leaf(MenuIds.GroundHoldPosition, "Hold position", "HOLD", (ac, _) => AircraftCommandApplicability.CanHoldPosition(ac)),
         Leaf(
             MenuIds.GroundResumeTaxi,
@@ -399,8 +400,9 @@ public static class MenuCatalog
             AtRunwaySurfaceTaxiable,
             (_, point, context, host) => PointTaxiFlyout.BuildTaxiToRunway(point, context, host)
         ),
-        PointEntry(MenuIds.PointPushTo, "Push to", AtNodePushable, BuildPointPushTo),
+        PointPushToEntry,
         PointEntry(MenuIds.PointCustomTaxi, "Custom taxi…", AtNodeTaxiable, BuildPointCustomTaxi),
+        PointPushPastEntry,
         PointEntry(MenuIds.PointWarpHere, "Warp here", CanWarpHere, BuildPointWarp),
         new(
             MenuIds.PatternMakeLeftTraffic,
@@ -1246,10 +1248,6 @@ public static class MenuCatalog
     private static bool AtRunwaySurfaceTaxiable(IMenuAircraft? aircraft, MenuContext context) =>
         (context.Click.Point is { SurfaceRunways.Count: > 0 }) && AircraftCommandApplicability.CanDrawTaxiRoute(aircraft);
 
-    /// <summary>A click on a named stand or spot with an aircraft that can push back, which Push to sends there.</summary>
-    private static bool AtNodePushable(IMenuAircraft? aircraft, MenuContext context) =>
-        (context.Click.Point?.Node is { Type: "Parking" or "Spot", Name: not null }) && AircraftCommandApplicability.CanPushBack(aircraft);
-
     /// <summary>Fly heading to the point (<see cref="PointFlyHeading"/>).</summary>
     private static MenuItem BuildPointFlyHeading(IMenuAircraft aircraft, MenuPoint point, MenuContext context, IMenuHost host)
     {
@@ -1280,15 +1278,6 @@ public static class MenuCatalog
     /// <summary>The host's Taxi here choices for the clicked node as one item (<see cref="PointTaxiFlyout.BuildTaxiHere"/>).</summary>
     private static MenuItem? BuildPointTaxiHere(IMenuAircraft aircraft, MenuPoint point, MenuContext context, IMenuHost host) =>
         (point.Node is { } node) ? PointTaxiFlyout.BuildTaxiHere(host.GetTaxiChoices(context.Callsign, node, point.RunwayEnd), context, host) : null;
-
-    /// <summary>
-    /// Push to the clicked named spot (<c>PUSH $SPOT</c>) or stand (<c>PUSH @STAND</c>); null when the tug cannot reach it
-    /// (<see cref="IMenuHost.CanTugReach"/>).
-    /// </summary>
-    private static MenuItem? BuildPointPushTo(IMenuAircraft aircraft, MenuPoint point, MenuContext context, IMenuHost host) =>
-        (point.Node is { Type: "Parking" or "Spot", Name: { } name } node) && host.CanTugReach(context.Callsign, node)
-            ? BuildSend($"Push to {name}", $"PUSH {((node.Type == "Spot") ? '$' : '@')}{name}", context, host)
-            : null;
 
     /// <summary>Custom taxi…: the host's input popup, seeded for the clicked node, sending the trimmed text it submits.</summary>
     private static MenuItem? BuildPointCustomTaxi(IMenuAircraft aircraft, MenuPoint point, MenuContext context, IMenuHost host)

@@ -41,7 +41,7 @@ public class ClientLayoutPushPastTests(ITestOutputHelper output)
             Assert.NotNull(actual);
             output.WriteLine($"{pose}: {string.Join(", ", expected.Offers.Select(o => $"{o.Command} {o.DistanceFt:F0} ft"))}");
             Assert.Equal((expected.Taxiway, expected.FacingWord), (actual.Taxiway, actual.FacingWord));
-            Assert.Equal(expected.Offers.Select(o => (o.Label, o.Command)), actual.Offers.Select(o => (o.Label, o.Command)));
+            Assert.Equal(expected.Offers.Select(Words), actual.Offers.Select(Words));
             Assert.All(
                 expected.Offers.Zip(actual.Offers),
                 pair =>
@@ -52,6 +52,10 @@ public class ClientLayoutPushPastTests(ITestOutputHelper output)
 
         Assert.NotEqual(0, compared);
     }
+
+    /// <summary>What a menu row says of an offer beside its distance.</summary>
+    private static (string Label, string Command, string? EndFacing, string InClearanceOf) Words(PushPastOffer offer) =>
+        (offer.Label, offer.Command, offer.EndFacingWord, string.Join(' ', offer.InClearanceOf));
 
     /// <summary>The airport as the server builds it: real runway widths, its sidecar entries and, where committed, its tower-cab map.</summary>
     private static AirportGroundLayout ServerLayout(string airport)
@@ -81,7 +85,7 @@ public class ClientLayoutPushPastTests(ITestOutputHelper output)
             ("A before A8RS", Between(layout.Nodes[6], layout.Nodes[5], Narrowbody)),
         ];
 
-    /// <summary>On A, Z and L, and on F short of, over and past runway 1L/19R, nose toward the runway's far side.</summary>
+    /// <summary>On A, B, Z and L, and on F short of, over and past runway 1L/19R, nose toward the runway's far side.</summary>
     private static List<(string Name, PushPastStance Stance)> SanFranciscoPoses(AirportGroundLayout layout)
     {
         List<GroundNode> bars =
@@ -98,6 +102,7 @@ public class ClientLayoutPushPastTests(ITestOutputHelper output)
         {
             ("A, nose south", Between(Junction(layout, "A", "BC"), Junction(layout, "A", "AY2"), Narrowbody)),
             ("A, nose west", Between(Junction(layout, "A", "T7A"), Junction(layout, "A", "K"), Narrowbody)),
+            ("B at B5, nose southwest", Between(layout.Nodes[117], layout.Nodes[116], Narrowbody)),
             ("Z before its bend", Between(layout.Nodes[638], layout.Nodes[639], Narrowbody)),
             ("L past L2", Between(layout.Nodes[316], layout.Nodes[317], Narrowbody)),
             ("F over the runway", Between(bars[0], bars[1], Narrowbody) with { Holds = false }),

@@ -234,15 +234,15 @@ public class QuickCommandDefaultsTests
         Assert.Empty(missing);
     }
 
-    /// <summary>Every default quick command carries a glyph; Ident is the one text row, listed below the strip.</summary>
+    /// <summary>Every default quick command carries a glyph but Ident and Push back past…, the two text rows, listed below the strip.</summary>
     [Theory]
     [MemberData(nameof(ClassifiedSituations))]
-    public void EveryDefaultQuickCommandButIdent_HasAGlyph(AircraftSituation situation)
+    public void EveryDefaultQuickCommandButIdentAndPushBackPast_HasAGlyph(AircraftSituation situation)
     {
         List<string> glyphless = [.. Ids(situation).Where(id => !QuickCommandGlyphs.ById.ContainsKey(id))];
         Assert.True(
-            glyphless.All(id => id == MenuIds.SquawkIdent),
-            $"{situation} default quick commands with no glyph but Ident: {string.Join(", ", glyphless)}"
+            glyphless.All(id => id is MenuIds.SquawkIdent or MenuIds.GroundPushPast),
+            $"{situation} default quick commands with no glyph but Ident and Push back past…: {string.Join(", ", glyphless)}"
         );
     }
 

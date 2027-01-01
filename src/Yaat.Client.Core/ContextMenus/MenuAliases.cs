@@ -143,6 +143,7 @@ public static class MenuAliases
             [MenuIds.GroundPushback] = ["PUSH"],
             [MenuIds.GroundPushbackFace] = ["PUSH"],
             [MenuIds.GroundPushbackTo] = ["PUSH"],
+            [MenuIds.GroundPushPast] = ["PUSHP"],
             [MenuIds.GroundHoldPosition] = ["HOLD"],
             [MenuIds.GroundResumeTaxi] = ["RES"],
             [MenuIds.GroundCrossRunway] = ["CROSS"],
@@ -170,6 +171,7 @@ public static class MenuAliases
             [MenuIds.PointTaxiToRunway] = ["TAXI"],
             [MenuIds.PointPushTo] = ["PUSH"],
             [MenuIds.PointCustomTaxi] = ["TAXI"],
+            [MenuIds.PointPushPast] = ["PUSHP"],
             [MenuIds.PointWarpHere] = ["WARPG", "WARP"],
         };
 

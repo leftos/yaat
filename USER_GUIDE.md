@@ -458,9 +458,9 @@ Right-click an aircraft on the [Radar](#radar-1), the [Ground view](#ground-view
 |---|---|
 | At parking | Air taxi (helicopter), Push back, Preset taxi route, Draw taxi route…, Push back to…, Check release window |
 | Pushing back | Hold position, Push route… |
-| Holding on the ground | Air taxi (helicopter), Resume taxi, Draw taxi route…, Follow…, Give way to…, Cross {runway} |
-| Taxiing | Hold position, Resume taxi, Hold short of…, Cross {runway}, Follow…, Give way to…, Ignore ground conflicts (15 s), Cleared for takeoff, Cancel takeoff clearance, Land (helicopter) |
-| Holding short | Cleared for takeoff, Line up and wait (at the departure runway); Cross {runway}, Air taxi (helicopter), Resume taxi (at any other); Hold short of… (when the route has a stop) |
+| Holding on the ground | Air taxi (helicopter), Resume taxi, Draw taxi route…, Follow…, Give way to…, Cross {runway}, Push back past… |
+| Taxiing | Hold position, Resume taxi, Hold short of…, Cross {runway}, Follow…, Give way to…, Ignore ground conflicts (15 s), Push back past…, Cleared for takeoff, Cancel takeoff clearance, Land (helicopter) |
+| Holding short | Cleared for takeoff, Line up and wait (at the departure runway); Cross {runway}, Air taxi (helicopter), Resume taxi (at any other); Hold short of… (when the route has a stop), Push back past… |
 | Lined up | Cleared for takeoff, Cancel takeoff clearance, Draw taxi route… |
 | Departing | Fly heading, Draw heading…, Maintain altitude (IFR), Altitude… (VFR), Climb via SID (IFR), Direct to…, Assign speed, Land (helicopter) |
 | IFR enroute | Fly heading, Draw heading…, Maintain altitude (IFR), Altitude… (VFR), Direct to…, Assign speed, Hold at fix…, Cleared {approach} (IFR), Cross fix, Land (helicopter) |
@@ -505,6 +505,9 @@ An aircraft YAAT cannot place in a situation shows no quick commands; use All co
 - **A VFR arrival keeps its arrival list while turned away.** Once it is a VFR arrival (inside 20 NM and heading for the field), a flight that is not a local one keeps the VFR arrival list out to about 22.5 NM whatever its heading, so vectoring it away from the field to set up a pattern entry does not change its menu. One with a pattern entry queued (`ERB`, `ELD`, …) keeps it at any distance and heading, except a local flight just after liftoff.
 
 - **Squawk normal** shows only on the ground with the transponder in standby or off. **Squawk assigned code** shows only while the aircraft is squawking Mode C a code other than its assigned one, which is not an emergency code (`7400`, `7500`, `7600`, `7700`, `7777`), has an assigned code (a VFR aircraft on 1200 with none is never offered it, in the Squawk submenu either), and has not been told `SQVFR`.
+- **Push back past…** shows for an aircraft that is not a helicopter, is off its stand and stands on a taxiway: taxiing, holding in position, holding short of a taxiway or spot, or holding after a pushback. While it rolls the row is grayed, "hold the aircraft first". It has no icon, so it is a text row; see **Push a taxiing aircraft back** under [Ground view](#ground-view-1).
+
+  A customised Holding on the ground, Taxiing or Holding short list gained it once when you upgraded, after its last taxi command (last when it had none).
 - **Cross {runway}** names the runway to cross ("Cross runway 28R"): the one the aircraft holds short of, or the next runway on its taxi route. It shows only when a runway is the next hold-short on the route, and never while the aircraft is still crossing another runway or a runway it is already cleared to cross still lies ahead: one crossing at a time.
 
   For a following aircraft (`FOLLOWG`) the runway must lie on the route it drives, its own follow route or the leader's path ahead. From a hold it crosses along that route; while it moves the runway is pre-cleared, so it does not stop at that runway's bars. A runway off its route is refused whole ("unable, runway 28L is not on our route, request taxi instructions") and the aircraft stays held and following.
@@ -800,7 +803,9 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
 
   A node between a runway's hold line and the runway opens that exit's hold short menu instead, so the taxi stops at the line. When the exit has a hold short on each side of the runway, it uses the one nearer the aircraft by taxi route. The title names the hold short, such as `N45912 · C172 → HS 28R at B`, and "Warp here" still warps to the node you clicked.
 
-  Then come "Push to {spot}" (on a parking or spot node, when the selected aircraft is at a stand or resting after a push and a tug can move it there), "Custom taxi…" (a taxi command box pre-filled from the node) and "Warp here". Below them come "Measure from here", "Draw taxi route…" (from that node) and "Push route…" (start a multi-point tug move at that node), offered only when the aircraft can push back and a tug can move it from where it stands to that node.
+  Then come "Push to {spot}" (on a parking or spot node, when the selected aircraft is at a stand or resting after a push and a tug can move it there), "Custom taxi…" (a taxi command box pre-filled from the node), "Push back past here" and "Warp here" (for the third, see **Push a taxiing aircraft back** below).
+
+  Below them come "Measure from here", "Draw taxi route…" (from that node) and "Push route…" (start a multi-point tug move at that node), offered only when the aircraft can push back and a tug can move it from where it stands to that node.
 
   **"Warp here" on a gate or helipad parks the aircraft at that stand** — it comes to rest on the stand's heading, the Aircraft list names the stand, and the aircraft's menu switches to the *At Parking* items below, so you can push it back straight away. Warping anywhere else leaves it holding in position.
 
@@ -842,6 +847,7 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
     Every push is a tug move: the aircraft turns only while rolling, pauses about 5 s at each reversal, and a push that would put it on a runway, a runway holding position or a taxiway it was not sent to is refused with the reason
   - *Pushback*, a push waiting on its stand: "Ignore ground conflicts (15 s)" starts the push now, and the bare "Push back" re-plans it from the stand.
   - *Pushback / Taxiing / Following*: "Hold position"
+  - *Taxiing*, *Holding In Position*, *Holding Short* of a taxiway or spot, and *Holding After Pushback*: "Push back past…" on a taxiway (see **Push a taxiing aircraft back** under [Ground view](#ground-view-1)).
   - *Taxiing*: "Resume taxi" while the next uncleared hold-short on the route is a taxiway or spot bar. It sends a bare `RES`, which clears that one bar so the aircraft taxis through without stopping (the pilot says "continue taxi"); later bars stay armed. A runway bar is cleared with "Cross {rwy}" instead.
   - *Taxiing* and *Holding Short*: "Hold short of…" opens a ladder of the route from the aircraft to where it ends, headed by the route (`route S T V W4 · RWY 30`, or `route B W · spot 5` for a route to a spot) with a dimmed line for the aircraft under it ("UAL455 · now, taxiing on D", "now, holding short of 28R on B"; without a known taxiway just "now, taxiing").
 
@@ -1211,6 +1217,12 @@ The tow follows A's bends in straight legs and ends lined up with its centreline
 It takes no `/PUSH`, `/PULL` or forced form. Once under way it is not changed by another `PUSH` (`Unable, a push past a point cannot change a tow under way — PUSHM re-plans it, or TAXI out`) or a `PUSH FACE`/`TAIL` (`Unable, a push past a point keeps its plan — PUSHM re-plans it, or TAXI out`).
 
 **Push a taxiing aircraft back.** To move an aircraft back along the taxiway it is on, say to clear two that met head-on, give it `HOLD`, wait until it has stopped, then `PUSHP` with its own taxiway, a point behind it and the way it faces now. A rolling aircraft answers `Unable, still taxiing; HOLD first`; one holding short of or over a runway, lined up or following answers `Unable, cannot push from here`. From a taxiway hold short no `HOLD` is needed.
+
+The menus offer the same command without typing. **Push back past…** in the aircraft menu (All commands › Taxi, and the quick commands) opens a list of the crossing taxiways and the taxiway's own spots behind the aircraft, nearest first, under a line saying which way it stays facing.
+
+Each row shows the point, the tow's length (`300 ft tow`, with `, long` past 1,000 ft) and the command a click sends. Small lines under the point say when the aircraft would end facing another way or stop in another taxiway's clearance. While the aircraft rolls the item is grayed, "hold the aircraft first".
+
+On the Ground view, with the stopped aircraft selected, right-click a taxi node behind it on its taxiway, or the marker of one of that taxiway's spots, and choose **Push back past here**.
 
 A crew already on the taxiway reads back `push back on A, past G, face north`.
 

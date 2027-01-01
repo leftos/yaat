@@ -35,7 +35,7 @@ The point items are `point.*` catalog entries shown by predicates on the aircraf
 - Airborne and controllable: Fly heading, Direct to, Append direct to (while navigating to a fix), Hold at {point}… and the two 360s. Those naming the point by its fix-radial-distance need the host to give one.
 
   Hold at {point}… opens a flyout for the one clicked point (`PointHoldFlyout`) and sends `HOLDP`; the 360s send `HFIXL` / `HFIXR` at once.
-- A taxi node, for an aircraft that can be given a taxi route: Taxi here and Custom taxi…. A named parking or spot node, for one that can push back: Push to.
+- A taxi node, for an aircraft that can be given a taxi route: Taxi here and Custom taxi…. A named parking or spot node, for one that can push back: Push to. A taxi node behind an aircraft stopped on a taxiway, on that taxiway or the marker of one of its spots: Push back past here.
 - A runway surface, for an aircraft that can be given a taxi route: Taxi to runway.
 - Warp here: `WARPG #node` where the point has a node, else the warp flyout seeded with the fix-radial-distance.
 

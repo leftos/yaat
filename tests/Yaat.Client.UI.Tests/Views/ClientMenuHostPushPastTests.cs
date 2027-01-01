@@ -1,10 +1,12 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
 using Yaat.Sim;
@@ -25,7 +27,7 @@ public class ClientMenuHostPushPastTests
     [InlineData("Holding In Position", true)]
     [InlineData("Holding Short B5", true)]
     [InlineData("Taxiing", false)]
-    public void GetPushPast_ForAStoppedTaxier_NamesTaxiwayFacingAndCommands(string phase, bool holds)
+    public async Task GetPushPast_ForAStoppedTaxier_NamesTaxiwayFacingAndCommands(string phase, bool holds)
     {
         AircraftModel target = OnB(phase);
         ClientMenuHost host = HostFor(target);
@@ -35,17 +37,20 @@ public class ClientMenuHostPushPastTests
         );
         Assert.NotNull(expected);
 
-        PushPastMenu menu = host.GetPushPast(Callsign);
+        PushPastMenu menu = await PointsOf(host, Callsign);
 
+        Assert.True(host.StandsOnPushTaxiway(Callsign));
         Assert.Equal(("B", "southwest"), (menu.Taxiway, menu.FacingWord));
         Assert.NotEmpty(menu.Rows);
         Assert.Equal(expected.Offers.Select(o => (o.Label, o.Command)), menu.Rows.Select(row => (row.Name, row.Command)));
         Assert.Equal(expected.Offers.Select(o => (int)(Math.Round(o.DistanceFt / 10.0) * 10.0)), menu.Rows.Select(row => row.DistanceFt));
         Assert.Equal(expected.Offers.Select(o => o.Goal.StopAt), menu.Rows.Select(row => row.Goal.StopAt));
         Assert.All(menu.Rows, row => Assert.Equal("B", row.Goal.TaxiwayName));
+        Assert.Equal(expected.Offers.Select(o => o.EndFacingWord), menu.Rows.Select(row => row.EndFacingWord));
+        Assert.Equal(expected.Offers.Select(o => string.Join(' ', o.InClearanceOf)), menu.Rows.Select(row => string.Join(' ', row.InClearanceOf)));
     }
 
-    /// <summary>Where a stopped taxier has rows, clear of any runway, one in a phase <c>PUSHP</c> is refused in has none.</summary>
+    /// <summary>Where one holding in position is offered rows, clear of any runway, a phase <c>PUSHP</c> is refused in has none.</summary>
     [AvaloniaTheory]
     [InlineData("Holding Short 28R")]
     [InlineData("Holding Short 28R/10L")]
@@ -56,18 +61,44 @@ public class ClientMenuHostPushPastTests
     [InlineData("Runway Exit")]
     [InlineData("Holding After Exit")]
     [InlineData("Pushback")]
-    public void GetPushPast_InAPhasePushpIsRefusedIn_IsEmpty(string phase)
+    public async Task GetPushPast_InAPhasePushpIsRefusedIn_IsEmpty(string phase)
     {
-        ClientMenuHost host = HostFor(OnB(phase));
+        AircraftModel target = OnB(phase);
+        ClientMenuHost host = HostFor(target);
         GroundNode junction = MenuGoldenFixtures.OakLayoutForSim.FindStraightIntersectionNodes("B", "B5")[0];
         GroundNodeDto node = MenuGoldenFixtures.OakLayoutForClient.Nodes.Single(n => n.Id == junction.Id);
 
-        Assert.Same(PushPastMenu.Empty, host.GetPushPast(Callsign));
+        Assert.False(host.StandsOnPushTaxiway(Callsign));
+        Assert.Same(PushPastMenu.Empty, await PointsOf(host, Callsign));
         Assert.Same(PushPastMenu.Empty, host.GetPushPastAt(Callsign, node));
+
+        target.CurrentPhase = "Holding In Position";
+        Assert.True(host.StandsOnPushTaxiway(Callsign));
+    }
+
+    /// <summary>The search takes too long for the UI thread, which asks for it: it runs on another one.</summary>
+    [AvaloniaFact]
+    public async Task GetPushPast_SearchesOffTheUiThread()
+    {
+        AircraftModel target = OnB("Holding In Position");
+        MainViewModel main = MainWith(target);
+        main.Ground.SetLayoutForTesting(MenuGoldenFixtures.OakLayoutForClient);
+        List<bool> onUiThread = [];
+        main.Ground.PushPastSearch = (layout, stance) =>
+        {
+            onUiThread.Add(Dispatcher.UIThread.CheckAccess());
+            return GroundCommandHandler.FindPushPastOffers(layout, stance);
+        };
+        Assert.True(Dispatcher.UIThread.CheckAccess());
+
+        PushPastMenu menu = await PointsOf(new ClientMenuHost(main, target, new Border()), Callsign);
+
+        Assert.NotEmpty(menu.Rows);
+        Assert.Equal([false], onUiThread);
     }
 
     [AvaloniaFact]
-    public void GetPushPastAt_ANodeWithARow_AnswersThatRow()
+    public async Task GetPushPastAt_ANodeWithARow_AnswersThatRow()
     {
         ClientMenuHost host = HostFor(OnB("Holding In Position"));
         GroundNode junction = MenuGoldenFixtures.OakLayoutForSim.FindStraightIntersectionNodes("B", "B5")[0];
@@ -76,7 +107,7 @@ public class ClientMenuHostPushPastTests
         PushPastRow row = Assert.Single(host.GetPushPastAt(Callsign, node).Rows);
 
         Assert.Equal("PUSHP B B5 SW", row.Command);
-        Assert.Equal(host.GetPushPast(Callsign).Rows.Single(r => r.Name == "B5").DistanceFt, row.DistanceFt);
+        Assert.Equal((await PointsOf(host, Callsign)).Rows.Single(r => r.Name == "B5").DistanceFt, row.DistanceFt);
     }
 
     /// <summary>Over runway 28R on taxiway B: one holding there is offered nothing, one taxiing and at rest there is.</summary>
@@ -84,7 +115,7 @@ public class ClientMenuHostPushPastTests
     [InlineData("Holding In Position", true)]
     [InlineData("Holding Short 28R", true)]
     [InlineData("Taxiing", false)]
-    public void GetPushPast_OverARunway_IsEmptyForAHoldOnly(string phase, bool empty)
+    public async Task GetPushPast_OverARunway_IsEmptyForAHoldOnly(string phase, bool empty)
     {
         AirportGroundLayout layout = MenuGoldenFixtures.OakLayoutForSim;
         List<GroundNode> bars =
@@ -98,31 +129,36 @@ public class ClientMenuHostPushPastTests
         double halfNm = GeoMath.DistanceNm(bars[0].Position, bars[1].Position) / 2.0;
         AircraftModel target = Aircraft(phase, GeoMath.ProjectPoint(bars[0].Position, heading, halfNm), heading);
 
-        PushPastMenu menu = HostFor(target).GetPushPast(Callsign);
+        ClientMenuHost host = HostFor(target);
+        PushPastMenu menu = await PointsOf(host, Callsign);
 
         Assert.Equal(empty, ReferenceEquals(menu, PushPastMenu.Empty));
+        Assert.Equal(!empty, host.StandsOnPushTaxiway(Callsign));
     }
 
     [AvaloniaFact]
-    public void GetPushPast_OnNoTaxiway_OrForAnUnknownCallsign_OrWithNoLayout_IsEmpty()
+    public async Task GetPushPast_OnNoTaxiway_OrForAnUnknownCallsign_OrWithNoLayout_IsEmpty()
     {
         AircraftModel target = OnB("Holding In Position");
         GroundNodeDto node = MenuGoldenFixtures.OakLayoutForClient.Nodes[0];
         ClientMenuHost host = HostFor(target);
-        Assert.Same(PushPastMenu.Empty, host.GetPushPast("NOBODY"));
+        Assert.False(host.StandsOnPushTaxiway("NOBODY"));
+        Assert.Same(PushPastMenu.Empty, await PointsOf(host, "NOBODY"));
         Assert.Same(PushPastMenu.Empty, host.GetPushPastAt("NOBODY", node));
 
         var noLayout = new ClientMenuHost(MainWith(target), target, new Border());
-        Assert.Same(PushPastMenu.Empty, noLayout.GetPushPast(Callsign));
+        Assert.False(noLayout.StandsOnPushTaxiway(Callsign));
+        Assert.Same(PushPastMenu.Empty, await PointsOf(noLayout, Callsign));
         Assert.Same(PushPastMenu.Empty, noLayout.GetPushPastAt(Callsign, node));
 
         target.Position = new LatLon(37.80, -122.30);
-        Assert.Same(PushPastMenu.Empty, host.GetPushPast(Callsign));
+        Assert.False(host.StandsOnPushTaxiway(Callsign));
+        Assert.Same(PushPastMenu.Empty, await PointsOf(host, Callsign));
         Assert.Same(PushPastMenu.Empty, host.GetPushPastAt(Callsign, node));
     }
 
     [AvaloniaFact]
-    public void ThePointMenusCache_AsksEachPushPastQuestionOnce()
+    public async Task ThePointMenusCache_AsksEachPushPastQuestionOnce()
     {
         GroundNodeDto first = MenuGoldenFixtures.OakLayoutForClient.Nodes[0];
         GroundNodeDto second = MenuGoldenFixtures.OakLayoutForClient.Nodes[1];
@@ -132,13 +168,16 @@ public class ClientMenuHostPushPastTests
 
         for (int i = 0; i < 2; i++)
         {
-            Assert.Same(inner.PushPast, cache.GetPushPast(Callsign));
+            Assert.Same(inner.PushPast, await PointsOf(cache, Callsign));
             Assert.Same(inner.PushPastAt[first.Id], cache.GetPushPastAt(Callsign, first));
             Assert.Same(PushPastMenu.Empty, cache.GetPushPastAt(Callsign, second));
         }
 
         Assert.Equal([(Callsign, null), (Callsign, first.Id), (Callsign, second.Id)], inner.PushPastRequests);
     }
+
+    private static Task<PushPastMenu> PointsOf(IMenuHost host, string callsign) =>
+        HangGuard.AwaitOrHangAsync(host.GetPushPastAsync(callsign), "the search for the points to push back past");
 
     /// <summary>A B738 on OAK's taxiway B, nose southwest, with spot 2, B5 and S behind it.</summary>
     private static AircraftModel OnB(string phase)

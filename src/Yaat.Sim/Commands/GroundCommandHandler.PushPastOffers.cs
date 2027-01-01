@@ -13,6 +13,15 @@ public static partial class GroundCommandHandler
     internal const int MaxPushPastOffers = 8;
 
     /// <summary>
+    /// Whether the aircraft stands on a taxiway a push back could start from: what <see cref="FindPushPastOffers"/> asks first,
+    /// at a small part of its cost, so there may still be no point behind to push back past.
+    /// </summary>
+    /// <param name="layout">The airport's ground layout.</param>
+    /// <param name="stance">Where and how the aircraft stands.</param>
+    /// <returns>False off any taxiway, or holding over a runway.</returns>
+    public static bool StandsOnPushTaxiway(AirportGroundLayout layout, PushPastStance stance) => PushPastStartOf(layout, stance) is not null;
+
+    /// <summary>
     /// The points behind a stopped aircraft that <c>PUSHP</c> takes now, nearest first, at most
     /// <see cref="MaxPushPastOffers"/>: the taxiways that meet the one it stands on, and that taxiway's own spots. Reads the
     /// layout and the stance alone: a tow the planner refuses on them is left out, one another aircraft is in the way of is
@@ -36,29 +45,38 @@ public static partial class GroundCommandHandler
     /// <summary>
     /// The one point <paramref name="nodeId"/>, when <c>PUSHP</c> takes it now: with the command its row in
     /// <see cref="FindPushPastOffers"/> carries where a taxiway crosses or a spot sits there, else, or when that one is refused, as a bare node.
+    /// A spot's marker off the taxiway answers with that spot's row.
     /// </summary>
     /// <param name="layout">The airport's ground layout.</param>
     /// <param name="stance">Where and how the aircraft stands.</param>
-    /// <param name="nodeId">The node, which must lie on the taxiway the aircraft stands on.</param>
+    /// <param name="nodeId">The node, on the taxiway the aircraft stands on or the marker of one of its spots.</param>
     /// <returns>The one offer; null when the node is no point to push back past from here.</returns>
     public static PushPastOffers? FindPushPastOfferAt(AirportGroundLayout layout, PushPastStance stance, int nodeId)
     {
-        if (
-            (PushPastStartOf(layout, stance) is not { } start)
-            || !layout.Nodes.TryGetValue(nodeId, out GroundNode? node)
-            || !IsPushPastNode(node, start.Taxiway)
-        )
+        if ((PushPastStartOf(layout, stance) is not { } start) || !layout.Nodes.TryGetValue(nodeId, out GroundNode? node))
         {
             return null;
         }
 
-        IEnumerable<PushPastName> spots = SpotsOf(start).Where(spot => spot.On.Id == nodeId).Select(spot => spot.Name);
-        IEnumerable<PushPastBehind> named = PointsBehind(start, [.. CrossingsAt(node, start), .. spots]).Where(p => p.Stop.Past.Node?.Id == nodeId);
-        PushPastOffer? offer =
-            OffersPast(start, named).FirstOrDefault()
-            ?? OffersPast(start, PointsBehind(start, [new PushPastName(PushPastOfferKind.Node, $"#{nodeId}")])).FirstOrDefault();
+        PushPastOffer? offer = IsPushPastNode(node, start.Taxiway) ? OfferAtNode(start, node) : OfferAtSpotMarker(start, node);
         return offer is null ? null : start.Answer([offer]);
     }
+
+    private static PushPastOffer? OfferAtNode(PushPastStart start, GroundNode node)
+    {
+        IEnumerable<PushPastName> spots = SpotsOf(start).Where(spot => spot.On.Id == node.Id).Select(spot => spot.Name);
+        IEnumerable<PushPastBehind> named = PointsBehind(start, [.. CrossingsAt(node, start), .. spots]).Where(p => p.Stop.Past.Node?.Id == node.Id);
+        return OffersPast(start, named).FirstOrDefault()
+            ?? OffersPast(start, PointsBehind(start, [new PushPastName(PushPastOfferKind.Node, $"#{node.Id}")])).FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The offer of the push taxiway's spot whose marker <paramref name="marker"/> is, off the taxiway's own line; null for any
+    /// other node.
+    /// </summary>
+    private static PushPastOffer? OfferAtSpotMarker(PushPastStart start, GroundNode marker) =>
+        OffersPast(start, PointsBehind(start, [.. SpotsOf(start).Where(spot => spot.Marker.Id == marker.Id).Select(spot => spot.Name)]))
+            .FirstOrDefault();
 
     /// <summary>A node of the push taxiway's own line that is neither a stand nor on a runway.</summary>
     private static bool IsPushPastNode(GroundNode node, string taxiway) =>
@@ -100,8 +118,8 @@ public static partial class GroundCommandHandler
                 .Select(edge => new PushPastName(PushPastOfferKind.Taxiway, edge.TaxiwayName))
             : [];
 
-    /// <summary>The push taxiway's own spots in a tow's reach, each with the node it is pushed past at.</summary>
-    private static IEnumerable<(PushPastName Name, GroundNode On)> SpotsOf(PushPastStart start)
+    /// <summary>The push taxiway's own spots in a tow's reach, each with its marker and the node it is pushed past at.</summary>
+    private static IEnumerable<(PushPastName Name, GroundNode Marker, GroundNode On)> SpotsOf(PushPastStart start)
     {
         foreach (GroundNode spot in start.Layout.Nodes.Values)
         {
@@ -112,7 +130,7 @@ public static partial class GroundCommandHandler
                 && IsInTowReach(on, start)
             )
             {
-                yield return (new PushPastName(PushPastOfferKind.Spot, $"${spot.Name}"), on);
+                yield return (new PushPastName(PushPastOfferKind.Spot, $"${spot.Name}"), spot, on);
             }
         }
     }
@@ -221,9 +239,20 @@ public static partial class GroundCommandHandler
 
         double towFt = PushPastTowFt(plan);
         return ((towFt >= PushPastLeastTowFt) && (towFt <= TugMovePlanner.MaxGoalDistanceFt))
-            ? new PushPastOffer(point.Stop.Past.Label, point.Kind, towFt, point.Command, request.Goals[0])
+            ? new PushPastOffer(
+                point.Stop.Past.Label,
+                point.Kind,
+                towFt,
+                point.Command,
+                request.Goals[0],
+                EndFacingOtherThan(GroundCommandParser.CardinalWord(start.Facing), plan.End),
+                [.. StopsInClearanceWarnings(point.Stop, plan.End).Select(warning => warning.Taxiway)]
+            )
             : null;
     }
+
+    private static string? EndFacingOtherThan(string startWord, PushbackPose end) =>
+        (NoseWord(end) is { } endWord) && (endWord != startWord) ? endWord : null;
 
     /// <summary>
     /// What the planner is asked for a push past <paramref name="stop"/>, by the command and by its offer alike: a tow from
@@ -290,7 +319,17 @@ public enum PushPastOfferKind
 /// <param name="DistanceFt">How long the planned tow is, feet: what its reference point moves.</param>
 /// <param name="Command">The finished command: <c>PUSHP A BC S</c>.</param>
 /// <param name="Goal">The tow's goal, as the command plans it.</param>
-public sealed record PushPastOffer(string Label, PushPastOfferKind Kind, double DistanceFt, string Command, TugGoal Goal);
+/// <param name="EndFacingWord">The facing at the stop as a compass word, when it is not the one the aircraft starts with; else null.</param>
+/// <param name="InClearanceOf">The other taxiways whose clearance the aircraft stops in, as the command's answer names them.</param>
+public sealed record PushPastOffer(
+    string Label,
+    PushPastOfferKind Kind,
+    double DistanceFt,
+    string Command,
+    TugGoal Goal,
+    string? EndFacingWord,
+    IReadOnlyList<string> InClearanceOf
+);
 
 /// <summary>The points behind a stopped aircraft that <c>PUSHP</c> takes now.</summary>
 /// <param name="Taxiway">The taxiway the aircraft is pushed back along.</param>

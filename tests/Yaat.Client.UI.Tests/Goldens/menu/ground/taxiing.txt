@@ -4,6 +4,8 @@ Taxiing [disabled]
 ---
 QUICK COMMANDS [disabled]
 strip row 1: Taxi: ground.hold-position ground.follow ground.break-conflict
+Push back past… alias:PUSHP
+  Finding points… [disabled]
 ---
 COMMANDS [disabled]
 Command…
@@ -19,6 +21,8 @@ All commands
       ---
       Custom — CTO
   Taxi
+    Push back past… alias:PUSHP
+      Finding points… [disabled]
     Hold position alias:HOLD
     Taxi to runway alias:TAXI
       Finding runway entries…

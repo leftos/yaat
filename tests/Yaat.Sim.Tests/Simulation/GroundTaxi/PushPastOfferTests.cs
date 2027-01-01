@@ -226,6 +226,96 @@ public class PushPastOfferTests(ITestOutputHelper output)
         Assert.Equal((row.Label, row.Kind, row.Command, row.DistanceFt), (offer?.Label, offer?.Kind, offer?.Command, offer?.DistanceFt));
     }
 
+    /// <summary>
+    /// At MIA spots 9 and 10 stand off taxiway N, each at the end of its lead-in: a right click lands on the marker, which answers
+    /// the row of the spot behind the aircraft, and nothing for the one ahead.
+    /// </summary>
+    [Theory]
+    [InlineData("9", 292, "10", 285)]
+    [InlineData("10", 285, "9", 292)]
+    public void ASpotsMarkerOffTheTaxiway_TakesThatSpotsRow(string behind, int behindId, string ahead, int aheadId)
+    {
+        if (Load("MIA") is not { } layout)
+        {
+            return;
+        }
+
+        PushPastStance stance = Between(layout.Nodes[behindId], layout.Nodes[aheadId], Narrowbody);
+        GroundNode marker = layout.FindSpotNodeByName(behind) ?? throw new InvalidOperationException($"MIA has no spot {behind}");
+        GroundNode other = layout.FindSpotNodeByName(ahead) ?? throw new InvalidOperationException($"MIA has no spot {ahead}");
+        PushPastOffers offers = Offers(layout, stance);
+        PushPastOffer row = offers.Offers.Single(o => o.Label == $"spot {behind}");
+        Assert.Equal("N", offers.Taxiway);
+        Assert.NotEqual(marker.Id, Resolve(layout, stance, row.Command).Past.Node?.Id);
+
+        PushPastOffer? offer = GroundCommandHandler.FindPushPastOfferAt(layout, stance, marker.Id)?.Offers.Single();
+
+        Assert.Equal((row.Label, row.Kind, row.Command, row.DistanceFt), (offer?.Label, offer?.Kind, offer?.Command, offer?.DistanceFt));
+        Assert.Null(GroundCommandHandler.FindPushPastOfferAt(layout, stance, other.Id));
+    }
+
+    /// <summary>Spot 4 stands on M2, far from A: its marker answers nothing for an aircraft on A.</summary>
+    [Fact]
+    public void AMarkerOfAnotherTaxiwaysSpot_IsNotOffered()
+    {
+        if (Load("SFO") is not { } layout)
+        {
+            return;
+        }
+
+        GroundNode marker = layout.FindSpotNodeByName("4") ?? throw new InvalidOperationException("SFO has no spot 4");
+
+        Assert.Null(GroundCommandHandler.FindPushPastOfferAt(layout, NoseSouthOnA(layout), marker.Id));
+    }
+
+    /// <summary>
+    /// On B, nose southwest, where B turns south behind the aircraft: an offer says the facing at its stop where that is another
+    /// one, and every taxiway whose clearance the stop is in, as the command's own answer does.
+    /// </summary>
+    [Theory]
+    [InlineData("B5", "south", "B4")]
+    [InlineData("B3", "south", null)]
+    [InlineData("B2", null, "B1")]
+    public void AnOffer_SaysWhatTheCommandsAnswerSaysOfTheStop(string past, string? endFacing, string? clearanceOf)
+    {
+        if (Load("SFO") is not { } layout)
+        {
+            return;
+        }
+
+        PushPastStance stance = Between(layout.Nodes[117], layout.Nodes[116], Narrowbody);
+        PushPastOffers offers = Offers(layout, stance);
+        Assert.Equal("southwest", offers.FacingWord);
+
+        PushPastOffer offer = offers.Offers.Single(o => o.Label == past);
+
+        Assert.Equal(endFacing, offer.EndFacingWord);
+        Assert.Equal((clearanceOf is null) ? [] : [clearanceOf], offer.InClearanceOf);
+        CommandResult answer = Give(layout, stance, offer.Command).Result;
+        Assert.True(answer.Success, answer.Message);
+        Assert.Equal(offer.InClearanceOf.Count, answer.Message!.Split("(stops in taxiway ").Length - 1);
+        Assert.All(offer.InClearanceOf, taxiway => Assert.Contains($"(stops in taxiway {taxiway}'s clearance)", answer.Message));
+    }
+
+    /// <summary>The cheap question answers as the full search does whether there is a push back to start at all.</summary>
+    [Fact]
+    public void StandsOnPushTaxiway_AnswersWhetherThereIsAPushBackToStart()
+    {
+        if (Load("SFO") is not { } layout)
+        {
+            return;
+        }
+
+        SfoCrossing crossing = SfoGroundHarness.ResolveSfoCrossing(layout);
+        PushPastStance over = new(crossing.BeyondNode.Position, Toward(crossing.ApproachBar, crossing.FarBar), Narrowbody, true);
+        PushPastStance onA = NoseSouthOnA(layout);
+
+        Assert.True(GroundCommandHandler.StandsOnPushTaxiway(layout, onA));
+        Assert.False(GroundCommandHandler.StandsOnPushTaxiway(layout, over));
+        Assert.True(GroundCommandHandler.StandsOnPushTaxiway(layout, over with { Holds = false }));
+        Assert.False(GroundCommandHandler.StandsOnPushTaxiway(layout, onA with { Position = new LatLon(37.70, -122.30) }));
+    }
+
     [Fact]
     public void ANodeAheadOrOfAnotherTaxiway_IsNotOffered()
     {

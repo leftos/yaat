@@ -19,6 +19,8 @@ namespace Yaat.Client.ContextMenus;
 /// Draw heading…, which follows Fly heading; the VFR arrival inbound list carries both just before Altitude…. The Pattern
 /// and Final lists carry the same two rows VFR only (IFR aircraft in either do not get them by default), also just before
 /// Altitude…; no IFR list carries Draw route…. Preferences version 8 brings stored VFR lists the rows their defaults gained.
+/// The Holding on ground, Taxiing and Holding short lists carry Push back past… after their taxi entries; preferences version
+/// 9 brings it to stored ones.
 /// </summary>
 public static class QuickCommandDefaults
 {
@@ -63,6 +65,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.GroundFollow),
                 Entry(MenuIds.GroundGiveWay),
                 Entry(MenuIds.GroundCrossRunway),
+                Entry(MenuIds.GroundPushPast),
             ],
             [AircraftSituation.Taxiing] =
             [
@@ -78,6 +81,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.GroundFollow),
                 Entry(MenuIds.GroundGiveWay),
                 Entry(MenuIds.GroundBreakConflict),
+                Entry(MenuIds.GroundPushPast),
                 Entry(MenuIds.TowerClearedForTakeoff),
                 Entry(MenuIds.TowerCancelTakeoff),
                 Entry(MenuIds.GroundLandHelicopter),
@@ -97,6 +101,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.GroundAirTaxi),
                 Entry(MenuIds.GroundResumeTaxi),
                 Entry(MenuIds.GroundHoldShort),
+                Entry(MenuIds.GroundPushPast),
             ],
             [AircraftSituation.LinedUp] =
             [

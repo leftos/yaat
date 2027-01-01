@@ -1,0 +1,131 @@
+using Microsoft.Extensions.Logging;
+using Yaat.Client.ContextMenus;
+using Yaat.Sim.Situation;
+
+namespace Yaat.Client.Services;
+
+/// <summary>The v8 and v9 migrations: the quick commands a stored list gains when its situation's default gained them.</summary>
+public sealed partial class UserPreferences
+{
+    /// <summary>
+    /// The rows the v8 migration brings each VFR situation's stored list, in list order: the rows its default gained with the
+    /// Radar's Draw route.
+    /// </summary>
+    private static readonly Dictionary<AircraftSituation, string[]> DrawRouteRowsBySituation = new()
+    {
+        [AircraftSituation.VfrFlightFollowing] = [MenuIds.RouteDraw],
+        [AircraftSituation.VfrDeparting] = [MenuIds.HeadingDraw, MenuIds.RouteDraw],
+        [AircraftSituation.VfrArrivalInbound] = [MenuIds.HeadingDraw, MenuIds.RouteDraw],
+        [AircraftSituation.Pattern] = [MenuIds.HeadingDraw, MenuIds.RouteDraw],
+        [AircraftSituation.Final] = [MenuIds.HeadingDraw, MenuIds.RouteDraw],
+    };
+
+    /// <summary>
+    /// Where the v8 migration puts each row it brings, as the defaults have it: right after the first of its After rows the
+    /// stored list holds, else right before the first of its Before rows (Draw heading after Fly heading, else before Draw route,
+    /// Altitude… or Land; Draw route after Draw heading or Fly heading, else before Altitude… or Land), else last.
+    /// </summary>
+    private static readonly Dictionary<string, (string[] After, string[] Before)> DrawRouteRowAnchors = new(StringComparer.Ordinal)
+    {
+        [MenuIds.HeadingDraw] = ([MenuIds.HeadingFly], [MenuIds.RouteDraw, MenuIds.AltitudeVfr, MenuIds.GroundLandHelicopter]),
+        [MenuIds.RouteDraw] = ([MenuIds.HeadingDraw, MenuIds.HeadingFly], [MenuIds.AltitudeVfr, MenuIds.GroundLandHelicopter]),
+    };
+
+    /// <summary>The situations an aircraft stands on a taxiway in, whose default lists carry Push back past….</summary>
+    private static readonly AircraftSituation[] PushBackPastSituations =
+    [
+        AircraftSituation.HoldingOnGround,
+        AircraftSituation.Taxiing,
+        AircraftSituation.HoldingShort,
+    ];
+
+    /// <summary>
+    /// Brings each stored VFR list (<see cref="DrawRouteRowsBySituation"/>) the Draw heading and Draw route rows its default
+    /// gained and it does not hold yet, each under the flight rules its default gives it, where its anchors in the list place
+    /// it (<see cref="DrawRouteRowAnchors"/>), else last. Another list is left alone. A list that then equals its default
+    /// stops being stored.
+    /// </summary>
+    /// <returns>How many stored lists gained a row.</returns>
+    private int InsertDrawRouteRows() => RewriteStoredLists(WithDrawRouteRows);
+
+    private static List<QuickCommandEntry> WithDrawRouteRows(AircraftSituation situation, IReadOnlyList<QuickCommandEntry> stored)
+    {
+        List<QuickCommandEntry> entries = [.. stored];
+        if (!DrawRouteRowsBySituation.TryGetValue(situation, out string[]? rows))
+        {
+            return entries;
+        }
+
+        foreach (string id in rows.Where(id => IndexOfCatalogEntry(entries, id) < 0))
+        {
+            entries.Insert(DrawRouteRowIndex(entries, id), new CatalogQuickCommandEntry(id, DefaultFlightRules(situation, id)));
+        }
+
+        return entries;
+    }
+
+    /// <summary>
+    /// The flight-rules override the default list of <paramref name="situation"/> gives <paramref name="catalogId"/>; null
+    /// when the entry takes the catalog default.
+    /// </summary>
+    private static MenuFlightRules? DefaultFlightRules(AircraftSituation situation, string catalogId) =>
+        QuickCommandDefaults
+            .For(situation)
+            .OfType<CatalogQuickCommandEntry>()
+            .FirstOrDefault(entry => string.Equals(entry.CatalogId, catalogId, StringComparison.Ordinal))
+            ?.FlightRules;
+
+    /// <summary>
+    /// Where <paramref name="id"/> goes in <paramref name="entries"/>: right after the first of its After anchors held, else
+    /// right before the first of its Before anchors held, else last.
+    /// </summary>
+    private static int DrawRouteRowIndex(List<QuickCommandEntry> entries, string id)
+    {
+        (string[] after, string[] before) = DrawRouteRowAnchors[id];
+        int afterAt = FirstHeldIndex(entries, after);
+        if (afterAt >= 0)
+        {
+            return afterAt + 1;
+        }
+
+        int beforeAt = FirstHeldIndex(entries, before);
+        return (beforeAt >= 0) ? beforeAt : entries.Count;
+    }
+
+    /// <summary>The index in <paramref name="entries"/> of the first of <paramref name="catalogIds"/> it holds; -1 when it holds none.</summary>
+    private static int FirstHeldIndex(List<QuickCommandEntry> entries, string[] catalogIds) =>
+        catalogIds.Select(id => IndexOfCatalogEntry(entries, id)).FirstOrDefault(at => at >= 0, -1);
+
+    /// <summary>
+    /// Brings Push back past… to each stored list of <see cref="PushBackPastSituations"/> that does not hold it yet, after the
+    /// list's last taxi entry (Land, which closes a list, aside), else last. A list that then equals its default stops being
+    /// stored.
+    /// </summary>
+    /// <returns>How many stored lists gained the row.</returns>
+    private int InsertPushBackPastRow() => RewriteStoredLists(WithPushBackPastRow);
+
+    /// <summary>Logs at Information the v9 migration and how many stored lists gained the Push back past row.</summary>
+    private static void LogMigratedToV9(int fromVersion, int changed) => Log.PreferencesVV9PushBackPastQuick(fromVersion, changed);
+
+    private static List<QuickCommandEntry> WithPushBackPastRow(AircraftSituation situation, IReadOnlyList<QuickCommandEntry> stored)
+    {
+        List<QuickCommandEntry> entries = [.. stored];
+        if ((!PushBackPastSituations.Contains(situation)) || (IndexOfCatalogEntry(entries, MenuIds.GroundPushPast) >= 0))
+        {
+            return entries;
+        }
+
+        int lastTaxi = entries.FindLastIndex(entry =>
+            (entry is CatalogQuickCommandEntry { CatalogId: not MenuIds.GroundLandHelicopter and var id })
+            && (MenuCategories.Of(id) == MenuCategory.Taxi)
+        );
+        entries.Insert((lastTaxi >= 0) ? lastTaxi + 1 : entries.Count, new CatalogQuickCommandEntry(MenuIds.GroundPushPast, null));
+        return entries;
+    }
+}
+
+internal static partial class UserPreferencesLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Preferences v{From} → v9: Push back past… quick command added to {Count} stored list(s)")]
+    internal static partial void PreferencesVV9PushBackPastQuick(this ILogger logger, int from, int count);
+}
