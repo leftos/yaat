@@ -113,6 +113,8 @@
 
 ## Bug reports and feature requests
 
+- [ ] YAAT-4751 Pilots tell the RPO when they need to start down, so that the RPO can ask the controller · release vNext
+- [ ] YAAT-4747 Beacon codes are assigned in sequence instead of from the facility's configured code banks · release vNext
 - [ ] YAAT-4300 vStrips: two resting palms or a drifting palm before a pen stroke still beat the pen
 - [ ] YAAT-4405 Active-runways rows for runway-shaped airport ids numbered 36 or less (A30, D15, 20R) send an ARWY the server reads as runways
 - [ ] YAAT-4447 LA followed by MLT on a straight-in final flies the circuit before the low approach
@@ -341,7 +343,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (30/61 done)
+### 1 Defects (31/62 done)
 - [ ] YAAT-1341 Reject a CROSS whose runway the aircraft has already crossed instead of answering OK · release vNext+1
 - [ ] YAAT-4315 Cause: Hold-short stop and fouling judged by nose only, centre, or different bars · release vNext+1
   - [ ] YAAT-410 Start-node hold aims the centre, not the nose; ILS/approach holds; firm taxi stop rate
@@ -388,7 +390,6 @@
   - [ ] YAAT-1890 Decide where a jet rests after crossing COS 35L at A2 with HS A (tail 65 ft back over the runway)
 - [ ] YAAT-4531 TAXI after landing also clears the later crossing back over the same runway · release vNext
   - [ ] YAAT-4566 An arrival told to taxi back over its landing runway gets clear of it before it holds or turns about · release vNext
-    - [ ] YAAT-4730 Taxi back 2: the navigator flies out past the hold line, turns about there and comes back to it · release vNext
     - [ ] YAAT-4731 Taxi back 3: an arrival whose type can turn gets clear of its runway before it turns back · release vNext
     - [ ] YAAT-4732 Taxi back 4: an arrival that has no room to turn back says so once and still taxis clear of the runway · release vNext
     - [ ] YAAT-4733 Taxi back 5: an aircraft crossing a runway finishes the crossing before it turns back · release vNext
@@ -399,6 +400,7 @@
 - [ ] YAAT-4553 FOLLOWG pairs a runway's hold-short bars by order, not by side
 - [ ] YAAT-4660 TAXIAUTO from a stop on San Francisco 1L runs over two uncleared runway hold lines
 - [ ] YAAT-4726 An HS given inside a CROSS is said and then lost when a TAXI follows in the same line
+- [ ] YAAT-4755 FOLLOWG right after auto-cross releases a runway bar leaves the follower stuck there
 
 ### 2 Refinements and rulings (9/10 done)
 
@@ -442,7 +444,7 @@
 
 ## Server: CRC, ERAM, vEDST and rooms
 
-### 1 Defects (12/43 done)
+### 1 Defects (13/44 done)
 - [ ] YAAT-595 RoomCheckpointArchive.Open(path) leaks its file handle on a non-zip checkpoint
 - [ ] YAAT-3808 Terminal flight-plan echo shows ???? for an empty aircraft type · release vNext+1
 - [ ] YAAT-565 Send the full ICAO aircraft string in the room datafeed's flight_plan.aircraft
@@ -1386,7 +1388,7 @@
 
 ## Client UI: views, menus and windows
 
-### 1 Defects (15/48 done)
+### 1 Defects (15/49 done)
 - [ ] YAAT-4235 PilotVoiceService.DisposeAsync is never called, is not safe twice, and can race the synthesizer's prewarm
 - [ ] YAAT-298 Server admin settings are stored but nothing reads them: wire them up or remove them
 - [ ] YAAT-344 Bundle import: reject a favorite set with no name instead of throwing in the planner
@@ -1425,6 +1427,7 @@
 - [ ] YAAT-4538 Terminal tags pilot speech lines ??? when sim-initiated speech is shown
 - [ ] YAAT-4539 The popped-out terminal opens at the top and does not follow new lines
 - [ ] YAAT-4612 The command line's command, fix and runway lists replace a whole word after matching only the letters before the caret
+- [ ] YAAT-4753 The Radar view draws a hold with distance legs longer than the aircraft flies them
 
 ### 2 Refinements and rulings (26/42 done)
 - [ ] YAAT-23 Track the local user's accepted commands per scenario and airport
@@ -1565,7 +1568,7 @@
   - [ ] YAAT-1810 Maneuver speed follow-ups: C208 Vmo class; or-greater/less bounds through a maneuver
   - [ ] YAAT-3105 EJA902 (C68A) flies 400 kt IAS near 12,000 ft, above its Vmo
 
-### 2 Refinements and rulings (8/29 done)
+### 2 Refinements and rulings (8/30 done)
 - [ ] YAAT-490 Give the A388 a real performance profile so the speed picker offers its cruise Mach
 - [ ] YAAT-1607 Advise unable when a climb puts an assigned speed above Vmo/Mmo
 - [ ] YAAT-1685 Look past an already-met at-or-below speed fix when planning the next slowdown
@@ -1584,6 +1587,7 @@
 - [ ] YAAT-1868 Climb at no less than the profile rate toward a far constrained fix
 - [ ] YAAT-3765 A close-in follower can fly its released assigned speed for one tick before Vapp
 - [ ] YAAT-4277 Measure simulated climb and descent rates against uninterrupted real profiles before any profile change
+- [ ] YAAT-4754 MACH takes 'or greater' and 'or less' (MACH .76+), as SPD does
 - [ ] YAAT-1584 Correct rotation speeds that stay on raw profile data when the approach speed comes from the ACD (PC12 Vr 110) (sub-issue of YAAT-4327)
 - [ ] YAAT-1810 Maneuver speed follow-ups: C208 Vmo class; or-greater/less bounds through a maneuver (sub-issue of YAAT-4328)
 
@@ -2497,8 +2501,6 @@
   - [ ] YAAT-4702 Settings at the largest interface size cuts off two boxes and a button; Always on top is written two ways
   - [ ] YAAT-4727 Scenario windows: raw JSON in the merge window, and cut or overlapping labels
 - [ ] YAAT-4676 The map menu sends an aircraft into a real holding pattern at the clicked fix or point · release vNext
-  - [ ] YAAT-4738 HOLDP takes a fix-radial-distance · release vNext
-  - [ ] YAAT-4739 The map menu offers a hold at the clicked point, with a flyout · release vNext
   - [ ] YAAT-4740 A right-click near a drawn fix takes the fix · release vNext
 - [ ] YAAT-4682 The error for several matching half-strips names the bay and counts its rack from 1
 - [ ] YAAT-4691 TowerCab's height above ground is measured from the runway under the aircraft, not the field elevation
@@ -2549,7 +2551,7 @@
   YAAT-3068, YAAT-3069, YAAT-3070, YAAT-3071, YAAT-3072, YAAT-3073, YAAT-3074, YAAT-3075, YAAT-3076, YAAT-3077, YAAT-3078, YAAT-3079, YAAT-3080
 - [stt-rule-gaps.md](stt-rule-gaps.md) — STT tuning
 - [taxi-append.md](taxi-append.md) — Taxi append
-- [taxi-back-pull-clear.md](taxi-back-pull-clear.md) — YAAT-4566, YAAT-4730, YAAT-4731, YAAT-4732, YAAT-4733, YAAT-4734, YAAT-4735, YAAT-4736, YAAT-4737
+- [taxi-back-pull-clear.md](taxi-back-pull-clear.md) — YAAT-4566, YAAT-4731, YAAT-4732, YAAT-4733, YAAT-4734, YAAT-4735, YAAT-4736, YAAT-4737
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458
 - [ui-text/report-5-authoring-checks.md](ui-text/report-5-authoring-checks.md) — YAAT-4682
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
