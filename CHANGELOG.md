@@ -74,6 +74,7 @@
 - Speech input takes "contact" and "monitor" with a facility or frequency, "push onto alfa, face southwest" and "behind Delta 512, taxi via alfa".
 - Speech input understands phrases it used to miss, such as "squawk V F R", "clear for the approach" and "push back face southeast".
 - The ERAM Radar is drawn with true north up, as in CRC, instead of magnetic north; headings and bearings still read magnetic.
+- In Discord, the thread of a closed report gets its check mark also when the title is long.
 
 ## v0.22.2-beta [2026/12/26]
 

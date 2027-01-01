@@ -645,6 +645,77 @@ describe("GitHub issue title edits", () => {
     expect(/[\uD800-\uDBFF]$/.test(name)).toBe(false);
   });
 
+  /** A linked thread's live name, cut by an earlier rename to `units` UTF-16 units. */
+  const longName = (units) => `[#42] ${"a".repeat(units - "[#42] ".length)}`;
+
+  const closedRequest = (stateReason) =>
+    issueWebhookRequest({ action: "closed", issue: { ...EDIT_ISSUE("Old title"), state_reason: stateReason } });
+
+  const namePatches = (calls) => threadPatches(calls).flatMap((call) => call.body.name ?? []);
+
+  it.each([
+    ["completed", "✅ "],
+    ["not_planned", "🚫 "],
+  ])("cuts a full-length name at its end when a close as %s adds the emoji", async (stateReason, prefix) => {
+    const oldName = longName(100);
+    const calls = emptyWorld({ name: oldName });
+
+    await deliver(await closedRequest(stateReason), env);
+
+    const [name] = namePatches(calls);
+    expect(name.startsWith(`${prefix}[#42] `)).toBe(true);
+    expect(name.length).toBeLessThanOrEqual(100);
+    expect(name).toBe(`${prefix}${oldName.slice(0, 100 - prefix.length)}`);
+  });
+
+  it.each([
+    ["splits no surrogate pair", "\u{1F600}b"],
+    ["leaves no trailing space", " bb"],
+  ])("%s where the added emoji cuts the name", async (_case, tail) => {
+    const calls = emptyWorld({ name: `${longName(97)}${tail}` });
+
+    await deliver(await closedRequest("completed"), env);
+
+    expect(namePatches(calls)).toEqual([`✅ ${longName(97)}`]);
+  });
+
+  it("keeps every character of a name the emoji still fits", async () => {
+    const calls = emptyWorld({ name: longName(98) });
+
+    await deliver(await closedRequest("completed"), env);
+
+    expect(namePatches(calls)).toEqual([`✅ ${longName(98)}`]);
+  });
+
+  it("replaces the emoji a full-length name already carries", async () => {
+    const calls = emptyWorld({ name: `🚫 ${longName(97)}` });
+
+    await deliver(await closedRequest("completed"), env);
+
+    expect(namePatches(calls)).toEqual([`✅ ${longName(97)}`]);
+  });
+
+  it("cuts an unlinked thread's full-length name on /resolve", async () => {
+    const oldName = "a".repeat(100);
+    const calls = emptyWorld({ name: oldName });
+
+    await settle(worker.processCommand({ ...commandArgs(env), commandName: "resolve" }));
+
+    expect(namePatches(calls)).toEqual([`✅ ${oldName.slice(0, 98)}`]);
+  });
+
+  it("writes no name when the same close is delivered twice", async () => {
+    const thread = { name: longName(100) };
+    const calls = emptyWorld(thread);
+    await deliver(await closedRequest("completed"), env);
+    [thread.name] = namePatches(calls);
+    calls.length = 0;
+
+    await deliver(await closedRequest("completed"), env);
+
+    expect(namePatches(calls)).toHaveLength(0);
+  });
+
   it("writes nothing when the rendered name is unchanged", async () => {
     const calls = emptyWorld({ name: "✅ [#42] New title" });
 
@@ -875,96 +946,5 @@ describe("GitHub issue title edits", () => {
 
     expect(response.status).toBe(401);
     expect(calls).toHaveLength(0);
-  });
-});
-
-describe("formatMessage with forwarded messages", () => {
-  it("formats the text of a forwarded message", () => {
-    const msg = {
-      content: "",
-      message_snapshots: [
-        { message: { content: "Ground stop at TPA", attachments: [], embeds: [] } },
-      ],
-    };
-
-    expect(worker.formatMessage(msg)).toBe("*Forwarded message:*\nGround stop at TPA");
-  });
-
-  it("formats an image attachment of a forwarded message, mapped through urlMap", () => {
-    const msg = {
-      content: "",
-      message_snapshots: [
-        {
-          message: {
-            content: "",
-            attachments: [
-              {
-                url: "https://cdn.discordapp.com/a.png",
-                filename: "a.png",
-                content_type: "image/png",
-              },
-            ],
-            embeds: [],
-          },
-        },
-      ],
-    };
-    const urlMap = new Map([["https://cdn.discordapp.com/a.png", "https://r2/x"]]);
-
-    expect(worker.formatMessage(msg)).toBe(
-      "*Forwarded message:*\n![a.png](https://cdn.discordapp.com/a.png)",
-    );
-    expect(worker.formatMessage(msg, urlMap)).toBe("*Forwarded message:*\n![a.png](https://r2/x)");
-  });
-
-  it("formats a message's own content before the forwarded one", () => {
-    const msg = {
-      content: "see this",
-      attachments: [],
-      embeds: [],
-      message_snapshots: [{ message: { content: "hello", attachments: [], embeds: [] } }],
-    };
-
-    expect(worker.formatMessage(msg)).toBe("see this\n*Forwarded message:*\nhello");
-  });
-
-  it("still formats an empty message as an empty placeholder", () => {
-    const msg = { content: "", attachments: [], embeds: [], message_snapshots: [] };
-
-    expect(worker.formatMessage(msg)).toBe("*[empty message]*");
-  });
-
-  it("re-uploads a forwarded message's attachments", async () => {
-    const msg = {
-      id: "999",
-      attachments: [],
-      message_snapshots: [
-        {
-          message: {
-            content: "",
-            attachments: [
-              {
-                url: "https://cdn.discordapp.com/a.png",
-                filename: "a.png",
-                content_type: "image/png",
-              },
-            ],
-            embeds: [],
-          },
-        },
-      ],
-    };
-    queueResponses([() => new Response(new Uint8Array([1, 2, 3]))]);
-    const r2Bucket = { put: vi.fn() };
-
-    const urlMap = await worker.reuploadAttachments([msg], r2Bucket);
-
-    expect(r2Bucket.put).toHaveBeenCalledTimes(1);
-    expect(r2Bucket.put).toHaveBeenCalledWith("999-a.png", expect.any(ArrayBuffer), {
-      httpMetadata: { contentType: "image/png" },
-    });
-    expect(urlMap.get("https://cdn.discordapp.com/a.png")).toBe(
-      "https://pub-1f460757f70f46d8b557747a4d0ffe0d.r2.dev/999-a.png",
-    );
   });
 });

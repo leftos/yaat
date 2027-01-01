@@ -581,7 +581,7 @@ async function prefixThreadTitle(botToken, threadId, emoji) {
       break;
     }
   }
-  const newName = `${emoji} ${name}`;
+  const newName = `${emoji} ${capText(name, DISCORD_THREAD_NAME_MAX - emoji.length - 1).trimEnd()}`;
   if (thread.name !== newName) {
     await discordPatch(`/channels/${threadId}`, botToken, { name: newName });
   }
