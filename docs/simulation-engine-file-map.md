@@ -165,6 +165,7 @@ ArrivalSpawnCatalog.cs         # The scenario's authored aircraft by callsign: l
 FinalCourseFrame.cs            # Internal: a runway's final-approach frame (threshold, landing heading; distance and cross-track) and RunwayRelation (centerline separation, threshold offset of a parallel pair)
 
 # Testing/
+TestRunFolder.cs               # One test process's temp app-data folder, marked with its pid (`Create`), and the sweep of ended processes' folders (`SweepStaleDirs`; one-hour grace for a folder without a marker), shared by the client test assemblies' ModuleInit
 TestVnasData.cs                # Shared test data loader: NavData and CIFP pinned to the committed TestData files (`PinnedNavDataOptions`, `PinnedCifpOptions`, `PinCommittedData`), AircraftSpecs, AircraftCwt, FaaAcd, AircraftProfiles, FacilityOpsDatabase (from Data/FacilityOps). The AircraftSpecs, AircraftCwt and FaaAcd loaders throw on a missing or empty file. EnsureAircraftDataInitialized loads just the aircraft tables once per process without touching the NavigationDatabase singleton, for a harness (e.g. yaat-server's RoomEngineTestHarness) that installs its own
 
 Proto/nav_data.proto           # Compiled by Grpc.Tools → NavDataSet

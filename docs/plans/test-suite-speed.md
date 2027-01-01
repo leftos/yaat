@@ -1,176 +1,293 @@
-# test-all speed: where the wall time goes and the cheap fixes (YAAT-3283)
+# Suite profile, YAAT-4759
 
-Phase 1 of YAAT-3283: measure and rank. Nothing in source or tests changed. This replaces the YAAT-1965 all-layout-sweep findings that lived here; those numbers described a tree that has since moved.
+Trees: suite-speed/yaat 33051edee, suite-speed/yaat-server 19deeefc. Started 20:03, report written 21:35 on 31 December 2026. Status: **resolved for yaat, partly measured for yaat-server** (see Gaps).
 
-Tree: yaat `fea9e8fa7`, yaat-server `4a4eee5f`, worktree pair `X:/dev/yaat.wt/yaat-3283`. Default scope throughout (`Category=Nightly|PathfinderGrid|Desktop` excluded, as `tools/test-all.ps1` runs it).
+Every figure carries one of four labels: **measured** (a run), **simulated** (packing of measured test durations), **estimated** (a trace share or a count multiplied out), **record** (gate journal and transcripts).
 
-## Where test-all's wall time goes
+## Answer
 
-`tools/test-all.ps1` runs these phases strictly in order:
+1. On a quiet 16-thread machine the yaat suites run together take **461 s**, and the last one to finish is not Yaat.Sim.Tests (346 s) but **Yaat.Client.UI.Tests (461 s)**, which runs its 7,920 tests one after another in one process (measured).
+2. Cutting that assembly into 3 processes, Yaat.Client.Tests into 2, and running Sim on workstation GC gave **461 to 388 s wall (-16 %) and 3,500 to 3,241 CPU s (-7 %)**, same test counts, no failures (measured, one run each way). Yaat.Sim.Tests is then the critical path. The process split was taken; workstation GC was not (see **#2**).
+3. Server GC, switched on by the last pass, buys Sim no wall time: workstation GC ran the same suite in the same wall with **12 to 15 % less CPU** (measured). On two classes run by themselves it used 10 % and 32 to 39 % less.
+4. On the builders, load from other runs matters more than any of this: the median passing test-all on the Mac went from 386 s (17 Dec) to 899 s (31 Dec) while gate's load-adjusted time stayed at 250 to 290 s (record). So CPU and the number of runs are what free the builders. One full run per item on its final state, plus one after each red, would have dropped about 434 of 884 item runs, some 80 h in two weeks (record, modelled).
 
-1. `dotnet build yaat.slnx` (every yaat project, including the two WASM front-ends and the tools).
-2. `dotnet build yaat-server.slnx` with `-p:YaatSimProject=…` (re-checks yaat's Yaat.Sim and Yaat.Client, which are up to date by then, and builds the server, its tools and tests).
-3. `dotnet tool restore` (under 0.2 s).
-4. Both suites in parallel as two jobs: `dotnet test yaat.slnx --no-build` (MTP runs the six yaat test assemblies concurrently) and `dotnet test yaat-server.slnx --no-build` (only Yaat.Server.Tests runs on the Mac; the three `net10.0-windows` test projects do not run there).
+## Gaps and deviations
 
-The two builds are serial by design (the script's comment: both solutions build yaat's Yaat.Sim and Yaat.Client obj/ trees). The two test jobs overlap. Nothing overlaps a build with a test run.
+- **No alone baseline for yaat-server.** An alone run may go to a builder only when its command matches the `critical` table of gate's remote.json. yaat has no entry there, and I did not add one. It therefore had to run here, which needs Windows binaries; the buildbox was held by other repos' measuring runs for most of the hour. One build attempt also failed through my own mistake (an absolute `YaatSimProject` path that does not exist on the builder). Yaat.Server.Tests was run on the Mac as an ordinary heavy run instead: its durations are real, its CPU is unknown. ClientDriver.Mcp, CrcDriverHook and CrcProbeHook tests were not run.
+- **Probes changed no tracked file.** My role forbids tracked edits, even ones undone afterwards. Process shards and GC mode were probed for real through runner filters and environment variables. The other fixes are simulated or estimated, and labelled so. Product-code fixes have no before and after.
+- The "quiet" machine was not fully quiet: gate logged 5.4, 3.9 and 1.5 cores busy outside the gate at the start of the three alone runs. Sim's CPU for the same binaries was 3,255 s in one run and 2,934 s in another, so a difference under about 10 % between two single runs is noise.
+- Three alone runs were used, all on LEFTOS-PC: 823 s, 486 s, 849 s.
+- This tree has no Yaat.ControllerAi.Tests. The two routed logs do, and they also ran 55,597 and 56,280 yaat tests against 50,247 here. I did not trace that difference.
 
-Recent routed runs, all on builder@mac-mini (seconds):
+## 1. Baseline
 
-| Run | Build yaat | Build server | Sim.Tests | Client.UI.Tests | Client.Tests | Server.Tests | Gate total |
-|---|---|---|---|---|---|---|---|
-| main, quiet box (6 slots free) | 49.4 | 17.7 | 305.9 | 106.7 | 24.3 | 62.6 | 379 |
-| yaat-3266 (3 test-alls overlapping on the box) | 100.9 | 23.8 | 414.9 | 289.0 | 104.7 | 183.8 | 549 |
-| yaat-3267 (same overlap) | 116.0 | 46.0 | 550.2 | 381.3 | 125.1 | 217.0 | 721 |
-| yaat-3272 (same overlap; server host crashed at 24 s) | 102.5 | 49.3 | 586.6 | 412.7 | 105.6 | (crash) | about 750 |
+LEFTOS-PC, Ryzen 7 7800X3D, 16 threads, Release, test-all's filter, each project alone in turn (measured).
 
-The small assemblies (PrecomputeCache, LayoutInspector, Client.UI.Render) finish in under 8 s. In every run the critical path is build yaat → build server → **Yaat.Sim.Tests**; Client.UI.Tests is second and Server.Tests third. On a quiet box the builds are 67 s (18%) of the 379 s and Sim.Tests is 306 s (81%). When three test-alls share the Mac every phase stretches 1.5–2x, which is gate balancing, not this script.
-
-The yaat suite job could start as soon as the yaat build finishes: the server build only re-checks yaat's projects (its `Yaat.Sim ->` line came 2 s into the server build) and the Sim test host runs from `tests/Yaat.Sim.Tests/bin`, which the server build never writes. That would take the server build (18–49 s) off the critical path. Overlapping the two builds is unsafe (shared obj/), as the script says.
-
-## Per-project durations (TRX)
-
-Measured with `dotnet test yaat.slnx -c Release -- <default filters> --report-xunit-trx` routed through the gate. It went to builder@leftos-buildbox (x64 Windows), where xunit ran at most **32 tests at once** (the concurrency profile is flat at 32.0). Server.Tests ran separately on builder@mac-mini.
-
-| Project | Tests | Test-work s | Span s | Parallel |
-|---|---|---|---|---|
-| Yaat.Sim.Tests | 22,808 | 5,154.1 | 320.0 | collections in parallel (32 lanes here) |
-| Yaat.Client.UI.Tests | 5,637 | 143.5 | 157.9 | serial (`parallelizeTestCollections: false`) |
-| Yaat.Client.Tests | 6,371 | 35.2 | 36.0 | serial (same) |
-| Yaat.LayoutInspector.Tests | 28 | 2.1 | 1.1 | |
-| Yaat.PrecomputeCache.Tests | 12 | 0.4 | 0.5 | |
-| Yaat.Client.UI.Render.Tests | 8 | 0.3 | 0.4 | serial |
-| Yaat.Server.Tests (Mac, quiet) | 5,608 | n/a | 59.3 | collections in parallel; `LoadSensitive` alone at the end |
-
-Server.Tests has no per-test ranking: the routed run brought no TRX back (the gate pulled no outputs for that yaat-server run). It is never on the critical path (59–217 s against Sim's 306–587 s in the same runs).
-
-### Yaat.Sim.Tests schedule
-
-`tools/analyze-test-schedule.py <trx> -w 32`: perfect divisibility 161.1 s, longest single test 104.8 s, longest single class 199.3 s, per-class LPT 199.3 s, per-test LPT 161.1 s. The run took **320.0 s**: 50% scheduling efficiency against the 161 s floor, and 121 s over what a per-class scheduler can reach.
-
-The concurrency profile (mean running tests per 15 s bucket) shows where it goes: 32 from 0 to 150 s, 11.9 at 150 s, 2–3 at 165–210 s, then **exactly 1 from 210 s to 315 s**. The tail is two serial chains that started late or are too long:
-
-| Collection | Test-work s | Tests | Classes | Start s | End s | Weight in `collection-weights.json` |
-|---|---|---|---|---|---|---|
-| `SfoGiveWayCrossingTests` | 168.0 | 27 | 1 | 144.9 | 312.9 | **absent** (sorted last) |
-| `NavDbMutator` | 215.4 | 2,505 | 118 | 0.0 | 215.6 | 321 |
-| `GroundBrainE2ETests` | 155.6 | 4 | 1 | 0.0 | 155.6 | 266 |
-| `PushTargetPlannerParallelTests` | 154.9 | 2 | 1 | 0.0 | 154.9 | 384 |
-| `Acceptance` + `FaaDatabaseMutator` + `GroundConflictDebugSink` (`DisableParallelization`, run after everything) | 7.1 | 391 | | 312.9 | 320.0 | 5 / 4 / 4 |
-
-`OakCtoAtTaxiwayHoldShortTests` (199.3 s, 72 tests) is 92% of the `NavDbMutator` chain. The weight table was generated 2026-10-19 from `d4e360ca1`: **317 of 1,420 collections (699.7 s of test-work) are missing from it** and weigh 0, so they start last. `SfoGiveWayCrossingTests` is the worst of them, and alone it stretches the Sim suite by about 100 s on the 32-lane box.
-
-### Slowest Sim classes (sum of test durations, 32-lane contended)
-
-| s | Tests | Class |
-|---|---|---|
-| 199.3 | 72 | `Simulation.OakCtoAtTaxiwayHoldShortTests` (in `NavDbMutator`) |
-| 168.0 | 27 | `Simulation.SfoGiveWayCrossingTests` |
-| 155.6 | 4 | `ControllerAi.GroundBrainE2ETests` |
-| 154.9 | 2 | `Data.Airport.Precompute.PushTargetPlannerParallelTests` |
-| 82.6 | 1 | `Data.Airport.Precompute.PrecomputeBuilderParallelTests` |
-| 73.2 | 24 | `Simulation.GroundTaxi.TaxiwayTurnAboutAimTests` |
-| 70.4 | 2 | `Data.Airport.Precompute.PushTargetPlannerTowOutTests` |
-| 63.0 | 3 | `Simulation.Bug157leCtoMltStuckTests` |
-| 56.9 | 3 | `Simulation.SfoGroundControlArrivalGoAroundTests` |
-| 56.1 | 52 | `LineUpPhaseRestoreTests` |
-
-Slowest tests: `PushTargetPlannerParallelTests.Parallel_MatchesSequential_ByteForByte(KSFO)` 104.8 s, `PrecomputeBuilderParallelTests.BuildAcrossAirports_InParallel_MatchesSequential_ByteForByte` 82.6 s, `GroundBrainE2ETests.SameSeed_SameActionsAnomaliesAndSnapshot_WithTheGroundBrain` 81.9 s, `GroundBrainE2ETests.ThirtyDepartures_…` 73.2 s, `PushTargetPlannerTowOutTests.LongTowOuts_AreDropped` 68.0 s.
-
-By namespace, `Yaat.Sim.Tests.Simulation` holds 3,652 s of the 5,154 s (71%): replay-driven tests dominate the work.
-
-Within the top two classes: `OakCtoAtTaxiwayHoldShortTests` has 44 tests under 1 s (30.7 s), 14 of 1–5 s (29.5 s) and 14 over 5 s (139.2 s, each a `Replay(recording, JustBeforeTaxi)` then a taxi/CTO window). Every one of `SfoGiveWayCrossingTests`' 27 tests is at least 3.6 s, because each replays the bundle to t=2098 (or to `BeforeTaxiClearance`) before its own window: about 27 × 3.6 ≈ 97 s of its 168 s is that repeated prefix.
-
-### Client suites
-
-Client.UI.Tests (157.9 s on 32 lanes, 107–413 s on the Mac) and Client.Tests are serial by configuration (`xunit.runner.json`, for the process-wide `UserPreferences.FilePath` and the headless dispatcher). No class stands out: the biggest is `MenuGoldenTests` at 12.3 s. Client.UI.Tests becomes co-critical with Sim once the Sim fixes below land on the 32-lane box.
-
-## CPU and allocation profile of the top classes
-
-Collected on this PC (16 logical cores) with `dotnet-trace` against the Release `Yaat.Sim.Tests.exe`, one class per process, each gate `--slot critical --alone --local`. Alone, a class runs on one test thread: `OakCtoAtTaxiwayHoldShortTests` 82.4 s wall / 91.3 s process CPU, `SfoGiveWayCrossingTests` about 232 s, `GroundBrainE2ETests` about 24 s (155.6 s in the contended suite).
-
-Two readings matter before using the tables:
-
-- The skill's `speedscope_cpu.py` charges each sample to the frame under the `CPU_TIME` marker. On the test thread that frame is `Thread.<PollGC>g__PollGCWorker` in 56–68% of samples, which is where the sample profiler's own suspension stops the thread, not GC work: the real caller sits one frame below. The tables below skip that frame (a patched copy of the script). GC settings barely move the single-thread run (wall 82.4 s workstation, 87.3 s server GC, 81.5 s with a 256 MB gen0 budget).
-- `CPU_TIME` is time in managed code, not time on a core. The trace showed the finalizer thread "100% busy" (38.7 s in Oak, 210.9 s in Sfo), yet the whole Oak process used 91.3 s of CPU in 82.4 s. The finalizer thread's frames are `GC.RunFinalizers` and `DynamicResolver+DestroyScout.Finalize` (dynamic methods being torn down); what creates the dynamic methods was not found.
-
-### Hot frames (self time on the test thread, PollGC skipped)
-
-| Oak ms | Sfo ms | GroundBrain ms | Frame |
-|---|---|---|---|
-| 13,510 (15.4%) | 24,472 (10.7%) | 2,913 (12.4%) | `SimulationWorld.Tick` (self) |
-| 1,960 (2.2%) | 27,864 (12.2%) | | `Pathfinding.AutoRouter.RunAstar`, plus its `Dictionary<(int,int,string,BridgeProgress?),double>` inserts (14,589), `PriorityQueue.Grow` (14,021) and `PartialRoute.MaterialiseEdges` (5,095) in Sfo |
-| 8,074 (9.2%) | | | `Pilot.BravoPathPredictor.FirstEntry` |
-| 7,860 (9.0%) | | | a `Simulation.Spine.SpineOrder` static-constructor lambda (a tick-spine stage body) |
-| 6,231 (7.1%) | 3,942 (1.7%) | 659 (2.8%) | `NavigationDatabase.FindNearestAirportElevation` |
-| 1,901 (2.2%) | 12,151 (5.3%) | 282 (1.2%) | `AirportGroundLayout.FindNearestTaxiEdge` |
-| | | 1,845 (7.9%) | `AirportGroundLayout.FindNearestNode` |
-| 6,901 + 4,620 + 3,001 | 17,492 + 7,331 + 5,723 | 2,232 + 971 + 917 | collection growth and copying (`HashSet.Resize`, `List.AddWithResize`, `List.CopyTo`, `BulkMoveWithWriteBarrier`) |
-| 1,732 | | 1,690 | `Stopwatch.StartNew` + `Stopwatch.Stop` (per-stage timing on the tick spine) |
-
-### Allocations (gc-verbose, nearest `Yaat.*` frame; sampled, about one tick per 100 KB, rank only)
-
-Totals: Oak 46,505 MB in about 90 s; Sfo 138,205 MB; GroundBrain 6,382 MB.
-
-| Frame | Oak MB | Sfo MB | Note |
-|---|---|---|---|
-| `AutoRouter.RunAstar` | 5,465 | 73,710 | 53% of Sfo's allocation; taxi routing re-run per tick |
-| `BravoPathPredictor.FirstEntry` | 8,837 | | top type in Oak is its closure `<>c__DisplayClass48_0` (8,223 MB), from `IsNearOrInside`'s `Rings.Any` lambda |
-| `SimulationEngine.BuildPhaseContext` | 5,209 | 4,344 | a new `PhaseContext` per aircraft per tick |
-| `TowerListTracker.Update` | 3,907 | 3,050 | |
-| `RunwayInfo.ForApproach` | 3,443 | 1,797 | a new `RunwayInfo` per call, from `ConflictAlertDetector.MakeCorridor`/`BuildCorridors` every tick |
-| `CommandScheme.Default()` | 2,160 | 1,793 | `CommandSchemeParser.ToCanonical` builds the whole default scheme on every call |
-| `SimulationEngine.BuildAsdexTaxiwaySegments` | | 7,238 | |
-| `GroundArc.Corner` | | 5,590 | |
-| `AirportGroundLayout.FindNearestTaxiEdge` | 660 | 5,407 | |
-| `ConflictAlertDetector.MakeCorridor` / `BuildCorridors` | 1,193 / 792 | 630 / 452 | |
-| `MagneticDeclination.Evaluate` | | | 830 MB of GroundBrain's 6,382 |
-
-## GC mode
-
-Both `tests/Yaat.Sim.Tests/Yaat.Sim.Tests.csproj` and yaat-server's `tests/Yaat.Server.Tests/Yaat.Server.Tests.csproj` set `<ServerGarbageCollector>true</ServerGarbageCollector>`. The MSBuild property is `ServerGarbageCollection`, so both suites run workstation GC and the "92 s → 80 s" comment beside it does not describe the build. A/B on this PC, `--filter-namespace Yaat.Sim.Tests.Simulation.GroundTaxi` (1,311 tests, 16 lanes, alone, `DOTNET_gcServer` set per run, order ws/srv/srv/ws):
-
-| GC | Wall s | Process CPU s | Peak WS MB |
-|---|---|---|---|
-| workstation | 49.4, 47.1 | 297.8, 283.7 | 1,033, 993 |
-| server | 45.0, 45.3 | 307.0, 302.2 | 899, 910 |
-
-Server GC is about 6% faster in wall on a parallel subset and no faster single-threaded. Its effect on the 32-lane box and the Mac was not measured.
-
-## Proposed fixes, ranked
-
-Savings are on test-all's wall time. Builder lane counts differ: the 32-lane figures come from the buildbox TRX; the Mac's lane count was not measured, and there the suite is closer to work-bound, so scheduling fixes save less and per-test work cuts save more.
-
-| # | Fix | What to change | Saving on test-all | Risk | Guardrails |
+| Project | Tests | Wall s | CPU s | Runs in parallel | Peak MB |
 |---|---|---|---|---|---|
-| 1 | **cheap**: refresh the collection weights | Regenerate `tests/Yaat.Sim.Tests/collection-weights.json` with `tools/refresh-sim-collection-weights.py` from a fresh full Sim TRX (pass `--machine` and `--lanes`; the buildbox ran 32 lanes, not the docstring's 64). | Estimated −95 to −105 s of Sim wall on the 32-lane box (320 s → about 216 s, the `NavDbMutator` chain); unmeasured on the Mac, smaller there. | Low: ordering only. Rots again as tests are added (317 collections missing after six weeks). | Safe: no test changes. |
-| 2 | **cheap**: take `OakCtoAtTaxiwayHoldShortTests` out of `NavDbMutator` and split it | Drop `[Collection("NavDbMutator")]` from `tests/Yaat.Sim.Tests/Simulation/OakCtoAtTaxiwayHoldShortTests.cs`: its only NavDb change is four `NavigationDatabase.ScopedOverride` calls, which are `AsyncLocal`-scoped (`NavigationDatabase._scopedInstance`). Split the class into two or three classes along its scenario groups so no chain exceeds the longest single test. | With #1: the floor moves from about 216 s to about 165–170 s (per-test LPT 161 s; next chains `GroundBrainE2ETests` 156 s, `PushTargetPlannerParallelTests` 155 s). Estimated −45 to −50 s more on the 32-lane box. | Low–medium: confirm the four overrides are the class's only process-wide mutation before dropping the attribute. | Safe: no window shortened, tests unchanged. |
-| 3 | **cheap**: make server GC real | Rename `ServerGarbageCollector` to `ServerGarbageCollection` in both test csproj files and fix the comment. | Measured −6% wall on a 16-lane parallel subset; estimated −10 to −20 s of Sim wall; unmeasured on 32 lanes/Mac. Measure the whole suite before and after. | Low–medium: more heaps on the 32-lane box (peak WS was lower here). | Safe. |
-| 4 | **cheap**: start the yaat suite before the server build | In `tools/test-all.ps1`, start the yaat `Start-TestJob` right after "Build yaat", then build yaat-server, then start the server job; keep the two builds serial. | −18 to −49 s (the server build's time in the recent logs), less on a work-bound box since the build then competes with the suite for cores. | Medium: the watchdog and the failure path need care (a failed server build must still stop and report the running yaat job). | Not a test change. |
-| 5 | Unknown collections first | `CollectionWeightOrderer`: give a collection missing from the table a high default weight instead of 0, so a new heavy class starts early instead of last; or a test that fails when the table is older than N collections. | Keeps #1's saving as tests are added; nothing today once #1 lands. | Low. | Safe. |
-| 6 | Cache the replay prefix of `SfoGiveWayCrossingTests` | Replay the bundle to t=2098 once per class (fixture) and restore an engine snapshot per test; every test keeps its own tick window. Same idea for `OakCtoAtTaxiwayHoldShortTests`' `Replay(recording, JustBeforeTaxi)`. | About 90 s of Sfo's test-work and roughly 50 s of Oak's; after #1/#2 these chains are off the critical path, so the wall saving is the work divided by the lanes (about 3–9 s), more on the Mac. | Medium: the restored engine must equal the replayed one byte for byte (determinism); otherwise the tests silently test another state. | Safe only if the prefix holds no assertion (it holds none today) and each test's own window stays whole. |
-| 7 | Cut per-tick allocation in Yaat.Sim | `CommandSchemeParser.ToCanonical` (cache the default scheme), `RunwayInfo.ForApproach` callers in `ConflictAlertDetector.MakeCorridor`/`BuildCorridors` (cache corridors per runway end), `BravoPathPredictor.FirstEntry` (the `IsNearOrInside` lambda and the candidate list), `SimulationEngine.BuildPhaseContext`, `AutoRouter.RunAstar` (pooled open set and cost map), per-stage `Stopwatch.StartNew` on the tick spine. | Unmeasured. These sites recur in all three traced classes, and the replay-driven `Simulation` namespace is 71% of Sim's test-work, so each cut lowers every replay test; the gain also reaches the live server. | Medium: product code; needs tests first and a determinism check (recordings must replay exactly). | Safe: no test changes. |
-| 8 | Trim what test-all builds | A solution filter for test-all without the WASM front-ends and tools no test references. | Unmeasured; the WASM projects finished before `Yaat.Client` in the build log, so likely little. | Owner decision: test-all would stop catching build breaks in those projects. | n/a |
+| Yaat.Sim.Tests | 33,057 (22 skipped) | 361.5 | 3,255 | yes, 16 lanes | 7,773 (from a later run) |
+| Yaat.Client.UI.Tests | 7,920 | 293.4 | 333 | no | 7,219 |
+| Yaat.Client.Tests | 9,037 (6 skipped) | 149.7 | 96 | no | 1,666 (from a later run) |
+| Yaat.Client.UI.Render.Tests | 45 | 11.9 | 10.8 | no | 550 |
+| Yaat.LayoutInspector.Tests | 28 | 2.1 | 2.5 | | |
+| Yaat.PrecomputeCache.Tests | 12 | 0.9 | 0.9 | | |
+| Yaat.Phraseology.Tests | 148 | 0.5 | 0.7 | | |
+| Yaat.Server.Tests (Mac, heavy, shared) | 6,405 (5 skipped) | 111.8 | not measured | yes, about 15 at once | |
 
-### Landed
+Yaat.Client.Tests uses 96 CPU s in 150 s: it waits. In the trace of ScenarioEditorViewModelTests 40 % of the blocked time under a Yaat frame is `StoreFiles.ReplaceWithRetry`, i.e. Windows' file replace.
 
-Everything below is on the `yaat-3283` pair. The before/after is the whole `Yaat.Sim.Tests` suite, each run critical and alone on this PC (16 lanes, nothing else inside a gate) and each building first: **6m29.3s → 5m03.8s** (389.3 s → 303.8 s, −22%), test-work 2,890.9 s → 2,170.7 s, gate total 452 s → 361 s. The gate keeps a `--slot critical --alone` run on this PC (`--builder` takes heavy and light runs only), so both measurements are this machine's, never the buildbox's.
+## 2. test-all's critical path
 
-- **#1 collection weights, landed.** Regenerated from the buildbox TRX this issue names: 1,103 → 1,420 collections, every collection the TRX holds. Refreshed again after #2 from the post-change run (1,421 collections once the two wind-grid classes merge into one `WindGridRegistry` collection, since removed by the wind-grid isolation below; `NavDbMutator` 215 s → 65 s, the three split Oak classes at 88/78/73 s), so the committed table matches the tree.
-- **#2 split and de-collected, landed.** Site inventory: the class's only navdata mutation is four `NavigationDatabase.ScopedOverride` calls, which are `AsyncLocal`-scoped; no `SetInstance` and no other shared-navdata write. `OakCtoAtTaxiwayHoldShortTests` (194.2 s of test-work in one chain) is now three classes over a shared `OakCtoAtTaxiwayHoldShortTestsBase` harness: `OakCtoAtTaxiwayHoldShortTests` (20 tests), `OakHoldShortRunwayClearanceTests` (27) and `OakCrossingHoldClearanceTests` (25), 72 tests in all, passing filtered twice and out of `NavDbMutator`. No other `NavDbMutator` member changed.
-- **#3 server GC, landed.** `ServerGarbageCollector` → `ServerGarbageCollection` in `tests/Yaat.Sim.Tests/Yaat.Sim.Tests.csproj` and yaat-server's `tests/Yaat.Server.Tests/Yaat.Server.Tests.csproj`; both built test hosts' `runtimeconfig.json` carries `System.GC.Server: true`, and each comment now names the measured A/B instead of the old figure.
-- **#4 start the yaat suite before the server build, landed.** `tools/test-all.ps1` starts the yaat suite right after the yaat build, then builds yaat-server (a failed server build stops the running suite's hosts and job through `Stop-RunningSuites`), then starts the server suite. The final run on builder@mac-mini took 280 s of gate (277 s command): the yaat suite started at 10:45:22 and the server build ended at 10:45:50, so 28 s of the build left the critical path; Sim 3m42.6s, Client.UI 2m48.9s, Client 34.0s, Server 1m00.0s.
-- **#5 unknown collections first, landed.** `CollectionWeightOrderer` weighs a collection the table lacks one above the table's heaviest, so a collection new since the last refresh starts first instead of last; `UnknownCollectionWeight` and a unit test pin it, and the two tests that pinned the old "unknown runs last" order were updated.
-- **#6 shared replay prefix, landed.** The Sfo give-way and the three Oak hold-short classes replay their recording's prefix once per class (`SfoGiveWayPrefixFixture`, `OakPrefixFixture`, class fixtures holding the prefix snapshot as JSON) and each test restores a fresh engine from it, keeping its own tick window whole; `SfoPrefixRestoreFidelityTests` and `OakPrefixRestoreFidelityTests` pin that a restored engine ticks as a fresh replay. Test-work, measured under load: Sfo 183.46 → 51.18 s, `OakCtoAtTaxiwayHoldShortTests` 19.31 → 9.16 s, `OakCrossingHoldClearanceTests` 25.72 → 16.27 s, `OakHoldShortRunwayClearanceTests` 21.67 → 8.75 s.
-- **Wind-grid isolation, landed.** `Issue1356CrossDestinationRunwayEndsClearTests` and `Issue1357CrossRunwayTouchAndGoOccupancyTests` replay the only two recordings that pin a GFS grid (the archives carrying a `wind-grids/` entry), and both had joined a `WindGridRegistryCollection`. `WindGridRegistry.ResetForTests()` cleared pinned entries of the process-wide store, so a class resetting the registry mid-replay dropped the grid and the replay diverged; the refreshed table and the split put them in the same window, and the full suite on the Mac failed 4 then 1 of Issue1357's tests. The fix removes the shared state instead of serialising on it: a class that touches the registry opens `WindGridRegistry.IsolateForTests()` (its own store for the test), `ResetForTests()` clears only that store and throws outside a scope, and `RecordingLoader.Load` refuses to load a wind-grid recording inside one, since it caches recordings for the whole process. The collection and its `collection-weights.json` entry are gone, and `Weather/WindGridIsolationTests` pins the scope.
-- **#7 per-tick allocation, part 1 landed (YAAT-3427).** `CommandSchemeParser.ToCanonical` reads `CommandRegistry` instead of building the default scheme, `BravoPathPredictor.FirstEntry` reuses a per-thread candidate list over `AirspaceDatabase.ClassBAreaList` and tests rings by index, and `AirportGroundLayout.FindNearestTaxiEdge` scans a lazy candidate list that `RebuildAdjacencyLists` resets. Bytes per call, pinned by `tests/Yaat.Sim.Tests/Performance/PerTickAllocationTests.cs`: `ToCanonical` 33,160 → 0, `FindNearestTaxiEdge` 154,120 → 0, `BravoPathPredictor.FirstEntry` → 0. `NavigationDatabase.FindNearestAirportElevation` allocates nothing per call (a CPU cost only), so it is no allocation site. Part 2 landed (YAAT-3428 `AutoRouter.RunAstar` scratch, YAAT-3429 corridors from `RunwayInfo.EndFor` cached per navdata and `BuildPhaseContext` delegates, YAAT-3440 `ContainsLateral` indexed rings), pinned by `PerTickAllocationTests` and `AutoRouterScratchTests`.
+From the logs of two routed runs on busy builders: read the shape, not the length. The y4721-hslater log has since been overwritten by a newer run; these figures are from the run that ended at 14:32.
 
-Not proposed: shortening any replay loop. `GroundBrainE2ETests.SameSeed_…` (1,200 ticks twice, a determinism comparison) and `ThirtyDepartures_…` (runs until every departure is airborne), `PushTargetPlannerParallelTests` and `PrecomputeBuilderParallelTests` (parallel against sequential, byte for byte) and the Sfo/Oak windows all assert over their whole window.
+| Phase | y4744-westhost (buildbox) | y4721-hslater (Mac) |
+|---|---|---|
+| Waiting for a slot | 202 s | not read |
+| Push, checkout | 12 s (new work tree) | 3 s |
+| Build yaat | 141 s | 187 s |
+| Build yaat-server, beside the yaat suite | 74 s | 115 s |
+| yaat suite | 872 s | 789 s |
+| of it Sim / Client.UI / Client | 785 / **866** / 593 s | **788** / 659 / 242 s |
+| Server.Tests | 321 s | 236 s |
+| Packing outputs on the builder | 18 s | 2 s |
+| Pull and install of outputs | 55 s (30,590 files, 9.5 GB unpacked) | 1 s (16 files) |
+| Gate total | 1,110 s | 988 s |
 
-## Anomalies met in this pass
+- The critical path is build yaat, then the longer of Sim and Client.UI, then the outputs. The server build and suite are off it.
+- **Outputs**: only the buildbox brings `**/bin/**` back. Five folders of 1.6 to 1.7 GB each hold the native runtimes of every OS. test-all's caller needs none of it, except with `-BuildOnly` or `-NoBuild` (8 of 931 runs).
+- **Build**: Yaat.Sim 30 s, Client.Core 25 s, Client 26 s, Client.UI.Tests 37 s, in a chain. Yaat.Sim.Tests was ready 57 s before the build ended and then waited for it.
 
-- `.claude/skills/dotnet-test-suite-profiling/scripts/alloc_ticks.cs` does not build inside the repo: `Directory.Build.props` applies, and CA1707, IDE0008 and IDE0005 fail it. It ran from a copy outside the repo.
-- `speedscope_cpu.py` attributes samples to `PollGCWorker`, hiding the real frame (see above); the skill's tables built with it overstate GC.
-- The skill still quotes 811 s of test-work, a 57.2 s suite and a 16-worker machine; the buildbox TRX shows 5,154 s of test-work on 32 lanes.
-- The routed yaat-server test run returned no TRX, although `**/bin/**` is in its outputs list.
-- `tools/refresh-sim-collection-weights.py`'s docstring says the builder runs 64 lanes; xunit ran 32 tests at once there.
+## 3. The schedule (Yaat.Sim.Tests)
+
+Seconds; simulated from the baseline TRX except the first row.
+
+| | 16 lanes | 32 lanes |
+|---|---|---|
+| Actual span | 354 | not run |
+| Packing in the order the collections really started | 330 | 276 |
+| Committed weights, unknown collections first | 302 | 276 |
+| Fresh weights | 288 | 260 |
+| Fresh weights, NavDbMutator dissolved | 288 | 260 |
+| The same, and the 5 longest classes split | 288 | 175 |
+| Per-test grain (what xunit 4 could reach) | 277 | 139 |
+| Work divided by lanes | 277 | 138 |
+
+- **Critical chain**: SfoGiveWayCrossingTests, started at 170 s, ended at 341 s. 385 unlisted collections went first, so the heaviest listed one came late. Then a serial tail of 12 s.
+- At 32 lanes the floor is PushReplannedPastNeighboursTests, 247 s in one class.
+- **collection-weights.json lacks 385 of 1,803 collections**, 2,242 s of 4,431 s of test-work. It was generated on 1 December.
+
+Serial collections:
+
+| Collection | Work | Members | Which need it |
+|---|---|---|---|
+| NavDbMutator (one chain, beside the others) | 96 s | 123 | **None found.** Three members call `NavigationDatabase.SetInstance`, each with the real `TestVnasData.NavigationDb`; four classes outside the collection call it too. The rest use `ScopedOverride` (AsyncLocal) or only read. |
+| Acceptance (DisableParallelization) | 5.4 s | 17 | None found: `InitializeSimLog`, `ScopedOverride`, real data. Its comment gives contention as the reason. |
+| GroundConflictDebugSink (DisableParallelization) | 3.9 s | 6 | Five set the static `DebugSink`. GroundConflictClosingDirectionTests does not. |
+| FaaDatabaseMutator (DisableParallelization) | 3.0 s | 1 | Yes, `FaaAircraftDatabase.Initialize`. |
+| MvaDatabaseMutator (DisableParallelization) | 0.0 s | 1 | Yes, `MvaDatabase.SetInstance`. |
+| LoadSensitive (Server.Tests) | 11.5 s (Mac) | 6 | Not judged; its comment names real waits. |
+
+Membership was decided by a source scan of the 148 Sim members for writes to shared state, plus reading every `SetInstance` site. I did not read each class line by line: whoever dissolves a collection does that first.
+
+## 4. The work
+
+The 30 heaviest Sim classes are 2,354 s, 53 % of the test-work. The last column is a source scan; the traced groups follow.
+
+| Class | Work s | Tests | Longest s | What it does |
+|---|---|---|---|---|
+| PushReplannedPastNeighboursTests | 247.2 | 114 | 13.8 | push planner, ticks a live engine |
+| SfoGiveWayCrossingTests | 171.1 | 27 | 68.9 | replays a recording (1 call sites), prefix fixture, ticks a live engine |
+| PushTargetPlannerParallelTests | 162.2 | 2 | 129.4 | push planner |
+| Issue1429SfoChordChainTrackingTests | 157.9 | 6 | 46.6 | replays a recording (2 call sites), ticks a live engine |
+| Issue1467ExitOntoRunwayTests | 137.4 | 20 | 32.6 | replays a recording (2 call sites), ticks a live engine |
+| GroundBrainE2ETests | 128.1 | 4 | 103.9 | ticks a live engine |
+| SfoPrefixRestoreFidelityTests | 100.0 | 3 | 59.9 | prefix fixture, ticks a live engine |
+| DeferredDispatchRestoreTests | 97.4 | 12 | 57.4 | replays a recording (2 call sites), ticks a live engine |
+| PushPastParkedAircraftTightTests | 96.1 | 24 | 15.6 | push planner, ticks a live engine |
+| PrecomputeBuilderParallelTests | 92.7 | 1 | 92.7 | push planner, layout build |
+| Yaat3786OakStand24PushTeFaceSouthTests | 87.2 | 2 | 46.6 | replays a recording (1 call sites), push planner, ticks a live engine |
+| LahsoHoldTaxiTests | 73.3 | 31 | 4.1 | ticks a live engine |
+| PushHeadOnStandoffTests | 68.7 | 70 | 7.6 | push planner, ticks a live engine |
+| PushWaitsOnStandTests | 64.1 | 58 | 7.9 | push planner, ticks a live engine |
+| PushReplanMemoTests | 58.7 | 5 | 57.9 | push planner |
+| ExitOntoRunwayUnableTests | 57.7 | 15 | 25.0 | replays a recording (1 call sites), ticks a live engine |
+| PrecomputeBuilderTests | 53.3 | 16 | 47.7 | push planner |
+| OakPrefixRestoreFidelityTests | 46.7 | 2 | 23.5 | replays a recording (1 call sites), prefix fixture, ticks a live engine |
+| FilletStandReachTests | 45.0 | 3 | 27.9 | layout build |
+| OakCrossingHoldClearanceTests | 44.9 | 29 | 5.6 | prefix fixture, ticks a live engine |
+| Issue1429SfoLfConnectorSpeedTests | 43.4 | 1 | 43.4 | replays a recording (1 call sites), ticks a live engine |
+| LahsoHoldReleaseTests | 42.8 | 23 | 3.5 | ticks a live engine |
+| ChordChainPursuitTests | 40.9 | 24 | 40.6 | replays a recording (1 call sites), ticks a live engine |
+| FollowGroundCrossOnRouteTests | 40.7 | 47 | 1.7 | replays a recording (1 call sites), ticks a live engine |
+| Issue1357CrossRunwayTouchAndGoOccupancyTests | 37.8 | 5 | 12.4 | replays a recording (5 call sites) |
+| OakHoldShortRunwayClearanceTests | 35.5 | 28 | 5.2 | prefix fixture, ticks a live engine |
+| PushTargetPlannerSfoTests | 32.1 | 2 | 28.7 | push planner |
+| Yaat3214DctOnMissedApproachTests | 30.9 | 90 | 1.2 | ticks a live engine |
+| TaxiwayTurnAboutAimTests | 30.5 | 24 | 2.0 | replays a recording (1 call sites), ticks a live engine |
+| ArrivalSpacingSamplerSfoHighIntensityTests | 30.4 | 6 | 17.5 | ticks a live engine |
+
+Push planner and precompute tests together are 1,149 s of 4,431 s (26 %), matched by name.
+
+Share of each trace's CPU (inclusive, idle and finalizer threads left out):
+
+| Frame group | Push | SFO give-way | Issue1467 | Chord chain | UI ScenarioEditor | UI Scope |
+|---|---|---|---|---|---|---|
+| CPU s in the trace | 31 | 84 | 46 | 18 | 72 | 75 |
+| Replay driver | 0 | 32 % | **83 %** | **76 %** | 0 | 0 |
+| Route search (AutoRouter, SegmentExpander) | 0 | **60 %** | 31 % | 28 % | 0 | 0 |
+| Push planner (Tug*) | **82 %** | 3 % | 2 % | 0 | 0 | 0 |
+| TickPhysics | 0 | 15 % | 50 % | 27 % | 0 | 0 |
+| Ground conflict, outline sweep | 1 % | 11 % | 12 % | 8 % | 0 | 0 |
+| Layout build | 2 % | 2 % | 1 % | 3 % | 0 | 0 |
+| Navdata and CIFP load | 2 % | 2 % | 1 % | 3 % | 1 % | 1 % |
+| Airspace load | 2 % | 2 % | 2 % | 4 % | 0 | 0 |
+| Stopwatch | 0 | 1 % | 4 % | 8 % | 0 | 0 |
+| `MainViewModel.InitializeNavDataAsync` | | | | | 0 | **48 %** |
+| of it `ScopeMapSource.BuildChartFixes` | | | | | 0 | **27 %** |
+| `CommandScheme.Default` | 0 | 0 | 0 | 1 % | **19 %** | 0 |
+
+Hottest Yaat frames by self time: `TugKinematics.SimulateMove` 29 % of Push; `AutoRouter.RunAstar` 13 % of SFO and 10 % of Issue1467; `PartialRoute.MaterialiseEdges` 7 % of SFO; `SimulationWorld.Tick` 10 % of Issue1467.
+
+Allocations (sampled):
+
+| Trace | Total | Largest Yaat frames |
+|---|---|---|
+| Issue1467 | 17.8 GB | `GroundOutlineSweep.SweepPose` 5.0 GB, `AutoRouter.RunAstar` 3.8 GB, `GroundOutlineSweep.ChordDip` 0.7 GB |
+| Push | 3.7 GB | `SweepPose` 0.8 GB, `SimulateMove` 0.4 GB, airspace GeoJSON 0.5 GB (once per process) |
+| UI ScopeEntryTests | 2.2 GB | `BuildChartFixes` 0.9 GB |
+
+**Paid many times, could be paid once:**
+
+- **Chart fixes**: each MainViewModel rebuilds the same list from the same navdata. The UI suite does it 3,613 times at about 12 ms.
+- **Replay prefixes**: Issue1467ExitOntoRunwayTests replays one recording to one second in 10 places; four classes replay the Issue1429 recording; three classes each build their own SfoGiveWayPrefixFixture, and four their own OakPrefixFixture.
+- Navdata, CIFP, airspace and layouts are already loaded once per process, 2 to 8 % of a short run: no gain there.
+
+## 5. Probes (measured)
+
+| Probe | Before | After |
+|---|---|---|
+| Whole yaat suites together: 3 UI and 2 Client processes, Sim on workstation GC | 461.2 s, 3,500 CPU s | **387.8 s, 3,241 CPU s** |
+| of it Client.UI.Tests, last shard to end | 460.8 s, 428 CPU s | 200.8 s, 505 CPU s |
+| of it Client.Tests, last shard to end | 249.0 s, 121 CPU s | 120.3 s, 128 CPU s |
+| of it Yaat.Sim.Tests | 346.0 s, 2,934 CPU s | 387.4 s, 2,588 CPU s |
+| Yaat.Sim.Tests by itself, server to workstation GC | 361.5 s, 3,255 CPU s | 364.7 s, 2,760 CPU s |
+| UI in 4 and Client in 2 processes, no Sim beside them | 293.4 and 149.7 s (each by itself) | 120.0 and 94.2 s |
+| Issue1467ExitOntoRunwayTests by itself, workstation GC (one run before: gate refused a second) | 78.5 CPU s | 48.2 and 53.0 CPU s |
+| LahsoHoldTaxiTests by itself, workstation GC | 32.1 CPU s | 29.0 CPU s |
+
+- Sim's own wall rose 41 s in the joint run. The shards run beside it and GC mode changed at the same time, so this run does not say which caused it; by itself, workstation GC was wall-neutral.
+- A shard costs start-up and JIT: 4 UI shards used 503 CPU s against 333 for one process. Three is the better number.
+- All counts match: UI 3,377 + 2,187 + 2,356 = 7,920; Client 7,824 + 1,213 = 9,037.
+
+## Ranked fixes
+
+| # | Fix | Files | Wall of test-all | CPU | Risk | Product code |
+|---|---|---|---|---|---|---|
+| 1 | Run Client.UI.Tests as 3 processes and Client.Tests as 2 | tools/test-all.ps1, TestAllWatchdog.ps1, tests/Yaat.Client.Tests/ModuleInit.cs | -16 % with #2 (measured, 16 threads). In the routed buildbox run UI ended 81 s after Sim (7 %); in the Mac run Sim ended last, so 0 there until Sim shrinks | +84 s (+2 %) | Medium | no |
+| 2 | Workstation GC for Yaat.Sim.Tests (not taken) | Yaat.Sim.Tests.csproj | none by itself (measured) | **-12 to -15 % of Sim** (measured) | Low | no |
+| 3 | Share replay prefixes | the Issue1429, Issue1467 and sfo-gc-28rt test classes, one fixture per recording | shortens the longest chains | about -190 s, -6 % (estimated) | Medium | no |
+| 4 | Do not bring bin/ back from a test-all | gate's remote.json, `noOutputs` | about -70 s of 1,110 on the buildbox (measured in one run), 0 on the Mac | none | Low | no |
+| 5 | Refresh the weights, and do it on a schedule | collection-weights.json | -14 to -41 s of Sim at 16 lanes, -16 s at 32 (simulated) | none | Low | no |
+| 6 | Cache the chart fixes per NavigationDatabase | src/Yaat.Client/Services/ScopeMapSource.cs | about -43 s of the UI chain before sharding, a third of that after (estimated) | about -43 s, -1 % | Low | **yes** |
+| 7 | Split the 5 longest classes | PushReplannedPastNeighbours, SfoGiveWayCrossing, Issue1429SfoChordChainTracking, Issue1467ExitOntoRunway, GroundBrainE2E | 0 at 16 lanes, about -85 s at 32 (simulated) | none | Low | no |
+| 8 | Start the Sim suite once Yaat.Sim.Tests is built | tools/test-all.ps1 | up to -57 s where Sim is last (estimated from one log) | none | Medium | no |
+| 9 | Dissolve Acceptance, take GroundConflictClosingDirectionTests out of its collection | the 18 classes, AcceptanceFixture.cs | up to -6 s, under 2 %, trivial | none | Low | no |
+| 10 | Dissolve NavDbMutator | 123 test classes, NavDbMutatorCollection.cs | 0 today; after #7 its 80 to 96 s chain is the next one to matter | none | Low | no |
+| 11 | Preview the route once in two SfoGiveWay setup loops | SfoGiveWayCrossingTests.cs | shortens the chain that ends last | about -50 s, -1.5 % (estimated), trivial | Low | no |
+
+**#1.** Each shard but the last passes `--filter-class "<prefix>*"` for its groups; the last passes `--filter-not-class` for all of those, so a new class always lands in the last shard and none is dropped. The `--list-tests` count became a static check: test-all refuses to start when two shards' prefixes overlap, a shard is empty, or a test project is in neither or both of the unsharded filter and the shard file. First fix a race: Yaat.Client.Tests' `SweepStaleDirs` deletes a sibling folder that has no pid marker yet, so two shards starting together can delete each other's app-data folder. Yaat.Client.UI.Tests already has the one-hour grace for this (`MarkerlessGraceAge`); Client.Tests needs the same. The watchdog must know several hosts of one name.
+
+**#2.** Not taken: Yaat.Sim.Tests stays on server GC, because the 64-lane builder showed no clear gain from workstation GC. The figures above are from the 16-thread PC. Yaat.Server.Tests carries the same setting; I did not measure it.
+
+**#3.** The pattern exists (SfoGiveWayPrefixFixture, and the fidelity tests that pin it). The last pass measured 183 to 51 s of test-work with it. Per recording: one lazy fixture holding the snapshot at each second the classes need, one restore per test, and one fidelity test that a restored engine ticks as a fresh replay does. An assembly fixture serves several classes without putting them in one lane. Every test keeps its whole window. The fidelity tests keep their own fresh replays: those are what they test.
+
+**#4.** `gate remote add noOutputs yaat "pwsh tools/test-all.ps1"`, then check that a failed run still brings .tmp/dumps back. This is shared machine configuration, so it is the owner's or gate's change.
+
+**#11.** The loop previews the same taxi route every second only to learn when the traffic has cleared. Keep the route while the held aircraft stands still; the asserts after the loop still preview afresh.
+
+**Same files:** #1 and #8 (test-all.ps1). #3, #7 and #11 (SfoGiveWay, Issue1429, Issue1467 classes): do #3 and #11 first, then measure which classes still need a split. #5 goes last, after #3, #7, #9 and #10, since each changes the collections.
+
+**What proves that no coverage was lost**, for every fix: the test count per assembly is the same before and after, no test is removed, skipped or given fewer rows, no timeout or assertion changes, and for #3 the fidelity test fails when one field is left out of the snapshot.
+
+**Leads, without a figure for the gain:** `GroundOutlineSweep.SweepPose` is 28 % of the bytes allocated in a replay; `PartialRoute.MaterialiseEdges` fills an array and then copies it into a list; `CommandSchemeParser.ExpandSpeedUntil(string)` builds the whole default scheme per call (19 % of the ScenarioEditor trace); `TugKinematics.SimulateMove` is 29 % of the push traces; `DOTNET_TieredPGO=0` cut one UI class from 56.6 to 47.9 CPU s in a single run.
+
+## Ruled out
+
+- **xunit.v3 4.x for its parallelism inside a class**: 288 against 277 s at 16 lanes, and nearly all of that gap is the serial tail. At 32 lanes the per-test grain would give 139 s, but splitting five classes already gives 175 s. The three Avalonia projects must stay on 3.2.2 anyway.
+- **An assembly fixture for navdata or layouts**: already static, once per process.
+- **Turning on parallel collections in Client.Tests or Client.UI.Tests**: they share preferences, one dispatcher and a navigation singleton. Processes give the isolation for free.
+- **`TieredCompilation=0`**: slower, 82.9 against 78.5 CPU s. **`gcConcurrent=0`** and a **64 MB gen0** on top of workstation GC: no gain, 54.1 and 54.0 against 53.0.
+- **Yaat.Server.Tests**: off the critical path in both logs. Its longest collection is 48.5 s of a 110 s span.
+- **Shortening a replay or sweep**: not proposed anywhere. GroundBrain's same-seed run and the parallel-equals-sequential planners are comparisons over their whole length.
+
+## How often test-all runs (record)
+
+Source: gate's journal archive since 17 December, and 2,039 session transcripts for edits and failures. An edit made outside a Claude session is not seen.
+
+| Machine | Runs | Hours | Median |
+|---|---|---|---|
+| Mac | 781 | 134.2 | 543 s |
+| buildbox | 149 | 36.3 | 882 s |
+| this PC | 1 | 0 | |
+
+That is 931 runs; 923 are plain test-all, and 922 of those have a verdict (169.8 h). They come from 332 trees: a median of 2 per tree, 5 at the 90th percentile, most in X:/dev/yaat itself and yaat-3884 (31). All yaat test runs together: 8,653 runs, 357 h.
+
+| What had changed since the tree's previous full run | Runs | Hours | Red |
+|---|---|---|---|
+| First run of the tree | 332 | 63.8 | 73 |
+| After a green: code | 400 | 73.4 | 30 |
+| After a green: nothing seen | 52 | 6.5 | 3 |
+| After a green: docs and a git operation | 12 | 2.7 | 1 |
+| After a green: only tests or docs, or only git | 5 | 0.9 | 0 |
+| After a red | 121 | 22.4 | 31 |
+
+No run after a green had docs alone as its change.
+
+**Reds: 138 runs, 23.7 h.** The failing tests could be recovered for 92; 6 were build errors, 40 left no trace.
+
+| Of the 92 | Reds |
+|---|---|
+| Shown by a handful of convention tests alone | 30 |
+| Shown by those, or by a test class the item had itself edited | 58 |
+| Shown by those, or by all of Yaat.Sim.Tests | 84 |
+| Only seen in the client or server projects | 8, of them 4 in client projects with no client file edited |
+
+The convention tests are RecordingCorpusRoutingCensusTests, ScenarioLoadPrepareCommitTests' determinism test, GroundPhaseConvention, PrecomputeSourceHashesTests, SplitBlockPreservationTests, ClassifyCommandCompletenessTests and TickPerformanceRegressionTests. In the baseline they took about 4 s of test time in all.
+
+Rules, for the owner to decide:
+
+| Rule | Would have saved | Cost in reds found later |
+|---|---|---|
+| **A. One full run per item, on its final state, and one after each red.** Between rounds: the item's own classes and the convention tests | about 434 of 884 item runs, 80 h (47 %) | 117 reds came in a run that was not the tree's last. None is lost, since the last run still covers everything, but those the short set misses (about 4 in 10 of the recovered ones) show only at the end |
+| B. A tree with only client files edited skips Yaat.Sim.Tests and Yaat.Server.Tests | part of 66 runs, 9.4 h | One of its 7 reds also named a Server.Tests failure, so a last full run stays |
+| C. Refuse a full run on a tree whose last one was green and unchanged | up to 52 runs, 6.5 h | 3 of them were red: an edit the record misses, or a flaky test |
+
+Rule A saves most. The model assumes the final run comes after the last edit, and that the short set itself costs little.
+
+## What the docs say that is no longer so
+
+- docs/test-suite-speed.md: test-all 69.9 s, Sim 57.2 s, 489 CPU s and 9,363 tests. Now 461 s for the yaat suites alone, 361 s, 3,255 CPU s and 33,057 tests. "811 s over 16 workers, 89 % efficiency" is now 4,431 s and 78 %.
+- The same file and SKILL.md: "no difference between the per-class and the per-test scheduler". Still nearly so at 16 lanes, not at 32 (260 against 139 s).
+- SKILL.md: "wins come from per-test CPU, not parallelism". For test-all the largest wall gain is now parallelism, in the client assemblies.
+- docs/plans/test-suite-speed.md: server GC "about 6 % faster in wall". On the whole suite there is no wall gain, and workstation GC uses 12 to 15 % less CPU. The csproj comment repeats the old figure.
+- The same plan: three Oak classes and one Sfo class on prefix fixtures. Four and three classes use them now, each with its own instance.
+- NavDbMutatorCollection.cs: "mutate Instance with synthetic data". No member does.
+- speedscope_cpu.py: besides PollGCWorker, it counts the idle finalizer thread as CPU (26 % of one trace). My aggregator drops that thread and the pool's waits.
+- Still true: alloc_ticks.cs was again run from a copy outside the repo. The server TRX does come back when `--results-directory` names a folder git does not ignore.
+
+## Findings that hold elsewhere
+
+- **Look at the serial assembly first.** In .NET a UI test project that cannot run in parallel sets the suite's length once the others are parallel. Three processes: 461 to 201 s for that assembly, 18 % more CPU.
+- **Server GC in a test project is a CPU tax.** Workstation GC used 12 to 15 % less on a full parallel suite and 10 to 39 % less on single classes, at the same wall for the suite. A benchmark on a subset had said the opposite.
+- **Process shards are not free.** Each pays start-up and JIT again: 4 shards cost 51 % more CPU than one process, and the fourth bought little.
+- **A longest-first table rots within a month.** 21 % of the collections, holding half of the work, were missing, and "unknown first" then delays the known heavy ones.
+- **Do not haul build output back from a test run.** 9.5 GB, 70 s, for files nobody read.
+- **A few convention tests find a third of the reds in seconds.** Run them before the full suite.
+- **Made things slower**: `TieredCompilation=0`, by 6 % CPU on one class (one run).
+
+## Left behind
+
+- Tracked files: `git status --short` is empty in both trees.
+- Kept in X:/dev/yaat.wt/suite-speed/yaat/.tmp/prof/: the TRX files (base-* baseline, wsgc-Sim, ui-s* and cl-s* shards, b-* and a-* before and after, mac-Yaat.Server.Tests), the gate logs, and the scripts that made the tables (sched.py, sim.py, agg.py, incl.py, shards.py, run-plan.ps1, ana3.py with its JSON). Traces and temp folders are in the Recycle Bin.
+- The yaat tree holds ignored bin/ folders from the routed Release build.
+- Processes: every test host and trace I started has ended; a search for them by name and by tree path found none.

@@ -4,6 +4,8 @@
 
 **Gate ceilings come from routed runs.** Gated `dotnet test` runs route to a builder, so the full-suite ceilings are measured there: three routed `--slot heavy` runs of `dotnet test <solution> -c Release` per repo after one warm-up, ceiling about 3x the median load-adjusted seconds. yaat measured a median of 218 s on builder@mac-mini (ceiling 660 s); yaat-server 133 s on builder@leftos-buildbox (ceiling 400 s).
 
+`tools/test-all.ps1` runs `Yaat.Client.UI.Tests` and `Yaat.Client.Tests` as several processes each (`tools/test-shards.json`; [test-harness.md](test-harness.md)), since their tests run one after another within a process.
+
 The table below is a builder-independent figure from this PC (2026-09-04, Release, 16 cores, quiet machine, median of 3, `tools/measure-test-loop.ps1`); it no longer sets any ceiling.
 
 | | |
