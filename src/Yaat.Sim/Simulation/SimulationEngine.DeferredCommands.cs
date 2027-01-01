@@ -186,7 +186,7 @@ public sealed partial class SimulationEngine
         OvertakenPayload due = CommandDispatcher.CutOvertaken(d);
         CommandDispatcher.PickedCompound picked = CommandDispatcher.PickFixes(due.Payload, aircraft);
         CompoundCommand payload = picked.Compound;
-        aircraft.PendingWarnings.AddRange(picked.Warnings);
+        CommandDispatcher.WarnOfDroppedParts(aircraft, picked.Warnings);
 
         // Reaction delays (the command-run delay) fire silently — the controller already saw
         // the "complying in Ns" acknowledgement when the command was issued. WAIT/BEHIND/distance
@@ -448,7 +448,9 @@ public sealed partial class SimulationEngine
             CommandResult result = TrackEngine.Dispatch(command, aircraft, track) ?? ActionRefusals.HostOnly(command);
             if (!result.Success)
             {
-                aircraft.PendingWarnings.Add($"{aircraft.Callsign}: {result.Message}");
+                string warning = $"{aircraft.Callsign}: {result.Message}";
+                aircraft.PendingWarnings.Add(warning);
+                _logger.TrackPresetRefused(aircraft.Callsign, warning);
             }
             else
             {
@@ -532,17 +534,7 @@ public sealed partial class SimulationEngine
                     CommandResult result = TrackEngine.Dispatch(trackCommand, aircraft, track) ?? ActionRefusals.HostOnly(trackCommand);
                     if (!result.Success)
                     {
-                        // Abort the chain remainder — the follow-on blocks were premised on this
-                        // track command succeeding (e.g. "AT FIXIE HO 2B; FH 090" must not fly the
-                        // heading after a failed handoff). Same contract as FlightPhysics.ApplyBlock.
-                        List<string> discarded = aircraft.Queue.DiscardChainRemainder(block);
-                        string label = !string.IsNullOrEmpty(block.SourceCommandText) ? block.SourceCommandText : block.NaturalDescription;
-                        string warning = $"{aircraft.Callsign} {label}: {result.Message}";
-                        if (discarded.Count > 0)
-                        {
-                            warning += $" — rest of transmission discarded: {string.Join("; ", discarded)}";
-                        }
-                        aircraft.PendingWarnings.Add(warning);
+                        AbortTriggeredTrackChain(aircraft, block, result);
                         break;
                     }
 
@@ -550,6 +542,25 @@ public sealed partial class SimulationEngine
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Discards what stood behind a triggered block whose track command was refused with <paramref name="result"/>, and warns of
+    /// both: the follow-on blocks were premised on it (e.g. "AT FIXIE HO 2B; FH 090" must not fly the heading after a failed
+    /// handoff). Same contract as <see cref="FlightPhysics.ApplyBlock"/>.
+    /// </summary>
+    private void AbortTriggeredTrackChain(AircraftState aircraft, CommandBlock block, CommandResult result)
+    {
+        List<string> discarded = aircraft.Queue.DiscardChainRemainder(block);
+        string label = !string.IsNullOrEmpty(block.SourceCommandText) ? block.SourceCommandText : block.NaturalDescription;
+        string warning = $"{aircraft.Callsign} {label}: {result.Message}";
+        if (discarded.Count > 0)
+        {
+            warning += $" — rest of transmission discarded: {string.Join("; ", discarded)}";
+        }
+
+        aircraft.PendingWarnings.Add(warning);
+        _logger.TriggeredTrackBlockRefused(aircraft.Callsign, warning);
     }
 
     /// <summary>
@@ -913,6 +924,12 @@ internal static partial class SimulationEngineDeferredCommandsLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "[Deferred] {Callsign}: dispatch failed — {Message}")]
     internal static partial void DeferredDispatchFailed(this ILogger logger, string callsign, string? message);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[Track] {Callsign}: refused — {Message}")]
+    internal static partial void TrackPresetRefused(this ILogger logger, string callsign, string message);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[TrackBlock] {Callsign}: refused — {Message}")]
+    internal static partial void TriggeredTrackBlockRefused(this ILogger logger, string callsign, string message);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "[TrackBlock] {Callsign}: could not disambiguate restored track block from source '{Source}'")]
     internal static partial void TrackBlockCouldNotDisambiguateRestoredTrack(this ILogger logger, string callsign, string source);

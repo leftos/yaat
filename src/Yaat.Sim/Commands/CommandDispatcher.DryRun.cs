@@ -327,13 +327,14 @@ public static partial class CommandDispatcher
                 ActingAs = pending.ActingAs,
                 GivenBeforeHold = pending.GivenBeforeHold,
             };
-            CompoundCommand payload = CutOvertaken(pending).Payload;
+            // A part with nothing to name is left out in silence here: the live aircraft is warned of it when the command fires.
+            CompoundCommand payload = PickFixes(CutOvertaken(pending).Payload, clone).Compound;
             if (payload.Blocks.Count == 0)
             {
                 continue;
             }
 
-            CommandResult result = DispatchCompound(payload, clone, payloadCtx);
+            CommandResult result = DispatchPicked(payload, clone, payloadCtx);
             if (!result.Success && Log.IsEnabled(LogLevel.Debug))
             {
                 Log.PendingIsRefusedAheadOfThe(aircraft.Callsign, pending.SourceText, result.Message);

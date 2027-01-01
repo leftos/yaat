@@ -215,9 +215,16 @@ public sealed partial class SimulationEngine
             CommandResult result = StripCommandHandler.Handle(this, command, callsign, stripId).Result;
             if (!result.Success)
             {
-                EmitTerminal("Warning", callsign, string.IsNullOrEmpty(result.Message) ? "strip command could not be applied" : result.Message);
+                WarnOfRefusedStripCommand(callsign, result);
             }
         }
+    }
+
+    private void WarnOfRefusedStripCommand(string callsign, CommandResult result)
+    {
+        string warning = string.IsNullOrEmpty(result.Message) ? "strip command could not be applied" : result.Message;
+        EmitTerminal("Warning", callsign, warning);
+        _logger.StripCommandRefused(callsign, warning);
     }
 
     private void LogSkippedScenarioStripMove(string callsign, ParsedCommand command)
@@ -369,6 +376,9 @@ internal static partial class SimulationEngineStripsLog
 {
     [LoggerMessage(Level = LogLevel.Information, Message = "Auto-printed approach departure strip for {Callsign} on takeoff roll to bay {Bay}")]
     internal static partial void AutoPrintedApproachDepartureStripFor(this ILogger logger, string callsign, string bay);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[Strip] {Callsign}: refused — {Message}")]
+    internal static partial void StripCommandRefused(this ILogger logger, string callsign, string message);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Scenario strip moves are off: skipped {Command} for {Callsign}")]
     internal static partial void ScenarioStripMovesAreOffSkipped(this ILogger logger, ParsedCommand command, string callsign);

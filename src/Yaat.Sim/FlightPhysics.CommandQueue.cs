@@ -610,7 +610,7 @@ public static partial class FlightPhysics
             cmd.IsComplete = true;
         }
 
-        aircraft.PendingWarnings.Add(CommandDispatcher.DroppedPartWarning(aircraft, block.Description, refusal));
+        CommandDispatcher.WarnOfDroppedParts(aircraft, [CommandDispatcher.DroppedPartWarning(aircraft, block.Description, refusal)]);
         return BlockApplyOutcome.Applied;
     }
 

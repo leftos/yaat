@@ -325,7 +325,7 @@ public static partial class CommandDispatcher
     public static CommandResult DispatchCompound(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
     {
         PickedCompound picked = PickFixes(compound, aircraft);
-        aircraft.PendingWarnings.AddRange(picked.Warnings);
+        WarnOfDroppedParts(aircraft, picked.Warnings);
         return ((picked.Warnings.Count > 0) && (picked.Compound.Blocks.Count == 0))
             ? new CommandResult(true)
             : DispatchPicked(picked.Compound, aircraft, ctx);
