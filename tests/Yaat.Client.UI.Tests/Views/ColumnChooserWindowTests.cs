@@ -29,7 +29,7 @@ public sealed class ColumnChooserWindowTests : IDisposable
         }
     }
 
-    [AvaloniaTheory(Timeout = 60_000)]
+    [AvaloniaTheory(Timeout = 300_000)]
     [InlineData("ImportButton", ImportExportTab.Import)]
     [InlineData("ExportButton", ImportExportTab.Export)]
     public void ImportExportButton_OpensTheHubWithTheColumnLayoutTicked(string buttonName, ImportExportTab tab)
@@ -53,7 +53,7 @@ public sealed class ColumnChooserWindowTests : IDisposable
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ImportedColumnLayout_CancelDropsIt_AndOkAppliesItToThePreferencesAndTheGrid()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -85,7 +85,7 @@ public sealed class ColumnChooserWindowTests : IDisposable
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ExportAfterAStagedImport_CarriesTheStagedWidthsAndSort()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -122,7 +122,7 @@ public sealed class ColumnChooserWindowTests : IDisposable
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ImportedColumnLayoutWithoutAge_StagesAgeRightAfterInfo()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();

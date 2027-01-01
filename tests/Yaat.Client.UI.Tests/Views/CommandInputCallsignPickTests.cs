@@ -440,7 +440,7 @@ public class CommandInputCallsignPickTests
                 return Task.FromResult(new CommandResultDto(true, null));
             },
         };
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         vm.IsConnected = true;
         vm.ActiveRoomId = "room-1";
         foreach (string callsign in callsigns)

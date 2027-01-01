@@ -56,7 +56,7 @@ internal static class ScopeStoreFixture
     /// </summary>
     public static async Task OnSector44Async(MainViewModel vm)
     {
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         vm.SetActivePositionFromServer(new PositionDisplayConfigDto([], [], [], Sector44.HandoffCode, Sector44, 3, NoStarsDisplay: true));
         Assert.Equal("ZOA", vm.PrimaryScope.Viewer.EramFacilityId);
         vm.ActiveStudentPositionKey = Position;

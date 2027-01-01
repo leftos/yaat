@@ -1,6 +1,5 @@
 using Avalonia.Headless;
 using Avalonia.Threading;
-using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
@@ -33,7 +32,7 @@ internal static class MainWindowHost
     public static async Task<(MainWindow Main, MainViewModel Vm)> BootDockedScopeAsync()
     {
         (MainWindow main, MainViewModel vm) = Boot();
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         vm.IsTerminalPoppedOut = false;
         vm.IsScopePoppedOut = false;
         vm.SelectedTabIndex = MainWindow.ScopeTabIndex;

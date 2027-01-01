@@ -2,6 +2,7 @@ using Avalonia.Headless.XUnit;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Sim.Simulation;
 
@@ -148,7 +149,7 @@ public class MainViewModelBookmarksTests
     public async Task BmGoto_UnknownId_ReportsItWithoutSeeking()
     {
         var vm = new MainViewModel(new FakeFilePickerService());
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         vm.ApplyBookmarks([Bm("bm-1", 10, null)]);
 
         await vm.HandleBookmarkGlobalCommand("GO 9");
@@ -160,7 +161,7 @@ public class MainViewModelBookmarksTests
     public async Task BmMalformed_ReportsTheParseFailure()
     {
         var vm = new MainViewModel(new FakeFilePickerService());
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
 
         await vm.HandleBookmarkGlobalCommand("DEL xyz");
 
@@ -171,7 +172,7 @@ public class MainViewModelBookmarksTests
     public async Task BmNext_WithNothingAhead_IsANoOp()
     {
         var vm = new MainViewModel(new FakeFilePickerService());
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         vm.ApplyBookmarks([Bm("bm-1", 10, null)]);
         vm.ScenarioElapsedSeconds = 30;
         vm.StatusText = "unchanged";

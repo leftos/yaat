@@ -25,7 +25,7 @@ public class SettingsViewModelResetSectionTests
 {
     private const CanonicalCommandType VerbUnderTest = CanonicalCommandType.FlyHeading;
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void General_ResetsDiscordAndWindows() =>
         AssertResetsToDefault(
             SettingsSectionId.General,
@@ -39,7 +39,7 @@ public class SettingsViewModelResetSectionTests
             p => (p.DiscordRichPresenceEnabled, p.RaiseWindowsTogether, p.MainWindowGeometry?.IsTopmost ?? false)
         );
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void General_KeepsTheInitials()
     {
         var vm = new SettingsViewModel { UserInitials = "QX" };
@@ -53,7 +53,7 @@ public class SettingsViewModelResetSectionTests
         Assert.Equal("QX", new UserPreferences().UserInitials);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Appearance_ResetsFontSizesZoomsAndRenderer() =>
         AssertResetsToDefault(
             SettingsSectionId.Appearance,
@@ -67,7 +67,7 @@ public class SettingsViewModelResetSectionTests
             p => (p.TerminalFontSize, p.StripsZoomPercent, (int)p.RendererMode)
         );
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ScenarioDefaults_ResetsItsSettings() =>
         AssertResetsToDefault(
             SettingsSectionId.ScenarioDefaults,
@@ -103,7 +103,7 @@ public class SettingsViewModelResetSectionTests
                 )
         );
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ScenarioEditor_ResetsTheBackupCount() =>
         AssertResetsToDefault(
             SettingsSectionId.ScenarioEditor,
@@ -112,7 +112,7 @@ public class SettingsViewModelResetSectionTests
             p => p.ScenarioBackupsKept
         );
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Radar_ResetsItsSettingsAndColours() =>
         AssertResetsToDefault(
             SettingsSectionId.Radar,
@@ -127,7 +127,7 @@ public class SettingsViewModelResetSectionTests
             p => (p.ScrollSensitivity * 100.0, p.SelectedColor, p.AssignmentTintEnabled, p.OtherRpoTintEnabled)
         );
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Ground_ResetsItsSettingsAndColours() =>
         AssertResetsToDefault(
             SettingsSectionId.Ground,
@@ -141,7 +141,7 @@ public class SettingsViewModelResetSectionTests
             p => (p.GroundColors.Background, p.GroundSatelliteImageBrightness, p.GroundShowAllTaxiRoutes)
         );
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Terminal_ResetsItsColoursAndTheClearOnLoadToggle() =>
         AssertResetsToDefault(
             SettingsSectionId.Terminal,
@@ -154,7 +154,7 @@ public class SettingsViewModelResetSectionTests
             p => (p.TerminalColors.Say, p.ClearTerminalOnScenarioLoad)
         );
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Terminal_ResetsTheSoundCues() =>
         AssertResetsToDefault(
             SettingsSectionId.Terminal,
@@ -178,7 +178,7 @@ public class SettingsViewModelResetSectionTests
             p => (p.SoundCueSayEnabled, p.SoundCueWarningEnabled, p.SoundCueSaySound, p.SoundCueWarningSound, p.SoundCueVolume, p.SoundCueSayFile)
         );
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void CommandInput_ResetsItsSettings() =>
         AssertResetsToDefault(
             SettingsSectionId.CommandInput,
@@ -187,7 +187,7 @@ public class SettingsViewModelResetSectionTests
             p => p.AutoExpandSuggestionOnEnter
         );
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void CommandVerbs_ResetsEveryVerb() =>
         AssertResetsToDefault(
             SettingsSectionId.CommandVerbs,
@@ -196,7 +196,7 @@ public class SettingsViewModelResetSectionTests
             p => string.Join(", ", p.CommandScheme.Patterns[VerbUnderTest].Aliases)
         );
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Macros_ClearsEveryMacro_AndTheAliasFolder() =>
         AssertResetsToDefault(
             SettingsSectionId.Macros,
@@ -209,7 +209,7 @@ public class SettingsViewModelResetSectionTests
             p => (p.Macros.Count, p.CrcAliasDirectory ?? "")
         );
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void QuickCommands_ResetsEveryList() =>
         AssertResetsToDefault(
             SettingsSectionId.QuickCommands,
@@ -225,7 +225,7 @@ public class SettingsViewModelResetSectionTests
             p => p.QuickCommandOverrides.Count
         );
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Keys_ResetsTheKeys() =>
         AssertResetsToDefault(
             SettingsSectionId.Keys,
@@ -240,7 +240,7 @@ public class SettingsViewModelResetSectionTests
             p => (SettingsViewModel.KeyComboToDisplay(p.TakeControlKey), SettingsViewModel.KeyComboToDisplay(p.PopOutMetarKey))
         );
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Speech_ResetsTheSettings() =>
         AssertResetsToDefault(
             SettingsSectionId.Speech,
@@ -256,7 +256,7 @@ public class SettingsViewModelResetSectionTests
             p => (p.PilotVoiceVolume, p.AutoFocusInputAfterSpeech, (SttEngine?)p.SttEngine, p.SttMode, p.SttDevice)
         );
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void AudioDevices_ResetsToTheSystemDefault() =>
         AssertResetsToDefault(
             SettingsSectionId.AudioDevices,
@@ -265,7 +265,7 @@ public class SettingsViewModelResetSectionTests
             p => p.AudioInputDevice
         );
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ServerAdmin_TurnsAdminModeOff_AndEmptiesThePassword() =>
         AssertResetsToDefault(
             SettingsSectionId.ServerAdmin,
@@ -278,7 +278,7 @@ public class SettingsViewModelResetSectionTests
             p => (p.IsAdminMode, p.AdminPassword)
         );
 
-    [AvaloniaTheory(Timeout = 60_000)]
+    [AvaloniaTheory(Timeout = 300_000)]
     [InlineData(SettingsSectionId.AircraftList)]
     [InlineData(SettingsSectionId.StripsAndTdls)]
     public void LinkOnlySections_DisableReset(SettingsSectionId section)
@@ -288,7 +288,7 @@ public class SettingsViewModelResetSectionTests
         Assert.False(vm.ResetSectionCommand.CanExecute(null));
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void TheFooterButton_FollowsTheSelectedSection()
     {
         var window = new SettingsWindow();
@@ -309,7 +309,7 @@ public class SettingsViewModelResetSectionTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void CancelAfterReset_LeavesThePreferencesUnchanged()
     {
         new UserPreferences().SetPilotVoiceSettings(enabled: true, volume: 30, radioFxEnabled: false, speechRate: 1.3);

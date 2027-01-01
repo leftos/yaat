@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using SkiaSharp;
 using Xunit;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Client.Views.Authoring;
 using Yaat.Sim;
@@ -180,7 +181,7 @@ public sealed class RouteComposerCanvasSnapshotTests : IDisposable
         foreach (RouteComposerMapLayer layer in vm.Maps)
         {
             layer.IsEnabled = true;
-            await vm.MapLoadTask.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(vm.MapLoadTask, "the map load");
         }
 
         var canvas = new RouteComposerCanvas { ViewModel = vm };

@@ -10,6 +10,7 @@ using MsBox.Avalonia.Dto;
 using SkiaSharp;
 using Xunit;
 using Yaat.Client.Services;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Client.Views.Authoring;
 using Yaat.Sim;
@@ -29,8 +30,6 @@ namespace Yaat.Client.UI.Tests.Views;
 /// </summary>
 public sealed class RouteComposerWindowTests : IDisposable
 {
-    private static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(60);
-
     private readonly string _root = YaatPaths.Combine("route-composer-window-tests", Guid.NewGuid().ToString("N"));
 
     private static NavigationDatabase NavDb => NavigationDatabase.Instance;
@@ -311,17 +310,17 @@ public sealed class RouteComposerWindowTests : IDisposable
         RouteComposerViewModel vm = window.ViewModel;
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        await window.LoadTask.WaitAsync(HangGuard);
+        await HangGuard.AwaitOrHangAsync(window.LoadTask, "the window's load");
 
         vm.Maps.Single().IsEnabled = true;
-        await started.Task.WaitAsync(HangGuard);
+        await HangGuard.AwaitOrHangAsync(started.Task, "the map load's start");
 
         window.Close();
         Dispatcher.UIThread.RunJobs();
 
         Assert.True(seen.IsCancellationRequested);
         pending.TrySetResult(null);
-        await vm.MapLoadTask.WaitAsync(HangGuard);
+        await HangGuard.AwaitOrHangAsync(vm.MapLoadTask, "the map load");
     }
 
     private static RouteComposerCanvas Canvas(RouteComposerWindow window) => window.FindControl<RouteComposerCanvas>("MapCanvas")!;
@@ -390,7 +389,7 @@ public sealed class RouteComposerWindowTests : IDisposable
         var window = new RouteComposerWindow(create, new UserPreferences());
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        await window.LoadTask.WaitAsync(HangGuard);
+        await HangGuard.AwaitOrHangAsync(window.LoadTask, "the window's load");
         for (int i = 0; i < 5; i++)
         {
             Dispatcher.UIThread.RunJobs();

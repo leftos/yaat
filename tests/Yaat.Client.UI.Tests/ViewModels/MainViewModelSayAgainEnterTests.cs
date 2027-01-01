@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Sim.Speech;
 
@@ -114,7 +115,7 @@ public class MainViewModelSayAgainEnterTests
     private static async Task<MainViewModel> ConnectedVmAsync()
     {
         var vm = new MainViewModel(new FakeFilePickerService());
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         await vm.CrcAliasLoad;
         vm.IsConnected = true;
         vm.ActiveRoomId = "room-1";

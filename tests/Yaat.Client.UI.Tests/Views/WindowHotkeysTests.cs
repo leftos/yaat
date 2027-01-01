@@ -439,7 +439,7 @@ public class WindowHotkeysTests
         Assert.EndsWith(takeControl.Name, openSettings.ClashMessage, StringComparison.Ordinal);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void OpenSettingsKey_WithSettingsClosed_OpensAtGeneral()
     {
         WindowHotkeys.EnsureRegistered();

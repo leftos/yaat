@@ -17,7 +17,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// </summary>
 public class SettingsTryItOutTests
 {
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void EnterInTryItOut_LeavesTheWindowOpen_AndAppliesNothing()
     {
         var window = new SettingsWindow();

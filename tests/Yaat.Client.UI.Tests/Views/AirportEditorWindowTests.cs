@@ -1400,8 +1400,8 @@ public partial class AirportEditorWindowTests
             MainWindowHost.Pump();
             Assert.Empty(canvas.SnapshotForTesting()!.Tiles);
             tiles.ReleaseServedTiles();
-            CancellationToken inFlight = await tiles.Hanging.Task.WaitAsync(TimeSpan.FromSeconds(30));
-            await tiles.Arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            CancellationToken inFlight = await HangGuard.AwaitOrHangAsync(tiles.Hanging.Task, "the held tile request's arrival");
+            await HangGuard.AwaitOrHangAsync(tiles.Arrived.Task, "the tile fetch");
             MainWindowHost.Pump();
             AirportEditorRenderSnapshot withTiles = canvas.SnapshotForTesting()!;
             Assert.NotEmpty(withTiles.Tiles);
@@ -1441,7 +1441,7 @@ public partial class AirportEditorWindowTests
             await window.ViewModel.ImageryLoad;
             MainWindowHost.Pump();
             canvas.SnapshotForTesting();
-            CancellationToken inFlight = await tiles.Hanging.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            CancellationToken inFlight = await HangGuard.AwaitOrHangAsync(tiles.Hanging.Task, "the held tile request's arrival");
             canvas.Viewport.Zoom = 0.01;
             Assert.Equal(AirportEditorImageryStatus.ZoomIn, canvas.SnapshotForTesting()!.StatusLine);
 

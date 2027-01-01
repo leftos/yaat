@@ -501,7 +501,7 @@ public sealed class ApplyRouteRefreshWindowTests : IDisposable
     {
         window.Show();
         MainWindowHost.Pump();
-        await window.BrowserReady.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.BrowserReady, "the scenario browser's start");
         MainWindowHost.Pump();
     }
 
@@ -512,8 +512,8 @@ public sealed class ApplyRouteRefreshWindowTests : IDisposable
         browser.SelectedTab = ScenarioBrowserTab.Local;
         browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == OakId);
         await browser.OpenCommand.ExecuteAsync(null);
-        await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
-        await window.Editor.General!.PickersLoaded.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
+        await HangGuard.AwaitOrHangAsync(window.Editor.General!.PickersLoaded, "the General tab's pickers");
         MainWindowHost.Pump();
     }
 

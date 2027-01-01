@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Avalonia.Headless.XUnit;
 using Xunit;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Sim.Data;
 using Yaat.Sim.Testing;
@@ -15,9 +16,6 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 /// </summary>
 public sealed class MainViewModelStartupLoadTests
 {
-    /// <summary>A hang guard under tools/test-all.ps1's 90 s stall window, so a hang fails here by name.</summary>
-    private static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(60);
-
     [AvaloniaFact]
     public async Task A_Built_ViewModel_Sends_Nothing_To_Vnas()
     {
@@ -33,8 +31,7 @@ public sealed class MainViewModelStartupLoadTests
         Assert.Contains(requests.Uris, uri => uri.Host == "127.0.0.1");
 
         var vm = new MainViewModel(new FakeFilePickerService());
-        Task first = await Task.WhenAny(vm.NavDataInitialization, requests.FirstVnasRequest)
-            .WaitAsync(HangGuard, TestContext.Current.CancellationToken);
+        Task first = await HangGuard.AwaitOrHangAsync(Task.WhenAny(vm.NavDataInitialization, requests.FirstVnasRequest), "the startup nav-data load");
 
         Assert.True(
             first == vm.NavDataInitialization,
@@ -48,14 +45,14 @@ public sealed class MainViewModelStartupLoadTests
     {
         // A first view model installs the committed database, as an earlier test's would.
         var first = new MainViewModel(new FakeFilePickerService());
-        await first.NavDataInitialization.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(first.NavDataInitialization, "the startup nav-data load");
 
         // Replace the singleton with a synthetic database and leave it installed: the load must put the committed one back.
         NavigationDatabase.SetInstance(NavigationDatabase.ForTesting());
         try
         {
             var vm = new MainViewModel(new FakeFilePickerService());
-            await vm.NavDataInitialization.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
 
             Assert.Same(TestVnasData.NavigationDb, NavigationDatabase.Instance);
         }

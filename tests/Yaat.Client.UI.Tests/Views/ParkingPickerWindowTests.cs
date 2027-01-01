@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.Services;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels.Authoring;
 using Yaat.Client.Views.Authoring;
 using Yaat.Sim;
@@ -30,8 +31,6 @@ namespace Yaat.Client.UI.Tests.Views;
 /// </summary>
 public sealed class ParkingPickerWindowTests : IDisposable
 {
-    private static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(60);
-
     private static readonly UserPreferences Preferences = new();
 
     private readonly string _root = YaatPaths.Combine("parking-picker-tests", Guid.NewGuid().ToString("N"));
@@ -70,7 +69,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
             ok.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal(stand.Name, await pending.WaitAsync(HangGuard));
+            Assert.Equal(stand.Name, await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -106,7 +105,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
 
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Null(await pending.WaitAsync(HangGuard));
+            Assert.Null(await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -135,7 +134,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
 
             picker.FindControl<Button>("CancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.Null(await pending.WaitAsync(HangGuard));
+            Assert.Null(await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -163,7 +162,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
             Click(picker, canvas, at);
             picker.FindControl<Button>("OkButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.NotNull(await pending.WaitAsync(HangGuard));
+            Assert.NotNull(await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
 
             Assert.Equal(bytes, await File.ReadAllBytesAsync(cachePath, TestContext.Current.CancellationToken));
             Assert.Equal(lastWrite, File.GetLastWriteTimeUtc(cachePath));
@@ -196,7 +195,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
 
             picker.FindControl<Button>("CancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.Null(await pending.WaitAsync(HangGuard));
+            Assert.Null(await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -231,7 +230,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
 
             picker.FindControl<Button>("CancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.Null(await pending.WaitAsync(HangGuard));
+            Assert.Null(await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -259,7 +258,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
 
             picker.FindControl<Button>("CancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.Null(await pending.WaitAsync(HangGuard));
+            Assert.Null(await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -290,7 +289,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
             Assert.Equal(stand.Name, canvas.Selected);
             picker.FindControl<Button>("OkButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(stand.Name, await pending.WaitAsync(HangGuard));
+            Assert.Equal(stand.Name, await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -319,7 +318,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
 
             picker.FindControl<Button>("OkButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(picked, await pending.WaitAsync(HangGuard));
+            Assert.Equal(picked, await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -352,7 +351,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
 
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Null(await pending.WaitAsync(HangGuard));
+            Assert.Null(await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -384,7 +383,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
 
             picker.FindControl<Button>("CancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.Null(await pending.WaitAsync(HangGuard));
+            Assert.Null(await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -416,7 +415,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
             Assert.False(pending.IsCompleted);
             picker.FindControl<Button>("CancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.Null(await pending.WaitAsync(HangGuard));
+            Assert.Null(await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -453,7 +452,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
 
             picker.FindControl<Button>("CancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.Null(await pending.WaitAsync(HangGuard));
+            Assert.Null(await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -477,7 +476,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
 
             picker.FindControl<Button>("CancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.Null(await pending.WaitAsync(HangGuard));
+            Assert.Null(await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -511,7 +510,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
             Assert.True(picker.FindControl<Button>("OkButton")!.IsEnabled);
             picker.FindControl<Button>("OkButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(canvas.Selected, await pending.WaitAsync(HangGuard));
+            Assert.Equal(canvas.Selected, await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -537,7 +536,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
 
             picker.FindControl<Button>("CancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.Null(await pending.WaitAsync(HangGuard));
+            Assert.Null(await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -602,7 +601,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
 
             picker.FindControl<Button>("CancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.Null(await pending.WaitAsync(HangGuard));
+            Assert.Null(await HangGuard.AwaitOrHangAsync(pending, "the parking pick"));
         }
         finally
         {
@@ -715,7 +714,7 @@ public sealed class ParkingPickerWindowTests : IDisposable
     private static async Task LoadAsync(ParkingPickerWindow picker)
     {
         Dispatcher.UIThread.RunJobs();
-        await picker.LoadTask.WaitAsync(HangGuard);
+        await HangGuard.AwaitOrHangAsync(picker.LoadTask, "the window's load");
         for (int i = 0; i < 5; i++)
         {
             Dispatcher.UIThread.RunJobs();

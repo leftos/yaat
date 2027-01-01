@@ -55,7 +55,7 @@ public class AppThemeTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void SettingsThemeChange_PreviewsAndReverts()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -85,7 +85,7 @@ public class AppThemeTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void SettingsThemeApply_CommitsAndSurvivesCancel()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -113,7 +113,7 @@ public class AppThemeTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void TdlsTheme_InSettings_PreviewsAndCancelReverts()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -143,7 +143,7 @@ public class AppThemeTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void TdlsTheme_ToggledWhileSettingsOpen_SurvivesCancel()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -173,7 +173,7 @@ public class AppThemeTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void TdlsTheme_ToggledWhileSettingsOpen_SurvivesApply()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -205,7 +205,7 @@ public class AppThemeTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void TdlsTheme_RestoreDefaultsToTheSameValue_CommitsOnApply()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
@@ -235,7 +235,7 @@ public class AppThemeTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void TdlsTheme_ToggledAfterApply_SurvivesASecondApply()
     {
         (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();

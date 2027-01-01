@@ -1,4 +1,3 @@
-using Xunit;
 using Yaat.Client.Models;
 using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.ViewModels;
@@ -16,7 +15,7 @@ internal static class ScopeTestFixture
     public static async Task<MainViewModel> MainAsync()
     {
         var main = new MainViewModel(new FakeFilePickerService());
-        await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the startup nav-data load");
         return main;
     }
 

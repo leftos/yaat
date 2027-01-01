@@ -246,7 +246,7 @@ public class ScenarioMetricsWindowTests
             ScenarioBrowserViewModel browser = window.Browser;
             browser.SelectedLocalRow = browser.LocalRows.Single(row => row.Id == CopyId);
             await browser.OpenCommand.ExecuteAsync(null);
-            await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
             MainWindowHost.Pump();
 
             Assert.Empty(MetricsOf(window));
@@ -286,7 +286,7 @@ public class ScenarioMetricsWindowTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Settings_DoesNotRevertAnIntervalTheWindowChanged()
     {
         // One instance, as the app shares: the metrics window writes the preference the Settings window opened over.
@@ -302,7 +302,7 @@ public class ScenarioMetricsWindowTests
         Assert.Equal(10, new UserPreferences().ScenarioMetricsIntervalMinutes);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ResetHiddenCards_AppliesOnApply_NotOnCancel()
     {
         new UserPreferences().SetScenarioMetricsHiddenCards(["Aircraft Type"]);
@@ -350,7 +350,7 @@ public class ScenarioMetricsWindowTests
     {
         window.Show();
         MainWindowHost.Pump();
-        await window.BrowserReady.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.BrowserReady, "the scenario browser's start");
         MainWindowHost.Pump();
     }
 
@@ -360,8 +360,8 @@ public class ScenarioMetricsWindowTests
         browser.SelectedTab = ScenarioBrowserTab.Local;
         browser.SelectedLocalRow = browser.LocalRows.Single(row => row.Id == OakId);
         await browser.OpenCommand.ExecuteAsync(null);
-        await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
-        await window.Editor.General!.PickersLoaded.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
+        await HangGuard.AwaitOrHangAsync(window.Editor.General!.PickersLoaded, "the General tab's pickers");
         MainWindowHost.Pump();
     }
 

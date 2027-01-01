@@ -166,7 +166,7 @@ public class RouteFinderFlyoutTests
         MainWindowHost.Pump();
         ClickInItsTopLevel(button);
         RouteFinderViewModel finder = Assert.IsType<RouteFinderViewModel>(window.Editor.Aircraft!.RouteFinder);
-        await finder.SearchTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(finder.SearchTask, "the route search");
         MainWindowHost.Pump();
         Flyout flyout = Assert.IsType<Flyout>(button.Flyout);
         return (flyout, Assert.IsType<RouteFinderView>(flyout.Content));
@@ -179,13 +179,13 @@ public class RouteFinderFlyoutTests
         window.Height = 900;
         window.Show();
         MainWindowHost.Pump();
-        await window.BrowserReady.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.BrowserReady, "the scenario browser's start");
         ScenarioBrowserViewModel browser = window.Browser;
         browser.SelectedTab = ScenarioBrowserTab.Local;
         browser.SelectedLocalRow = browser.LocalRows.Single(r => r.Id == OakId);
         await browser.OpenCommand.ExecuteAsync(null);
-        await window.Editor.OpenTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
-        await window.Editor.General!.PickersLoaded.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
+        await HangGuard.AwaitOrHangAsync(window.Editor.General!.PickersLoaded, "the General tab's pickers");
         window.FindControl<TabItem>("AircraftTab")!.IsSelected = true;
         MainWindowHost.Pump();
         ScenarioAircraftViewModel aircraft = window.Editor.Aircraft!;

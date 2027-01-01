@@ -180,7 +180,8 @@ public class DataBlockStatePersistenceTests
     /// </summary>
     private static GroundCanvas WaitForDockedGroundCanvas(Window window, MainViewModel vm)
     {
-        for (int i = 0; i < 40; i++)
+        DateTime deadline = DateTime.UtcNow + HangGuard.Bound;
+        while (DateTime.UtcNow < deadline)
         {
             GroundCanvas? canvas = window.GetVisualDescendants().OfType<GroundCanvas>().FirstOrDefault();
             if (canvas is not null)

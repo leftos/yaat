@@ -199,7 +199,7 @@ public class ScopePtlTests
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeWithAViewer(ScopeTemplates.EramId);
         try
         {
-            await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the startup nav-data load");
             // The track is not the viewer's, so the ERAM band would draw it as an LDB: pin others Full to keep its block on.
             scope.PinOthersLevel(ScopeProfile.OthersFull);
             main.RunScopeCommand(".scope vector 1");

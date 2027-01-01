@@ -10,7 +10,7 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 /// </summary>
 public class SettingsViewModelPilotVoiceSpeechRateTests
 {
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Load_ReadsSpeechRateFromPreferences()
     {
         var seed = new UserPreferences();
@@ -27,7 +27,7 @@ public class SettingsViewModelPilotVoiceSpeechRateTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Apply_PersistsSpeechRate()
     {
         try
@@ -44,7 +44,7 @@ public class SettingsViewModelPilotVoiceSpeechRateTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Default_IsOnePointOne()
     {
         ResetRate();

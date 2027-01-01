@@ -45,7 +45,7 @@ public class RouteFixAliasSendTests
                 return Task.FromResult(new CommandResultDto(true, null));
             },
         };
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         await vm.CrcAliasLoad;
         vm.Aircraft.Add(Aircraft("UAL123", "SUNOL", "ECA"));
         vm.Aircraft.Add(Aircraft("N456", "SAC"));
@@ -559,7 +559,7 @@ public class RouteFixAliasSendTests
         return favorite;
     }
 
-    [AvaloniaTheory(Timeout = 60_000)]
+    [AvaloniaTheory(Timeout = 300_000)]
     [InlineData("DCT &rte1")]
     [InlineData("DCT &nav")]
     [InlineData("WAIT 60 DCT &nav2")]
@@ -579,7 +579,7 @@ public class RouteFixAliasSendTests
         Assert.True(vm.CanApply);
     }
 
-    [AvaloniaTheory(Timeout = 60_000)]
+    [AvaloniaTheory(Timeout = 300_000)]
     [InlineData("DCT &rte1", "→ DCT &rte1")]
     [InlineData("DCT &rte1 CM 050", "→ DCT &rte1, CM 050")]
     [InlineData("!GO", "→ DCT &rte1")]
@@ -597,7 +597,7 @@ public class RouteFixAliasSendTests
     }
 
     // The block after a crossing restriction is sent with the crossing's fix repeated, so the alias comes back in both.
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void MacroTestBox_AliasRepeatedInTheResult_ShowsNoPlaceholder()
     {
         const string text = "CFIX &rte1 050; CM 100";

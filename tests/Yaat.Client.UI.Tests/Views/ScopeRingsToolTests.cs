@@ -192,7 +192,7 @@ public class ScopeRingsToolTests
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScope();
         try
         {
-            await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the startup nav-data load");
             AircraftModel ac = AddAt(main, view.Canvas, "UAL238", 300, 300);
             main.SelectedAircraft = null;
             Dispatcher.UIThread.RunJobs();
@@ -231,7 +231,7 @@ public class ScopeRingsToolTests
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScope(ScopeTemplates.EramId);
         try
         {
-            await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the startup nav-data load");
             AddAt(main, view.Canvas, "UAL238", 300, 300);
             // Opening the tray arms the band's kind: J-ring, pinned here.
             scope.Pins = scope.Pins with

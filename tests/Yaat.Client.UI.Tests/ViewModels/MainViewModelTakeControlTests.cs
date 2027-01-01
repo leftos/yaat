@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using Xunit;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 
 namespace Yaat.Client.UI.Tests.ViewModels;
@@ -23,7 +24,7 @@ public class MainViewModelTakeControlTests
     public async Task TakeControl_WhenConfirmationCancelled_ShortCircuitsAndPreservesPlayback()
     {
         var vm = new MainViewModel(new FakeFilePickerService()) { IsPlaybackMode = true, PlaybackTapeEnd = 120 };
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         vm.StatusText = "sentinel";
 
         bool prompted = false;
@@ -45,7 +46,7 @@ public class MainViewModelTakeControlTests
     public async Task TakeControl_WhenConfirmed_ProceedsPastTheGate()
     {
         var vm = new MainViewModel(new FakeFilePickerService()) { IsPlaybackMode = true };
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         vm.StatusText = "sentinel";
 
         bool prompted = false;

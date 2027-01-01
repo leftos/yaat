@@ -685,7 +685,7 @@ public class ScopeMeasurePointerTests
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync();
         try
         {
-            await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the startup nav-data load");
             Helpers.ScopeTestFixture.PickLook(main, ScopeTemplates.StarsId);
             Dispatcher.UIThread.RunJobs();
             AircraftModel ac = AddAt300(main, view.Canvas, "UAL1");

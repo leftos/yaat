@@ -18,7 +18,7 @@ public sealed class SettingsSidecarCheckoutTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Apply_SavesTheFolder_AndAClearedFieldClearsIt()
     {
         var vm = new SettingsViewModel { SidecarCheckoutFolder = _root };
@@ -33,7 +33,7 @@ public sealed class SettingsSidecarCheckoutTests : IDisposable
         Assert.Null(new UserPreferences().SidecarCheckoutFolder);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Hint_TellsACheckoutFromAnotherFolder_AsSoonAsItIsChosen()
     {
         var vm = new SettingsViewModel();

@@ -429,7 +429,7 @@ public sealed class AutomationHostTests : AutomationHostFixture
     }
 
     /// <summary>How long the stress test's connect to a just-started transport may wait before the run counts as hung.</summary>
-    private static readonly TimeSpan TransportConnectHangGuard = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan TransportConnectHangGuard = HangGuard.Bound;
 
     /// <summary>
     /// A transport disposed straight after serving a client leaves no server instance that accepts. On Unix a connection

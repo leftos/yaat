@@ -39,7 +39,6 @@ public class ScenarioMergeEntryTests
     private const string L2 = "01HMERGEENTRY0000000000002";
     private const string AircraftId = "01HMERGEENTRYAIRCRAFT00001";
     private const string OakId = "01HHWYG5C2DCFR09A7S5A0Q0KP";
-    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
 
     [AvaloniaFact]
     public async Task MergeServerChanges_OpensTheRealWindow_AndApplyClearsTheBadgeWritesTheMergeAndReloadsTheEditor()
@@ -51,7 +50,7 @@ public class ScenarioMergeEntryTests
             await ShowAsync(window);
             Select(window, S1);
             await window.Browser.OpenCommand.ExecuteAsync(null);
-            await window.Editor.OpenTask.WaitAsync(Wait, TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
 
             Task run = window.Browser.ResolveServerChangesCommand.ExecuteAsync(null);
             ScenarioMergeWindow merge = await OwnedAsync<ScenarioMergeWindow>(window);
@@ -59,8 +58,8 @@ public class ScenarioMergeEntryTests
             Task<ScenarioMergeResult?> completion = merge.ViewModel.Completion;
 
             await ApplyAsync(merge);
-            await run.WaitAsync(Wait, TestContext.Current.CancellationToken);
-            await window.Editor.OpenTask.WaitAsync(Wait, TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(run, "the merge command");
+            await HangGuard.AwaitOrHangAsync(window.Editor.OpenTask, "the scenario open");
             MainWindowHost.Pump();
 
             ScenarioMergeResult result = Assert.IsType<ScenarioMergeResult>(await completion);
@@ -100,7 +99,7 @@ public class ScenarioMergeEntryTests
             await ApplyAsync(merge);
 
             // An applied Compare is the file done: the import ends without asking the clash again.
-            await run.WaitAsync(Wait, TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(run, "the import command");
             Assert.DoesNotContain(window.OwnedWindows, w => w is ImportConflictDialog);
 
             Assert.Contains("from the file", store.ReadWorkingCopyText(Zoa, S1), StringComparison.Ordinal);
@@ -138,7 +137,7 @@ public class ScenarioMergeEntryTests
             Assert.True(merge.ViewModel.IsTwoWay);
             merge.ViewModel.TakeTheirsForEverythingCommand.Execute(null);
             await ApplyAsync(merge);
-            await run.WaitAsync(Wait, TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(run, "the compare command");
 
             JsonObject mine = JsonNode.Parse(store.ReadWorkingCopyText(Zoa, S1))!.AsObject();
             Assert.Equal(S1, mine["id"]!.GetValue<string>());
@@ -184,7 +183,7 @@ public class ScenarioMergeEntryTests
             ScenarioMergeWindow merge = await OwnedAsync<ScenarioMergeWindow>(owner);
             Dismiss(merge, closeBox);
 
-            Assert.Null(await pending.WaitAsync(Wait, TestContext.Current.CancellationToken));
+            Assert.Null(await HangGuard.AwaitOrHangAsync(pending, "the merge dialog"));
             Assert.Empty(written);
         }
         finally
@@ -208,7 +207,7 @@ public class ScenarioMergeEntryTests
             Task run = window.Browser.ResolveServerChangesCommand.ExecuteAsync(null);
             ScenarioMergeWindow merge = await OwnedAsync<ScenarioMergeWindow>(window);
             Dismiss(merge, closeBox);
-            await run.WaitAsync(Wait, TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(run, "the merge command");
 
             Assert.Equal(before, store.ReadWorkingCopyText(Zoa, S1));
             Assert.Contains(ScenarioBadge.ServerChanged, window.Browser.LocalRows.Single(r => r.Id == S1).Badges);
@@ -252,7 +251,7 @@ public class ScenarioMergeEntryTests
             Assert.True(edit.IsEnabled);
 
             Dismiss(merge, closeBox: false);
-            await run.WaitAsync(Wait, TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(run, "the merge command");
         }
         finally
         {
@@ -281,7 +280,7 @@ public class ScenarioMergeEntryTests
             Assert.Contains(ScenarioEditChecks.UnreadableCommandLead, text, StringComparison.Ordinal);
 
             ClickOk(box);
-            await run.WaitAsync(Wait, TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(run, "the merge command");
             Assert.Contains("XYZZY", store.ReadWorkingCopyText(Zoa, S1), StringComparison.Ordinal);
         }
         finally
@@ -327,7 +326,7 @@ public class ScenarioMergeEntryTests
             await UntilAsync(() => !merge.IsVisible || merge.OwnedWindows.OfType<MsBoxWindow>().Any());
 
             Assert.Empty(merge.OwnedWindows.OfType<MsBoxWindow>());
-            await run.WaitAsync(Wait, TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(run, "the merge command");
             Assert.DoesNotContain(ScenarioBadge.ServerChanged, window.Browser.LocalRows.Single(r => r.Id == OakId).Badges);
         }
         finally
@@ -376,7 +375,7 @@ public class ScenarioMergeEntryTests
             Assert.DoesNotContain("No ARWY initialization trigger", text, StringComparison.Ordinal);
 
             ClickOk(box);
-            await run.WaitAsync(Wait, TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(run, "the merge command");
         }
         finally
         {
@@ -404,7 +403,7 @@ public class ScenarioMergeEntryTests
             Assert.Contains(ScenarioEditChecks.NotInConfig(unknown), text, StringComparison.Ordinal);
 
             ClickOk(box);
-            Assert.NotNull(await pending.WaitAsync(Wait, TestContext.Current.CancellationToken));
+            Assert.NotNull(await HangGuard.AwaitOrHangAsync(pending, "the merge dialog"));
             Assert.Single(written);
         }
         finally
@@ -431,7 +430,7 @@ public class ScenarioMergeEntryTests
 
             await ApplyAsync(merge);
 
-            ScenarioMergeResult result = Assert.IsType<ScenarioMergeResult>(await pending.WaitAsync(Wait, TestContext.Current.CancellationToken));
+            ScenarioMergeResult result = Assert.IsType<ScenarioMergeResult>(await HangGuard.AwaitOrHangAsync(pending, "the merge dialog"));
             Assert.DoesNotContain(result.Warnings, w => w.Message.Contains(neighbours, StringComparison.Ordinal));
             // Info notes (the name's missing facility prefix) stay in the result's findings, the merge window's totals.
             Assert.Contains(result.Warnings, w => w.Severity == ScenarioEditIssueSeverity.Info);
@@ -462,7 +461,7 @@ public class ScenarioMergeEntryTests
 
             handler.Release();
 
-            Assert.Null(await pending.WaitAsync(Wait, TestContext.Current.CancellationToken));
+            Assert.Null(await HangGuard.AwaitOrHangAsync(pending, "the merge dialog"));
             Assert.Same(ScenarioMergePickers.FreeText, merge.ViewModel.Pickers);
         }
         finally
@@ -671,7 +670,7 @@ public class ScenarioMergeEntryTests
     {
         window.Show();
         MainWindowHost.Pump();
-        await window.BrowserReady.WaitAsync(Wait, TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(window.BrowserReady, "the scenario browser's start");
         MainWindowHost.Pump();
     }
 
@@ -692,14 +691,7 @@ public class ScenarioMergeEntryTests
 
     private static async Task UntilAsync(Func<bool> done)
     {
-        DateTime deadline = DateTime.UtcNow + Wait;
-        while (!done())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "hung: the window or state the test waits for never came");
-            MainWindowHost.Pump();
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
-
+        await HangGuard.UntilAsync(done, "the window or state the test waits for");
         MainWindowHost.Pump();
     }
 

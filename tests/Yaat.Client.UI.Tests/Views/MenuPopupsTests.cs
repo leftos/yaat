@@ -80,7 +80,7 @@ public class MenuPopupsTests
         textBox.Text = "  RH 3000 ";
         RaiseKey(textBox, Key.Enter);
 
-        Assert.Equal("RH 3000", await submitted.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal("RH 3000", await HangGuard.AwaitOrHangAsync(submitted.Task, "the command submission"));
         HeadlessWindowExtensions.PumpDispatcher();
         Assert.False(popup.IsOpen, "Submitting should close the popup.");
     }
@@ -227,7 +227,7 @@ public class MenuPopupsTests
         textBox.Text = "MONITOR 121.5";
         RaiseKey(textBox, Key.Enter);
 
-        Assert.Equal("NOTE MONITOR 121.5", await submitted.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal("NOTE MONITOR 121.5", await HangGuard.AwaitOrHangAsync(submitted.Task, "the command submission"));
     }
 
     /// <summary>

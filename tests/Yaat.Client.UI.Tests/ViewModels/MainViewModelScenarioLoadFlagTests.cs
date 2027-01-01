@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 
 namespace Yaat.Client.UI.Tests.ViewModels;
@@ -22,7 +23,7 @@ public class MainViewModelScenarioLoadFlagTests
             IsNonMentor = false,
             ActiveScenarioId = "scenario-1",
         };
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         return vm;
     }
 

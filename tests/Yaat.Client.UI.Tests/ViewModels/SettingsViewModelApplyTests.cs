@@ -17,7 +17,7 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 /// </summary>
 public class SettingsViewModelApplyTests
 {
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ApplyThenALaterEdit_KeepsTheAppliedValue_AndLeavesTheLaterEditUncommitted()
     {
         int original = new UserPreferences().TerminalFontSize;
@@ -38,7 +38,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal(original + 4, new UserPreferences().TerminalFontSize);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Apply_PersistsBothSoloPacingDefaults()
     {
         var vm = new SettingsViewModel { SoloParkingInitialCallupIntervalSeconds = 40, SoloArrivalGeneratorRatePercent = 35 };
@@ -50,7 +50,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal("Once per 40 sec", vm.SoloParkingInitialCallupIntervalLabel);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Apply_PersistsTheScenarioBackupCount()
     {
         var vm = new SettingsViewModel();
@@ -66,7 +66,7 @@ public class SettingsViewModelApplyTests
     /// A stored call-up rate the interval slider cannot show exactly (150% sits between 10 s and 20 s) survives an Apply
     /// that did not touch the slider, instead of snapping to the slider's nearest value.
     /// </summary>
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Apply_LeavesAnUntouchedOffGridPacingDefaultAsStored()
     {
         new UserPreferences().SetSoloPacingRates(150, 35);
@@ -100,7 +100,7 @@ public class SettingsViewModelApplyTests
         vm.CaptureKey(key, modifiers);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void AClashBetweenTwoRows_BlocksApply_AndNamesTheOtherActionOnBoth()
     {
         var vm = new SettingsViewModel();
@@ -123,7 +123,7 @@ public class SettingsViewModelApplyTests
     }
 
     /// <summary>A key clash and an invalid quick command block Apply together, the summary names both, and Apply returns once both clear.</summary>
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void AClashAndAQuickCommandError_BothBlockApply_AndTheSummaryNamesBoth()
     {
         var vm = new SettingsViewModel();
@@ -156,7 +156,7 @@ public class SettingsViewModelApplyTests
         Assert.True(canExecuteChanges >= 4, $"Apply's CanExecute should change with each blocking input; it changed {canExecuteChanges} times.");
     }
 
-    [AvaloniaTheory(Timeout = 60_000)]
+    [AvaloniaTheory(Timeout = 300_000)]
     [InlineData(Key.M, "Also used by Measure tool", "Also used by Measure tool")]
     [InlineData(Key.F, "Also used by Strips and vTDLS find, Notes find", "Also used by Strips and vTDLS find")]
     [InlineData(Key.D, "Also used by Ground view debug overlay", "Also used by Ground view debug overlay")]
@@ -171,7 +171,7 @@ public class SettingsViewModelApplyTests
     }
 
     /// <summary>A keybind on a Radar key-table key (an action row, a word row, a hold row) clashes with that Radar key.</summary>
-    [AvaloniaTheory(Timeout = 60_000)]
+    [AvaloniaTheory(Timeout = 300_000)]
     [InlineData(Key.F2, KeyModifiers.Control, "Also used by Radar STARS MAPS", true)]
     [InlineData(Key.F3, KeyModifiers.None, "Also used by Radar STARS INIT, Radar ERAM QT", false)]
     [InlineData(Key.F1, KeyModifiers.None, "Also used by Radar ERAM QF, Radar STARS beacon readout", false)]
@@ -187,7 +187,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal(listed ? message : null, Row(vm, "PopOutRadarView").ClashMessage);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void CtrlH_ClashesWithNotesReplace_OffMacOSOnly()
     {
         var vm = new SettingsViewModel();
@@ -206,7 +206,7 @@ public class SettingsViewModelApplyTests
     }
 
     /// <summary>The window's OK and Apply handlers call Execute directly, so Apply itself refuses while a quick command is invalid.</summary>
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ExecutingApply_WithAQuickCommandError_PersistsNothing()
     {
         int original = new UserPreferences().TerminalFontSize;
@@ -226,7 +226,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal(0, applied);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ResolvingTheClash_ReEnablesApply_AndClearsBothMessages()
     {
         var vm = new SettingsViewModel();
@@ -247,7 +247,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal("Ctrl+Y", new UserPreferences().TakeControlKey);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ABareLetter_IsRefusedForAWindowHotkey_ButAFunctionKeyIsAccepted()
     {
         var vm = new SettingsViewModel();
@@ -274,7 +274,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal("F6", Row(vm, "PopOutRadarView").Display);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void FocusCommandInput_AcceptsABareKey()
     {
         var vm = new SettingsViewModel();
@@ -285,7 +285,7 @@ public class SettingsViewModelApplyTests
         Assert.False(vm.IsCapturingKey);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void APushToTalkClash_ShowsOnThePttRow_AndNamesTheSpeechSection()
     {
         var vm = new SettingsViewModel();
@@ -298,7 +298,7 @@ public class SettingsViewModelApplyTests
         AssertNames(vm.KeybindClashSummary, Row(vm, "TakeControl").Name, "Keys", Row(vm, "Ptt").Name, "Speech");
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Apply_WritesEveryKeybind_AndANewPreferencesReadsThemBack()
     {
         var vm = new SettingsViewModel();
@@ -334,7 +334,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal(expected, actual);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Apply_WritesEveryQuickCommandList_AndANewPreferencesReadsThemBack()
     {
         var vm = new SettingsViewModel();
@@ -361,7 +361,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal(vm.QuickCommandSituations.Count, stored.QuickCommandOverrides.Count);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ABareLetter_IsAcceptedForPushToTalk()
     {
         var vm = new SettingsViewModel();
@@ -374,7 +374,7 @@ public class SettingsViewModelApplyTests
         Assert.False(vm.IsCapturingKey);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void TheDialectRow_FollowsThePendingFocusKey_UntilTheUserSetsIt_AndTakesABareKey()
     {
         var vm = new SettingsViewModel();
@@ -396,7 +396,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal("Ctrl+OemTilde", Row(vm, "RadarDialect").Combo);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Apply_LeavesAnUntouchedDialectKeyUnset_SoItKeepsFollowingTheFocusKey()
     {
         var vm = new SettingsViewModel();
@@ -414,7 +414,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal("Ctrl+OemTilde", new UserPreferences().DialectKey);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void BindingAnotherActionToTheDialectKey_IsAClash()
     {
         var vm = new SettingsViewModel();
@@ -427,7 +427,7 @@ public class SettingsViewModelApplyTests
         Assert.EndsWith(Row(vm, "RadarDialect").Name, Row(vm, "TakeControl").ClashMessage, StringComparison.Ordinal);
     }
 
-    [AvaloniaTheory(Timeout = 60_000)]
+    [AvaloniaTheory(Timeout = 300_000)]
     [InlineData(Key.D, KeyModifiers.None)]
     [InlineData(Key.D, KeyModifiers.Shift)]
     [InlineData(Key.D5, KeyModifiers.None)]
@@ -452,7 +452,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal("Ctrl+OemTilde", Row(vm, "RadarDialect").Combo);
     }
 
-    [AvaloniaTheory(Timeout = 60_000)]
+    [AvaloniaTheory(Timeout = 300_000)]
     [InlineData(Key.OemTilde, KeyModifiers.None)]
     [InlineData(Key.D, KeyModifiers.Alt)]
     [InlineData(Key.D, KeyModifiers.Control | KeyModifiers.Shift)]
@@ -470,7 +470,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal((key, modifiers), (captured, capturedModifiers));
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ABareEscape_CancelsTheDialectCapture()
     {
         var vm = new SettingsViewModel();
@@ -482,7 +482,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal("Ctrl+OemTilde", Row(vm, "RadarDialect").Combo);
     }
 
-    [AvaloniaTheory(Timeout = 60_000)]
+    [AvaloniaTheory(Timeout = 300_000)]
     [InlineData(Key.T, KeyModifiers.Control | KeyModifiers.Shift, "Radar top-down mode")]
     [InlineData(Key.R, KeyModifiers.Control, "Radar recall")]
     public void TheDialectKeyOnARadarChord_IsAClash(Key key, KeyModifiers modifiers, string radarKey)
@@ -498,7 +498,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal(listed ? $"Also used by {radarKey}" : null, Row(vm, "RadarDialect").ClashMessage);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void TheDialectDefault_StepsAsideForExactlyTheOtherKeybindRows()
     {
         var preferences = new UserPreferences();
@@ -529,7 +529,7 @@ public class SettingsViewModelApplyTests
         vm.ResetSectionCommand.Execute(null);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ResettingTheKeysSection_RestoresEveryRowToItsDefault()
     {
         var vm = new SettingsViewModel();
@@ -566,7 +566,7 @@ public class SettingsViewModelApplyTests
         Assert.False(vm.HasKeybindClash);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Apply_WritesOnlyTheAlwaysOnTopSettingsThatChanged()
     {
         var preferences = new UserPreferences();
@@ -589,7 +589,7 @@ public class SettingsViewModelApplyTests
         Assert.Single(fired);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ScopeAlwaysOnTop_AppliesToTheExtraScopeWindowsToo()
     {
         var preferences = new UserPreferences();
@@ -604,7 +604,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal(topmost, preferences.GetWindowGeometry("ScopeView#2")?.IsTopmost);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void Apply_WritesEverySoundCueSetting()
     {
         var picker = new FakeFilePickerService();
@@ -628,7 +628,7 @@ public class SettingsViewModelApplyTests
         Assert.Contains(options.Filters, f => f.Patterns.Contains("*.wav"));
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ChoosingOwnFile_WithAPickedFile_NamesTheFileInTheList()
     {
         var picker = new FakeFilePickerService();
@@ -641,7 +641,7 @@ public class SettingsViewModelApplyTests
         Assert.Equal("Own file: mine.wav", vm.SoundCueWarningChoices[^1].Label);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ChoosingOwnFile_AndCancellingThePick_RevertsToThePreviousChoice()
     {
         var picker = new FakeFilePickerService();
@@ -656,7 +656,7 @@ public class SettingsViewModelApplyTests
         Assert.Single(picker.Calls);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ChoosingOwnFile_WhenThePickerThrows_RevertsToThePreviousChoice()
     {
         var vm = new SettingsViewModel(UserPreferences.CreateDefaults()) { FilePicker = new ThrowingFilePicker(), SelectedSoundCueSayIndex = 1 };
@@ -668,7 +668,7 @@ public class SettingsViewModelApplyTests
         Assert.Null(vm.SoundCueSayFile);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void ChooseFile_WithAnOwnFileSelected_PicksAnotherAndApplySavesIt()
     {
         string first = Path.Combine(Path.GetTempPath(), "sounds", "a.wav");

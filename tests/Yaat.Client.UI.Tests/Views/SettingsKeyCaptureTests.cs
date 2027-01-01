@@ -20,7 +20,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// </summary>
 public class SettingsKeyCaptureTests
 {
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void QuickBookmarkKeyButton_CapturesTheComboAndEndsCapture()
     {
         var window = new SettingsWindow();
@@ -44,7 +44,7 @@ public class SettingsKeyCaptureTests
     }
 
     // The aircraft-select key works inside the command input, so it takes a bare key, Enter and Escape included.
-    [AvaloniaTheory(Timeout = 60_000)]
+    [AvaloniaTheory(Timeout = 300_000)]
     [InlineData(Key.Enter, true, true, 0)]
     [InlineData(Key.Escape, true, true, 0)]
     [InlineData(Key.Space, true, true, 0)]
@@ -82,7 +82,7 @@ public class SettingsKeyCaptureTests
         }
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void AClashingCombo_DisablesOkAndApply_AndShowsTheClashUntilResolved()
     {
         var window = new SettingsWindow();

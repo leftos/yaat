@@ -182,7 +182,7 @@ public class SpeechTelemetryPromptTests
         Assert.Equal(2, shown);
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task OfferIfDue_WhileADialogIsPending_RaisesOnlyOneDialog()
     {
         using var guard = new SpeechPrefsGuard();

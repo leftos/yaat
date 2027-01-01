@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
 
@@ -173,7 +174,7 @@ public class ViewMenuPopOutTests
     public async Task ViewMenu_LayoutSubmenu_NamedSave_SavesOverTheLoadedLayout()
     {
         (MainWindow? window, MainViewModel? vm) = BootMainWindow();
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         try
         {
             vm.Preferences.SaveLayout(new SavedLayout { Name = "VMT-Layout-A" });

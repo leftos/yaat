@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Prefs;
@@ -86,7 +87,7 @@ public class ScopeLensTests
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScope();
         try
         {
-            await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the startup nav-data load");
             AircraftModel selected = AddRouted(main, view.Canvas, "N123AB", 300, 300);
             AddRouted(main, view.Canvas, "UAL1", 500, 400);
             main.SelectedAircraft = selected;
@@ -124,7 +125,7 @@ public class ScopeLensTests
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScope();
         try
         {
-            await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the startup nav-data load");
             main.SelectedAircraft = AddRouted(main, view.Canvas, "N123AB", 300, 300);
             AddRouted(main, view.Canvas, "UAL1", 500, 400);
             main.RunScopeCommand(".scope lens on");

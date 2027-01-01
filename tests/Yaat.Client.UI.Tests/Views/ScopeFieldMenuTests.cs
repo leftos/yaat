@@ -121,7 +121,7 @@ public partial class ScopeFieldMenuTests
     )
     {
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScope(templateId);
-        await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the startup nav-data load");
         beforeClick(scope);
         Dispatcher.UIThread.RunJobs();
         AircraftModel ac = AddAt(main, view.Canvas, setUp);
@@ -643,7 +643,7 @@ public partial class ScopeFieldMenuTests
     )
     {
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScope(ScopeTemplates.EramId);
-        await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the startup nav-data load");
         beforeClick(scope);
         Dispatcher.UIThread.RunJobs();
         AddAt(main, view.Canvas, _ => { });
@@ -1013,7 +1013,7 @@ public partial class ScopeFieldMenuTests
     )
     {
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScope(ScopeTemplates.EramId);
-        await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the startup nav-data load");
         AddAt(main, view.Canvas, setUp);
         view.OnFieldClicked("UAL238", action, default, KeyModifiers.None);
         Dispatcher.UIThread.RunJobs();
@@ -1426,7 +1426,7 @@ public partial class ScopeFieldMenuTests
     private static async Task<(ScopeView View, Window Window, Rect Popup, Rect Block, Rect Bounds)> ClickAltitudePlacedAsync(Func<Rect, Point> target)
     {
         (MainViewModel main, _, ScopeView view, Window window) = await ShowScope(ScopeTemplates.EramId, 1400, 1000);
-        await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the startup nav-data load");
         AddAt(main, view.Canvas, _ => { }, target(view.Canvas.Bounds));
         main.SelectedAircraft = null;
         Dispatcher.UIThread.RunJobs();
@@ -1518,7 +1518,7 @@ public partial class ScopeFieldMenuTests
     )
     {
         (MainViewModel main, _, ScopeView view, Window window) = await ShowScope(ScopeTemplates.EramId, width, 800);
-        await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the startup nav-data load");
         AddAt(main, view.Canvas, WithHsf, target(view.Canvas.Bounds));
         view.OnFieldClicked("UAL238", ScopeFieldAction.OpenEramHsfMenu, default, KeyModifiers.None);
         window.UpdateLayout();
@@ -2418,7 +2418,7 @@ public partial class ScopeFieldMenuTests
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScope(ScopeTemplates.StarsId);
         try
         {
-            await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the startup nav-data load");
             AddAt(main, view.Canvas, Speedy);
             Point? target = view.Canvas.TranslatePoint(new Point(300, 300), window);
             Assert.NotNull(target);
@@ -2489,7 +2489,7 @@ public partial class ScopeFieldMenuTests
     )
     {
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScope(ScopeTemplates.EuroScopeId);
-        await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the startup nav-data load");
         AddAt(main, view.Canvas, setUp);
         view.OnFieldClicked("UAL238", action, default, KeyModifiers.None);
         Dispatcher.UIThread.RunJobs();

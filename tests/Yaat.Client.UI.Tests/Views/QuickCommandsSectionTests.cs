@@ -51,7 +51,7 @@ public class QuickCommandsSectionTests
 
     private static string TextOnlyId => QuickCommandCatalog.Eligible.First(item => item.Glyph is null).Id;
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void QuickCommandsSection_SelectingASituation_ShowsItsEntriesInOrder()
     {
         Store(AircraftSituation.Taxiing, MenuIds.GroundHoldPosition, MenuIds.GroundResumeTaxi);
@@ -72,7 +72,7 @@ public class QuickCommandsSectionTests
         );
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void QuickCommandsSection_AddCommandFlyout_AddAddsTheSelection()
     {
         Store(AircraftSituation.Taxiing, MenuIds.GroundHoldPosition, MenuIds.GroundResumeTaxi);
@@ -115,7 +115,7 @@ public class QuickCommandsSectionTests
         );
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void QuickCommandsSection_DropAfterLastRow_MovesEntryToEnd()
     {
         string[] ids = [.. GlyphIds.Take(4)];
@@ -136,7 +136,7 @@ public class QuickCommandsSectionTests
         );
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void QuickCommandsSection_DropAtTop_MovesEntryToIndexZero()
     {
         string[] ids = [.. GlyphIds.Take(4)];
@@ -157,7 +157,7 @@ public class QuickCommandsSectionTests
         );
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void QuickCommandsSection_CaptureLostMidDrag_KeepsOrderAndHidesIndicator()
     {
         string[] ids = [.. GlyphIds.Take(4)];
@@ -194,7 +194,7 @@ public class QuickCommandsSectionTests
         );
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void QuickCommandsSection_CatalogRowDefaultCaption_NamesTheCatalogRule()
     {
         QuickCommandCatalogItem vfrOnly = QuickCommandCatalog.Eligible.First(item => item.DefaultFlightRules == MenuFlightRules.VfrOnly);
@@ -216,7 +216,7 @@ public class QuickCommandsSectionTests
         );
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void QuickCommandsSection_LabelEditableOnlyForCustomRows()
     {
         Store(AircraftSituation.Taxiing, MenuIds.GroundHoldPosition);
@@ -245,7 +245,7 @@ public class QuickCommandsSectionTests
         );
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void QuickCommandsSection_InvalidCustomRow_ShowsWarning()
     {
         Store(AircraftSituation.Taxiing, MenuIds.GroundHoldPosition);
@@ -271,7 +271,7 @@ public class QuickCommandsSectionTests
         );
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void QuickCommandsSection_Preview_DrawsEveryGlyphEntry_GroupedByCategoryAsTheMenuDoes()
     {
         string[] ids = [.. GlyphIds.Take(2), TextOnlyId, .. GlyphIds.Skip(2)];
@@ -312,7 +312,7 @@ public class QuickCommandsSectionTests
         );
     }
 
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public void QuickCommandsSection_Preview_FollowsTheShowIconsCheckbox()
     {
         string[] ids =

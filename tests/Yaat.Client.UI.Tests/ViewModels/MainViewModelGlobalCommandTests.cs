@@ -21,7 +21,7 @@ public class MainViewModelGlobalCommandTests
     private static async Task<MainViewModel> NewVmAsync()
     {
         var vm = new MainViewModel(new FakeFilePickerService());
-        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup nav-data load");
         return vm;
     }
 

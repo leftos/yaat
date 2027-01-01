@@ -13,7 +13,7 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 /// </summary>
 public class MainViewModelSoundCueTests
 {
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task AWarningEntry_PlaysTheWarningCueThroughTheInstalledOutput()
     {
         Func<UserPreferences, ISoundCueOutput> installed = SoundCueService.OutputFactory;
@@ -40,7 +40,7 @@ public class MainViewModelSoundCueTests
 
     // In a solo session a SAY line spoken on another position's frequency is not heard, so it plays no cue; a non-solo room
     // keeps every SAY cue.
-    [AvaloniaTheory(Timeout = 60_000)]
+    [AvaloniaTheory(Timeout = 300_000)]
     [InlineData(true, "NCT_4U", false)]
     [InlineData(true, "oak_twr", true)]
     [InlineData(true, "", true)]

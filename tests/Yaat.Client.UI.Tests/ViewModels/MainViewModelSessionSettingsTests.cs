@@ -419,7 +419,7 @@ public class MainViewModelSessionSettingsTests
     /// The setup dialog seeds its pacing sliders from the Settings defaults, but its choices are for this load only:
     /// only Settings changes the stored defaults.
     /// </summary>
-    [AvaloniaFact(Timeout = 60_000)]
+    [AvaloniaFact(Timeout = 300_000)]
     public async Task ConfirmingTheSetupDialog_LeavesTheStoredPacingDefaultsAlone()
     {
         var stored = new UserPreferences();

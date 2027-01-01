@@ -162,7 +162,7 @@ public sealed class ScopeTdmTests : IDisposable
         (MainViewModel main, _, ScopeView view, Window window) = await ShowScope();
         try
         {
-            await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the startup nav-data load");
             AircraftModel ground = AddAt(main, view.Canvas, "SWA12", 300, 300, onGround: true);
             AircraftModel airborne = AddAt(main, view.Canvas, "UAL238", 500, 200, onGround: false);
 
