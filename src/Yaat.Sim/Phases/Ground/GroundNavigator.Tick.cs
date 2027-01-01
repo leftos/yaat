@@ -835,31 +835,6 @@ public sealed partial class GroundNavigator
     private double BezierRemainingNm(PathPrimitiveBezier prim) =>
         (Math.Max(0.0, prim.LengthFt - _bezierTraveledFt) + _bezierLeadInRemainingFt) / GeoMath.FeetPerNm;
 
-    /// <summary>
-    /// The travel (ft) this pass's arc playback advances by, or null when it plays none. A pass whose speed limit holds the
-    /// aircraft (below <see cref="ArcSpeedFloorKts"/>) plays none and keeps what it owes — this sub-tick's v·dt, which physics
-    /// drove on the sub-tick before — in <see cref="_arcUnplayedFt"/>; an aircraft below the floor plays none and leaves the
-    /// carry as it is; otherwise the step is v·dt plus the carry, which it spends.
-    /// </summary>
-    private double? ArcStepFt(PhaseContext ctx)
-    {
-        double vKts = ctx.Aircraft.IndicatedAirspeed;
-        double owedFt = _arcUnplayedFt + (vKts * GeoMath.FeetPerNm / 3600.0 * ctx.DeltaSeconds);
-        if (ctx.Aircraft.Ground.SpeedLimit is < ArcSpeedFloorKts)
-        {
-            _arcUnplayedFt = owedFt;
-            return null;
-        }
-
-        if (vKts < ArcSpeedFloorKts)
-        {
-            return null;
-        }
-
-        _arcUnplayedFt = 0.0;
-        return owedFt;
-    }
-
     private double CurrentSlowTurnTangentDeg(PathPrimitiveSlowTurn prim)
     {
         double tangent = prim.RightTurn ? _arcBearingFromCenterDeg + 90.0 : _arcBearingFromCenterDeg - 90.0;

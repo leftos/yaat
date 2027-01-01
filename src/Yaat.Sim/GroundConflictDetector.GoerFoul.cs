@@ -108,6 +108,7 @@ public static partial class GroundConflictDetector
     /// <summary>Writes the holds <paramref name="verdict"/> rules for <paramref name="stop"/>.</summary>
     private static void ApplyMutualStop(MutualStop stop, (GoerFoulOutcome Outcome, double HoldFt) verdict, Action<string>? diagnosticLog)
     {
+        _mutualStopsJudged?.Add((stop.Holder, stop.Goer));
         if (verdict.Outcome == GoerFoulOutcome.Swap)
         {
             diagnosticLog?.Invoke($"  [GoerFoul] {stop.Goer.Callsign} fouls {stop.Holder.Callsign}: swap, {stop.Goer.Callsign} holds");
@@ -131,14 +132,12 @@ public static partial class GroundConflictDetector
     private static void StopGoerShort(MutualStop stop, double holdFt, Action<string>? diagnosticLog)
     {
         AircraftState goer = stop.Goer;
-        double limitKts =
-            (RunningTugMove(goer) is not null)
-                ? TowStopKts(goer, holdFt)
-                : StopCurveKts(goer.GroundSpeed, StopClosure.None, TaxierDecelRate(goer), holdFt);
+        double limitKts = (RunningTugMove(goer) is not null) ? TowStopKts(goer, holdFt) : GoerStopKts(goer, holdFt);
         diagnosticLog?.Invoke(
             $"  [GoerFoul] {goer.Callsign} fouls {stop.Holder.Callsign}: both held, {goer.Callsign} stops {holdFt:F1}ft ahead at {limitKts:F2}kt"
         );
         NoteBothStopped(stop.Holder, goer);
+        NoteGoerStop(goer, stop.Holder, holdFt);
         ApplyHolderLimit(goer, (limitKts, OutlineStopReason, holdFt, StopClosure.None), stop.Holder, stop.DistFt, EdgeKind.Hard);
     }
 
@@ -153,8 +152,8 @@ public static partial class GroundConflictDetector
     /// The release of <paramref name="stop"/>, with how far ahead the goer stops when both are held: the pick as chosen when the
     /// simulation knows no way for the goer (<see cref="KnownWayOf"/>), when its way leads clear of the holder
     /// (<see cref="LeadsClear"/>), or when it is a runway crosser past its near marking; else swapped when the holder
-    /// may go (<see cref="HolderMayGo"/>); else both held, the goer stopped where its way meets the contact floor, no later than its near
-    /// marking, or where it stands when it already touches.
+    /// may go (<see cref="HolderMayGo"/>); else both held, the goer stopped short of where it meets the contact floor
+    /// (<see cref="GoerStopFt"/>).
     /// </summary>
     private static (GoerFoulOutcome Outcome, double HoldFt) GoerFoulOutcomeOf(MutualStop stop)
     {
@@ -172,9 +171,7 @@ public static partial class GroundConflictDetector
             return (GoerFoulOutcome.Swap, 0.0);
         }
 
-        // The crossing, not the sample before it: that one steps by the sample spacing, a sub-tick's travel, as the samples shift.
-        double holdFt = (way.Foul is { SampleIndex: > 0 } foul) ? Math.Min(foul.CrossingAlongFt, NearMarkingRoomFt(stop.Goer)) : 0.0;
-        return (GoerFoulOutcome.BothStop, Math.Max(holdFt, 0.0));
+        return (GoerFoulOutcome.BothStop, GoerStopFt(stop, way));
     }
 
     /// <summary>

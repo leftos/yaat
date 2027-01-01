@@ -853,7 +853,7 @@ public sealed class GroundNavigatorDto
 /// The navigator's active primitive with its playback progress, its arc-entry blend and the entry-alignment bookkeeping
 /// that decides what follows the primitive (<see cref="GroundNavigatorDto.Playback"/>).
 /// </summary>
-public sealed class GroundNavigatorPlaybackDto
+public sealed partial class GroundNavigatorPlaybackDto
 {
     public required PathPrimitiveDto Primitive { get; init; }
 
@@ -890,15 +890,6 @@ public sealed class GroundNavigatorPlaybackDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? HeadingAfterLastTickDeg { get; init; }
-
-    /// <summary>
-    /// Travel (ft) physics drove that arc playback has still to play, left by a pass whose speed limit held the aircraft; the
-    /// next pass that plays adds it to its step. Null when nothing is owed, and in snapshots written before the field existed,
-    /// both read as zero. Not written while null, so such a snapshot — every snapshot 0 — serializes exactly as it did before
-    /// the field existed (yaat-server pins snapshot 0's hash).
-    /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public double? ArcUnplayedFt { get; init; }
 
     /// <summary>The active entry-alignment turn is aimed at a route node rather than at a bearing.</summary>
     public required bool AimedAtRouteNode { get; init; }

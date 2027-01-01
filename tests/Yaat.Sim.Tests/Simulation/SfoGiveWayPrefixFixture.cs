@@ -52,6 +52,13 @@ public sealed class SfoGiveWayPrefixFixture
     public static void BreakTheSecondStandoff(SimulationEngine engine) =>
         StandoffBreak.AssertAmberThenDelete(engine, ("UAL505", "UAL2385"), engine.ReplayOneSecond, withinSeconds: 0);
 
+    /// <summary>Replays to <paramref name="second"/> and breaks both standoffs of the recording on the way.</summary>
+    public static void ReplayPastBothStandoffs(SimulationEngine engine, SessionRecording recording, int second)
+    {
+        ReplayThroughTheWedge(engine, recording, second);
+        BreakTheSecondStandoff(engine);
+    }
+
     /// <summary>The first second after <see cref="BeforeTaxiClearance"/> the pair is 60-120 degrees apart.</summary>
     public const int FirstBandSecond = 2082;
 

@@ -110,9 +110,6 @@ public partial class GroundConflictPairMatrixTests
     /// <summary>How far to the side of T the tow the vacating taxier meets is staged, feet.</summary>
     private const double TowAbeamFt = 190.0;
 
-    /// <summary>How many passes the vacating case runs on after its swept paths no longer meet.</summary>
-    private const int ResumePasses = 8;
-
     /// <summary>How far to the side of the stopped tow, reference to reference, the aircraft resting alongside it is staged, feet.</summary>
     private const double ObsBesideFt = 120.0;
 
@@ -716,59 +713,6 @@ public partial class GroundConflictPairMatrixTests
         Expect(["limit=3.91 yield=ARR warn=[]", "limit=- yield=- warn=[]"], OnePass(layout, pusher, taxier));
         Assert.Contains(_passLog, l => l.EndsWith("PSH holds (the other is in the zone)", StringComparison.Ordinal));
         Assert.Contains(_passLog, l => l.Contains("PSH: pushback zone hold for ARR, stop at 15.0ft along, limit=3.91kt", StringComparison.Ordinal));
-    }
-
-    /// <summary>
-    /// An E75L creeping off SFO's 28L onto T at 1.5 kt, its nose 30 deg off its route, and a B738 towed at 3 kt from 190 ft to the
-    /// side of it, pushed obliquely across T ahead of it, run pass by pass until the swept paths no longer share a zone: a
-    /// vacating aircraft is never held for a tow, so the tow holds, braking to its last clear sample and stopping there at 0 kt
-    /// on a priority edge with the taxier as what it yields to; it stays held while the taxier's own pose is in the zone (the goer
-    /// passing through), through the end of the taxier's vacating rank, and is never handed back to the pushback rules; once the
-    /// paths no longer meet it resumes.
-    /// </summary>
-    [Fact]
-    public void PushTaxier_TaxierVacatingARunway_TheTowHoldsUntilThePathsNoLongerMeetThenResumes()
-    {
-        if (StageCarveOut() is not { } run)
-        {
-            return;
-        }
-
-        RunwayInfo runway = SfoGroundHarness.Runway("28L");
-        int stoppedAt = -1;
-        int clearAt = -1;
-        int inZonePastVacating = 0;
-        for (int pass = 0; (pass < ManyPasses) && (clearAt < 0); pass++)
-        {
-            bool vacating = RunwayOccupancy.IsVacating(run.Vacating, AircraftBody.Of("E75L"), runway, run.Layout);
-            string[] log = RunFlownPass(run);
-            Assert.DoesNotContain(log, l => l.Contains("left to the pushback rules", StringComparison.Ordinal));
-            string[] zones = [.. log.Where(l => l.Contains("PSH/ARR: zone entry", StringComparison.Ordinal))];
-            Assert.All(zones, l => Assert.Contains(", PSH holds (", l, StringComparison.Ordinal));
-            if (!vacating && zones.Any(l => l.EndsWith("PSH holds (the other is in the zone)", StringComparison.Ordinal)))
-            {
-                inZonePastVacating++;
-            }
-
-            if ((stoppedAt < 0) && log.Any(IsZoneStop))
-            {
-                stoppedAt = pass;
-            }
-            else if ((stoppedAt >= 0) && (zones.Length == 0))
-            {
-                clearAt = pass;
-            }
-        }
-
-        for (int pass = 0; pass < ResumePasses; pass++)
-        {
-            RunFlownPass(run);
-        }
-
-        Assert.True(inZonePastVacating > 0, "the tow must stay held (the other is in the zone) after the taxier's vacating rank lapses");
-        string resumed = $"stopped {stoppedAt}, clear {clearAt}: {GroundTrace.OutcomeOf(run.Tow)} gs={run.Tow.GroundSpeed:F2}";
-        _output.WriteLine(resumed);
-        Assert.Equal("stopped 64, clear 182: limit=- yield=- warn=[] gs=1.00", resumed);
     }
 
     /// <summary>

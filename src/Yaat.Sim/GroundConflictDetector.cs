@@ -357,6 +357,7 @@ public static partial class GroundConflictDetector
         CloseTaxierPastTowPass(aircraft);
         CloseTugFinishShortPass(aircraft, layout);
         CloseWaitGraphPass(aircraft);
+        CarryGoerStops(aircraft);
         _tugFinishShortNotes = null;
         CloseSweepPass();
         _runwayRanks = null;
@@ -594,7 +595,7 @@ public static partial class GroundConflictDetector
         LogPairVisibility(pair, diagnosticLog);
         OneSidedPair? oneSided = BuildOneSidedPair(exemption, closing, a, b, diagnosticLog);
 
-        AircraftState? releasedPusher = ApplyPairResolution(pair, layout, diagnosticLog);
+        AircraftState? releasedPusher = ResolvePairKeepingStop(pair, layout, diagnosticLog);
         oneSided?.Finish(distFt, releasedPusher, diagnosticLog);
     }
 

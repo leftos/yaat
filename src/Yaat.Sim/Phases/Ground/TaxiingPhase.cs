@@ -447,6 +447,7 @@ public sealed partial class TaxiingPhase : Phase
 
         // The expedite acceleration is this phase's to publish, so it ends with the phase.
         ctx.Targets.DesiredAccelRate = null;
+        ctx.Aircraft.Ground.DropGoerStops();
 
         // Replaced while it waits on its stand, the taxi leaves the stand: a push that replaces it arms the call again.
         if (WaitsOnStand)

@@ -122,13 +122,13 @@ public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests
     private const double MergeDrivenFt = 200.0;
 
     /// <summary>
-    /// Two of a type merging at an SFO junction, C172s under 100 ft apart and B738s between 100 and 155 ft: the one the convergence
-    /// picks to go has the yielder in its way, and the yielder's own way is clear. The roles swap: the pick is held, the yielder
-    /// is not limited, drives through and past, and no outlines touch.
+    /// Two C172s merging at an SFO junction, under 100 ft apart: the one the convergence picks to go has the yielder in its way, and
+    /// the yielder's own way is clear. The roles swap: the pick is held, the yielder is not limited, drives through and past, and no
+    /// outlines touch. It passes with feet to spare; the B738s of
+    /// <see cref="Merge_TheYieldersWayIsTooCloseToCall_NeitherGoesOnAndTheStandoffIsSaid"/> would pass with inches.
     /// </summary>
     [Theory]
     [InlineData("C172", 0.0, 100.0)]
-    [InlineData("B738", 100.0, 155.0)]
     public void Merge_WinnersWayTouchesTheYielder_TheYielderDrivesOnAndThePairComesApart(string stageOf, double nearerFt, double furtherFt)
     {
         if (SfoGroundHarness.Build(output, AutoCrossRunwayMode.Off) is not { } ground)
@@ -181,6 +181,61 @@ public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests
         Assert.True(leastFt > 0.0, $"the outlines touched: {leastFt:F2} ft");
         Assert.True(changes <= 1, $"the held aircraft changed {changes} times");
     }
+
+    /// <summary>
+    /// Two B738s merging at SFO's A and M1, 100 to 155 ft apart: the roles swap as for the C172s, but the yielder's way leads past
+    /// the pick closer than the contact slack as judged, which is as near as a predicted path can be trusted. It would get by with
+    /// inches, and the judgement may not count on that: its stop stands though it turns past the pick, neither goes on, and the
+    /// standoff is said as soon as the two are at rest. The RPO's BREAK to the yielder then gets it going, without a touch.
+    /// </summary>
+    [Fact]
+    public void Merge_TheYieldersWayIsTooCloseToCall_NeitherGoesOnAndTheStandoffIsSaid()
+    {
+        if (SfoGroundHarness.Build(output, AutoCrossRunwayMode.Off) is not { } ground)
+        {
+            return;
+        }
+
+        MergeStage stage = MergeStages["B738"];
+        GroundNode junction = Assert.IsType<GroundNode>(ground.Layout.FindIntersectionNode(stage.Junction.A, stage.Junction.B));
+        AircraftState winner = SpawnMerging(ground, junction, ("AAA1", stage.Type), stage.Winner);
+        AircraftState yielder = SpawnMerging(ground, junction, ("BBB2", stage.Type), stage.Yielder);
+        Assert.InRange(FeetBetween(winner.Position, yielder.Position), 100.0, 155.0);
+        Assert.Contains(OnePass(ground.Layout, winner, yielder), line => SwapOf(line) is ("AAA1", "BBB2"));
+
+        double leastFt = double.MaxValue;
+        int? restedAt = null;
+        int? saidAt = null;
+        RunSeconds(
+            ground.Engine,
+            (1, MergeSeconds),
+            (second, _) =>
+            {
+                leastFt = Math.Min(leastFt, GroundOutline.ClearanceBetween(winner, false, yielder));
+                bool atRest = (winner.GroundSpeed <= TugReleasePhase.AtRestKts) && (yielder.GroundSpeed <= TugReleasePhase.AtRestKts);
+                restedAt ??= atRest ? second : null;
+                saidAt ??= StandoffBreak.IsAnnounced(ground.Engine, "AAA1", "BBB2") ? second : null;
+            }
+        );
+        output.WriteLine($"at rest from second {restedAt}, said in second {saidAt}, least clearance {leastFt:F2} ft");
+        Assert.True(leastFt >= GroundOutlineSweep.OutlineClearanceSlackFt, $"the two came {leastFt} ft apart");
+        Assert.True(winner.GroundSpeed <= TugReleasePhase.AtRestKts, "the pick went on");
+        Assert.True(yielder.GroundSpeed <= TugReleasePhase.AtRestKts, "the yielder went on");
+        Assert.InRange(saidAt ?? int.MaxValue, restedAt ?? int.MaxValue, (restedAt ?? 0) + StandoffSaidWithinSeconds);
+
+        LatLon yielderAt = yielder.Position;
+        CommandResult result = ground.Engine.SendCommand("BBB2", "BREAK");
+        Assert.True(result.Success, result.Message);
+        leastFt = double.MaxValue;
+        RunSeconds(ground.Engine, (1, MergeSeconds), (_, _) => leastFt = Math.Min(leastFt, GroundOutline.ClearanceBetween(winner, false, yielder)));
+        double drivenFt = FeetBetween(yielderAt, yielder.Position);
+        output.WriteLine($"after BREAK the yielder drove {drivenFt:F0} ft, least clearance {leastFt:F2} ft");
+        Assert.True(drivenFt >= MergeDrivenFt, $"the yielder got only {drivenFt:F0} ft in {MergeSeconds} s after BREAK");
+        Assert.True(leastFt > 0.0, $"the outlines touched after BREAK: {leastFt} ft");
+    }
+
+    /// <summary>How long (s) after the two come to rest the standoff may take to be said: the rule waits for a second pass.</summary>
+    private const int StandoffSaidWithinSeconds = 1;
 
     private static AircraftState SpawnMerging(
         SfoGround ground,

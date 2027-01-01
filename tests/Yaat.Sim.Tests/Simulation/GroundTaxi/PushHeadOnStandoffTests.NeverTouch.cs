@@ -30,6 +30,18 @@ public partial class PushHeadOnStandoffTests
             return;
         }
 
+        (double closestFt, string[] movedOn) = WatchToRest(meeting, _ => { });
+        Assert.True(closestFt > 0.0, $"{Pushed} and {Partner} drove through each other");
+        Assert.True(movedOn.Length == 0, string.Join("\n", movedOn));
+    }
+
+    /// <summary>
+    /// Ticks until both are at rest, each second followed by <paramref name="eachSecond"/> with its number, and reads the released
+    /// aircraft's stops.
+    /// </summary>
+    /// <returns>The closest the two came, feet, and what is wrong with any two stops in a row.</returns>
+    private (double ClosestFt, string[] MovedOn) WatchToRest(Meeting meeting, Action<int> eachSecond)
+    {
         double closestFt = double.MaxValue;
         var stops = new List<GoerStop>();
         GroundConflictDetector.DebugSink = line => NoteGoerStop(meeting, line, stops);
@@ -39,6 +51,7 @@ public partial class PushHeadOnStandoffTests
             {
                 Tick(meeting);
                 closestFt = Math.Min(closestFt, ClearanceFt(meeting));
+                eachSecond(second);
             }
         }
         finally
@@ -46,10 +59,8 @@ public partial class PushHeadOnStandoffTests
             GroundConflictDetector.DebugSink = null;
         }
 
-        string[] movedOn = [.. stops.Zip(stops.Skip(1)).Select(MovedOn).OfType<string>()];
-        output.WriteLine($"closest {closestFt:F1} ft; {stops.Count} stops; {Describe(meeting)}");
-        Assert.True(closestFt > 0.0, $"{Pushed} and {Partner} drove through each other");
-        Assert.True(movedOn.Length == 0, string.Join("\n", movedOn));
+        output.WriteLine($"closest {closestFt:F2} ft; {stops.Count} stops; {Describe(meeting)}");
+        return (closestFt, [.. stops.Zip(stops.Skip(1)).Select(MovedOn).OfType<string>()]);
     }
 
     /// <summary>One pass's stop for the released aircraft: how far ahead of it, and where the two were.</summary>

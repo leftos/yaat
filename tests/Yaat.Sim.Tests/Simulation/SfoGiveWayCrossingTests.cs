@@ -54,8 +54,7 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
         using (archive)
         {
             var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
-            SfoGiveWayPrefixFixture.ReplayThroughTheWedge(engine, archive.ToBaseSessionRecording(), 2098);
-            SfoGiveWayPrefixFixture.BreakTheSecondStandoff(engine);
+            SfoGiveWayPrefixFixture.ReplayPastBothStandoffs(engine, archive.ToBaseSessionRecording(), 2098);
             RemoveUal512(engine);
 
             AircraftState held = Assert.IsType<AircraftState>(engine.FindAircraft(HeldCallsign));

@@ -41,7 +41,15 @@ public class AircraftGroundOps
 
     private string? _layoutAirportId;
 
-    public TaxiRoute? AssignedTaxiRoute { get; set; }
+    public TaxiRoute? AssignedTaxiRoute
+    {
+        get;
+        set
+        {
+            field = value;
+            DropGoerStops();
+        }
+    }
 
     /// <summary>
     /// The shape of the turn about the assigned taxi route starts with on the taxiway the aircraft stood on, while the
@@ -79,7 +87,15 @@ public class AircraftGroundOps
     /// Ground phases honour this via <see cref="IsImmobile"/>; each phase decides how
     /// to bring the aircraft to a stop (decel, snap-to-zero, etc).
     /// </summary>
-    public HoldDirective? Hold { get; set; }
+    public HoldDirective? Hold
+    {
+        get;
+        set
+        {
+            field = value;
+            DropGoerStops();
+        }
+    }
 
     /// <summary>
     /// True when the aircraft is under any active hold directive. All ground phases
@@ -367,6 +383,26 @@ public class AircraftGroundOps
     /// </summary>
     internal MutualStopNote? MutualStopHeldForLastPass { get; set; }
 
+    /// <summary>A stop short of another aircraft given to one a mutual stop had released.</summary>
+    /// <param name="Other">The callsign of the aircraft it stops short of.</param>
+    /// <param name="AheadFt">How far ahead it stops, feet along its path.</param>
+    internal readonly record struct GoerStopNote(string Other, double AheadFt);
+
+    /// <summary>
+    /// The stops the last <see cref="GroundConflictDetector"/> pass gave this aircraft when a mutual stop released it and its way
+    /// met the other, one for each other aircraft, in the order given; null when it gave none. The next pass judges it on the path
+    /// it flies while braking to the nearest, and keeps each until its way past that aircraft is clear. Dropped with what they were
+    /// measured on (<see cref="DropGoerStops"/>). In the snapshot, so a restored world brakes it as the one it was taken from.
+    /// </summary>
+    internal IReadOnlyList<GoerStopNote>? GoerStopsLastPass { get; set; }
+
+    /// <summary>
+    /// Forgets <see cref="GoerStopsLastPass"/>: the route they were measured along is replaced or dropped (a taxi, a push, a
+    /// warp), a hold is given or lifted, or the taxi ends (a hold short reached, its last node), and the distance means nothing
+    /// on what comes next.
+    /// </summary>
+    internal void DropGoerStops() => GoerStopsLastPass = null;
+
     /// <summary>
     /// The crossing stop curve limited this aircraft in the last <see cref="GroundConflictDetector"/> pass. The next pass reads
     /// and clears it at its start, and gives the aircraft the curve again even once its crossing has ended, so a crossing that
@@ -653,6 +689,9 @@ public class AircraftGroundOps
             MutualStopHeldForLastPass = MutualStopHeldForLastPass is { } note
                 ? new MutualStopNoteDto { Other = note.Other, Reason = note.Reason }
                 : null,
+            GoerStopsLastPass = GoerStopsLastPass is { } stops
+                ? [.. stops.Select(static stop => new GoerStopNoteDto { Other = stop.Other, AheadFt = stop.AheadFt })]
+                : null,
             RunwayQueuePosition = RunwayQueuePosition,
             RunwayQueueRunway = RunwayQueueRunway,
             RunwayQueueIntersection = RunwayQueueIntersection,
@@ -719,6 +758,10 @@ public class AircraftGroundOps
             BrakedByDetectorLastPass = dto.BrakedByDetectorLastPass,
             HeldBySweptPairLastPass = dto.HeldBySweptPairLastPass,
             MutualStopHeldForLastPass = dto.MutualStopHeldForLastPass is { } note ? new MutualStopNote(note.Other, note.Reason) : null,
+            // After AssignedTaxiRoute and Hold: setting either drops it.
+            GoerStopsLastPass = dto.GoerStopsLastPass is { } stops
+                ? [.. stops.Select(static stop => new GoerStopNote(stop.Other, stop.AheadFt))]
+                : null,
             RunwayQueuePosition = dto.RunwayQueuePosition,
             RunwayQueueRunway = dto.RunwayQueueRunway,
             RunwayQueueIntersection = dto.RunwayQueueIntersection,

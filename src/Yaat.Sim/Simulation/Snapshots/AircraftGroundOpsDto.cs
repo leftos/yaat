@@ -52,6 +52,16 @@ public sealed class MutualStopNoteDto
     public required string Reason { get; init; }
 }
 
+/// <summary>A <see cref="AircraftGroundOps.GoerStopNote"/>: a stop short of another aircraft.</summary>
+public sealed class GoerStopNoteDto
+{
+    /// <summary>The callsign of the aircraft it stops short of.</summary>
+    public required string Other { get; init; }
+
+    /// <summary>How far ahead it stops, feet along its path.</summary>
+    public required double AheadFt { get; init; }
+}
+
 public sealed class AircraftGroundOpsDto
 {
     public string? LayoutAirportId { get; init; }
@@ -181,6 +191,14 @@ public sealed class AircraftGroundOpsDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public MutualStopNoteDto? MutualStopHeldForLastPass { get; init; }
+
+    /// <summary>
+    /// The stops the ground conflict detector's last pass gave an aircraft a mutual stop had released, so the next pass judges the
+    /// path it brakes along and keeps them until its way is clear; optional — earlier snapshots restore none. Written only when
+    /// set, so a snapshot with no aircraft so stopped is byte-identical to one taken before the field existed.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<GoerStopNoteDto>? GoerStopsLastPass { get; init; }
 
     /// <summary>1-based position in the departure line at this aircraft's destination-runway hold-short node, or 0 when not in a countable line.</summary>
     public int RunwayQueuePosition { get; init; }
