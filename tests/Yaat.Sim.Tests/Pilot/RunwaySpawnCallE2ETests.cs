@@ -7,6 +7,7 @@ using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Tests.Simulation;
 
 namespace Yaat.Sim.Tests.Pilot;
 
@@ -342,6 +343,164 @@ public class RunwaySpawnCallE2ETests
     }
 
     [Fact]
+    public void UntoweredField_VfrDeclinesForTrafficOnTheRunway_GoesOnceItIsFree()
+    {
+        if (LoadBehindAnother(Aun with { Rules = "VFR" }) is not { } run)
+        {
+            return;
+        }
+
+        AssertDeclinesLinedUp(run, 240);
+        Tick(run, 60);
+        Assert.True(run.Aircraft.IsOnGround, "departed with another on the runway");
+        Assert.NotNull(run.Aircraft.Ground.RefusedTakeoff);
+
+        run.Engine.RemoveFromWorld(FatFirst.Callsign);
+        int saidBefore = run.Terminal.Count;
+        Assert.True(TickUntil(run, () => !run.Aircraft.IsOnGround, 180) > 0, $"never took off: {run.Aircraft.Phases?.CurrentPhase?.Name}");
+        Assert.Empty(ReleaseLines(run));
+        Assert.Single(run.Terminal.Skip(saidBefore), t => t.Message == "[Auto] Untowered field — VFR departure on its own");
+    }
+
+    [Fact]
+    public void UntoweredField_VfrDeclinedAndToldToHold_StaysUntilResumed()
+    {
+        if (LoadBehindAnother(Aun with { Rules = "VFR" }) is not { } run)
+        {
+            return;
+        }
+
+        AssertDeclinesLinedUp(run, 240);
+        Send(run, "HOLD");
+        Tick(run, 30);
+        Assert.True(run.Aircraft.Ground.IsImmobile, "the hold never took effect");
+        run.Engine.RemoveFromWorld(FatFirst.Callsign);
+        Tick(run, 60);
+        Assert.IsType<HoldingInPositionPhase>(run.Aircraft.Phases!.CurrentPhase);
+
+        Send(run, "RES");
+        Assert.True(TickUntil(run, () => !run.Aircraft.IsOnGround, 120) > 0, $"never took off: {run.Aircraft.Phases?.CurrentPhase?.Name}");
+    }
+
+    /// <summary>The room's towered airports also come from the neighbouring ARTCCs, which the room's own config does not name.</summary>
+    [Fact]
+    public void FieldTheRoomListsAsTowered_VfrDeclines_StaysOnceTheRunwayIsFree()
+    {
+        if (LoadBehindAnother(Aun with { Rules = "VFR" }) is not { } run)
+        {
+            return;
+        }
+
+        run.Engine.Scenario!.ToweredAirports = ToweredAirports.FromIds([Aun.Airport]);
+        AssertDeclinesLinedUp(run, 240);
+        run.Engine.RemoveFromWorld(FatFirst.Callsign);
+        Tick(run, 60);
+
+        Assert.IsType<HoldingInPositionPhase>(run.Aircraft.Phases!.CurrentPhase);
+    }
+
+    /// <summary>An IFR pilot who declined the student's clearance there waits for the next one: he does not go by himself.</summary>
+    [Fact]
+    public void UntoweredField_IfrDeclinesForTrafficOnTheRunway_StaysOnceItIsFree()
+    {
+        if (LoadBehindAnother(Aun) is not { } run)
+        {
+            return;
+        }
+
+        CommandResult cto = run.Engine.SendCommand(Aun.Callsign, "CTO");
+        Assert.True(cto.Success, cto.Message);
+        AssertDeclinesLinedUp(run, 30);
+        run.Engine.RemoveFromWorld(FatFirst.Callsign);
+        Tick(run, 180);
+
+        Assert.True(run.Aircraft.IsOnGround, "an untowered IFR departure left on its own");
+        Assert.IsType<HoldingInPositionPhase>(run.Aircraft.Phases!.CurrentPhase);
+        Assert.DoesNotContain(run.Terminal, t => t.Message.Contains("[Auto]", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// At the bar after his taxi, at an untowered field with a ground layout (Fernandina Beach): the pilot who found the runway taken goes from
+    /// there as one lined up does.
+    /// </summary>
+    [Fact]
+    public void UntoweredField_VfrRefusesAtTheBar_GoesOnceTheRunwayIsFree()
+    {
+        if (SfoDepartureRoom.LoadAt("FHB", ["GA1", "GA2", "GA3", "GA3"], null) is not { } room)
+        {
+            return;
+        }
+
+        Assert.False(AiPositionResolver.IsTowered(_zoa!, "FHB"));
+        AircraftState pilot = DepartureBarRefusalTests.AtTheBar(room, "SWA200", "31", 0);
+        pilot.FlightPlan.FlightRules = "VFR";
+        room.LineUpAt("SWA300", "31", 2000);
+        room.Send(pilot.Callsign, "CTO");
+        Assert.True(room.TickUntil(() => pilot.Ground.RefusedTakeoff is not null, 10), $"never refused: {room.Heard(pilot.Callsign)}");
+        Assert.IsType<HoldingShortPhase>(pilot.Phases!.CurrentPhase);
+
+        room.Engine.RemoveFromWorld("SWA300");
+        double dueAt = pilot.Ground.RefusedTakeoffAtSeconds!.Value + SimulationEngine.SimulatedTowerCtoDelaySeconds(pilot.Callsign);
+        while (room.Now < dueAt - 1)
+        {
+            room.Engine.TickOneSecond();
+            Assert.Equal(0, room.TimesSaid(pilot.Callsign, "[Auto]"));
+        }
+
+        Assert.True(room.TickUntil(() => !pilot.IsOnGround, 240), $"never took off: {room.ReasonToWait(pilot, "31")}");
+        Assert.Equal(1, room.TimesSaid(pilot.Callsign, "[Auto] Untowered field — VFR departure on its own"));
+    }
+
+    /// <summary>
+    /// AUN has no ground layout to line up by. In an RPO room the pilot who declined there is on the centreline already, so the controller's next
+    /// clearance puts him in position or sends him off from where he stands.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FieldWithNoLayout_RpoRoom_DeclinedLinedUp_GoesOnTheControllersNextClearance(bool linesUpFirst)
+    {
+        if (LoadBehindAnother(Aun with { Rules = "VFR" }) is not { } run)
+        {
+            return;
+        }
+
+        run.Engine.Scenario!.SoloTrainingMode = false;
+        Assert.Null(new TestAirportGroundData().GetLayout(Aun.Airport));
+        Send(run, "CTO");
+        AssertDeclinesLinedUp(run, 30);
+        run.Engine.RemoveFromWorld(FatFirst.Callsign);
+        Tick(run, 60);
+        Assert.IsType<HoldingInPositionPhase>(run.Aircraft.Phases!.CurrentPhase);
+
+        if (linesUpFirst)
+        {
+            Send(run, "LUAW");
+            Tick(run, 30);
+            Assert.IsType<LinedUpAndWaitingPhase>(run.Aircraft.Phases!.CurrentPhase);
+        }
+
+        Send(run, "CTO");
+        Assert.True(TickUntil(run, () => !run.Aircraft.IsOnGround, 120) > 0, $"never took off: {run.Aircraft.Phases?.CurrentPhase?.Name}");
+    }
+
+    private static void Send(Run run, string command)
+    {
+        CommandResult result = run.Engine.SendCommand(run.Aircraft.Callsign, command);
+        Assert.True(result.Success, $"{command}: {result.Message}");
+    }
+
+    private static void AssertDeclinesLinedUp(Run run, int maxSeconds)
+    {
+        Assert.True(
+            TickUntil(run, () => run.Aircraft.Phases?.CurrentPhase is HoldingInPositionPhase, maxSeconds) > 0,
+            $"never declined: {run.Aircraft.Phases?.CurrentPhase?.Name}; {string.Join(" | ", run.Terminal.Select(t => t.Message))}"
+        );
+        Assert.NotNull(run.Aircraft.Ground.RefusedTakeoff);
+        Assert.True(run.Aircraft.IsOnGround);
+    }
+
+    [Fact]
     public void NoPreset_CenterStudent_UntoweredField_AddressesCenter_WhenNoCallNameIsConfigured()
     {
         if (Load(Aun, "OAK_14_CTR", "CTR", []) is not { } run)
@@ -592,6 +751,26 @@ public class RunwaySpawnCallE2ETests
         (SimulationEngine engine, List<TerminalEntry> terminal) = prepared;
         engine.TickOneSecond();
         AircraftState aircraft = engine.FindAircraft(spawn.Callsign) ?? throw new InvalidOperationException($"{spawn.Callsign} did not spawn");
+        return new Run(engine, aircraft, terminal);
+    }
+
+    /// <summary>
+    /// <see cref="Load"/> under an approach student, with another aircraft lined up 1,500 ft down the runway. That one spawns at FAT, since a
+    /// runway spawn waits for as long as another is on its runway.
+    /// </summary>
+    private Run? LoadBehindAnother(Spawn spawn)
+    {
+        if (Prepare(spawn, "FAT_F_APP", "APP", [], FatFirst with { DelaySeconds = 0 }) is not { } prepared)
+        {
+            return null;
+        }
+
+        (SimulationEngine engine, List<TerminalEntry> terminal) = prepared;
+        engine.Scenario!.AutoRejectTakeoffOnOccupiedRunway = true;
+        engine.TickOneSecond();
+        AircraftState aircraft = engine.FindAircraft(spawn.Callsign) ?? throw new InvalidOperationException($"{spawn.Callsign} did not spawn");
+        AircraftState ahead = engine.FindAircraft(FatFirst.Callsign) ?? throw new InvalidOperationException($"{FatFirst.Callsign} did not spawn");
+        DepartureBarMovingTrafficTests.Put(ahead, RunwaySpawnCall.RunwayOf(aircraft)!, new LinedUpAndWaitingPhase(), (1500, 0, 0));
         return new Run(engine, aircraft, terminal);
     }
 

@@ -15,7 +15,7 @@ using Yaat.Sim.Speech;
 
 namespace Yaat.Sim.Commands;
 
-internal static class FlightCommandHandler
+internal static partial class FlightCommandHandler
 {
     /// <summary>
     /// The readback of a direct to <paramref name="fixNames"/>: "Proceed direct to", or with a turn direction "Turn left, direct" /
@@ -2704,18 +2704,6 @@ internal static class FlightCommandHandler
         // An instructor action, but leaving the ground ends a MON's ground monitoring.
         aircraft.EndGroundMonitoring();
         return CommandDispatcher.Ok($"Warped to {cmd.PositionLabel}, heading {heading.Degrees:000}, {altitude:N0} ft, {speed} kts");
-    }
-
-    /// <summary>
-    /// Drops a recorded runway use not made yet: a warp ends the takeoff roll, whose wake no liftoff would then time, and the flight toward
-    /// the threshold, which the new position says nothing of. After the phases are cleared, since a go-around writes such a use as it ends.
-    /// </summary>
-    private static void DropOpenRunwayUse(AircraftState aircraft)
-    {
-        if (aircraft.LastRunwayUse is { AirborneAtSeconds: null } or { ToCome: not null })
-        {
-            aircraft.LastRunwayUse = null;
-        }
     }
 
     /// <summary>

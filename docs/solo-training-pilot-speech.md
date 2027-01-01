@@ -459,7 +459,7 @@ In an RPO room nothing below departs on its own: a towered or VFR spawn holds li
 - **Towered field** (the loaded ARTCC config has a tower-cab facility — `Atct`, `AtctTracon` or `AtctRapcon` — for the runway's airport, `AiPositionResolver.IsTowered`, evaluated by the engine and passed in as `PhaseContext.IsRunwaySpawnFieldTowered`).
 
   After `LinedUpReadyDelaySeconds` (90 s) the engine clears it for takeoff (`SimulationEngine.ProcessRunwaySpawnAutoTakeoffs` → `AutoIssueTakeoffClearance`, terminal note "[Auto] Towered field — cleared for takeoff by the simulated tower"), scripted, so the airborne check-in follows.
-- **Untowered field, VFR**: after the same 90 s it departs on its own, the same way ("[Auto] Untowered field — VFR departure on its own").
+- **Untowered field, VFR**: after the same 90 s it departs on its own, the same way ("[Auto] Untowered field — VFR departure on its own"). One who declines that clearance for traffic on the runway goes by itself again (**At a field with no tower**, under "Refused takeoff clearance at the departure bar").
 - **Untowered field, IFR**: it never departs on its own.
 
   Under a student working a radar position (`StudentPositionType` `APP` or `CTR`), 5–10 s after lining up (5 s plus an FNV-1a draw on the callsign, `RunwaySpawnCall.ReleaseRequestDelaySeconds`) it asks the student for its release — "NorCal Approach, runway 25 at {airport's spoken name}, ready for departure, request release." (`RunwaySpawnCall.TryRequestRelease` → `PilotResponder.BuildReleaseRequest`).
@@ -610,6 +610,10 @@ A clearance declined lined up, before the roll, is recorded there too (`Rejected
 Afterwards, where somebody answers for the tower, the `Takeoff` request is open again (`PilotRequestTracker.ReopenTakeoff`), so the ready call follows 120 s later; one refused while taxiing makes the ordinary ready call at the bar.
 
 In an RPO room `HoldingShortPhase` repeats "tower, holding short runway 28R, ready for departure." at its departure bar only, every 120 s from the refusal, until a `CTO`, `LUAW`, new taxi, `HOLD` or `CROSS` clears the record or somebody answers for the tower. The silent simulated tower clears it again in its turn.
+
+**At a field with no tower** nobody clears a VFR departure again: in a solo room he goes by himself (`SimulationEngine.ProcessDueDepartures`, `IsDueToGoByItself`), at the bar or standing on the runway after declining lined up. He goes `SimulatedTowerCtoDelaySeconds` after the refusal at the earliest, once `SimulatedTowerRunwayGuard` finds the runway free, with the terminal note "[Auto] Untowered field — VFR departure on its own". One told to `HOLD` stays until `RES`.
+
+`MayGoByItself` leaves out an IFR departure, one held for release or released, a field where the student works the tower, and a field that the room's own ARTCC config or `ToweredAirports` (every loaded config) gives a tower.
 
 ## Pending-request reminders
 

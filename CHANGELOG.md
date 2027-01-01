@@ -56,6 +56,8 @@
 
 ### Fixed
 
+- In solo sessions, a VFR pilot at an untowered field who declines takeoff for traffic on the runway goes once it is free, instead of waiting forever.
+- At an airport with no ground map, a pilot who declined takeoff while lined up now goes on your next CTO instead of staying put.
 - Two YAAT programs starting at the same moment no longer fail on the data cache they share.
 - Text typed with BM, NOTE and TIMER keeps the case you typed it in.
 - The Bookmarks list shows each bookmark's whole text, and a timeline tick names every bookmark of its second.

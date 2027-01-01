@@ -54,8 +54,8 @@ internal static class CrossingPrecedingRows
         Landed(SecondsToFly(other, FeetToClearInTheAir(other, runway)));
 
     /// <summary>
-    /// Whether <paramref name="other"/> is on the crossing runway and holds nothing up there: lined up or lining up with no takeoff clearance,
-    /// short of the departure's runway or on it, or landed and sure to stay short of it.
+    /// Whether <paramref name="other"/> is on the crossing runway and holds nothing up there: lined up or lining up with no takeoff clearance, or
+    /// with one its pilot declined, short of the departure's runway or on it, or landed and sure to stay short of it.
     /// </summary>
     /// <param name="other">The other aircraft, no arrival to the runway.</param>
     /// <param name="runway">The crossing runway.</param>
@@ -66,7 +66,7 @@ internal static class CrossingPrecedingRows
             return false;
         }
 
-        return other.Phases?.CurrentPhase is LineUpPhase or LinedUpAndWaitingPhase
+        return (other.Phases?.CurrentPhase is LineUpPhase or LinedUpAndWaitingPhase) || RejectedTakeoff.AwaitsAnotherClearance(other)
             ? RunwayClearance.IsLiningUp(other, runway.Runway) && !RunwayClearance.IsClearedForTakeoff(other, runway.Runway)
             : IsLanderStayingShort(other, runway);
     }

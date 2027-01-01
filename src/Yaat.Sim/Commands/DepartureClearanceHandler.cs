@@ -1329,51 +1329,6 @@ internal static partial class DepartureClearanceHandler
         return string.Equals(entry, taxiway, StringComparison.OrdinalIgnoreCase);
     }
 
-    internal static CommandResult LineUpFromPosition(
-        AircraftState aircraft,
-        DepartureRequest request,
-        AirportGroundLayout? groundLayout,
-        ILogger logger,
-        ActiveRunways activeRunways
-    )
-    {
-        (ClearanceType clearanceType, DepartureInstruction departure, int? assignedAltitude, _, _, _, _) = request;
-        if (aircraft.Phases?.AssignedRunway is not { } runway)
-        {
-            return new CommandResult(false, "No runway assigned — use RWY first");
-        }
-
-        // Unlike the hold-short path, this one starts the rebuilt phase list itself instead of leaving
-        // it to the tick loop, so the layout has to be threaded in: LineUpPhase.OnStart faults on a null
-        // ctx.GroundLayout and the aircraft accepts the clearance without ever moving (issue #315).
-        AirportGroundLayout? layout = groundLayout ?? aircraft.Ground.Layout;
-
-        // Clear the holding phase and rebuild with tower departure phases
-        // No route to the room's active runways: this handler is not given the dispatch context.
-        PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, layout);
-        aircraft.Phases.Clear(ctx);
-
-        aircraft.Phases = new PhaseList { AssignedRunway = runway };
-        aircraft.Procedure.DepartureRunway = runway.Designator;
-        DepartureRouteResult? routeResult = InsertTowerPhasesAfterCurrent(
-            aircraft,
-            clearanceType,
-            departure,
-            assignedAltitude,
-            runway,
-            logger,
-            activeRunways
-        );
-        // No route to the room's active runways: this handler is not given the dispatch context.
-        aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, layout));
-        SyncControllerAssignedAltitude(aircraft, clearanceType, assignedAltitude);
-
-        return BuildDepartureMessage(request, runway.Designator) with
-        {
-            Advisory = ProcedureSourceSidAdvisory(clearanceType, routeResult, aircraft),
-        };
-    }
-
     internal static CommandResult StoreDepartureClearanceDuringTaxi(AircraftState aircraft, DepartureRequest request)
     {
         (ClearanceType clearanceType, DepartureInstruction departure, int? assignedAltitude, _, _, _, _) = request;

@@ -37,7 +37,7 @@ internal static class RunwaySurface
     /// <summary>
     /// Whether <paramref name="departure"/> has a runway crossing left to make before it can depart the runway in use (7110.65
     /// 3-9-10.d): a crossing it is still in, or a bar to cross at, the one it holds short at or one ahead on its route, cleared or not
-    /// and whatever hold comes first. One lining up on the runway in use has none, nor has one held at that runway's own bar, unless
+    /// and whatever hold comes first. One lining up or lined up on the runway in use has none, nor has one held at that runway's own bar, unless
     /// its route goes on to a later bar for it on the far side.
     /// </summary>
     public static bool HasCrossingLeft(AircraftState departure, GateInputs inputs)
@@ -64,7 +64,7 @@ internal static class RunwaySurface
     }
 
     private static bool IsLiningUpOn(AircraftState departure, RunwayInfo runway) =>
-        (departure.Phases?.CurrentPhase is LineUpPhase or LinedUpAndWaitingPhase)
+        ((departure.Phases?.CurrentPhase is LineUpPhase or LinedUpAndWaitingPhase) || RejectedTakeoff.AwaitsAnotherClearance(departure))
         && (RunwaySpawnCall.RunwayOf(departure) is { } own)
         && GateTraffic.IsSamePavement(own, runway);
 

@@ -110,7 +110,8 @@ public sealed partial class SimulationEngine
     /// request: lined up in a solo room, it starts the released departure's clock (<see cref="ProcessDueDepartures"/>)
     /// at once (<see cref="StartSpawnGateRelease"/>). Closes the call-up decision of every such spawn that has left its
     /// lined-up position or whose student works the tower there, so <see cref="IsRunwaySpawnFieldTowered"/> stops
-    /// evaluating it.
+    /// evaluating it. One whose pilot then declines that clearance for traffic on the runway is cleared again by
+    /// <see cref="ProcessDueDepartures"/>.
     /// </summary>
     internal void ProcessRunwaySpawnAutoTakeoffs()
     {

@@ -1,3 +1,4 @@
+using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
@@ -10,18 +11,20 @@ namespace Yaat.Sim.Simulation;
 public sealed partial class SimulationEngine
 {
     /// <summary>
-    /// The takeoff clearances nobody in the room gives, in a solo room only, judged in one pass over both kinds of departure at their departure
+    /// The takeoff clearances nobody in the room gives, in a solo room only, judged in one pass over the three kinds of departure at their departure
     /// runway (<see cref="IsAtItsDepartureRunway"/>):
     /// <list type="bullet">
     /// <item>one released from a hold for release, a deterministic readback jitter after its release (<see cref="IsDueAfterItsRelease"/>);</item>
     /// <item>one the student transferred to a tower that is simulated (<see cref="PilotContactRoster.TowerIsSimulatedAt"/>),
     /// <see cref="SimulatedTowerCtoDelaySeconds"/> after the transfer, or after its pilot refused an earlier takeoff clearance for traffic on the
-    /// runway (<see cref="IsDueForSimulatedTowerTakeoff"/>).</item>
+    /// runway (<see cref="IsDueForSimulatedTowerTakeoff"/>);</item>
+    /// <item>one flying VFR from a field with no tower whose pilot refused a takeoff clearance for traffic on the runway, which goes by itself as
+    /// long after that (<see cref="IsDueToGoByItself"/>).</item>
     /// </list>
     /// Before them the pilots who gave up a takeoff during the roll are taken a step further on their way off the runway and back, which gives the
     /// simulated tower's taxi orders too (<see cref="ProcessTaxiBacks"/>).
     /// For a pilot who declined his clearance lined up, both delays count from the refusal (<see cref="DeclinedLinedUpAtSeconds"/>).
-    /// They are taken by the time of the release or the transfer, then by callsign, and each is cleared when the runway is free
+    /// They are taken by the time of the release, the transfer or the refusal, then by callsign, and each is cleared when the runway is free
     /// (<see cref="SimulatedTowerRunwayGuard"/>), counting those cleared before it in the pass. One that has to wait keeps its release or its
     /// transfer, is asked about again next second, and does not stop the next. In an RPO room a released departure is released and nothing more,
     /// and leaves on the RPO's takeoff clearance or its preset. Reads only snapshotted state and the memoized roster, records nothing and draws
@@ -38,7 +41,9 @@ public sealed partial class SimulationEngine
         }
 
         ProcessTaxiBacks(traffic);
-        List<AircraftState> due = traffic.FindAll(ac => IsDueAfterItsRelease(ac, scenario) || IsDueForSimulatedTowerTakeoff(ac, scenario));
+        List<AircraftState> due = traffic.FindAll(ac =>
+            IsDueAfterItsRelease(ac, scenario) || IsDueForSimulatedTowerTakeoff(ac, scenario) || IsDueToGoByItself(ac, scenario)
+        );
         due.Sort(CompareByDueTime);
         foreach (AircraftState ac in due)
         {
@@ -136,11 +141,22 @@ public sealed partial class SimulationEngine
         }
 
         _simulatedTowerWaitReasons.Remove(ac.Callsign);
-        string note = ac.Ground.ReleasedForDeparture
-            ? "[HFR] Released — cleared for takeoff"
-            : $"[Sim tower] Cleared for takeoff, runway {runway.Designator}";
+        string note = TakeoffNoteOf(ac, runway, Scenario!);
         ac.Ground.ReleasedForDeparture = false;
         AutoIssueTakeoffClearance(ac, note);
+    }
+
+    /// <summary>What the terminal says of a due departure's takeoff clearance: who gives it, or that the pilot goes by himself.</summary>
+    private static string TakeoffNoteOf(AircraftState ac, RunwayInfo runway, SimScenarioState scenario)
+    {
+        if (ac.Ground.ReleasedForDeparture)
+        {
+            return "[HFR] Released — cleared for takeoff";
+        }
+
+        return MayGoByItself(ac, scenario)
+            ? "[Auto] Untowered field — VFR departure on its own"
+            : $"[Sim tower] Cleared for takeoff, runway {runway.Designator}";
     }
 
     /// <summary>Logs at Debug that <paramref name="callsign"/> was released in an RPO room, with no automatic takeoff clearance.</summary>
@@ -175,6 +191,33 @@ public sealed partial class SimulationEngine
         && (scenario.ElapsedSeconds >= stamp + SimulatedTowerCtoDelaySeconds(ac.Callsign))
         && IsAtItsDepartureRunway(ac)
         && scenario.PilotContacts.TowerIsSimulatedAt(PilotContactRoster.SurfaceAirportOf(ac));
+
+    /// <summary>
+    /// A departure that may go by itself (<see cref="MayGoByItself"/>), at its departure runway, whose pilot refused the takeoff clearance it had
+    /// at least <see cref="SimulatedTowerCtoDelaySeconds"/> ago and has no other, taken or waiting out his reaction delay. One told to hold stays.
+    /// </summary>
+    private static bool IsDueToGoByItself(AircraftState ac, SimScenarioState scenario) =>
+        (ac.Ground.RefusedTakeoffAtSeconds is { } refusedAt)
+        && (scenario.ElapsedSeconds >= refusedAt + SimulatedTowerCtoDelaySeconds(ac.Callsign))
+        && IsAtItsDepartureRunway(ac)
+        && !HasTakeoffClearance(ac)
+        && !RunwayClearance.HasPendingEntry(ac)
+        && !ac.Ground.IsImmobile
+        && MayGoByItself(ac, scenario);
+
+    /// <summary>
+    /// Flying VFR from a field with no tower, by the room's own config (<see cref="AiPositionResolver.IsTowered"/>) and by all it has loaded
+    /// (<see cref="SimScenarioState.ToweredAirports"/>), where the student works none either, and neither held for release nor released, which has
+    /// its own clearance: no controller clears it for takeoff.
+    /// </summary>
+    private static bool MayGoByItself(AircraftState ac, SimScenarioState scenario) =>
+        ac.FlightPlan.IsVfr
+        && !ac.Ground.HeldForRelease
+        && !ac.Ground.ReleasedForDeparture
+        && (RunwaySpawnCall.RunwayOf(ac) is { AirportId: { } airport })
+        && !scenario.PilotContacts.StudentWorksTowerAt(airport)
+        && !scenario.ToweredAirports.IsTowered(airport)
+        && !((scenario.ArtccConfig is { } config) && AiPositionResolver.IsTowered(config, airport));
 
     /// <summary>
     /// A takeoff clearance stored for the taxi, or one given at the bar or lined up that the phase has not acted on yet: a

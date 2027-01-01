@@ -17,7 +17,8 @@ internal static class RunwayClearance
 {
     /// <summary>
     /// Whether the aircraft is lined up on <paramref name="runway"/>'s end and not rolling, or cleared to line up or take off there:
-    /// lining up, lined up, holding a clearance stored while it taxis, or inside the reaction delay of one just issued.
+    /// lining up, lined up, its pilot having declined a clearance there or not (<see cref="RejectedTakeoff.AwaitsAnotherClearance"/>), holding a
+    /// clearance stored while it taxis, or inside the reaction delay of one just issued.
     /// </summary>
     public static bool IsLiningUp(AircraftState aircraft, RunwayInfo runway)
     {
@@ -29,6 +30,7 @@ internal static class RunwayClearance
         return aircraft.Phases?.CurrentPhase switch
         {
             LineUpPhase or LinedUpAndWaitingPhase => IsBareClearanceFor(aircraft, runway),
+            HoldingInPositionPhase when RejectedTakeoff.AwaitsAnotherClearance(aircraft) => IsBareClearanceFor(aircraft, runway),
             TakeoffPhase => false,
             _ => HoldsStored(aircraft, runway, takeoffOnly: false) || HasPending(aircraft, runway, takeoffOnly: false),
         };

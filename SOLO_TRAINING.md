@@ -256,6 +256,8 @@ When you work Tower, clear it again once the traffic has gone; it calls ready ag
 
 A pilot who declines lined up, before the takeoff roll begins ("unable, traffic on the runway"), stands on the runway without a clearance. When you work Tower, clear it again once the traffic has gone. The simulated tower clears it again once the runway is free and its usual delay has run from the refusal, with the same departure and altitude.
 
+At an untowered field, a VFR pilot who declined his takeoff for traffic on the runway, at the bar or lined up, goes by himself once the runway is free, 5 to 20 seconds after the refusal at the earliest ("[Auto] Untowered field — VFR departure on its own"). `HOLD` keeps him until `RES`. This does not apply to an IFR departure, one held or released for departure, a field where you work the tower, or a field that any loaded ARTCC config gives a tower.
+
 A pilot who rejected his takeoff below 100 kt is ordered off the runway by the simulated tower 30 seconds after he stopped, once nobody is in the way. With you or AI Ground on Ground, he leaves by the next usable exit, changes to Ground and asks for taxi back ("San Francisco Ground, clear of runway 28R at N, request taxi back to runway 28R."); as Ground, taxi him and send him to the tower again with `CT` or `MON`.
 
 He also waits for every aircraft you cleared across the runway, or onto it, between him and that exit. As Ground you then get a terminal line from the tower, "[Sim tower] Cancel SWA300's crossing of runway 28R at E, traffic taxiing off the runway", repeated every two minutes. Answer it with `HS 28R` to that aircraft, or let it cross first; for a takeoff clearance use `CTOC`. Clear it across again once he is past.

@@ -167,8 +167,26 @@ public class RejectedTakeoffRecordTests
         Assert.Equal(record, pilot.Ground.RejectedTakeoff);
     }
 
+    /// <summary>A warp moves the aircraft away from the runway and the line it entered it by.</summary>
+    [Theory]
+    [InlineData("WARPG @D3")]
+    [InlineData("WARP SFO 280 030 150")]
+    public void AWarp_ForgetsTheLineItEnteredTheRunwayBy(string warp)
+    {
+        if (Load() is not { } room)
+        {
+            return;
+        }
+
+        AircraftState pilot = RollsFromTheBar(room, 0);
+        Assert.NotNull(pilot.Ground.RunwayEntryBarNodeId);
+        room.Send(Pilot, warp);
+
+        Assert.Null(pilot.Ground.RunwayEntryBarNodeId);
+    }
+
     /// <summary>Taxied up to the first line of 28R on its route to <paramref name="boundFor"/>, and held there.</summary>
-    private static AircraftState HoldsAtACrossingOf28R(SfoDepartureRoom room, string boundFor)
+    internal static AircraftState HoldsAtACrossingOf28R(SfoDepartureRoom room, string boundFor)
     {
         AircraftState pilot = room.Aircraft(Pilot);
         if (boundFor == "28L")
