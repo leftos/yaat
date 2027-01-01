@@ -1,0 +1,169 @@
+diff --git a/tests/Yaat.Sim.Tests/GroundConflictDetectorTests.cs b/tests/Yaat.Sim.Tests/GroundConflictDetectorTests.cs
+index 7ee75c5f5..90c34c408 100644
+--- a/tests/Yaat.Sim.Tests/GroundConflictDetectorTests.cs
++++ b/tests/Yaat.Sim.Tests/GroundConflictDetectorTests.cs
+@@ -5908,12 +5908,32 @@ public class GroundConflictDetectorTests
+         // SWA1182's 216° nose (216 = 036 + 180) while SWA1182 is ~71° off SWA863's nose.
+         LatLon swa1182Pos = GeoMath.ProjectPoint(swa863Pos, new TrueHeading(36.0), 90.0 / FtPerNm);
+
++        // SWA863's way on, along its nose: toward a placeholder node it would first turn on the spot, its tail through SWA1182.
++        GroundNode merge = new()
++        {
++            Id = 949,
++            Position = swa863Pos,
++            Type = GroundNodeType.TaxiwayIntersection,
++        };
++        GroundNode onward = new()
++        {
++            Id = 1,
++            Position = GeoMath.ProjectPoint(swa863Pos, new TrueHeading(107.5), 400.0 / FtPerNm),
++            Type = GroundNodeType.TaxiwayIntersection,
++        };
++        var leadEdge = new GroundEdge
++        {
++            Nodes = [merge, onward],
++            TaxiwayName = "TE",
++            DistanceNm = 400.0 / FtPerNm,
++        };
++
+         AircraftState swa863 = MakeAircraft(
+             "SWA863",
+             swa863Pos,
+             heading: 107.5,
+             gs: 0,
+-            taxiRoute: MakeRoute(MakeSeg(949, 1, "TE", edge)),
++            taxiRoute: MakeRoute(MakeSeg(949, 1, "TE", leadEdge)),
+             phase: new TaxiingPhase()
+         );
+         AircraftState swa1182 = MakeAircraft(
+diff --git a/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.LetGo.cs b/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.LetGo.cs
+new file mode 100644
+index 000000000..46803864d
+--- /dev/null
++++ b/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.LetGo.cs
+@@ -0,0 +1,103 @@
++using Xunit;
++using Yaat.Sim.Commands;
++using Yaat.Sim.Data.Airport;
++using Yaat.Sim.Phases.Ground;
++using Yaat.Sim.Simulation;
++
++namespace Yaat.Sim.Tests.Simulation;
++
++/// <summary>
++/// What a new order does to the A/M1 standoff (<see cref="StageMergeStandoff"/>): each one drops the stop the goer carried, and the
++/// aircraft it lets go is still judged at contact before it moves.
++/// </summary>
++public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests
++{
++    /// <summary>How long (s) the two stand under HOLD or behind the traffic before they are let go.</summary>
++    private const int HeldSeconds = 5;
++
++    /// <summary>How long (s) the pair is watched after the order.</summary>
++    private const int LetGoWatchSeconds = 60;
++
++    [Theory]
++    [InlineData("BBB2", "TAXI M1 M3")]
++    [InlineData("BBB2", "TAXI A")]
++    [InlineData("BBB2", "TAXIAUTO 1L")]
++    [InlineData("BBB2", "TAXIAUTO 28R")]
++    [InlineData("BBB2", "FOLLOWG AAA1")]
++    [InlineData("AAA1", "FOLLOWG BBB2")]
++    public void MergeStandoff_OneGetsANewOrder_TheOutlinesKeepTheContactFloor(string ordered, string command)
++    {
++        if (StageMergeStandoff() is not { } standoff)
++        {
++            return;
++        }
++
++        Order(standoff, ordered, command);
++        AssertContactFloorKept(standoff, $"{ordered} {command}");
++    }
++
++    [Fact]
++    public void MergeStandoff_YielderHeldThenResumed_TheOutlinesKeepTheContactFloor()
++    {
++        if (StageMergeStandoff() is not { } standoff)
++        {
++            return;
++        }
++
++        Order(standoff, "BBB2", "HOLD");
++        RunSeconds(standoff.Ground.Engine, (1, HeldSeconds), (_, _) => { });
++        Order(standoff, "BBB2", "RES");
++        AssertContactFloorKept(standoff, "BBB2 HOLD, RES");
++    }
++
++    [Theory]
++    [InlineData("RES")]
++    [InlineData("TAXI M1 M3")]
++    public void MergeStandoff_BothHeldAndTheYielderLetGo_TheOutlinesKeepTheContactFloor(string command)
++    {
++        if (StageMergeStandoff() is not { } standoff)
++        {
++            return;
++        }
++
++        Order(standoff, "AAA1", "HOLD");
++        Order(standoff, "BBB2", "HOLD");
++        RunSeconds(standoff.Ground.Engine, (1, HeldSeconds), (_, _) => { });
++        Order(standoff, "BBB2", command);
++        AssertContactFloorKept(standoff, $"both HOLD, BBB2 {command}");
++    }
++
++    [Fact]
++    public void MergeStandoff_YielderPushedClear_ThePushStartsAndTheOtherGoesOn()
++    {
++        if (StageMergeStandoff() is not { } standoff)
++        {
++            return;
++        }
++
++        LatLon yielderAt = standoff.Yielder.Position;
++        LatLon winnerAt = standoff.Winner.Position;
++        Order(standoff, "BBB2", "PUSHP M1 A FACE W");
++        AssertContactFloorKept(standoff, "BBB2 PUSHP M1 A FACE W");
++        Assert.True(FeetBetween(yielderAt, standoff.Yielder.Position) > 50.0, "the push never started");
++        Assert.True(FeetBetween(winnerAt, standoff.Winner.Position) > 50.0, "the pick never went on");
++    }
++
++    private static void Order(MergeStandoff standoff, string callsign, string command)
++    {
++        CommandResult result = standoff.Ground.Engine.SendCommand(callsign, command);
++        Assert.True(result.Success, $"staging: {callsign} {command}: {result.Message}");
++    }
++
++    private void AssertContactFloorKept(MergeStandoff standoff, string order)
++    {
++        double leastFt = double.MaxValue;
++        RunSeconds(
++            standoff.Ground.Engine,
++            (1, LetGoWatchSeconds),
++            (_, _) => leastFt = Math.Min(leastFt, GroundOutline.ClearanceBetween(standoff.Winner, false, standoff.Yielder))
++        );
++        output.WriteLine($"{order}: least clearance {leastFt:F3} ft");
++        Assert.True(leastFt >= GroundOutlineSweep.OutlineClearanceSlackFt, $"the two came {leastFt:F3} ft apart after {order}");
++    }
++}
+diff --git a/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.WhoStops.cs b/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.WhoStops.cs
+index 66082ab5e..64287c972 100644
+--- a/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.WhoStops.cs
++++ b/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.WhoStops.cs
+@@ -189,7 +189,7 @@ public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests
+     /// </summary>
+     [Theory]
+     [InlineData("AAA1", "PUSHP A M FACE S")]
+-    [InlineData("BBB2", "TAXI A")]
++    [InlineData("AAA1", "PUSHP A M1 FACE S")]
+     public void Merge_TheYieldersWayIsTooCloseToCall_TheStandoffIsSaidAndMovingOneLetsTheOtherGoOn(string moved, string command)
+     {
+         if (StageMergeStandoff() is not { } standoff)
+@@ -212,7 +212,7 @@ public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests
+         double drivenFt = FeetBetween(otherAt, other.Position);
+         output.WriteLine($"{other.Callsign} drove {drivenFt:F0} ft, least clearance {leastFt:F2} ft");
+         Assert.True(drivenFt >= MergeDrivenFt, $"{other.Callsign} got only {drivenFt:F0} ft in {MergeSeconds} s after {moved}'s {command}");
+-        Assert.True(leastFt > 0.0, $"the outlines touched after {moved}'s {command}: {leastFt} ft");
++        Assert.True(leastFt >= GroundOutlineSweep.OutlineClearanceSlackFt, $"the two came {leastFt} ft apart after {moved}'s {command}");
+     }
+
+     /// <summary>

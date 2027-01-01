@@ -1,0 +1,17 @@
+diff --git a/src/Yaat.Sim/Phases/Ground/TaxiingPhase.cs b/src/Yaat.Sim/Phases/Ground/TaxiingPhase.cs
+index 7fdf52e..f8ec67b 100644
+--- a/src/Yaat.Sim/Phases/Ground/TaxiingPhase.cs
++++ b/src/Yaat.Sim/Phases/Ground/TaxiingPhase.cs
+@@ -417,6 +417,12 @@ public sealed partial class TaxiingPhase : Phase
+         }
+
+         CapAtUnclearedBar(ctx, route);
++        if (result == NavigatorResult.ArrivedAtNode)
++        {
++            // Rolling onto the bar (IsRollingOntoUnclearedBar): the navigator publishes no speed past its stop, and the cap's curve
++            // grows with the distance once the stop lies behind, so neither brakes it.
++            ctx.Targets.TargetSpeed = 0;
++        }
+
+         // Update current taxiway name
+         if (route.CurrentSegment is { } seg)

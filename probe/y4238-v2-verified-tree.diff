@@ -1,0 +1,874 @@
+diff --git a/src/Yaat.Sim/GroundConflictDetector.GoerFoul.cs b/src/Yaat.Sim/GroundConflictDetector.GoerFoul.cs
+index 000ce19e5..c31ec56fb 100644
+--- a/src/Yaat.Sim/GroundConflictDetector.GoerFoul.cs
++++ b/src/Yaat.Sim/GroundConflictDetector.GoerFoul.cs
+@@ -191,7 +191,8 @@ public static partial class GroundConflictDetector
+     /// Whether an aircraft whose outline already touches <paramref name="other"/>'s where it stands (under
+     /// <see cref="PathCrossFloor.Contact"/>) moves only away from it: from the first sample that has moved off its own position (the
+     /// in-place samples at no distance along are where it stands), each sample of its way still under that floor is further from
+-    /// the other's outline than the one before, and once past the floor the way never comes back under it. An aircraft setting off
++    /// the other's outline than the one before, and once past the floor the way never comes back under it. Two outlines that overlap
++    /// are 0 ft apart however deep, so there each sample's centre must be further from the other's instead. An aircraft setting off
+     /// from rest has its first samples inches apart, so the first one need not be past the floor. A way with no moved sample leads
+     /// nowhere and so clear.
+     /// </summary>
+@@ -199,20 +200,24 @@ public static partial class GroundConflictDetector
+     {
+         List<(PushbackPose Pose, double AlongFt)> moved = [.. way.Path.SkipWhile(sample => sample.AlongFt <= 0.0)];
+         double lastFt = ClearanceFrom(other, mover, way.Path[0].Pose, way.TowedNoseFirst);
++        double lastApartNm = GeoMath.DistanceNm(way.Path[0].Pose.Position, other.Position);
+         for (int i = 0; i < moved.Count; i++)
+         {
+             double nowFt = ClearanceFrom(other, mover, moved[i].Pose, way.TowedNoseFirst);
++            double apartNm = GeoMath.DistanceNm(moved[i].Pose.Position, other.Position);
+             if (nowFt >= GroundOutlineSweep.OutlineClearanceSlackFt)
+             {
+                 return FirstFoulOnto(mover, way with { Path = moved[i..] }, other) is { Index: null };
+             }
+
+-            if (nowFt <= lastFt)
++            bool overlapOpens = (nowFt <= 0.0) && (lastFt <= 0.0) && (apartNm > lastApartNm);
++            if ((nowFt <= lastFt) && !overlapOpens)
+             {
+                 return false;
+             }
+
+             lastFt = nowFt;
++            lastApartNm = apartNm;
+         }
+
+         return true;
+diff --git a/src/Yaat.Sim/GroundConflictDetector.KeptStop.cs b/src/Yaat.Sim/GroundConflictDetector.KeptStop.cs
+index 89bb79711..2e22bc99e 100644
+--- a/src/Yaat.Sim/GroundConflictDetector.KeptStop.cs
++++ b/src/Yaat.Sim/GroundConflictDetector.KeptStop.cs
+@@ -28,9 +28,10 @@ public static partial class GroundConflictDetector
+     /// </summary>
+     private static AircraftState? ResolvePairKeepingStop(PairView pair, AirportGroundLayout? layout, Action<string>? diagnosticLog)
+     {
++        _pairLimits?.Clear();
+         if (CarriedGoerOf(pair) is not { } kept)
+         {
+-            return ApplyPairResolution(pair, layout, diagnosticLog);
++            return ResolvePairJudgingTheOneLetGo(pair, layout, diagnosticLog);
+         }
+
+         var goerBefore = GroundLimits.Of(kept.Goer);
+@@ -46,21 +47,38 @@ public static partial class GroundConflictDetector
+         (GoerFoulOutcome Outcome, double HoldFt) verdict = GoerFoulOutcomeOf(stop);
+         if (verdict.Outcome == GoerFoulOutcome.AsChosen)
+         {
++            if ((LetGoOf(pair) is { } letGo) && !ReferenceEquals(letGo.Goer, kept.Goer))
++            {
++                JudgeLetGo(letGo, pair.DistFt, (goerBefore, otherBefore), edgeMark, diagnosticLog);
++            }
++
+             return releasedPusher;
+         }
+
+         diagnosticLog?.Invoke($"  [GoerFoul] {kept.Goer.Callsign} keeps its stop for {kept.Other.Callsign}: its way is not clear");
++        if (verdict.Outcome == GoerFoulOutcome.BothStop)
++        {
++            if ((LetGoOf(pair) is { } released) && ReferenceEquals(released.Held, kept.Goer))
++            {
++                // The pair's own rules stop the goer, farther off than contact: that stop stands, and the other is the one let go.
++                JudgeLetGo(released, pair.DistFt, (goerBefore, otherBefore), edgeMark, diagnosticLog);
++                return releasedPusher;
++            }
++
++            // A slowdown the pair's own rules ask of the goer stands beside its stop.
++            otherBefore.RestoreTo(kept.Other);
++            DropWaitEdgesSince(kept.Other, edgeMark);
++            ApplyMutualStop(stop, verdict, diagnosticLog);
++            return releasedPusher;
++        }
++
+         goerBefore.RestoreTo(kept.Goer);
+         otherBefore.RestoreTo(kept.Other);
+         DropWaitEdgesSince(kept.Goer, edgeMark);
+         DropWaitEdgesSince(kept.Other, edgeMark);
+         ApplyMutualStop(stop, verdict, diagnosticLog);
+-        if (verdict.Outcome == GoerFoulOutcome.Swap)
+-        {
+-            // Held where it stands while the other goes: its way is not clear until the other is out of it.
+-            NoteGoerStop(kept.Goer, kept.Other, stopFt: 0.0);
+-        }
+-
++        // Held where it stands while the other goes: its way is not clear until the other is out of it.
++        NoteGoerStop(kept.Goer, kept.Other, stopFt: 0.0);
+         return releasedPusher;
+     }
+
+@@ -90,4 +108,4 @@ public static partial class GroundConflictDetector
+         _mutualStopsJudged?.Exists(pair =>
+             (ReferenceEquals(pair.A, a) && ReferenceEquals(pair.B, b)) || (ReferenceEquals(pair.A, b) && ReferenceEquals(pair.B, a))
+         ) == true;
+-}
++}
+\ No newline at end of file
+diff --git a/src/Yaat.Sim/GroundConflictDetector.LetGo.cs b/src/Yaat.Sim/GroundConflictDetector.LetGo.cs
+new file mode 100644
+index 000000000..52f68ee25
+--- /dev/null
++++ b/src/Yaat.Sim/GroundConflictDetector.LetGo.cs
+@@ -0,0 +1,134 @@
++using Yaat.Sim.Data.Airport;
++using Yaat.Sim.Phases;
++
++namespace Yaat.Sim;
++
++/// <summary>
++/// The release of a pair's one aircraft by any rule but a mutual stop: whenever a pair stops one and lets the other go, the one
++/// let go is judged at contact as a mutual stop's goer is
++/// (<see cref="GoerFoulOutcomeOf"/>). The pair's own rules look at the direction each moves in, so an aircraft that stands beside
++/// the other, or turns past it, counts as not closing while its nose, wing or tail has still to swing through it.
++/// </summary>
++public static partial class GroundConflictDetector
++{
++    /// <summary>The key a release's holder is logged with: no relation, so the roles may swap.</summary>
++    private const string LetGoReason = "let go";
++
++    /// <summary>
++    /// The limits the pair in flight wrote (<see cref="ApplyMinLimit"/>), emptied for each pair. Opened and dropped with
++    /// <see cref="_goerStops"/>.
++    /// </summary>
++    [ThreadStatic]
++    private static List<(AircraftState Limited, double Kts)>? _pairLimits;
++
++    /// <summary>
++    /// Runs the handler of the pair's kind (<see cref="ApplyPairResolution"/>), then judges the one it let go
++    /// (<see cref="JudgeLetGo"/>). Returns the pusher the handler released, if any.
++    /// </summary>
++    private static AircraftState? ResolvePairJudgingTheOneLetGo(PairView pair, AirportGroundLayout? layout, Action<string>? diagnosticLog)
++    {
++        var beforeA = GroundLimits.Of(pair.A.Ac);
++        var beforeB = GroundLimits.Of(pair.B.Ac);
++        int edgeMark = WaitEdgeCount;
++        AircraftState? releasedPusher = ApplyPairResolution(pair, layout, diagnosticLog);
++        if (LetGoOf(pair) is { } letGo)
++        {
++            bool goerIsB = ReferenceEquals(letGo.Goer, pair.B.Ac);
++            JudgeLetGo(letGo, pair.DistFt, goerIsB ? (beforeA, beforeB) : (beforeB, beforeA), edgeMark, diagnosticLog);
++        }
++
++        return releasedPusher;
++    }
++
++    /// <summary>
++    /// The aircraft of <paramref name="pair"/> its rules let go, with the one they stop: null for a push, which its own rules judge
++    /// by both swept paths, for a pair judged by a mutual stop, and when they stop both or neither.
++    /// </summary>
++    private static (AircraftState Held, AircraftState Goer)? LetGoOf(PairView pair)
++    {
++        AircraftState a = pair.A.Ac;
++        AircraftState b = pair.B.Ac;
++        if ((pair.Kind == PairKind.Pushback) || (_pairLimits is not { } limits) || WasMutualStopJudged(a, b))
++        {
++            return null;
++        }
++
++        bool aStops = LeastOf(limits, a) is <= 0.0;
++        bool bStops = LeastOf(limits, b) is <= 0.0;
++        return (aStops == bStops) ? null
++            : aStops ? (a, b)
++            : (b, a);
++    }
++
++    /// <summary>
++    /// Whether the goer of <paramref name="stop"/> meets the held one's outline so far ahead that the stop would not slow it yet, even
++    /// at its free taxi speed: a later pass, with both where they are then, judges it in time. A stop noted now would be carried
++    /// on (<see cref="CarriedGoerOf"/>) in the place of the slowdown the pair's own rules ask of it.
++    /// </summary>
++    private static bool CrossesBeyondBraking(MutualStop stop)
++    {
++        AircraftState goer = stop.Goer;
++        if (FirstFoulOnto(goer, KnownWayOf(goer), stop.Holder) is not { Foul: { SampleIndex: > 0 } foul })
++        {
++            return false;
++        }
++
++        double freeKts = Math.Max(goer.GroundSpeed, CategoryPerformance.TaxiSpeed(AircraftCategorization.Categorize(goer.AircraftType)));
++        double stopFt = foul.CrossingAlongFt - GoerStopMarginFt;
++        return (stopFt > 0.0) && (GoerStopKts(goer, stopFt) >= freeKts);
++    }
++
++    private static double? LeastOf(List<(AircraftState Limited, double Kts)> limits, AircraftState ac)
++    {
++        double? least = null;
++        foreach ((AircraftState limited, double kts) in limits)
++        {
++            least = ReferenceEquals(limited, ac) ? Math.Min(least ?? kts, kts) : least;
++        }
++
++        return least;
++    }
++
++    /// <summary>
++    /// Judges the goer of a release at contact: nothing changes when its way is clear; the roles swap when the held one may go; else
++    /// the goer stops short of it. The held one keeps the limit its own rule wrote unless the roles swap.
++    /// </summary>
++    private static void JudgeLetGo(
++        (AircraftState Held, AircraftState Goer) letGo,
++        double distFt,
++        (GroundLimits Held, GroundLimits Goer) before,
++        int edgeMark,
++        Action<string>? diagnosticLog
++    )
++    {
++        if (letGo.Goer.IsShadow || StandPresence.IsParkedOnStandForOthers(letGo.Held))
++        {
++            return;
++        }
++
++        var stop = new MutualStop(letGo.Held, letGo.Goer, LetGoReason, LetGoReason, distFt);
++        (GoerFoulOutcome Outcome, double HoldFt) verdict = GoerFoulOutcomeOf(stop);
++        if ((verdict.Outcome == GoerFoulOutcome.AsChosen) || CrossesBeyondBraking(stop))
++        {
++            return;
++        }
++
++        if (verdict.Outcome == GoerFoulOutcome.BothStop)
++        {
++            _mutualStopsJudged?.Add((stop.Holder, stop.Goer));
++            StopGoerShort(stop, verdict.HoldFt, diagnosticLog);
++        }
++
++        if (verdict.Outcome != GoerFoulOutcome.Swap)
++        {
++            return;
++        }
++
++        before.Held.RestoreTo(letGo.Held);
++        before.Goer.RestoreTo(letGo.Goer);
++        DropWaitEdgesSince(letGo.Held, edgeMark);
++        DropWaitEdgesSince(letGo.Goer, edgeMark);
++        ApplyMutualStop(stop, verdict, diagnosticLog);
++        letGo.Goer.Ground.AutoYieldTarget = letGo.Held.Callsign;
++    }
++}
+\ No newline at end of file
+diff --git a/src/Yaat.Sim/GroundConflictDetector.ProbeShim.cs b/src/Yaat.Sim/GroundConflictDetector.ProbeShim.cs
+new file mode 100644
+index 000000000..b9ca25335
+--- /dev/null
++++ b/src/Yaat.Sim/GroundConflictDetector.ProbeShim.cs
+@@ -0,0 +1,55 @@
++using Yaat.Sim.Data.Airport;
++using Yaat.Sim.Phases;
++using Yaat.Sim.Phases.Ground;
++
++namespace Yaat.Sim;
++
++public static partial class GroundConflictDetector
++{
++    private static readonly int ProbeModeFromEnv = int.TryParse(Environment.GetEnvironmentVariable("YAAT_PROBE_MODE"), out int mode) ? mode : 0;
++
++    [ThreadStatic]
++    private static int? _probeMode;
++
++    public static int ProbeMode
++    {
++        get => _probeMode ?? ProbeModeFromEnv;
++        set => _probeMode = value;
++    }
++
++    [ThreadStatic]
++    internal static int ProbeJudged;
++
++    [ThreadStatic]
++    internal static int ProbeChanged;
++
++    internal static (int Samples, double RemainingFt, SweepKind Kind)? ProbeWayLength(AircraftState mover) =>
++        KnownWayOf(mover) is { } way ? (way.Path.Count, way.RemainingFt, way.Kind) : null;
++
++    internal static string ProbeWay(AircraftState mover, AircraftState other)
++    {
++        RemainingSweep? way = KnownWayOf(mover);
++        if (way is not { Path.Count: > 0 } sweep)
++        {
++            return $"{mover.Callsign}: no way (state {Classify(mover).State})";
++        }
++
++        double least = double.MaxValue;
++        double at = 0.0;
++        foreach ((PushbackPose pose, double alongFt) in sweep.Path)
++        {
++            double ft = ClearanceFrom(other, mover, pose, sweep.TowedNoseFirst);
++            if (ft < least)
++            {
++                least = ft;
++                at = alongFt;
++            }
++        }
++
++        double now = ClearanceFrom(other, mover, sweep.Path[0].Pose, sweep.TowedNoseFirst);
++        GroundOutlineFoul? foul = FirstFoulOnto(mover, way, other)?.Foul;
++        return FormattableString.Invariant(
++            $"{mover.Callsign} way {sweep.Kind} {sweep.Path.Count} samples {sweep.RemainingFt:F0}ft: now {now:F2}ft, least {least:F2}ft at {at:F1}ft, foul sample {foul?.SampleIndex} along {foul?.CrossingAlongFt:F2}"
++        );
++    }
++}
+diff --git a/src/Yaat.Sim/GroundConflictDetector.Sweeps.cs b/src/Yaat.Sim/GroundConflictDetector.Sweeps.cs
+index 2b6d521b4..708f705d3 100644
+--- a/src/Yaat.Sim/GroundConflictDetector.Sweeps.cs
++++ b/src/Yaat.Sim/GroundConflictDetector.Sweeps.cs
+@@ -67,6 +67,7 @@ public static partial class GroundConflictDetector
+         _brakingWays = new Dictionary<AircraftState, BrakingWay>(ReferenceEqualityComparer.Instance);
+         _goerStops = new Dictionary<AircraftState, List<AircraftGroundOps.GoerStopNote>>(ReferenceEqualityComparer.Instance);
+         _mutualStopsJudged = [];
++        _pairLimits = [];
+     }
+
+     /// <summary>Drops the pass's shared paths.</summary>
+@@ -79,6 +80,7 @@ public static partial class GroundConflictDetector
+         _brakingWays = null;
+         _goerStops = null;
+         _mutualStopsJudged = null;
++        _pairLimits = null;
+     }
+
+     /// <summary>The sweep of a taxier's path ahead (<see cref="TaxierPathAhead"/>), out to <see cref="TaxierSweepLookAheadFt"/>.</summary>
+diff --git a/src/Yaat.Sim/GroundConflictDetector.cs b/src/Yaat.Sim/GroundConflictDetector.cs
+index 4db3f464a..6e49a44bf 100644
+--- a/src/Yaat.Sim/GroundConflictDetector.cs
++++ b/src/Yaat.Sim/GroundConflictDetector.cs
+@@ -3966,6 +3966,7 @@ public static partial class GroundConflictDetector
+         }
+
+         NoteWaitEdge(aircraft, maxSpeed, cause.Other, kind);
++        _pairLimits?.Add((aircraft, maxSpeed));
+         double? existing = aircraft.Ground.SpeedLimit;
+         if (existing is { } ex)
+         {
+diff --git a/src/Yaat.Sim/Phases/Ground/TaxiingPhase.cs b/src/Yaat.Sim/Phases/Ground/TaxiingPhase.cs
+index 7fdf52e68..5a52bd465 100644
+--- a/src/Yaat.Sim/Phases/Ground/TaxiingPhase.cs
++++ b/src/Yaat.Sim/Phases/Ground/TaxiingPhase.cs
+@@ -417,6 +417,15 @@ public sealed partial class TaxiingPhase : Phase
+         }
+
+         CapAtUnclearedBar(ctx, route);
++        if ((result == NavigatorResult.ArrivedAtNode) && (GroundConflictDetector.DebugSink is { } sink))
++        {
++            sink(FormattableString.Invariant($"[BarRoll] {ctx.Aircraft.Callsign} arrived at uncleared {_nav.TargetNodeId} at {ctx.Aircraft.IndicatedAirspeed:F2} kt, target after cap {ctx.Targets.TargetSpeed}, decel {ctx.Targets.DesiredDecelRate}, to stop {(ctx.GroundLayout is { } gl && FirstUnclearedBarAhead(route) is { } fb ? PaintAwareDistanceToHoldShortFt(gl, route, ctx.Aircraft, fb.Bar) : -1):F1} ft, along {(ctx.GroundLayout is { } gl2 && FirstUnclearedBarAhead(route) is { } fb2 ? AlongRouteDistanceToHoldShortFt(gl2, route, ctx.Aircraft.Position, fb2.Bar) : -1):F1} ft"));
++        }
++
++        if (((GroundConflictDetector.ProbeMode & 4096) != 0) && (result == NavigatorResult.ArrivedAtNode))
++        {
++            ctx.Targets.TargetSpeed = 0;
++        }
+
+         // Update current taxiway name
+         if (route.CurrentSegment is { } seg)
+diff --git a/tests/Yaat.Sim.Tests/GroundConflictDetectorTests.cs b/tests/Yaat.Sim.Tests/GroundConflictDetectorTests.cs
+index 7ee75c5f5..90c34c408 100644
+--- a/tests/Yaat.Sim.Tests/GroundConflictDetectorTests.cs
++++ b/tests/Yaat.Sim.Tests/GroundConflictDetectorTests.cs
+@@ -5908,12 +5908,32 @@ public class GroundConflictDetectorTests
+         // SWA1182's 216° nose (216 = 036 + 180) while SWA1182 is ~71° off SWA863's nose.
+         LatLon swa1182Pos = GeoMath.ProjectPoint(swa863Pos, new TrueHeading(36.0), 90.0 / FtPerNm);
+
++        // SWA863's way on, along its nose: toward a placeholder node it would first turn on the spot, its tail through SWA1182.
++        GroundNode merge = new()
++        {
++            Id = 949,
++            Position = swa863Pos,
++            Type = GroundNodeType.TaxiwayIntersection,
++        };
++        GroundNode onward = new()
++        {
++            Id = 1,
++            Position = GeoMath.ProjectPoint(swa863Pos, new TrueHeading(107.5), 400.0 / FtPerNm),
++            Type = GroundNodeType.TaxiwayIntersection,
++        };
++        var leadEdge = new GroundEdge
++        {
++            Nodes = [merge, onward],
++            TaxiwayName = "TE",
++            DistanceNm = 400.0 / FtPerNm,
++        };
++
+         AircraftState swa863 = MakeAircraft(
+             "SWA863",
+             swa863Pos,
+             heading: 107.5,
+             gs: 0,
+-            taxiRoute: MakeRoute(MakeSeg(949, 1, "TE", edge)),
++            taxiRoute: MakeRoute(MakeSeg(949, 1, "TE", leadEdge)),
+             phase: new TaxiingPhase()
+         );
+         AircraftState swa1182 = MakeAircraft(
+diff --git a/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.Extra.cs b/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.Extra.cs
+new file mode 100644
+index 000000000..94612f043
+--- /dev/null
++++ b/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.Extra.cs
+@@ -0,0 +1,179 @@
++using System.Text;
++using Xunit;
++using Yaat.Sim.Commands;
++using Yaat.Sim.Data.Airport;
++using Yaat.Sim.Data.Airport.Precompute;
++using Yaat.Sim.Diagnostics;
++using Yaat.Sim.Phases;
++using Yaat.Sim.Phases.Ground;
++using Yaat.Sim.Simulation;
++
++namespace Yaat.Sim.Tests.Simulation;
++
++public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests
++{
++    [Fact]
++    public void Extra_Crosser()
++    {
++        var all = new StringBuilder("PROBE\n");
++        int was = GroundConflictDetector.ProbeMode;
++        foreach (int mode in new[] { 0, 1, 8, 9 })
++        {
++            foreach (double pastFt in new[] { 40.0, 80.0, 120.0, 160.0, 200.0 })
++            {
++                foreach (string blocker in new[] { "facing", "held", "away", "side" })
++                {
++                    GroundConflictDetector.ProbeMode = mode;
++                    try
++                    {
++                        all.AppendLine(CrosserCase(mode, pastFt, blocker));
++                    }
++                    catch (Exception e)
++                    {
++                        all.AppendLine($"ROW | {mode} {pastFt} {blocker} threw {e.GetType().Name} {e.Message}");
++                    }
++                }
++            }
++        }
++
++        GroundConflictDetector.ProbeMode = was;
++        Assert.Fail(all.ToString());
++    }
++
++    private string CrosserCase(int mode, double pastFt, string blocker, StringBuilder? trace = null, int fromSecond = 0)
++    {
++        var raw = new List<string>();
++        SfoGround ground = SfoGroundHarness.Build(output, AutoCrossRunwayMode.Off)!.Value;
++        GroundNode NodeAt((string, string, string) bar)
++        {
++            AircraftState probe = SfoGroundHarness.SpawnAtHoldShort(ground, "TMP1", "C172", bar);
++            GroundNode node = ground.Layout.Nodes.Values.MinBy(n => FeetBetween(n.Position, probe.Position))!;
++            ground.Engine.RemoveFromWorld("TMP1");
++            return node;
++        }
++
++        GroundNode near = NodeAt(("28L", "T", "B"));
++        GroundNode far = NodeAt(("28L", "T", "C"));
++        GroundNode beyond = NodeAt(("28R", "T", "B"));
++        double northDeg = GeoMath.BearingTo(near.Position, far.Position);
++        AircraftState crosser = SfoGroundHarness.SpawnAt(ground, "CRS1", "B738", (near, new TrueHeading(northDeg)), new HoldingInPositionPhase());
++        CommandResult r = ground.Engine.SendCommand("CRS1", "TAXI T 28R CROSS 28L");
++        double onDeg = GeoMath.BearingTo(far.Position, beyond.Position);
++        LatLon at = GeoMath.ProjectPoint(far.Position, new TrueHeading(onDeg), pastFt / GeoMath.FeetPerNm);
++        TaxiRoute route = TaxiPathfinder.FindRoute(
++            ground.Layout,
++            beyond.Id,
++            far.Id,
++            AircraftCategory.Jet,
++            WakeTurbulenceData.WakeClassForType("B738", AircraftCategory.Jet)
++        )!;
++        double noseDeg = blocker switch
++        {
++            "away" => onDeg,
++            "side" => onDeg + 90.0,
++            _ => onDeg + 180.0,
++        };
++        if (blocker == "side")
++        {
++            at = GeoMath.ProjectPoint(at, new TrueHeading((onDeg + 270.0) % 360.0), 70.0 / GeoMath.FeetPerNm);
++        }
++
++        AircraftState b = AddTaxiing(ground, ("BLK2", "B738"), (at, new TrueHeading(noseDeg % 360.0)), route);
++        b.IndicatedAirspeed = 0;
++        string hold = (blocker is "held" or "away") ? ground.Engine.SendCommand("BLK2", "HOLD").Message ?? "" : "";
++        double least = double.MaxValue;
++        string when = "";
++        var goer = new List<string>();
++        string phases = "";
++        GroundConflictDetector.DebugSink = l =>
++        {
++            if (
++                l.Contains("[GoerFoul]")
++                || l.Contains("mutual")
++                || l.Contains("ApplyMinLimit")
++                || l.Contains("[Pair]")
++                || l.Contains("[Conv")
++                || l.Contains("[Clos")
++                || l.Contains("[Cross")
++            )
++            {
++                raw.Add(l.Trim());
++            }
++            if (l.Contains("[GoerFoul]") || l.Contains("mutual") || l.Contains("ApplyMinLimit"))
++            {
++                string k = System.Text.RegularExpressions.Regex.Replace(l.Trim(), "[0-9.]+(ft|kt)|limit=[0-9.]+|was [0-9.]+", "#");
++                if (!goer.Contains(k))
++                {
++                    goer.Add(k);
++                }
++            }
++        };
++        try
++        {
++            RunSeconds(
++                ground.Engine,
++                (1, 90),
++                (s, sub) =>
++                {
++                    double ft = GroundOutline.ClearanceBetween(crosser, false, b);
++                    if ((trace is not null) && (s >= fromSecond) && (s <= fromSecond + 14))
++                    {
++                        trace.AppendLine(
++                            FormattableString.Invariant(
++                                $"t={s}.{sub} clr {ft:F2} | CRS gs {crosser.GroundSpeed:F1} lim {Kts(crosser.Ground.SpeedLimit)} hdg {crosser.TrueHeading.Degrees:F0} | BLK gs {b.GroundSpeed:F1} lim {Kts(b.Ground.SpeedLimit)} hdg {b.TrueHeading.Degrees:F0} {b.Phases?.CurrentPhase?.Name} | {((sub == 0) ? GroundConflictDetector.ProbeWay(b, crosser) : "")} | {string.Join(" ; ", raw)}"
++                            )
++                        );
++                    }
++
++                    raw.Clear();
++                    string p = crosser.Phases?.CurrentPhase?.Name ?? "-";
++                    if (!phases.EndsWith(p, StringComparison.Ordinal))
++                    {
++                        phases += ">" + p;
++                    }
++                    if (ft < least)
++                    {
++                        least = ft;
++                        when = $"t={s}.{sub}";
++                    }
++                }
++            );
++        }
++        finally
++        {
++            GroundConflictDetector.DebugSink = null;
++        }
++
++        return FormattableString.Invariant(
++            $"ROW | mode {mode} past {pastFt} {blocker} | least {least:F2} at {when} | crosser went {FeetBetween(near.Position, crosser.Position):F0} of {FeetBetween(near.Position, far.Position):F0} ft gs {crosser.GroundSpeed:F1} {phases} | blk gs {b.GroundSpeed:F1} moved {FeetBetween(at, b.Position):F0} {b.Phases?.CurrentPhase?.Name} | {r.Success} {r.Message} {hold} | ann {crosser.Ground.AnnouncedWaitCycle ?? "-"} | {string.Join(" ;; ", goer.Take(9))}"
++        );
++    }
++
++    [Fact]
++    public void Cost_Replay()
++    {
++        var all = new StringBuilder("PROBE\n");
++        int was = GroundConflictDetector.ProbeMode;
++        SessionRecording recording = RecordingLoader.Load("TestData/issue1429-sfo-taxi-curve-speed-recording.yaat-bug-report-bundle.zip")!;
++        TestVnasData.EnsureInitialized();
++        foreach (int mode in new[] { 0, 0, 1, 2, 0, 1, 2 })
++        {
++            GroundConflictDetector.ProbeMode = mode;
++            var engine = new SimulationEngine(RecordingGroundData.Evergreen("probe"), PushPlanStore.CreateShipped());
++            GroundConflictDetector.ProbeJudged = 0;
++            GroundConflictDetector.ProbeChanged = 0;
++            GC.Collect();
++            TimeSpan t0 = ThreadCpuTime.Current();
++            engine.Replay(recording, 1800);
++            TimeSpan cpu = ThreadCpuTime.Current() - t0;
++            all.AppendLine(
++                FormattableString.Invariant(
++                    $"ROW | cost mode {mode}: {cpu.TotalSeconds:F2} s CPU, judged {GroundConflictDetector.ProbeJudged}, changed {GroundConflictDetector.ProbeChanged}, aircraft {engine.World.GetSnapshot().Count} on ground {engine.World.GetSnapshot().Count(a => a.IsOnGround)}"
++                )
++            );
++        }
++
++        GroundConflictDetector.ProbeMode = was;
++        Assert.Fail(all.ToString());
++    }
++}
+\ No newline at end of file
+diff --git a/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.LetGo.cs b/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.LetGo.cs
+new file mode 100644
+index 000000000..46803864d
+--- /dev/null
++++ b/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.LetGo.cs
+@@ -0,0 +1,103 @@
++using Xunit;
++using Yaat.Sim.Commands;
++using Yaat.Sim.Data.Airport;
++using Yaat.Sim.Phases.Ground;
++using Yaat.Sim.Simulation;
++
++namespace Yaat.Sim.Tests.Simulation;
++
++/// <summary>
++/// What a new order does to the A/M1 standoff (<see cref="StageMergeStandoff"/>): each one drops the stop the goer carried, and the
++/// aircraft it lets go is still judged at contact before it moves.
++/// </summary>
++public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests
++{
++    /// <summary>How long (s) the two stand under HOLD or behind the traffic before they are let go.</summary>
++    private const int HeldSeconds = 5;
++
++    /// <summary>How long (s) the pair is watched after the order.</summary>
++    private const int LetGoWatchSeconds = 60;
++
++    [Theory]
++    [InlineData("BBB2", "TAXI M1 M3")]
++    [InlineData("BBB2", "TAXI A")]
++    [InlineData("BBB2", "TAXIAUTO 1L")]
++    [InlineData("BBB2", "TAXIAUTO 28R")]
++    [InlineData("BBB2", "FOLLOWG AAA1")]
++    [InlineData("AAA1", "FOLLOWG BBB2")]
++    public void MergeStandoff_OneGetsANewOrder_TheOutlinesKeepTheContactFloor(string ordered, string command)
++    {
++        if (StageMergeStandoff() is not { } standoff)
++        {
++            return;
++        }
++
++        Order(standoff, ordered, command);
++        AssertContactFloorKept(standoff, $"{ordered} {command}");
++    }
++
++    [Fact]
++    public void MergeStandoff_YielderHeldThenResumed_TheOutlinesKeepTheContactFloor()
++    {
++        if (StageMergeStandoff() is not { } standoff)
++        {
++            return;
++        }
++
++        Order(standoff, "BBB2", "HOLD");
++        RunSeconds(standoff.Ground.Engine, (1, HeldSeconds), (_, _) => { });
++        Order(standoff, "BBB2", "RES");
++        AssertContactFloorKept(standoff, "BBB2 HOLD, RES");
++    }
++
++    [Theory]
++    [InlineData("RES")]
++    [InlineData("TAXI M1 M3")]
++    public void MergeStandoff_BothHeldAndTheYielderLetGo_TheOutlinesKeepTheContactFloor(string command)
++    {
++        if (StageMergeStandoff() is not { } standoff)
++        {
++            return;
++        }
++
++        Order(standoff, "AAA1", "HOLD");
++        Order(standoff, "BBB2", "HOLD");
++        RunSeconds(standoff.Ground.Engine, (1, HeldSeconds), (_, _) => { });
++        Order(standoff, "BBB2", command);
++        AssertContactFloorKept(standoff, $"both HOLD, BBB2 {command}");
++    }
++
++    [Fact]
++    public void MergeStandoff_YielderPushedClear_ThePushStartsAndTheOtherGoesOn()
++    {
++        if (StageMergeStandoff() is not { } standoff)
++        {
++            return;
++        }
++
++        LatLon yielderAt = standoff.Yielder.Position;
++        LatLon winnerAt = standoff.Winner.Position;
++        Order(standoff, "BBB2", "PUSHP M1 A FACE W");
++        AssertContactFloorKept(standoff, "BBB2 PUSHP M1 A FACE W");
++        Assert.True(FeetBetween(yielderAt, standoff.Yielder.Position) > 50.0, "the push never started");
++        Assert.True(FeetBetween(winnerAt, standoff.Winner.Position) > 50.0, "the pick never went on");
++    }
++
++    private static void Order(MergeStandoff standoff, string callsign, string command)
++    {
++        CommandResult result = standoff.Ground.Engine.SendCommand(callsign, command);
++        Assert.True(result.Success, $"staging: {callsign} {command}: {result.Message}");
++    }
++
++    private void AssertContactFloorKept(MergeStandoff standoff, string order)
++    {
++        double leastFt = double.MaxValue;
++        RunSeconds(
++            standoff.Ground.Engine,
++            (1, LetGoWatchSeconds),
++            (_, _) => leastFt = Math.Min(leastFt, GroundOutline.ClearanceBetween(standoff.Winner, false, standoff.Yielder))
++        );
++        output.WriteLine($"{order}: least clearance {leastFt:F3} ft");
++        Assert.True(leastFt >= GroundOutlineSweep.OutlineClearanceSlackFt, $"the two came {leastFt:F3} ft apart after {order}");
++    }
++}
+diff --git a/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.Probe5.cs b/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.Probe5.cs
+new file mode 100644
+index 000000000..5deafea1a
+--- /dev/null
++++ b/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.Probe5.cs
+@@ -0,0 +1,151 @@
++using System.Text;
++using Xunit;
++using Yaat.Sim.Commands;
++using Yaat.Sim.Data.Airport;
++using Yaat.Sim.Phases;
++using Yaat.Sim.Phases.Ground;
++using Yaat.Sim.Simulation;
++
++namespace Yaat.Sim.Tests.Simulation;
++
++public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests
++{
++    [Fact]
++    public void Probe4_Side()
++    {
++        var all = new StringBuilder("PROBE\n");
++        foreach (int mode in new[] { 0, 4096 })
++        {
++            GroundConflictDetector.ProbeMode = mode;
++            foreach (double pastFt in new[] { 20.0, 40.0, 60.0, 80.0, 100.0, 120.0, 140.0, 160.0, 180.0 })
++            {
++                string row = CrosserCase(mode, pastFt, "side", null, 40);
++                all.AppendLine(row[..Math.Min(row.Length, 330)]);
++            }
++        }
++
++        Assert.Fail(all.ToString());
++    }
++
++    /// <summary>One B738 on T toward the uncleared 28L bar: how far it rolls past the bar, and for how long with no judged way.</summary>
++    [Fact]
++    public void Probe4_Bar()
++    {
++        var all = new StringBuilder("PROBE\n");
++        foreach (int mode in new[] { 0, 4096 })
++        {
++            GroundConflictDetector.ProbeMode = mode;
++            foreach (double offFt in new[] { 0.0, 5.0, 10.0, 20.0, 40.0, 70.0 })
++            {
++                foreach (double turnedDeg in new[] { 0.0, 90.0 })
++                {
++                    all.AppendLine(BarCase(mode, offFt, turnedDeg, 120.0, null, 0.0));
++                }
++            }
++
++            foreach (string order in new[] { "TAXI T 28L", "HS 28L" })
++            {
++                foreach (double atFt in new[] { 100.0, 60.0, 40.0, 25.0, 15.0, 8.0, 4.0 })
++                {
++                    all.AppendLine(BarCase(mode, 0.0, 0.0, 0.0, order, atFt));
++                }
++            }
++        }
++
++        Assert.Fail(all.ToString());
++    }
++
++    private string BarCase(int mode, double offFt, double turnedDeg, double pastFt, string? order, double orderAtFt)
++    {
++        SfoGround ground = SfoGroundHarness.Build(output, AutoCrossRunwayMode.Off)!.Value;
++        GroundNode NodeAt((string, string, string) bar)
++        {
++            AircraftState probe = SfoGroundHarness.SpawnAtHoldShort(ground, "TMP1", "C172", bar);
++            GroundNode node = ground.Layout.Nodes.Values.MinBy(n => FeetBetween(n.Position, probe.Position))!;
++            ground.Engine.RemoveFromWorld("TMP1");
++            return node;
++        }
++
++        GroundNode far = NodeAt(("28L", "T", "C"));
++        GroundNode beyond = NodeAt(("28R", "T", "B"));
++        double onDeg = GeoMath.BearingTo(far.Position, beyond.Position);
++        AircraftState ac;
++        string said = "";
++        bool ordered = order is null;
++        if (order is null)
++        {
++            LatLon at = GeoMath.ProjectPoint(far.Position, new TrueHeading(onDeg), pastFt / GeoMath.FeetPerNm);
++            at = GeoMath.ProjectPoint(at, new TrueHeading((onDeg + 270.0) % 360.0), offFt / GeoMath.FeetPerNm);
++            TaxiRoute route = TaxiPathfinder.FindRoute(
++                ground.Layout,
++                beyond.Id,
++                far.Id,
++                AircraftCategory.Jet,
++                WakeTurbulenceData.WakeClassForType("B738", AircraftCategory.Jet)
++            )!;
++            ac = AddTaxiing(ground, ("BAR1", "B738"), (at, new TrueHeading((onDeg + 180.0 + turnedDeg) % 360.0)), route);
++            ac.IndicatedAirspeed = 0;
++        }
++        else
++        {
++            ac = SfoGroundHarness.SpawnAt(ground, "BAR1", "B738", (beyond, new TrueHeading((onDeg + 180.0) % 360.0)), new HoldingInPositionPhase());
++            CommandResult r = ground.Engine.SendCommand("BAR1", "TAXI T B CROSS 28L");
++            said = $"{r.Success} {r.Message}";
++        }
++
++        int rolls = 0;
++        double atOrderKts = 0.0;
++        double gsAtBar = 0.0;
++        double pastMax = double.MinValue;
++        string first = "";
++        string phases = "";
++        int noWay = 0;
++        GroundConflictDetector.DebugSink = l =>
++        {
++            if (l.Contains("[BarRoll]", StringComparison.Ordinal))
++            {
++                rolls++;
++                if (rolls <= 2)
++                {
++                    first += l + " ; ";
++                }
++            }
++        };
++        RunSeconds(
++            ground.Engine,
++            (1, 150),
++            (s, sub) =>
++            {
++                double along = FeetBetween(beyond.Position, far.Position) - (FeetBetween(beyond.Position, ac.Position) * Math.Cos(GeoMath.SignedBearingDifference(GeoMath.BearingTo(beyond.Position, far.Position), GeoMath.BearingTo(beyond.Position, ac.Position)) * Math.PI / 180.0));
++                if (!ordered && (along <= orderAtFt + 62.0) && (ac.Phases?.CurrentPhase is TaxiingPhase))
++                {
++                    ordered = true;
++                    atOrderKts = ac.GroundSpeed;
++                    CommandResult r = ground.Engine.SendCommand("BAR1", order!);
++                    said += $" | {order} at {along:F0} ft: {r.Success} {r.Message}";
++                }
++
++                if (along > -5.0)
++                {
++                    gsAtBar = ac.GroundSpeed;
++                }
++
++                pastMax = ordered ? Math.Max(pastMax, -along) : pastMax;
++                if ((ac.GroundSpeed > 1.0) && ordered && (ac.Phases?.CurrentPhase is TaxiingPhase) && (GroundConflictDetector.ProbeWayLength(ac) is { RemainingFt: < 1.0 }))
++                {
++                    noWay++;
++                }
++
++                string p = ac.Phases?.CurrentPhase?.Name ?? "-";
++                if (!phases.EndsWith(p, StringComparison.Ordinal))
++                {
++                    phases += ">" + p;
++                }
++            }
++        );
++        GroundConflictDetector.DebugSink = null;
++        return FormattableString.Invariant(
++            $"ROW | bar mode {mode} off {offFt} turned {turnedDeg} order {order ?? "-"}@{orderAtFt} ({atOrderKts:F1} kt) | most past bar node {pastMax:F1} ft | passes rolling with no way {noWay}, bar-roll ticks {rolls} | {phases} gs {ac.GroundSpeed:F1} | {said} | {first}"
++        );
++    }
++}
+diff --git a/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.WhoStops.cs b/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.WhoStops.cs
+index 66082ab5e..64287c972 100644
+--- a/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.WhoStops.cs
++++ b/tests/Yaat.Sim.Tests/Simulation/Yaat4226ConvergingTaxiersKeepTheirFloorTests.WhoStops.cs
+@@ -189,7 +189,7 @@ public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests
+     /// </summary>
+     [Theory]
+     [InlineData("AAA1", "PUSHP A M FACE S")]
+-    [InlineData("BBB2", "TAXI A")]
++    [InlineData("AAA1", "PUSHP A M1 FACE S")]
+     public void Merge_TheYieldersWayIsTooCloseToCall_TheStandoffIsSaidAndMovingOneLetsTheOtherGoOn(string moved, string command)
+     {
+         if (StageMergeStandoff() is not { } standoff)
+@@ -212,7 +212,7 @@ public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests
+         double drivenFt = FeetBetween(otherAt, other.Position);
+         output.WriteLine($"{other.Callsign} drove {drivenFt:F0} ft, least clearance {leastFt:F2} ft");
+         Assert.True(drivenFt >= MergeDrivenFt, $"{other.Callsign} got only {drivenFt:F0} ft in {MergeSeconds} s after {moved}'s {command}");
+-        Assert.True(leastFt > 0.0, $"the outlines touched after {moved}'s {command}: {leastFt} ft");
++        Assert.True(leastFt >= GroundOutlineSweep.OutlineClearanceSlackFt, $"the two came {leastFt} ft apart after {moved}'s {command}");
+     }
+
+     /// <summary>
