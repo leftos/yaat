@@ -132,13 +132,13 @@ Needs Phase 1. Run 2.0's build first and wait for it. Then launch 2.1 to 2.3 in 
 
 ### 2.0 Build once
 
-2.1's suite, 2.2's precompute tool and 2.4's captures all run from the same Release build. Left to build for themselves at once, each compiles the same `obj\Release` trees at once, and one of them fails on a file another holds (`error CS2012: Cannot open … for writing`). Build both repos once, before anything else in this phase:
+2.1's suite and 2.2's precompute tool run from the same Release build. Left to build for themselves at once, each compiles the same `obj\Release` trees at once, and one of them fails on a file another holds (`error CS2012: Cannot open … for writing`). Build both repos once, before anything else in this phase:
 
 ```bash
 pwsh tools/test-all.ps1 -BuildOnly
 ```
 
-A red build stops the release here. Every later Phase 2 command runs with `--no-build` (or `-NoBuild`), so none of them builds again.
+A red build stops the release here. Every later Phase 2 command but 2.4's captures runs with `--no-build` (or `-NoBuild`), so none of them builds again.
 
 2.3's dry run builds nothing. If it finds duplicates, its live run builds and tests on its own, so it starts only after 2.1's suite has finished.
 
@@ -158,7 +158,7 @@ The verdict must cover the tree that ships: a commit that changes code or tests 
 
 Run `pwsh tools/gate.ps1 -Log .tmp/precompute-check.log -TimeoutSeconds 300 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.PrecomputeCache -- --check --online`. Every `::warning::` line names an airport whose push-target entry is missing or stale (a new AIRAC NavData serial, a changed ground map, sidecar or planner source); CI only warns about them, so this is where they are fixed.
 
-When any are reported, recompute them in the background, beside 2.1's suite rather than after it, but never beside 2.4's captures: the captures write PNGs into the checkout, and a routed gate whose checkout changes mid-run refuses to bring its results back, failing the recompute. Start the recompute once the captures have finished, or the captures once it has: `pwsh tools/gate.ps1 -Log .tmp/precompute.log -TimeoutSeconds 3600 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.PrecomputeCache`. Step 3.4 commits the result. A recompute after a 3.2 landing drops `--no-build`, since that landing changed the code.
+When any are reported, recompute them in the background, beside 2.1's suite rather than after it, with nothing written into the yaat checkout while it runs (no doc edit, no PNG copied in by 2.4), since a routed gate whose checkout changes mid-run refuses to bring its results back. To edit meanwhile, run it with `--cd` in a paired worktree at the same commit, commit the cache there and fast-forward `main` to it: `pwsh tools/gate.ps1 -Log .tmp/precompute.log -TimeoutSeconds 3600 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.PrecomputeCache`. Step 3.4 commits the result. A recompute after a 3.2 landing drops `--no-build`, since that landing changed the code.
 
 An `::error::` line (an unreadable entry) or a non-zero exit stops the release until it is fixed. The tool and its flags are in `src/Yaat.Sim/Data/PrecomputeCache/README.md`.
 
@@ -172,30 +172,28 @@ If the dry-run reports zero duplicates, the skill exits without committing and w
 
 ### 2.4 Refresh the screenshots
 
-Runs once 2.8 has returned. Captures render the client as the code now stands, and only the scenes 2.8 named are captured, in one `--scene` list: one process, one server boot. GuideCapture is a yaat-server tool, so run these from the sibling `../yaat-server` checkout (with yaat beside it as `../yaat`, which is where the PNGs land), through that repo's `tools/gate.ps1` and a log under its `.tmp/`. Run in the background, one gate call after another (the runs share one build output), on 2.0's build (`test-all.ps1 -BuildOnly` builds yaat-server's solution, GuideCapture included):
+Runs once 2.8 has returned. Captures render the client as the code now stands, and only the scenes 2.8 named are captured, in one `--scene` list: one process, one server boot. GuideCapture is a yaat-server tool, so run these from the sibling `../yaat-server` checkout (with yaat beside it as `../yaat`), through that repo's `tools/gate.ps1` and a log under its `.tmp/`. Run in the background, one gate call after another.
 
-A routed 2.0 build brings GuideCapture's binaries back only while the gate's `outputs.yaat-server` lists `tools/Yaat.GuideCapture/bin/Release/**` (`pwsh tools/gate.ps1 remote add outputs yaat-server "tools/Yaat.GuideCapture/bin/Release/**"` adds it). Before the first capture, check that `tools/Yaat.GuideCapture/bin/Release/net10.0/Yaat.GuideCapture.dll` is newer than yaat's HEAD commit.
-
-When it is older, the captures would render a stale client: add the glob and drop `--no-build` from the first capture.
+Every capture writes under yaat-server's `.tmp/`, which is what routes it to a builder, and the changed PNGs are then copied into yaat. Without `--out .tmp/...` the gate refuses the command. It builds on the builder, so it takes no `--no-build`.
 
 ```bash
 cd ../yaat-server
 SCENES="<2.8's scene names, comma-separated, no spaces>"
-pwsh tools/gate.ps1 -Log .tmp/guide-capture.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.GuideCapture -- --scene "$SCENES"
+pwsh tools/gate.ps1 -Log .tmp/guide-capture.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --project tools/Yaat.GuideCapture -- --scene "$SCENES" --out .tmp/release-capture
 ```
 
 When 2.8 returns `full`, run the whole catalogue instead, then every showcase scene `whats-new-next.md` uses, as one list:
 
 ```bash
 cd ../yaat-server
-pwsh tools/gate.ps1 -Log .tmp/guide-capture-all.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.GuideCapture
+pwsh tools/gate.ps1 -Log .tmp/guide-capture-all.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --project tools/Yaat.GuideCapture -- --out .tmp/release-capture
 SHOWCASE=$(rg -o --no-filename -r '$1' 'img/(whats-new-[a-z0-9-]+)\.png' ../yaat/docs/releases/whats-new-next.md | sort -u | paste -sd, -)
-[ -z "$SHOWCASE" ] || pwsh tools/gate.ps1 -Log .tmp/guide-capture-showcase.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.GuideCapture -- --scene "$SHOWCASE"
+[ -z "$SHOWCASE" ] || pwsh tools/gate.ps1 -Log .tmp/guide-capture-showcase.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --project tools/Yaat.GuideCapture -- --scene "$SHOWCASE" --out .tmp/release-capture
 ```
 
-A listed guide scene writes into the yaat checkout's `docs/user-guide/img/` and a listed `whats-new-*` scene into `docs/releases/img/`; an empty list runs nothing. A showcase scene written for a section 2.11 found missing joins the list once 3.2 has landed it. A user-guide copy of a showcase scene's picture needs its own run with `--out ../yaat/docs/user-guide/img`.
+Then copy each PNG that differs: a guide scene into `../yaat/docs/user-guide/img/`, a `whats-new-*` scene into `../yaat/docs/releases/img/`. Start from an empty `.tmp/release-capture`, so no picture of an earlier release is copied. A showcase scene written for a section 2.11 found missing joins the list once 3.2 has landed it.
 
-The plain run of `full` rewrites every user-guide PNG, byte-identical where the picture has not moved, and skips every `whats-new-*` scene, which is why the showcase list follows it; a release with no showcase (2.11) skips that second run. Scene mechanics: `docs/guide-capture.md` and the `guide-capture` skill. Step 3.3 reviews what changed.
+The plain run of `full` skips every `whats-new-*` scene, which is why the showcase list follows it; a release with no showcase (2.11) skips that second run. Scene mechanics: `docs/guide-capture.md` and the `guide-capture` skill. Step 3.3 reviews what changed.
 
 ### 2.5 Find open user-reported bugs (subagent)
 
