@@ -3966,6 +3966,7 @@ public static partial class GroundConflictDetector
         }
 
         NoteWaitEdge(aircraft, maxSpeed, cause.Other, kind);
+        _pairStops?.Add((aircraft, maxSpeed));
         double? existing = aircraft.Ground.SpeedLimit;
         if (existing is { } ex)
         {

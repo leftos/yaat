@@ -145,7 +145,7 @@ public static partial class GroundConflictDetector
     {
         foreach (AircraftState ac in aircraft)
         {
-            ac.Ground.GoerStopsLastPass = _goerStops?.GetValueOrDefault(ac);
+            ac.Ground.GoerStopsLastPass = ((ProbeMode & 16) != 0) ? null : _goerStops?.GetValueOrDefault(ac);
         }
     }
 

@@ -158,7 +158,7 @@ public static partial class GroundConflictDetector
     private static (GoerFoulOutcome Outcome, double HoldFt) GoerFoulOutcomeOf(MutualStop stop)
     {
         if (
-            IsCrosserPastNearMarking(stop.Goer)
+            (((ProbeMode & 8) == 0) && IsCrosserPastNearMarking(stop.Goer))
             || (FirstFoulOnto(stop.Goer, KnownWayOf(stop.Goer), stop.Holder) is not { } way)
             || LeadsClear(stop.Goer, way, stop.Holder)
         )

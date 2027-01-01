@@ -67,6 +67,7 @@ public static partial class GroundConflictDetector
         _brakingWays = new Dictionary<AircraftState, BrakingWay>(ReferenceEqualityComparer.Instance);
         _goerStops = new Dictionary<AircraftState, List<AircraftGroundOps.GoerStopNote>>(ReferenceEqualityComparer.Instance);
         _mutualStopsJudged = [];
+        _pairStops = [];
     }
 
     /// <summary>Drops the pass's shared paths.</summary>
@@ -79,6 +80,7 @@ public static partial class GroundConflictDetector
         _brakingWays = null;
         _goerStops = null;
         _mutualStopsJudged = null;
+        _pairStops = null;
     }
 
     /// <summary>The sweep of a taxier's path ahead (<see cref="TaxierPathAhead"/>), out to <see cref="TaxierSweepLookAheadFt"/>.</summary>

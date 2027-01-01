@@ -1,0 +1,237 @@
+using System.Text;
+using Xunit;
+using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Simulation;
+
+namespace Yaat.Sim.Tests.Simulation;
+
+[Collection("GroundConflictDebugSink")]
+public class Probe4238StandaloneTests(ITestOutputHelper output)
+{
+    private const double StartSpeedKts = 5.0;
+    private const double ExitOutFt = 300.0;
+    private const double ArmBearingToleranceDeg = 15.0;
+    private const double ArmBearingSampleFt = 60.0;
+
+    private readonly record struct ArmSpot(string Taxiway, double BearingDeg, double OutFt);
+
+    private readonly record struct RouteEnd(int NodeId, string Taxiway);
+
+    private sealed record Arm(List<GroundNode> Nodes, List<double> AlongFt);
+
+    private static double FeetBetween(LatLon a, LatLon b) => GeoMath.DistanceNm(a, b) * GeoMath.FeetPerNm;
+
+    [Fact]
+    public void Probe_Base()
+    {
+        var all = new StringBuilder("PROBE\n");
+        foreach (string staging in new[] { "natural", "warp" })
+        {
+            foreach (string cmd in new[] { "", "TAXI M1 M3", "TAXI A", "PUSHP M1 A FACE W" })
+            {
+                if (SfoGroundHarness.Build(output, AutoCrossRunwayMode.Off) is not { } ground)
+                {
+                    return;
+                }
+
+                var junction = (GroundNode)ground.Layout.FindIntersectionNode("A", "M1")!;
+                AircraftState a = Spawn(ground, junction, "AAA1", new ArmSpot("A", 13.0, 120.0), new ArmSpot("M1", 267.0, ExitOutFt));
+                AircraftState b = Spawn(ground, junction, "BBB2", new ArmSpot("M1", 89.0, 70.0), new ArmSpot("M1", 267.0, ExitOutFt));
+                double least = double.MaxValue;
+                string leastAt = "";
+                var lines = new List<string>();
+                void Run(int from, int to, bool log) =>
+                    RunSeconds(ground.Engine, (from, to), (second, sub) =>
+                    {
+                        double ft = GroundOutline.ClearanceBetween(a, false, b);
+                        if (ft < least) { least = ft; leastAt = $"t={second}.{sub}"; }
+                        if (log && ((second < 103) || (sub == 3 && second % 5 == 0)))
+                        {
+                            all.AppendLine(FormattableString.Invariant($"  t={second}.{sub} clr {ft:F2} A gs {a.GroundSpeed:F1} lim {a.Ground.SpeedLimit} y {a.Ground.AutoYieldTarget} | B gs {b.GroundSpeed:F1} lim {b.Ground.SpeedLimit} y {b.Ground.AutoYieldTarget}"));
+                            if (second < 101) { lines.ForEach(l => all.AppendLine("      " + l)); }
+                        }
+
+                        lines.Clear();
+                    });
+                if (staging == "natural")
+                {
+                    Run(1, 60, cmd == "");
+                }
+                else
+                {
+                    a.Position = new LatLon(ALAT, ALON);
+                    a.TrueHeading = new TrueHeading(AHDG);
+                    b.Position = new LatLon(BLAT, BLON);
+                    b.TrueHeading = new TrueHeading(BHDG);
+                    a.IndicatedAirspeed = 0;
+                    b.IndicatedAirspeed = 0;
+                }
+
+                all.AppendLine(FormattableString.Invariant($"## {staging} before '{cmd}': clearance {GroundOutline.ClearanceBetween(a, false, b):F2} least so far {least:F2} at {leastAt} A {a.Position.Lat:F8},{a.Position.Lon:F8} {a.TrueHeading.Degrees:F2} gs {a.GroundSpeed:F1} B {b.Position.Lat:F8},{b.Position.Lon:F8} {b.TrueHeading.Degrees:F2} gs {b.GroundSpeed:F1}"));
+                least = double.MaxValue;
+                if (cmd != "")
+                {
+                    CommandResult r = ground.Engine.SendCommand("BBB2", cmd);
+                    all.AppendLine($"   {cmd}: {r.Success} {r.Message}");
+                }
+
+                GroundConflictDetector.DebugSink = lines.Add;
+                try { Run(100, 160, true); } finally { GroundConflictDetector.DebugSink = null; }
+                all.AppendLine(FormattableString.Invariant($"ROW | {staging} | {cmd} | least {least:F3} at {leastAt}"));
+            }
+        }
+
+        Assert.Fail(all.ToString());
+    }
+
+    private static AircraftState Spawn(SfoGround ground, GroundNode junction, string callsign, ArmSpot from, ArmSpot to)
+    {
+        GroundNode end = NodeAtOrBeyond(ArmOf(junction, (to.Taxiway, to.BearingDeg)), to.OutFt);
+        return SpawnOnArm(ground, junction, (callsign, "B738"), from, new RouteEnd(end.Id, to.Taxiway));
+    }
+
+    /// <summary>
+    /// Ticks the engine sub-tick by sub-tick through its spine over <paramref name="seconds"/> (inclusive), calling
+    /// <paramref name="afterSubTick"/> with the second and the sub-tick after each physics sub-tick.
+    /// </summary>
+    private static void RunSeconds(SimulationEngine engine, (int From, int To) seconds, Action<int, int> afterSubTick)
+    {
+        double subDelta = 1.0 / SimulationEngine.PhysicsSubTickRate;
+        for (int second = seconds.From; second <= seconds.To; second++)
+        {
+            engine.BeginSecond();
+            engine.OpenSecond(engine.BareHost);
+            engine.RunPrePhysics(engine.BareHost);
+            for (int sub = 0; sub < SimulationEngine.PhysicsSubTickRate; sub++)
+            {
+                engine.RunPhysicsSubTick(subDelta, sub);
+                afterSubTick(second, sub);
+            }
+
+            engine.RunPostPhysics(engine.BareHost);
+            engine.RunEndOfSecond(engine.BareHost);
+        }
+    }
+
+    /// <summary>
+    /// Spawns a taxier <paramref name="spot"/>'s distance out on the junction's arm, nose toward the junction at
+    /// <see cref="StartSpeedKts"/>, on the route from the arm's first node at or beyond that distance through the junction to
+    /// <paramref name="exit"/>.
+    /// </summary>
+    private static AircraftState SpawnOnArm(
+        SfoGround ground,
+        GroundNode junction,
+        (string Callsign, string Type) aircraft,
+        ArmSpot spot,
+        RouteEnd exit
+    )
+    {
+        Arm arm = ArmOf(junction, (spot.Taxiway, spot.BearingDeg));
+        int startIndex = IndexAtOrBeyond(arm, spot.OutFt);
+        GroundNode start = arm.Nodes[startIndex];
+        GroundNode inner = (startIndex == 0) ? junction : arm.Nodes[startIndex - 1];
+        double innerFt = (startIndex == 0) ? 0.0 : arm.AlongFt[startIndex - 1];
+        double fraction = (spot.OutFt - innerFt) / (arm.AlongFt[startIndex] - innerFt);
+        var position = new LatLon(
+            inner.Position.Lat + ((start.Position.Lat - inner.Position.Lat) * fraction),
+            inner.Position.Lon + ((start.Position.Lon - inner.Position.Lon) * fraction)
+        );
+
+        AircraftCategory category = AircraftCategorization.Categorize(aircraft.Type);
+        TaxiRoute route =
+            TaxiPathfinder.FindRoute(ground.Layout, start.Id, exit.NodeId, category, WakeTurbulenceData.WakeClassForType(aircraft.Type, category))
+            ?? throw new InvalidOperationException($"no route from node {start.Id} to node {exit.NodeId}");
+        Assert.Contains(route.Segments, s => string.Equals(s.TaxiwayName, exit.Taxiway, StringComparison.Ordinal));
+        return AddTaxiing(ground, aircraft, (position, new TrueHeading(GeoMath.BearingTo(position, inner.Position))), route);
+    }
+
+    private static AircraftState AddTaxiing(
+        SfoGround ground,
+        (string Callsign, string Type) aircraft,
+        (LatLon At, TrueHeading Nose) pose,
+        TaxiRoute route
+    )
+    {
+        var taxier = new AircraftState
+        {
+            Callsign = aircraft.Callsign,
+            AircraftType = aircraft.Type,
+            Position = pose.At,
+            TrueHeading = pose.Nose,
+            Altitude = 0,
+            IndicatedAirspeed = StartSpeedKts,
+            IsOnGround = true,
+            FlightPlan = new AircraftFlightPlan
+            {
+                Departure = "SFO",
+                Destination = "KLAX",
+                FlightRules = "IFR",
+                Altitude = PlannedAltitude.Ifr(30000),
+            },
+            Phases = new PhaseList(),
+        };
+        taxier.Ground.Layout = ground.Layout;
+        taxier.Ground.AssignedTaxiRoute = route;
+        taxier.Phases.Add(new TaxiingPhase());
+        taxier.Phases.Start(CommandDispatcher.BuildMinimalContext(taxier, ActiveRunways.Empty, ground.Layout));
+        ground.Engine.World.AddAircraft(taxier);
+        return taxier;
+    }
+
+    /// <summary>
+    /// The arm of <paramref name="junction"/> along <paramref name="key"/>'s taxiway whose bearing out of the junction (to its node
+    /// <see cref="ArmBearingSampleFt"/> out) lies nearest <paramref name="key"/>'s bearing, within <see cref="ArmBearingToleranceDeg"/>.
+    /// </summary>
+    private static Arm ArmOf(GroundNode junction, (string Taxiway, double BearingDeg) key)
+    {
+        Arm? best = null;
+        double bestOffDeg = ArmBearingToleranceDeg;
+        foreach (IGroundEdge edge in junction.Edges.Where(e => string.Equals(e.TaxiwayName, key.Taxiway, StringComparison.OrdinalIgnoreCase)))
+        {
+            Arm arm = WalkArm(junction, edge);
+            double bearing = GeoMath.BearingTo(junction.Position, NodeAtOrBeyond(arm, ArmBearingSampleFt).Position);
+            double offDeg = Math.Abs(((bearing - key.BearingDeg + 540.0) % 360.0) - 180.0);
+            if (offDeg <= bestOffDeg)
+            {
+                (best, bestOffDeg) = (arm, offDeg);
+            }
+        }
+
+        return best
+            ?? throw new InvalidOperationException(
+                $"node {junction.Id} has no {key.Taxiway} arm within {ArmBearingToleranceDeg}° of {key.BearingDeg}°"
+            );
+    }
+
+    /// <summary>The nodes along <paramref name="first"/>'s taxiway out of <paramref name="junction"/>, out to <see cref="ExitOutFt"/>.</summary>
+    private static Arm WalkArm(GroundNode junction, IGroundEdge first)
+    {
+        var arm = new Arm([], []);
+        (GroundNode from, IGroundEdge? edge, double alongFt) = (junction, first, 0.0);
+        while ((edge is not null) && (alongFt < ExitOutFt))
+        {
+            GroundNode next = edge.OtherNode(from);
+            alongFt += GeoMath.DistanceNm(from.Position, next.Position) * GeoMath.FeetPerNm;
+            arm.Nodes.Add(next);
+            arm.AlongFt.Add(alongFt);
+            IGroundEdge current = edge;
+            edge = next.Edges.FirstOrDefault(e =>
+                !ReferenceEquals(e, current) && string.Equals(e.TaxiwayName, first.TaxiwayName, StringComparison.OrdinalIgnoreCase)
+            );
+            from = next;
+        }
+
+        return arm;
+    }
+
+    private static GroundNode NodeAtOrBeyond(Arm arm, double ft) => arm.Nodes[IndexAtOrBeyond(arm, ft)];
+
+    private static int IndexAtOrBeyond(Arm arm, double ft)
+    {
+        int index = arm.AlongFt.FindIndex(along => along >= ft);
+        return (index >= 0) ? index : arm.Nodes.Count - 1;
+    }
+}

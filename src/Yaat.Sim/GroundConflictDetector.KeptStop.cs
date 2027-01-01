@@ -28,9 +28,10 @@ public static partial class GroundConflictDetector
     /// </summary>
     private static AircraftState? ResolvePairKeepingStop(PairView pair, AirportGroundLayout? layout, Action<string>? diagnosticLog)
     {
-        if (CarriedGoerOf(pair) is not { } kept)
+        _pairStops?.Clear();
+        if (((ProbeMode & 4) != 0) || (CarriedGoerOf(pair) is not { } kept))
         {
-            return ApplyPairResolution(pair, layout, diagnosticLog);
+            return ResolvePairJudgingTheOneLetGo(pair, layout, diagnosticLog);
         }
 
         var goerBefore = GroundLimits.Of(kept.Goer);
@@ -46,6 +47,11 @@ public static partial class GroundConflictDetector
         (GoerFoulOutcome Outcome, double HoldFt) verdict = GoerFoulOutcomeOf(stop);
         if (verdict.Outcome == GoerFoulOutcome.AsChosen)
         {
+            if (LetGoOf(pair) is { } other && !ReferenceEquals(other.Goer, kept.Goer))
+            {
+                JudgeLetGo(other, pair.DistFt, otherBefore, goerBefore, edgeMark, diagnosticLog);
+            }
+
             return releasedPusher;
         }
 
