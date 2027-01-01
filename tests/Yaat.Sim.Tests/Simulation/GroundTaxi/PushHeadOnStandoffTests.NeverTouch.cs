@@ -1,11 +1,23 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 
 /// <summary>Two aircraft taxied at each other with no controller to hold either.</summary>
+[Collection("GroundConflictDebugSink")]
 public partial class PushHeadOnStandoffTests
 {
-    /// <summary>Nobody holds either aircraft: the simulation itself keeps them from driving through each other.</summary>
+    /// <summary>How far on the ground the released aircraft's stop may move away from it between two passes, feet.</summary>
+    private const double StopMayMoveOnFt = 1.0;
+
+    /// <summary>How far an aircraft that counts as standing still may move between two passes, feet.</summary>
+    private const double StandsStillFt = 0.01;
+
+    /// <summary>
+    /// Nobody holds either aircraft: the simulation itself keeps them from driving through each other. While one is held where it
+    /// stands, the point the other is to stop at never moves on from one detector pass to the next.
+    /// </summary>
     [Theory]
     [InlineData("SFO A", "B738", "A320")]
     [InlineData("OAK T", "B738", "B738")]
@@ -19,13 +31,67 @@ public partial class PushHeadOnStandoffTests
         }
 
         double closestFt = double.MaxValue;
-        for (int second = 0; (second < BudgetSeconds) && !BothAtRest(meeting, RestSeconds); second++)
+        var stops = new List<GoerStop>();
+        GroundConflictDetector.DebugSink = line => NoteGoerStop(meeting, line, stops);
+        try
         {
-            Tick(meeting);
-            closestFt = Math.Min(closestFt, ClearanceFt(meeting));
+            for (int second = 0; (second < BudgetSeconds) && !BothAtRest(meeting, RestSeconds); second++)
+            {
+                Tick(meeting);
+                closestFt = Math.Min(closestFt, ClearanceFt(meeting));
+            }
+        }
+        finally
+        {
+            GroundConflictDetector.DebugSink = null;
         }
 
-        output.WriteLine($"closest {closestFt:F1} ft; {Describe(meeting)}");
+        string[] movedOn = [.. stops.Zip(stops.Skip(1)).Select(MovedOn).OfType<string>()];
+        output.WriteLine($"closest {closestFt:F1} ft; {stops.Count} stops; {Describe(meeting)}");
         Assert.True(closestFt > 0.0, $"{Pushed} and {Partner} drove through each other");
+        Assert.True(movedOn.Length == 0, string.Join("\n", movedOn));
     }
+
+    /// <summary>One pass's stop for the released aircraft: how far ahead of it, and where the two were.</summary>
+    private sealed record GoerStop(int Pass, string Goer, double AheadFt, LatLon GoerAt, LatLon HeldAt);
+
+    /// <summary>The detector passes seen so far by the case running, counted by their first classification line.</summary>
+    private int _passes;
+
+    private void NoteGoerStop(Meeting meeting, string line, List<GoerStop> stops)
+    {
+        if (line.Contains($"[Classify] {Pushed}:", StringComparison.Ordinal))
+        {
+            _passes++;
+        }
+
+        Match match = GoerStopPattern().Match(line);
+        if (!match.Success)
+        {
+            return;
+        }
+
+        (AircraftState goer, AircraftState held) =
+            (match.Groups[1].Value == Pushed) ? (meeting.Pushed, meeting.Partner) : (meeting.Partner, meeting.Pushed);
+        double aheadFt = double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+        stops.Add(new GoerStop(_passes, goer.Callsign, aheadFt, goer.Position, held.Position));
+    }
+
+    /// <summary>What is wrong with two stops on consecutive passes, or null.</summary>
+    private static string? MovedOn((GoerStop First, GoerStop Second) pair)
+    {
+        (GoerStop first, GoerStop second) = pair;
+        bool comparable =
+            (second.Pass == first.Pass + 1) && (second.Goer == first.Goer) && (DistanceFt(first.HeldAt, second.HeldAt) <= StandsStillFt);
+        double onFt = second.AheadFt + DistanceFt(first.GoerAt, second.GoerAt) - first.AheadFt;
+        return (comparable && (onFt > StopMayMoveOnFt))
+            ? string.Create(
+                CultureInfo.InvariantCulture,
+                $"pass {second.Pass}: {second.Goer}'s stop moved on {onFt:F1} ft, " + $"{first.AheadFt:F1} to {second.AheadFt:F1} ft ahead"
+            )
+            : null;
+    }
+
+    [GeneratedRegex(@"\[GoerFoul\] (\S+) fouls \S+ both held, \S+ stops (\d+\.\d)ft ahead")]
+    private static partial Regex GoerStopPattern();
 }

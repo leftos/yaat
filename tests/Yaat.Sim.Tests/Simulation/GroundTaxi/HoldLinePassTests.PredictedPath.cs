@@ -31,7 +31,7 @@ public sealed partial class HoldLinePassTests
         var start = new FirstTurnStart(from, heading.Degrees, Type, AircraftCategory.Piston, staged.Layout);
         var navigator = new GroundNavigator { MaxSpeedKts = 10.0 };
 
-        PursuitHead head = navigator.PursuitHeadFrom(staged.Route, start, 10.0, 400.0);
+        PursuitHead head = navigator.PursuitHeadFrom(staged.Route, start, 10.0, 400.0, 400.0);
 
         output.WriteLine($"{head.Poses.Count} poses to {head.Poses[^1].AlongFt:F1} ft, on segment {head.EndSegmentIndex}, the line ends {exit}");
         Assert.True(head.EndSegmentIndex > exit, $"the predicted path stops {Ft(head.Poses[^1].Position, bar):F1} ft from the line");

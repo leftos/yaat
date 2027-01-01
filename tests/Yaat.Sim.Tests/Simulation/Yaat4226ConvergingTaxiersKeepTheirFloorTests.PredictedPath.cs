@@ -48,13 +48,11 @@ public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests
         return new FnpStage(ground, junction, SpawnThreeOnF1(ground, junction));
     }
 
-    /// <summary>How far apart the held and the never-held aircraft may be at the same travel, feet: rounding between two sub-ticks.</summary>
-    private const double SameTravelToleranceFt = 0.1;
-
     /// <summary>
     /// The B738 of the F/F1 stage alone, held from one tick of its first fillet for some passes and released: once it has rolled as
-    /// far as the same aircraft never held, it stands where that one stood. On the fillet's last tick both drop what is left of the
-    /// sub-tick that ends it, so they may stand up to one sub-tick's travel apart.
+    /// far as the same aircraft never held, it stands where that one stood, within one sub-tick's travel: a curve is played in
+    /// steps of that length, so an aircraft set off again from rest takes it in finer steps than one that never stopped, and on the
+    /// fillet's last tick both drop what is left of the sub-tick that ends it.
     /// </summary>
     [Theory]
     [InlineData(ArcTick.First, 1)]
@@ -75,7 +73,7 @@ public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests
         (double worstFt, int compared) = HeldArcFlight.FarthestApart(freeTrack, heldTrack);
         output.WriteLine(FormattableString.Invariant($"{compared} passes compared, worst {worstFt:F3} ft"));
         Assert.True(compared > 0, "staging: no pass compares");
-        double toleranceFt = (tick == ArcTick.Last) ? freeTrack.Max(p => p.StepFt) : SameTravelToleranceFt;
+        double toleranceFt = freeTrack.Max(p => p.StepFt);
         Assert.True(worstFt <= toleranceFt, FormattableString.Invariant($"{worstFt:F2} ft from where the never-held one stood"));
     }
 }

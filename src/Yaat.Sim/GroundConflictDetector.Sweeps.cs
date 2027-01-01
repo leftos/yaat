@@ -31,6 +31,50 @@ public static partial class GroundConflictDetector
     /// <summary>How many points along the current fillet are tried for the one nearest the aircraft.</summary>
     private const int FilletNearestSteps = 40;
 
+    /// <summary>The shortest a head in no turn is flown, feet (<see cref="TaxierHeadFt"/>).</summary>
+    private const double TaxierHeadFloorFt = 250.0;
+
+    /// <summary>What a head is flown past the taxier's stopping distance and its fuselage, feet (<see cref="TaxierHeadFt"/>).</summary>
+    private const double TaxierHeadMarginFt = 100.0;
+
+    /// <summary>
+    /// The tug run behind each towed mover's current move for the <see cref="ApplySpeedLimits"/> pass in flight
+    /// (<see cref="TugRunContinuation"/>), keyed by mover. Thread-static, opened by the pass and dropped when it ends,
+    /// so two threads running the detector never share one and nothing outlives the pass that built it.
+    /// </summary>
+    [ThreadStatic]
+    private static Dictionary<AircraftState, IReadOnlyList<TugMove>>? _tugRunContinuations;
+
+    /// <summary>
+    /// Each taxier's path ahead (<see cref="TaxierAheadSweep"/>) for the pass in flight, built once and shared by every pair that
+    /// asks: nothing its dry run reads is written during a pass. Opened and dropped with <see cref="_tugRunContinuations"/>; outside
+    /// a pass each call builds afresh.
+    /// </summary>
+    [ThreadStatic]
+    private static Dictionary<AircraftState, RemainingSweep>? _taxierAheadSweeps;
+
+    /// <summary>Each taxier's turn-about path (<see cref="TaxierTurnAboutSweep"/>), kept as <see cref="_taxierAheadSweeps"/> is.</summary>
+    [ThreadStatic]
+    private static Dictionary<AircraftState, RemainingSweep>? _taxierTurnAboutSweeps;
+
+    /// <summary>Opens the pass's shared paths.</summary>
+    private static void OpenSweepPass()
+    {
+        _tugRunContinuations = new Dictionary<AircraftState, IReadOnlyList<TugMove>>(ReferenceEqualityComparer.Instance);
+        _taxierAheadSweeps = new Dictionary<AircraftState, RemainingSweep>(ReferenceEqualityComparer.Instance);
+        _taxierTurnAboutSweeps = new Dictionary<AircraftState, RemainingSweep>(ReferenceEqualityComparer.Instance);
+        _wholeTowSweeps = new Dictionary<AircraftState, RemainingSweep?>(ReferenceEqualityComparer.Instance);
+    }
+
+    /// <summary>Drops the pass's shared paths.</summary>
+    private static void CloseSweepPass()
+    {
+        _tugRunContinuations = null;
+        _taxierAheadSweeps = null;
+        _taxierTurnAboutSweeps = null;
+        _wholeTowSweeps = null;
+    }
+
     /// <summary>The sweep of a taxier's path ahead (<see cref="TaxierPathAhead"/>), out to <see cref="TaxierSweepLookAheadFt"/>.</summary>
     /// <param name="taxier">The taxiing aircraft.</param>
     /// <param name="phase">Its taxi phase.</param>
@@ -38,8 +82,24 @@ public static partial class GroundConflictDetector
     /// <returns>Its path ahead.</returns>
     internal static RemainingSweep TaxierAheadSweep(AircraftState taxier, TaxiingPhase phase, TaxiRoute route)
     {
+        if ((_taxierAheadSweeps is { } cache) && cache.TryGetValue(taxier, out RemainingSweep cached))
+        {
+            return cached;
+        }
+
         List<(PushbackPose Pose, double AlongFt)> path = TaxierPathAhead(taxier, phase, route);
-        return new RemainingSweep(path, [], [], TowedNoseFirst: false, path[^1].AlongFt, SweepKind.Taxi, Started: false, taxier.Ground.IsImmobile);
+        var sweep = new RemainingSweep(
+            path.AsReadOnly(),
+            [],
+            [],
+            TowedNoseFirst: false,
+            path[^1].AlongFt,
+            SweepKind.Taxi,
+            Started: false,
+            taxier.Ground.IsImmobile
+        );
+        _taxierAheadSweeps?.Add(taxier, sweep);
+        return sweep;
     }
 
     /// <summary>
@@ -52,9 +112,30 @@ public static partial class GroundConflictDetector
     /// <returns>Its path ahead, the turn about first.</returns>
     internal static RemainingSweep TaxierTurnAboutSweep(AircraftState taxier, TaxiingPhase phase, TaxiRoute route)
     {
-        List<(PushbackPose Pose, double AlongFt)> path = TaxierTurnAboutPathAhead(taxier, phase, route);
+        if ((_taxierTurnAboutSweeps is { } cache) && cache.TryGetValue(taxier, out RemainingSweep cached))
+        {
+            return cached;
+        }
+
+        RemainingSweep sweep = BuildTaxierTurnAboutSweep(taxier, phase, route);
+        _taxierTurnAboutSweeps?.Add(taxier, sweep);
+        return sweep;
+    }
+
+    /// <summary>
+    /// Builds <see cref="TaxierTurnAboutSweep"/>. With no turn-about piece playing it is the taxier's plain path ahead, so the two
+    /// kinds share one head.
+    /// </summary>
+    private static RemainingSweep BuildTaxierTurnAboutSweep(AircraftState taxier, TaxiingPhase phase, TaxiRoute route)
+    {
+        if (!phase.Navigator.PlaysTurnAbout)
+        {
+            return TaxierAheadSweep(taxier, phase, route) with { Kind = SweepKind.TurnAbout };
+        }
+
+        List<(PushbackPose Pose, double AlongFt)> path = TaxierTurnAboutPathAhead(taxier, phase.Navigator, route);
         return new RemainingSweep(
-            path,
+            path.AsReadOnly(),
             [],
             [],
             TowedNoseFirst: false,
@@ -296,7 +377,14 @@ public static partial class GroundConflictDetector
             return;
         }
 
-        PursuitHead head = navigator.PursuitHeadFrom(route, FirstTurnStartOf(taxier, layout), taxier.GroundSpeed, TaxierSweepLookAheadFt);
+        FirstTurnStart start = FirstTurnStartOf(taxier, layout);
+        PursuitHead head = navigator.PursuitHeadFrom(
+            route,
+            start,
+            taxier.GroundSpeed,
+            TaxierHeadFt(taxier, start.TaxiCapKts ?? navigator.MaxSpeedKts),
+            TaxierSweepLookAheadFt
+        );
         foreach (PursuitPose pose in head.Poses)
         {
             path.Add((new PushbackPose(pose.Position, pose.HeadingTrueDeg), pose.AlongFt));
@@ -306,24 +394,32 @@ public static partial class GroundConflictDetector
     }
 
     /// <summary>
+    /// How far a head in no turn is flown, feet: what the taxier needs to stop from the higher of its speed and
+    /// <paramref name="freeKts"/>, its free taxi speed, with a fuselage length and a margin more, and never less than
+    /// <see cref="TaxierHeadFloorFt"/>. Past the distance in which it can still stop, a later pass judges it again.
+    /// </summary>
+    private static double TaxierHeadFt(AircraftState taxier, double freeKts)
+    {
+        double stopFt = GroundStopBraking.StoppingDistanceFt(Math.Max(taxier.GroundSpeed, freeKts), TaxierDecelRate(taxier));
+        double lengthFt = AircraftFootprint.FromType(taxier.AircraftType).LengthFt;
+        return Math.Max(TaxierHeadFloorFt, stopFt + lengthFt + TaxierHeadMarginFt);
+    }
+
+    /// <summary>
     /// The poses the turn-about release (<see cref="TaxierTurnAboutClearsParked"/>) judges, each with how far along it sits,
     /// feet: the path the navigator will fly, in the order it flies it. Where the taxier stands; the brake leg a rolling
     /// taxier holds straight before its turn about (<see cref="GroundNavigator.TurnAboutBrake"/>); the rest of the slow turn
     /// now current (a turn about's jog, or its reversal alone), from its start when the brake leg plays first; the reversal
     /// arc waiting behind the jog (<see cref="GroundNavigator.PendingTurnAboutArc"/>); then the route's segments as
-    /// <see cref="TaxierPathAhead"/> lays them, out to <see cref="TaxierSweepLookAheadFt"/>, from the path its navigator flies
-    /// (<see cref="AddPursuitHeadThenRoute"/>) when none of those pieces plays.
+    /// <see cref="TaxierPathAhead"/> lays them, out to <see cref="TaxierSweepLookAheadFt"/>.
     /// </summary>
-    private static List<(PushbackPose Pose, double AlongFt)> TaxierTurnAboutPathAhead(AircraftState taxier, TaxiingPhase phase, TaxiRoute route)
+    private static List<(PushbackPose Pose, double AlongFt)> TaxierTurnAboutPathAhead(
+        AircraftState taxier,
+        GroundNavigator navigator,
+        TaxiRoute route
+    )
     {
-        GroundNavigator navigator = phase.Navigator;
         var path = new List<(PushbackPose Pose, double AlongFt)> { (new PushbackPose(taxier.Position, taxier.TrueHeading.Degrees), 0.0) };
-        if (!navigator.PlaysTurnAbout)
-        {
-            AddPursuitHeadThenRoute(path, taxier, navigator, route);
-            return path;
-        }
-
         if (taxier.Ground.Layout is { } layout)
         {
             IReadOnlyList<PursuitPose> head = navigator.TurnAboutHeadFrom(
@@ -376,6 +472,10 @@ public static partial class GroundConflictDetector
             TurnModel = taxier.TurnModel,
             YawRateDegPerSec = taxier.AppliedTurnRateDegPerSec,
             Targets = taxier.Targets,
+            TaxiCapKts =
+                ((taxier.Phases?.CurrentPhase is TaxiingPhase) && (taxier.Ground.AssignedTaxiRoute is { } route))
+                    ? TaxiingPhase.SegmentPace(taxier, route).CapKts
+                    : null,
         };
 
     /// <summary>

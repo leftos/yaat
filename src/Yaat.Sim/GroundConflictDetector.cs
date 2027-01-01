@@ -201,14 +201,6 @@ public static partial class GroundConflictDetector
     public static bool WingspanLateralCheckRequireStationary { get; set; } = true;
 
     /// <summary>
-    /// The tug run behind each towed mover's current move for the <see cref="ApplySpeedLimits"/> pass in flight
-    /// (<see cref="TugRunContinuation"/>), keyed by mover. Thread-static, opened by the pass and dropped when it ends,
-    /// so two threads running the detector never share one and nothing outlives the pass that built it.
-    /// </summary>
-    [ThreadStatic]
-    private static Dictionary<AircraftState, IReadOnlyList<TugMove>>? _tugRunContinuations;
-
-    /// <summary>
     /// Each aircraft's <see cref="RunwayRank"/> for the <see cref="ApplySpeedLimits"/> pass in flight, computed by
     /// <see cref="BuildEntries"/> for every entry before any pair is resolved, from state a snapshot restores. Thread-static,
     /// opened by the pass and dropped when it ends, like <see cref="_tugRunContinuations"/>; outside a pass every aircraft takes
@@ -322,7 +314,7 @@ public static partial class GroundConflictDetector
         Action<string>? diagnosticLog = null
     )
     {
-        _tugRunContinuations = new Dictionary<AircraftState, IReadOnlyList<TugMove>>(ReferenceEqualityComparer.Instance);
+        OpenSweepPass();
         _runwayRanks = new Dictionary<AircraftState, RunwayRank>(ReferenceEqualityComparer.Instance);
         _crossingStopCurveCarried = new HashSet<AircraftState>(ReferenceEqualityComparer.Instance);
         _crossingStopCurveBoundTravel = new Dictionary<AircraftState, double>(ReferenceEqualityComparer.Instance);
@@ -366,7 +358,7 @@ public static partial class GroundConflictDetector
         CloseTugFinishShortPass(aircraft, layout);
         CloseWaitGraphPass(aircraft);
         _tugFinishShortNotes = null;
-        _tugRunContinuations = null;
+        CloseSweepPass();
         _runwayRanks = null;
         _crossingStopCurveCarried = null;
         _crossingStopCurveBoundTravel = null;
@@ -1825,7 +1817,7 @@ public static partial class GroundConflictDetector
             return false;
         }
 
-        (AircraftState holder, string reason) = SweptHolder(pair, shared);
+        (AircraftState holder, string reason, double moverStopFt) = SweptHolderAndStop(pair, tugSweep, shared);
         bool tugHolds = ReferenceEquals(holder, pair.Tug);
 
         diagnosticLog?.Invoke(
@@ -1838,7 +1830,7 @@ public static partial class GroundConflictDetector
         }
         else
         {
-            HoldTaxierShortOfZone(pair, shared.LastClearBFt, distFt, diagnosticLog);
+            HoldTaxierShortOfZone(pair, moverStopFt, distFt, diagnosticLog);
         }
 
         return true;
@@ -1910,14 +1902,15 @@ public static partial class GroundConflictDetector
     /// Stops the pair's tug at its last clear sample before the zone it shares with the taxier, <paramref name="lastClearFt"/> along
     /// its remaining run, as <see cref="TugMoveLimit"/> stops it short of a parked aircraft: no limit further out than
     /// <see cref="TugMoveStopMarginFt"/>, else the towbar braking curve (<see cref="TugMoveBrakingLimitKts"/>), floored at the towbar
-    /// rate (<see cref="TowbarBrakingFloorKts"/>) while that sample is still ahead, and a stop once it stands on it. A stop vetoes
+    /// rate (<see cref="TowbarBrakingFloorKts"/>) while that sample is still ahead, and a stop once it stands on it. A tug at rest
+    /// partway stays stopped as long as the two share a zone (<see cref="StoppedPartway"/>). A stop vetoes
     /// the finish short (<see cref="NoteTugTrafficStop"/>).
     /// </summary>
     private static void HoldTugShortOfZone(SweptTugPair pair, double lastClearFt, double distFt, Action<string>? diagnosticLog)
     {
         AircraftState tug = pair.Tug;
         double marginFt = TugMoveStopMarginFt(tug);
-        if (lastClearFt > marginFt)
+        if ((lastClearFt > marginFt) && !StoppedPartway(pair))
         {
             diagnosticLog?.Invoke($"    [PushSweep] {tug.Callsign}: last clear {lastClearFt:F1}ft along > margin({marginFt:F1}ft), no limit");
             return;
@@ -1925,6 +1918,7 @@ public static partial class GroundConflictDetector
 
         double curveKts = TugMoveBrakingLimitKts(tug, lastClearFt);
         double limitKts = lastClearFt > 0.0 ? Math.Max(curveKts, TowbarBrakingFloorKts(tug)) : curveKts;
+        limitKts = StoppedPartway(pair) ? 0.0 : limitKts;
         ApplyMinLimit(tug, limitKts, new LimitCause(PushZoneHoldReason, pair.Mover, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
         NoteTugTrafficStop(tug, limitKts);
         ShowZoneYield(tug, pair.Mover, limitKts, pair.TugMove.CommandedGearSpeedKts(tug));

@@ -635,8 +635,8 @@ public partial class RemainingSweepTests(ITestOutputHelper output)
 
     /// <summary>
     /// Asserts the samples of <paramref name="path"/> up to <paramref name="end"/> each lie further along than the one before,
-    /// by no more than one physics sub-tick of travel at <paramref name="maxKts"/> (the taxi speed cap), or two at <paramref name="handoff"/>, the tick
-    /// a jog hands on to its reversal (the jog's remainder and the reversal's first sub-tick).
+    /// by no more than one physics sub-tick of travel at <paramref name="maxKts"/> (the taxi speed cap), or two at
+    /// <paramref name="handoff"/>, the tick a jog hands on to its reversal (the jog's remainder and the reversal's first sub-tick).
     /// </summary>
     private static void AssertAtMostOneSubTickApart(IReadOnlyList<(PushbackPose Pose, double AlongFt)> path, int end, double maxKts, int? handoff)
     {
@@ -721,7 +721,7 @@ public partial class RemainingSweepTests(ITestOutputHelper output)
                 .Range(0, end + 1)
                 .Select(i =>
                     FormattableString.Invariant(
-                        $"s{i} {path[i].AlongFt:F2} ft (+{(i == 0 ? 0.0 : path[i].AlongFt - path[i - 1].AlongFt):F3}) nose {path[i].Pose.NoseTrueDeg:F2}"
+                        $"s{i} {path[i].AlongFt:F2} ft (+{path[i].AlongFt - path[Math.Max(i - 1, 0)].AlongFt:F3}) nose {path[i].Pose.NoseTrueDeg:F2}"
                     )
                 )
         );

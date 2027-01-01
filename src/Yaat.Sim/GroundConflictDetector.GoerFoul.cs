@@ -52,8 +52,12 @@ public static partial class GroundConflictDetector
         BothStop,
     }
 
-    /// <summary>Where a swept way first fouls an aircraft's outline: the sweep, and the first fouled sample's index, or null when clear.</summary>
-    private readonly record struct PathFoul(RemainingSweep Sweep, int? Index);
+    /// <summary>Where a swept way first fouls an aircraft's outline: the sweep, and the foul, or null when clear.</summary>
+    private readonly record struct PathFoul(RemainingSweep Sweep, GroundOutlineFoul? Foul)
+    {
+        /// <summary>The first fouled sample's index, or null when clear.</summary>
+        public int? Index => Foul?.SampleIndex;
+    }
 
     /// <summary>
     /// Holds one aircraft of a mutual stop and releases the other, as <see cref="GoerFoulOutcomeOf"/> rules: the pick as chosen, the
@@ -149,7 +153,7 @@ public static partial class GroundConflictDetector
     /// The release of <paramref name="stop"/>, with how far ahead the goer stops when both are held: the pick as chosen when the
     /// simulation knows no way for the goer (<see cref="KnownWayOf"/>), when its way leads clear of the holder
     /// (<see cref="LeadsClear"/>), or when it is a runway crosser past its near marking; else swapped when the holder
-    /// may go (<see cref="HolderMayGo"/>); else both held, the goer stopped at its last clear sample, no later than its near
+    /// may go (<see cref="HolderMayGo"/>); else both held, the goer stopped where its way meets the contact floor, no later than its near
     /// marking, or where it stands when it already touches.
     /// </summary>
     private static (GoerFoulOutcome Outcome, double HoldFt) GoerFoulOutcomeOf(MutualStop stop)
@@ -168,7 +172,8 @@ public static partial class GroundConflictDetector
             return (GoerFoulOutcome.Swap, 0.0);
         }
 
-        double holdFt = (way.Index is > 0 and { } index) ? Math.Min(way.Sweep.Path[index - 1].AlongFt, NearMarkingRoomFt(stop.Goer)) : 0.0;
+        // The crossing, not the sample before it: that one steps by the sample spacing, a sub-tick's travel, as the samples shift.
+        double holdFt = (way.Foul is { SampleIndex: > 0 } foul) ? Math.Min(foul.CrossingAlongFt, NearMarkingRoomFt(stop.Goer)) : 0.0;
         return (GoerFoulOutcome.BothStop, Math.Max(holdFt, 0.0));
     }
 
@@ -282,7 +287,7 @@ public static partial class GroundConflictDetector
         var otherSize = GroundOutlineSize.Of(AircraftFootprint.FromType(other.AircraftType), towedNoseFirst: false);
         var otherPose = new PushbackPose(other.Position, other.TrueHeading.Degrees);
         var crossing = new PathCrossMover(sweep.Path, moverSize, PathCrossFloor.Contact, Frame: null);
-        return new PathFoul(sweep, GroundOutlineSweep.PathCrossPoses(crossing, [otherPose], otherSize).Foul?.SampleIndex);
+        return new PathFoul(sweep, GroundOutlineSweep.PathCrossPoses(crossing, [otherPose], otherSize).Foul);
     }
 
     /// <summary>Whether <paramref name="ac"/> is crossing a runway with its nose past the near holding-position marking.</summary>

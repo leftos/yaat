@@ -456,8 +456,8 @@ public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests(ITestOutputHel
             ac.Ground.Layout!
         );
         GroundNavigator navigator = Assert.IsType<TaxiingPhase>(ac.Phases?.CurrentPhase).Navigator;
-        PursuitHead rolling = navigator.PursuitHeadFrom(route, start, ac.GroundSpeed, 800.0);
-        PursuitHead resting = navigator.PursuitHeadFrom(route, start, 0.0, 800.0);
+        PursuitHead rolling = navigator.PursuitHeadFrom(route, start, ac.GroundSpeed, 800.0, 800.0);
+        PursuitHead resting = navigator.PursuitHeadFrom(route, start, 0.0, 800.0, 800.0);
         output.WriteLine(
             $"pursuit head: {rolling.Poses.Count} sub-ticks at {ac.GroundSpeed:F1} kt to {rolling.Poses[^1].AlongFt:F0} ft; "
                 + $"{resting.Poses.Count} at rest to {resting.Poses[^1].AlongFt:F0} ft"

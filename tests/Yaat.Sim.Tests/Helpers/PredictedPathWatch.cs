@@ -70,7 +70,7 @@ internal sealed class PredictedPathWatch(IReadOnlyList<AircraftState> taxiers)
         FirstTurnStart start = GroundConflictDetector.FirstTurnStartOf(ac, layout);
         IReadOnlyList<PursuitPose> poses = navigator.PlaysTurnAbout
             ? navigator.TurnAboutHeadFrom(route, start, ac.GroundSpeed, LookAheadFt)
-            : navigator.PursuitHeadFrom(route, start, ac.GroundSpeed, LookAheadFt).Poses;
+            : navigator.PursuitHeadFrom(route, start, ac.GroundSpeed, LookAheadFt, LookAheadFt).Poses;
         Built = (Built.Paths + 1, Built.DrySubTicks + poses.Count);
         return new Prediction(ac, poses, FormattableString.Invariant($"{At} at {ac.GroundSpeed:F1} kt"));
     }

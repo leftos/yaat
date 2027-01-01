@@ -20,7 +20,7 @@ namespace Yaat.Sim.Phases.Ground;
 /// management: hold-short insertion, runway crossing, departure clearance,
 /// parking, and route completion.
 /// </summary>
-public sealed class TaxiingPhase : Phase
+public sealed partial class TaxiingPhase : Phase
 {
     private static readonly ILogger Log = SimLog.CreateLogger("TaxiingPhase");
 
@@ -295,27 +295,8 @@ public sealed class TaxiingPhase : Phase
 
         EndTurnAboutAtItsTarget(ctx, route);
 
-        // A controller-commanded taxi speed replaces the category default outright (slower or
-        // faster); it is mutually exclusive with expedite, so at most one branch is in effect.
-        // Corner/arc/braking/conflict caps still win downstream via GroundNavigator's Math.Min chain.
-        // A route expedite, or a CROSS … EXP for the next hold short ahead — the approach to a pre-cleared bar and the taxi between
-        // the runways of a multi-runway CROSS EXP (7110.65 §3-7-2.j) — raises the cap and, with no commanded SPD, the acceleration,
-        // published here and cleared on exit (OnEnd).
-        // The route-order scan for the next bar runs only when some crossing on the route carries an expedite.
-        bool expedite =
-            ctx.Aircraft.Ground.IsExpeditingTaxi
-            || (route.HoldShortPoints.Exists(static hs => hs.IsExpedited) && (route.NextHoldShortAhead()?.IsExpedited ?? false));
-        bool superOrHeavy = CategoryPerformance.IsSuperOrHeavy(ctx.Aircraft.AircraftType, ctx.Category);
-        double? commandedKts = ctx.Aircraft.Ground.CommandedTaxiSpeedKts;
-        _nav.MaxSpeedKts = CategoryPerformance.TaxiSpeedCap(ctx.Category, commandedKts, expedite, superOrHeavy);
+        (_nav.MaxSpeedKts, ctx.Targets.DesiredAccelRate) = SegmentPace(ctx.Aircraft, route);
         ApplyPullUpCap(ctx, route);
-        ctx.Targets.DesiredAccelRate = CategoryPerformance.TaxiAccelOverride(ctx.Category, commandedKts, expedite, superOrHeavy);
-
-        // A spot line-up pulls up its lane onto the spot slowly; the spot-approach crawl below still takes over.
-        if ((route.SpotLineUpPullFromSegment is { } pullFrom) && (route.CurrentSegmentIndex >= pullFrom))
-        {
-            _nav.MaxSpeedKts = Math.Min(_nav.MaxSpeedKts, SpotLineUpPullSpeedKts);
-        }
 
         // A takeoff clearance can arrive mid-segment, after the speed profile for the segment in progress was
         // built with a stop at the bar. Re-plan the profile then and there, or the aircraft brakes for a bar it

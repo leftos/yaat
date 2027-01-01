@@ -32,6 +32,12 @@ internal readonly record struct FirstTurnStart(
     /// arrives at a node, so until the next one the aircraft goes on toward these.
     /// </summary>
     public ControlTargets? Targets { get; init; }
+
+    /// <summary>
+    /// The taxi phase's plain speed cap for the segment it is on (<see cref="TaxiingPhase.SegmentPace"/>), knots; null flies the
+    /// navigator's own. The navigator's may be a passing cap near a hold, at which a dry run would creep.
+    /// </summary>
+    public double? TaxiCapKts { get; init; }
 }
 
 /// <summary>The first turn the navigator lays for a route from rest, as <see cref="GroundNavigator.FirstTurnFrom"/> reads it.</summary>
@@ -178,30 +184,33 @@ public sealed partial class GroundNavigator
     /// a throwaway aircraft and context (as <see cref="FirstTurnFrom"/> builds them) and a copy of this navigator restored from its
     /// snapshot (<see cref="ToSnapshot"/>, <see cref="FromSnapshot"/>, so it resumes the primitive it plays, its line anchor and
     /// playback, as a restored session does), set up on the route's current segment and ticked one engine sub-tick (<see
-    /// cref="SimulationEngine.PhysicsSubTickRate"/>) at a time, the navigator's
-    /// steering (pure pursuit on a straight, the curve or slow turn it plays) moved by the engine's own physics update
+    /// cref="SimulationEngine.PhysicsSubTickRate"/>) at a time under the taxi phase's plain cap
+    /// (<see cref="FirstTurnStart.TaxiCapKts"/>), the navigator's steering (pure pursuit on a straight, the curve or slow turn it
+    /// plays) moved by the engine's own physics update
     /// (<see cref="FlightPhysics.Update(AircraftState, double, Func{string, AircraftState?}?, WeatherProfile?, double, PhysicsTickOptions)"/>
     /// under the live aircraft's turn model, from the yaw rate it carries), its speed left to that update from
     /// <paramref name="groundSpeedKts"/>: it accelerates or brakes to the speed the navigator publishes, and no detector limit is
     /// part of it. Each arrival advances a copy of the route, so the route itself does not move. The head
-    /// ends once it has turned through a route node (a node whose segments meet more than <see cref="NearCollinearAngleDeg"/>
-    /// off straight) and its nose is within <see cref="PursuitHeadAlignedDeg"/> of the straight it then flies, when the route
-    /// runs out, once it stands at a hold short, or at <paramref name="maxFt"/>. The thread is in a dry run meanwhile
-    /// (<see cref="InDryRun"/>).
+    /// ends once it has covered <paramref name="headFt"/> with its nose within <see cref="PursuitHeadAlignedDeg"/> of the straight it
+    /// flies there and, once it has turned through a route node (a node whose segments meet more than
+    /// <see cref="NearCollinearAngleDeg"/> off straight), no such node next (a head inside a turn at that distance flies the turn
+    /// out, and one that ended sooner, on a short straight between two bends, would leave the second bend to the route's own
+    /// corners, which the aircraft does not fly), when the route runs out, once it stands at a hold short, or at <paramref
+    /// name="maxFt"/>. The thread is
+    /// in a dry run meanwhile (<see cref="InDryRun"/>).
     /// </summary>
     /// <param name="route">The route the aircraft taxies.</param>
     /// <param name="start">Where it stands now.</param>
     /// <param name="groundSpeedKts">Its ground speed now, knots.</param>
+    /// <param name="headFt">How far to fly a head that is in no turn, feet.</param>
     /// <param name="maxFt">How far to fly the head at most, feet.</param>
     /// <returns>The poses flown and the segment the head ends on.</returns>
-    internal PursuitHead PursuitHeadFrom(TaxiRoute route, FirstTurnStart start, double groundSpeedKts, double maxFt)
+    internal PursuitHead PursuitHeadFrom(TaxiRoute route, FirstTurnStart start, double groundSpeedKts, double headFt, double maxFt)
     {
         _dryRunDepth++;
         try
         {
-            GroundNavigator throwaway = FromSnapshot(ToSnapshot());
-            throwaway._isDryRun = true;
-            return DryRunPursuit(throwaway, DryRunCopyOf(route), start, (groundSpeedKts, maxFt));
+            return DryRunPursuit(ThrowawayCopy(start), DryRunCopyOf(route), start, (groundSpeedKts, headFt, maxFt));
         }
         finally
         {
@@ -228,14 +237,21 @@ public sealed partial class GroundNavigator
         _dryRunDepth++;
         try
         {
-            GroundNavigator throwaway = FromSnapshot(ToSnapshot());
-            throwaway._isDryRun = true;
-            return DryRunTurnAbout(throwaway, DryRunCopyOf(route), start, (groundSpeedKts, maxFt));
+            return DryRunTurnAbout(ThrowawayCopy(start), DryRunCopyOf(route), start, (groundSpeedKts, maxFt));
         }
         finally
         {
             _dryRunDepth--;
         }
+    }
+
+    /// <summary>A copy of this navigator a dry run from <paramref name="start"/> may tick, restored from its snapshot.</summary>
+    private GroundNavigator ThrowawayCopy(FirstTurnStart start)
+    {
+        GroundNavigator throwaway = FromSnapshot(ToSnapshot());
+        throwaway._isDryRun = true;
+        throwaway.MaxSpeedKts = start.TaxiCapKts ?? throwaway.MaxSpeedKts;
+        return throwaway;
     }
 
     /// <summary>Whether the navigator plays a turn about: a brake leg, a slow turn, or a reversal waiting behind a jog.</summary>
@@ -315,7 +331,12 @@ public sealed partial class GroundNavigator
     }
 
     /// <summary>The ticking <see cref="PursuitHeadFrom"/> runs inside its dry run.</summary>
-    private static PursuitHead DryRunPursuit(GroundNavigator navigator, TaxiRoute route, FirstTurnStart start, (double SpeedKts, double MaxFt) run)
+    private static PursuitHead DryRunPursuit(
+        GroundNavigator navigator,
+        TaxiRoute route,
+        FirstTurnStart start,
+        (double SpeedKts, double HeadFt, double MaxFt) run
+    )
     {
         PhaseContext ctx = ThrowawayContext(start, 1.0 / SimulationEngine.PhysicsSubTickRate);
         ctx.Aircraft.IndicatedAirspeed = run.SpeedKts;
@@ -344,7 +365,8 @@ public sealed partial class GroundNavigator
             stillSubTicks = 0;
             alongFt += rolledFt;
             poses.Add(new PursuitPose(ctx.Aircraft.Position, ctx.Aircraft.TrueHeading.Degrees, alongFt));
-            if (turnedThrough && navigator.IsAlignedOnStraight(ctx.Aircraft) && RunsStraightThroughNextNode(route))
+            bool mayEnd = (alongFt >= run.HeadFt) && (!turnedThrough || RunsStraightThroughNextNode(route));
+            if (mayEnd && navigator.IsAlignedOnStraight(ctx.Aircraft))
             {
                 break;
             }
