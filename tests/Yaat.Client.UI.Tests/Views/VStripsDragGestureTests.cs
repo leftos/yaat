@@ -4,6 +4,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xunit;
@@ -130,8 +131,11 @@ public class VStripsDragGestureTests
             // layout differences between runs.
             Point start = StripPoint((Window)window, (VStripsView)view, "S1");
             ContentPresenter source = StripControl((VStripsView)view, "S1").FindAncestorOfType<ContentPresenter>()!;
-            window.MouseDrag(start, new Point(start.X + 12, start.Y + 22));
-            Assert.False(source.IsVisible, "the release did not promote to a drag: the source strip was never lifted");
+            var release = new Point(start.X + 12, start.Y + 22);
+            DragHeld((Window)window, start, release, steps: 4);
+            Assert.False(source.IsVisible, "the moves never promoted the press to a drag: the source strip was never lifted");
+            window.MouseUp(release, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
             WaitForSettled(source);
 
             Assert.Empty(captured);
@@ -552,9 +556,21 @@ public class VStripsDragGestureTests
             Button facility = ((VStripsView)view).FindControl<Button>("FacilityButton")!;
             Point target = facility.TranslatePoint(new Point(facility.Bounds.Width / 2, facility.Bounds.Height / 2), window)!.Value;
 
-            window.MouseDrag(start, target, steps: 6);
-            Assert.False(source.IsVisible, "the release snapped back instead of flying the strip home");
+            DragHeld((Window)window, start, target, steps: 6);
+            // Only the flight home moves the ghost after the release, and the transform keeps where it was sent
+            // after the ghost is removed, however long ago the flight ended.
+            Canvas canvas = ((VStripsView)view).FindControl<Canvas>("DragGhostCanvas")!;
+            TranslateTransform ghost = GhostTranslate(canvas);
+            Point released = SentTo(ghost);
+
+            window.MouseUp(target, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
             WaitForSettled(source);
+
+            Point home = source.TranslatePoint(new Point(0, 0), canvas)!.Value;
+            Point ended = SentTo(ghost);
+            Assert.True(Point.Distance(released, home) > 20, $"precondition: the release at {released} is too close to the slot at {home}");
+            Assert.True(Point.Distance(ended, home) <= 1, $"the release snapped back instead of flying the strip home: {ended}, slot {home}");
 
             Assert.Empty(captured);
             Assert.Equal(["S1", "S2", "S3"], [.. vm.Bays[0].Racks[0].Strips.Select(s => s.Id)]);
@@ -798,6 +814,32 @@ public class VStripsDragGestureTests
             Dispatcher.UIThread.RunJobs();
         }
     }
+
+    /// <summary>
+    /// Presses at <paramref name="from"/> and moves to <paramref name="to"/> with the button still held,
+    /// so the caller can look at the drag before it releases.
+    /// </summary>
+    private static void DragHeld(Window window, Point from, Point to, int steps)
+    {
+        window.MouseDown(from, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        for (int i = 1; i <= steps; i++)
+        {
+            double t = (double)i / steps;
+            window.MouseMove(new Point(from.X + ((to.X - from.X) * t), from.Y + ((to.Y - from.Y) * t)), RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private static TranslateTransform GhostTranslate(Canvas canvas)
+    {
+        Border ghost = Assert.IsType<Border>(Assert.Single(canvas.Children));
+        return Assert.Single(Assert.IsType<TransformGroup>(ghost.RenderTransform).Children.OfType<TranslateTransform>());
+    }
+
+    // The base value is the position last set; X and Y themselves lag behind it while a transition runs.
+    private static Point SentTo(TranslateTransform translate) =>
+        new(translate.GetBaseValue(TranslateTransform.XProperty).Value, translate.GetBaseValue(TranslateTransform.YProperty).Value);
 
     private static FlightStripControl StripControl(VStripsView view, string stripId) =>
         view.GetVisualDescendants()
