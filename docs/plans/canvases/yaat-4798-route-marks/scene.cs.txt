@@ -1,0 +1,251 @@
+using System.Text.Json;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Data;
+using Avalonia.Headless;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Microsoft.Extensions.DependencyInjection;
+using Yaat.Client.ContextMenus;
+using Yaat.Client.Models;
+using Yaat.Client.Services;
+using Yaat.Client.ViewModels;
+using Yaat.Client.Views.Ground;
+using Yaat.GuideCapture.Capture;
+using Yaat.Server.Simulation;
+using Yaat.Sim;
+using Yaat.Sim.Data.Airport;
+
+namespace Yaat.GuideCapture.Scenes;
+
+internal sealed class WhatsNewMock4798Scene : ScenarioSceneBase
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
+    public override string Name => "whats-new-mock-4798";
+
+    public override int Height => 1400;
+
+    protected override int TabIndex => 1;
+
+    private sealed record Plan(string Key, string Add, string[] Commands);
+
+    private sealed record View(string Name, double Lat, double Lon, double PxPerFt);
+
+    private static readonly Plan[] Plans =
+    [
+        new("own", "ADD VFR S T @OLD4 C208", ["TAXI F C B RWY 28L HS C", "CROSS 33", "LUAW"]),
+        new("jet30", "ADD VFR S+ J @KAI5 C56X", ["TAXI C B W RWY 30", "CROSS 28R"]),
+        new("new28r", "ADD VFR S P @NEW1 C172", ["TAXI D C B RWY 28R", "CTO"]),
+        new("sig33", "ADD VFR S P @SIG2 C182", ["TAXI D RWY 33"]),
+    ];
+
+    private static readonly View[] Views =
+    [
+        new("wide", 37.7314, -122.2155, 0.095),
+        new("corner", 37.7316, -122.2205, 0.30),
+        new("cross", 37.7243, -122.2055, 0.30),
+    ];
+
+    protected override async Task OnSceneReadyAsync(Window window, MainViewModel vm, CaptureContext ctx)
+    {
+        await SceneActions.WaitUntilAsync(() => vm.Ground.Layout is not null, Timeout, "the ground layout");
+        var calls = new Dictionary<string, string>();
+        foreach (Plan plan in Plans)
+        {
+            AircraftModel ac = await SceneActions.SpawnAsync(vm, plan.Add, Timeout);
+            calls[plan.Key] = ac.Callsign;
+            await SceneActions.WaitUntilAsync(() => SceneActions.IsParked(SceneActions.Find(vm, ac.Callsign)), Timeout, "parked");
+        }
+
+        foreach (Plan plan in Plans)
+        {
+            foreach (string command in plan.Commands)
+            {
+                vm.SelectedAircraft = SceneActions.Find(vm, calls[plan.Key]);
+                Dispatcher.UIThread.RunJobs();
+                TerminalEntry reply = await SceneActions.SendCommandAsync(vm, calls[plan.Key], command);
+                Console.WriteLine($"  {calls[plan.Key]} {command}: {reply.Kind} {reply.Message}");
+            }
+        }
+
+        AircraftModel parked = await SceneActions.SpawnAsync(vm, "ADD VFR S T @OLD1 PC12", Timeout);
+        await RoomTicks.AdvancePausedAsync(vm, ctx, 50, 5);
+
+        vm.SelectedAircraft = null;
+        GroundViewModel ground = vm.Ground;
+        Console.WriteLine($"  sat={ground.ShowSatelliteImage}/{ground.SatelliteImageBrightness} map={ground.ShowVideoMapOverlay} yaat={ground.ShowYaatLayout}/{ground.YaatLayoutBrightness} hs={ground.ShowHoldShort} rot={ground.ViewRotation} zoom={ground.ViewZoom} img={ground.BackgroundImage is not null}");
+        if (ground.BackgroundImage is null)
+        {
+            await ground.LoadTowerCabLayersAsync("ZOA", "OAK");
+            Console.WriteLine($"  after load img={ground.BackgroundImage is not null}");
+        }
+
+        string outDir = OutDir();
+        Directory.CreateDirectory(outDir);
+        ground.ShowTaxiRouteOnHover = true;
+        List<TaxiRouteRow> presets = ground.GetPresetTaxiChoices(SceneActions.Find(vm, parked.Callsign));
+        foreach (TaxiRouteRow row in presets)
+        {
+            Console.WriteLine($"  preset {row}");
+        }
+
+        SceneActions.RenderOnce(window);
+        GroundCanvas shownCanvas = SceneActions.ShownCanvas<GroundCanvas>(window) ?? throw new InvalidOperationException("no canvas");
+        GroundLayoutDto full = ground.Layout!;
+        int[] marked = [357, 355, 188, 184, 425, 41];
+        shownCanvas.SetCurrentValue(
+            GroundCanvas.LayoutProperty,
+            full with
+            {
+                Nodes = [.. full.Nodes.Select(n => marked.Contains(n.Id) ? n with { RunwayId = null } : n)],
+            }
+        );
+        Dispatcher.UIThread.RunJobs();
+        var report = new Dictionary<string, object?>();
+        foreach (View view in Views)
+        {
+            ground.ViewCenterLat = view.Lat;
+            ground.ViewCenterLon = view.Lon;
+            ground.ViewZoom = view.PxPerFt * 364567.2 / 5000.0;
+            Dispatcher.UIThread.RunJobs();
+            SceneActions.RenderOnce(window);
+            GroundCanvas canvas = SceneActions.ShownCanvas<GroundCanvas>(window) ?? throw new InvalidOperationException("no canvas");
+
+            foreach (bool satellite in new[] { true, false })
+            {
+                string tone = satellite ? "sat" : "map";
+                ground.ShowSatelliteImage = satellite;
+                ground.ShowAllTaxiRoutes = false;
+                ground.SetHoveredAircraft(null);
+                Save(window, outDir, $"{view.Name}-{tone}-clean");
+                ground.SetHoveredAircraft(calls["own"]);
+                Save(window, outDir, $"{view.Name}-{tone}-hover");
+                ground.ShowAllTaxiRoutes = true;
+                Save(window, outDir, $"{view.Name}-{tone}-all");
+                ground.ShowAllTaxiRoutes = false;
+                ground.SetHoveredAircraft(null);
+                ground.PreviewRoute = ground.ResolveRemainingRoute(SceneActions.Find(vm, calls["own"]));
+                Save(window, outDir, $"{view.Name}-{tone}-preview");
+                ground.PreviewRoute = null;
+            }
+
+            ground.ShowAllTaxiRoutes = true;
+            report[view.Name] = Describe(window, vm, ctx, canvas, calls);
+            ground.ShowAllTaxiRoutes = false;
+            ground.SetHoveredAircraft(null);
+        }
+
+        string json = JsonSerializer.Serialize(report);
+        await File.WriteAllTextAsync(Path.Combine(outDir, "mock.json"), json);
+        Console.WriteLine("JSONBEGIN");
+        for (int i = 0; i < json.Length; i += 2000)
+        {
+            Console.WriteLine($"J|{json.AsSpan(i, Math.Min(2000, json.Length - i))}");
+        }
+
+        Console.WriteLine("JSONEND");
+    }
+
+    private static string OutDir()
+    {
+        string[] args = Environment.GetCommandLineArgs();
+        int at = Array.IndexOf(args, "--out");
+        return Path.GetFullPath(args[at + 1]);
+    }
+
+    private static void Save(Window window, string outDir, string name)
+    {
+        Dispatcher.UIThread.RunJobs();
+        using (window.SetValue(TemplatedControl.BackgroundProperty, new SolidColorBrush(Color.FromRgb(1, 2, 3)), BindingPriority.Animation))
+        {
+            window.CaptureRenderedFrame()?.Dispose();
+        }
+
+        using WriteableBitmap bitmap = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("no frame");
+        bitmap.Save(Path.Combine(outDir, name + ".png"), PngBitmapEncoderOptions.Default);
+    }
+
+    private static object Describe(Window window, MainViewModel vm, CaptureContext ctx, GroundCanvas canvas, Dictionary<string, string> calls)
+    {
+        Point origin = canvas.TranslatePoint(new Point(0, 0), window) ?? default;
+        TrainingRoom room = ctx.ServerServices.GetRequiredService<TrainingRoomManager>().GetRoom(vm.ActiveRoomId!)!;
+        List<AircraftState> states = room.World.GetSnapshot();
+        var aircraft = new List<object>();
+        foreach ((string key, string callsign) in calls)
+        {
+            AircraftModel model = SceneActions.Find(vm, callsign);
+            AircraftState state = states.First(s => s.Callsign == callsign);
+            TaxiRoute? shown = vm.Ground.ResolveRemainingRoute(model);
+            TaxiRoute? server = state.ActiveOrStoredTaxiRoute;
+            (float ax, float ay) = canvas.Viewport.LatLonToScreen(model.Position.Lat, model.Position.Lon);
+            aircraft.Add(
+                new
+                {
+                    key,
+                    callsign,
+                    x = ax,
+                    y = ay,
+                    heading = model.Heading,
+                    taxiRoute = model.TaxiRoute,
+                    color = vm.Ground.ShownTaxiRoutes?.FirstOrDefault(e => e.Callsign == callsign)?.Color.ToString(),
+                    clearance = state.Phases?.DepartureClearance?.Type.ToString(),
+                    lines = shown is null
+                        ? null
+                        : GroundRenderer
+                            .RoutePolylines(canvas.Viewport, vm.Ground.Layout!, shown)
+                            .Select(l => l.Select(p => new[] { Math.Round(p.X, 2), Math.Round(p.Y, 2) }).ToArray())
+                            .ToArray(),
+                    holds = Holds(canvas, vm, server),
+                    clientHolds = Holds(canvas, vm, shown),
+                }
+            );
+        }
+
+        return new
+        {
+            originX = origin.X,
+            originY = origin.Y,
+            width = canvas.Viewport.PixelWidth,
+            height = canvas.Viewport.PixelHeight,
+            zoom = canvas.Viewport.Zoom,
+            rotation = canvas.Viewport.RotationDeg,
+            aircraft,
+            bars = vm
+                .Ground.Layout!.Nodes.Where(n => n.Type == "RunwayHoldShort")
+                .Select(n => new
+                {
+                    n.Id,
+                    n.RunwayId,
+                    x = canvas.Viewport.LatLonToScreen(n.Latitude, n.Longitude).X,
+                    y = canvas.Viewport.LatLonToScreen(n.Latitude, n.Longitude).Y,
+                })
+                .ToArray(),
+        };
+    }
+
+    private static object[]? Holds(GroundCanvas canvas, MainViewModel vm, TaxiRoute? route) =>
+        route?.HoldShortPoints.Select(h =>
+            {
+                GroundNodeDto node = vm.Ground.Layout!.Nodes.First(n => n.Id == h.NodeId);
+                (float nx, float ny) = canvas.Viewport.LatLonToScreen(node.Latitude, node.Longitude);
+                (float sx, float sy) = canvas.Viewport.LatLonToScreen(h.Latitude ?? node.Latitude, h.Longitude ?? node.Longitude);
+                return (object)
+                    new
+                    {
+                        h.NodeId,
+                        h.TargetName,
+                        reason = h.Reason.ToString(),
+                        h.IsCleared,
+                        h.ExemptFromNodeId,
+                        ahead = route.BindingSegmentIndexAhead(h),
+                        nx,
+                        ny,
+                        sx,
+                        sy,
+                    };
+            })
+            .ToArray();
+}
