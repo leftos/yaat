@@ -79,7 +79,7 @@ public static class ControllerSpeech
         ControllerTaxiRoute route =
             context.TaxiRoute ?? throw new ArgumentException("a TAXI needs the route it resolves to, for the runways on it", nameof(context));
         TaxiTo to = taxi.DestinationRunway is { } runway ? new ToRunway(runway) : new ToStand(PilotResponder.StandNamed(taxi.DestinationParking!));
-        return new TaxiItem(to, [.. taxi.Path.Select(PieceOf)], OnTheWay(taxi, route));
+        return new TaxiItem(to, [.. taxi.Path.Select(PieceOf)], OnTheWay(taxi, route), context.TaxiCondition);
     }
 
     /// <summary>

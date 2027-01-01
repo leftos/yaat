@@ -27,6 +27,12 @@ public static class TransmissionWords
         public static CrossingAhead Unknown { get; } = new(null, [], null);
     }
 
+    /// <summary>The traffic a taxi was told to wait for, and which way it was told.</summary>
+    private sealed record Wait(TaxiConditionForm Form, string Callsign);
+
+    /// <summary>The command a canonical text says, and the traffic it waits for; null when it waits for none.</summary>
+    private sealed record Shape(ParsedCommand Command, Wait? Wait);
+
     /// <summary>Where a request finds its aircraft.</summary>
     private sealed record Setting(SimulationEngine Engine, SimScenarioState Scenario, AiCommandRequest Request, AircraftState Aircraft)
     {
@@ -56,21 +62,58 @@ public static class TransmissionWords
         SimScenarioState scenario = engine.Scenario ?? throw new InvalidOperationException("no scenario is loaded");
         AircraftState aircraft =
             engine.FindAircraft(request.Callsign) ?? throw new InvalidOperationException($"there is no aircraft {request.Callsign}");
-        if (CommandParser.ParseCompound(request.Canonical).Value is not { Blocks: [{ Commands: [{ } command] }] })
+        if (ShapeOf(request.Canonical) is not { } shape)
         {
             return null;
         }
 
-        if ((command is TaxiCommand) && (aircraft.Phases?.CurrentPhase is LandingPhase))
+        if ((shape.Command is TaxiCommand) && (aircraft.Phases?.CurrentPhase is LandingPhase))
         {
             return null;
         }
 
-        return ControllerSpeech.Say(command, ContextOf(new Setting(engine, scenario, request, aircraft), command));
+        return ControllerSpeech.Say(shape.Command, ContextOf(new Setting(engine, scenario, request, aircraft), shape));
     }
 
-    private static ControllerSpeechContext ContextOf(Setting setting, ParsedCommand command)
+    /// <summary>
+    /// What the words can say of <paramref name="canonical"/>: one command, or a <c>TAXI</c> that waits for traffic. Null for anything
+    /// else, since words that drop a part of it would tell the crew something other than what it was given.
+    /// </summary>
+    private static Shape? ShapeOf(string canonical) =>
+        CommandParser.ParseCompound(canonical).Value is not { Blocks: [{ } block] }
+            ? null
+            : block switch
+            {
+                { Condition: null, Commands: [{ } only] } => new Shape(only, null),
+                { Condition: null, Commands: [TaxiCommand taxi, GiveWayCommand { Location: null } after] } => new Shape(
+                    taxi,
+                    new Wait(TaxiConditionForm.GiveWay, after.TargetCallsign)
+                ),
+                { Condition: GiveWayCondition before, Commands: [TaxiCommand taxi] } => new Shape(
+                    taxi,
+                    new Wait(TaxiConditionForm.Behind, before.TargetCallsign)
+                ),
+                _ => null,
+            };
+
+    /// <summary>The traffic as it is now: a crew is told where it is and moves when the words are said.</summary>
+    private static TaxiCondition? ConditionOf(Setting setting, Wait? wait)
     {
+        if (wait is null)
+        {
+            return null;
+        }
+
+        AircraftState traffic =
+            setting.Engine.FindAircraft(wait.Callsign) ?? throw new InvalidOperationException($"there is no traffic {wait.Callsign}");
+        AirportGroundLayout layout = setting.Layout ?? throw new InvalidOperationException("the aircraft is on no airport layout");
+        bool taxiing = !GroundWaitChain.StandsStill(traffic) && (traffic.Phases?.CurrentPhase is not (PushbackPhase or TugReleasePhase));
+        return new TaxiCondition(wait.Form, GroundTrafficSaid.Seen(traffic, layout, taxiing));
+    }
+
+    private static ControllerSpeechContext ContextOf(Setting setting, Shape shape)
+    {
+        ParsedCommand command = shape.Command;
         AiPositionConfig from = setting.Request.From;
         bool first = !setting.Aircraft.AiSpokenToByPositionIds.Contains(from.PositionId);
         CrossingAhead crossing = (command is CrossRunwayCommand cross) ? CrossingOf(setting, cross) : CrossingAhead.Unknown;
@@ -81,6 +124,7 @@ public static class TransmissionWords
             FirstTransmission = first,
             ShortenRegistration = !first && CanShortenRegistration(setting),
             TaxiRoute = (command is TaxiCommand taxi) ? RouteOf(setting, taxi) : null,
+            TaxiCondition = ConditionOf(setting, shape.Wait),
             CrossingTaxiway = crossing.Taxiway,
             CrossingClearedRunways = crossing.ClearedRunways,
             CrossingHoldShortRunway = crossing.HoldShort,

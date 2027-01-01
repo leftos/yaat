@@ -7,8 +7,8 @@ namespace Yaat.Sim.Tests.Pilot;
 
 /// <summary>
 /// Pilot readbacks for <c>FOLLOW</c>, <c>FOLLOWG</c> and <c>GIVEWAY</c>. A follow names the other aircraft only as
-/// "the traffic" in the spoken and solo-terminal forms; a give-way reads back "behind the {airline or type}" for traffic
-/// the pilot can find, else "behind the traffic". Neither says a callsign (docs/pilot-phraseology.md), so the target
+/// "the traffic" in the spoken and solo-terminal forms; a give-way reads back "give way to the {airline or type}" for traffic
+/// the pilot can find, else "give way to the traffic". Neither says a callsign (docs/pilot-phraseology.md), so the target
 /// callsign survives only in <see cref="PilotSpeechText.RpoTerminal"/> as an instructor aid.
 ///
 /// <para>An airborne <c>FOLLOW</c> — and its RPO-only <c>FOLLOWF</c>, which parses to the same command — reads
@@ -103,9 +103,9 @@ public sealed class FollowGiveWayReadbackTests
     {
         PilotSpeechText result = ReadbackWithTraffic(Aircraft("SWA123", "B738"), "GIVEWAY UAL456", Aircraft("UAL456", "B738"));
 
-        Assert.Equal("behind the United", result.Terminal);
-        Assert.Equal("behind the united, southwest one twenty three.", result.Tts);
-        Assert.Equal("behind UAL456", result.RpoTerminal);
+        Assert.Equal("give way to the United", result.Terminal);
+        Assert.Equal("give way to the united, southwest one twenty three.", result.Tts);
+        Assert.Equal("give way to UAL456", result.RpoTerminal);
     }
 
     [Fact]
@@ -113,9 +113,9 @@ public sealed class FollowGiveWayReadbackTests
     {
         PilotSpeechText result = ReadbackWithTraffic(Aircraft("SWA123", "B738"), "GIVEWAY UAL456", null);
 
-        Assert.Equal("behind the traffic", result.Terminal);
-        Assert.Equal("behind the traffic, southwest one twenty three.", result.Tts);
-        Assert.Equal("behind UAL456", result.RpoTerminal);
+        Assert.Equal("give way to the traffic", result.Terminal);
+        Assert.Equal("give way to the traffic, southwest one twenty three.", result.Tts);
+        Assert.Equal("give way to UAL456", result.RpoTerminal);
     }
 
     [Fact]
@@ -133,9 +133,9 @@ public sealed class FollowGiveWayReadbackTests
 
         // The TAXI clause keeps the existing terminal render ("taxi to runway 1R via A A1"); by the
         // parser the appended GIVEWAY is a second command sharing the one block, so it joins with ", ".
-        Assert.Equal("taxi to runway 1R via A A1, behind the United", result.Terminal);
-        Assert.EndsWith("behind the united, southwest one twenty three.", result.Tts, StringComparison.Ordinal);
-        Assert.Equal("taxi to runway 1R via A A1, behind UAL456", result.RpoTerminal);
+        Assert.Equal("taxi to runway 1R via A A1, give way to the United", result.Terminal);
+        Assert.EndsWith("give way to the united, southwest one twenty three.", result.Tts, StringComparison.Ordinal);
+        Assert.Equal("taxi to runway 1R via A A1, give way to UAL456", result.RpoTerminal);
     }
 
     [Fact]

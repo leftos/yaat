@@ -29,6 +29,9 @@ public sealed record ControllerSpeechContext
     /// <summary>The route a <c>TAXI</c> resolved to; null for any other command.</summary>
     public required ControllerTaxiRoute? TaxiRoute { get; init; }
 
+    /// <summary>The traffic a <c>TAXI</c> waits for; null for a taxi that waits for none, and for any other command.</summary>
+    public required TaxiCondition? TaxiCondition { get; init; }
+
     /// <summary>The taxiway a <c>CROSS</c> crosses the runway at; null when it is not known, and then it is not said.</summary>
     public required string? CrossingTaxiway { get; init; }
 

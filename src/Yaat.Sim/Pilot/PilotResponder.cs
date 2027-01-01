@@ -1090,14 +1090,14 @@ public static partial class PilotResponder
         };
 
     /// <summary>
-    /// GIVEWAY is §3-7-2.a's "BEHIND (traffic)": yield to the traffic and trail it on the pilot's own
-    /// route. The spoken and solo-terminal forms name the traffic by airline or manufacturer (<see cref="TrafficName"/>),
-    /// "the traffic" when it cannot be named; the target callsign is the RPO diagnostic only.
+    /// GIVEWAY tells the pilot to yield, so it reads back "give way to the (traffic)"; a BEHIND condition is 7110.65 3-7-2.a's
+    /// "BEHIND (traffic)" and reads back "behind" (<see cref="FormatCondition"/>). The spoken and solo-terminal forms name the traffic by
+    /// airline or manufacturer (<see cref="TrafficName"/>), "the traffic" when it cannot be named; the callsign is the RPO diagnostic.
     /// </summary>
     private static PilotSpeechText BuildGiveWayClause(GiveWayCommand giveWay, TrafficName? traffic) =>
-        new($"behind the {traffic?.Written ?? "traffic"}", $"behind the {traffic?.Spoken ?? "traffic"}")
+        new($"give way to the {traffic?.Written ?? "traffic"}", $"give way to the {traffic?.Spoken ?? "traffic"}")
         {
-            RpoTerminal = $"behind {giveWay.TargetCallsign}",
+            RpoTerminal = $"give way to {giveWay.TargetCallsign}",
         };
 
     /// <summary>

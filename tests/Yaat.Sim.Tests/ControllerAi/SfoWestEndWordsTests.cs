@@ -149,6 +149,7 @@ public class SfoWestEndWordsTests
             RadioName = "San Francisco Ground",
             FirstTransmission = false,
             ShortenRegistration = false,
+            TaxiCondition = null,
             TaxiRoute = new ControllerTaxiRoute(route, [], new PhraseologyVerbalizer.RunwayEndChooser(jet, ground.Layout, InUse)),
             CrossingTaxiway = null,
             CrossingClearedRunways = [],

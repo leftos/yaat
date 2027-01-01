@@ -278,6 +278,101 @@ public class TransmissionWordsTests
         Assert.Equal(live.Aircraft.AiSpokenToByPositionIds, replay.FindAircraft(Callsign)!.AiSpokenToByPositionIds);
     }
 
+    [Theory]
+    [InlineData("BEHIND SWA100 TAXI T U W 30", "behind the ")]
+    [InlineData("GIVEWAY SWA100 TAXI T U W 30", "behind the ")]
+    [InlineData("TAXI T U W 30 GIVEWAY SWA100", "give way to the ")]
+    [InlineData("TAXI T U W 30, GIVEWAY SWA100", "give way to the ")]
+    [InlineData("GIVEWAY SWA100", null)]
+    [InlineData("BEHIND SWA100 PUSH", null)]
+    [InlineData("BEHIND SWA100 TAXI T U W 30 GIVEWAY UAL200", null)]
+    [InlineData("TAXI T U W 30; GIVEWAY SWA100", null)]
+    public void ATaxiThatWaits_HasWords_AndNoOtherCompoundDoes(string command, string? lead)
+    {
+        Stage stage = WithTraffic(taxiingKts: 15);
+
+        PilotSpeechText? words = stage.Words(command);
+
+        if (lead is null)
+        {
+            Assert.Null(words);
+        }
+        else
+        {
+            Assert.NotNull(words);
+            Assert.Contains(lead, words.Terminal);
+        }
+    }
+
+    [Theory]
+    [InlineData("BEHIND SWA100 TAXI T U W 30", "behind", 15, " taxiing east", " taxiing east")]
+    [InlineData("TAXI T U W 30 GIVEWAY SWA100", "give way to", 15, " taxiing east", " taxiing east")]
+    [InlineData("BEHIND SWA100 TAXI T U W 30", "behind", 0, "", "")]
+    public void ATaxiThatWaits_NamesTheTrafficItsWayAndItsTaxiway(string command, string lead, int taxiingKts, string moving, string said)
+    {
+        Stage stage = WithTraffic(taxiingKts);
+        string plain = stage.Words("TAXI T U W 30")!.Terminal;
+        string plainSpoken = stage.Words("TAXI T U W 30")!.Tts;
+        const string Station = "Oakland Ground, ";
+
+        PilotSpeechText? words = stage.Words(command);
+
+        Assert.NotNull(words);
+        string spokenTaxi = plainSpoken[plainSpoken.IndexOf("runway", StringComparison.Ordinal)..];
+        string traffic = $"{lead} the Southwest{moving} on T";
+        string trafficSpoken = $"{lead} the southwest{said} on tango";
+        bool yieldsOnTheWay = lead == "give way to";
+        Assert.Equal(yieldsOnTheWay ? $"{plain}, {traffic}" : plain.Replace(Station, $"{Station}{traffic}, "), words.Terminal);
+        Assert.EndsWith(yieldsOnTheWay ? $"{spokenTaxi}, {trafficSpoken}" : $"{trafficSpoken}, {spokenTaxi}", words.Tts);
+    }
+
+    [Theory]
+    [InlineData("BEHIND SWA100 TAXI T U W 30", "behind the Southwest")]
+    [InlineData("TAXI T U W 30 GIVEWAY SWA100", "give way to the Southwest")]
+    public void TheControllerAndThePilot_NameTheTrafficAlike(string command, string named)
+    {
+        Stage stage = WithTraffic(taxiingKts: 15);
+        var applied = new PilotResponder.AppliedCompound(CommandParser.ParseCompound(command).Value!, new CommandResult(true), ActiveRunways.Empty)
+        {
+            FindTraffic = stage.Engine.FindAircraft,
+        };
+
+        PilotSpeechText? said = stage.Words(command);
+        PilotSpeechText? readBack = PilotResponder.BuildReadbackAsApplied(applied, stage.Aircraft, PilotSpeechContext.Canonical);
+
+        Assert.Contains(named, said!.Terminal);
+        Assert.Contains(named, readBack!.Terminal);
+    }
+
+    [Fact]
+    public void ATaxiBehindAnAircraftThatIsNotThere_HasNoWords() => Assert.Null(WithTraffic(taxiingKts: 15).Words("BEHIND NOPE1 TAXI T U W 30"));
+
+    /// <summary>The asker on its stand and SWA100 on taxiway T, heading east at <paramref name="taxiingKts"/>.</summary>
+    private Stage WithTraffic(int taxiingKts)
+    {
+        Stage stage = AtOak("SWA919", "B738", "14");
+        AirportGroundLayout layout = new TestAirportGroundData().GetLayout("OAK")!;
+        GroundEdge edge = layout
+            .Edges.OfType<GroundEdge>()
+            .Where(e => e.TaxiwayName == "T")
+            .MaxBy(e => GeoMath.DistanceNm(e.Nodes[0].Position, e.Nodes[1].Position))!;
+        LatLon from = edge.Nodes[0].Position;
+        LatLon to = edge.Nodes[1].Position;
+        stage.Engine.World.AddAircraft(
+            new AircraftState
+            {
+                Callsign = "SWA100",
+                AircraftType = "B738",
+                Position = new LatLon((from.Lat + to.Lat) / 2, (from.Lon + to.Lon) / 2),
+                TrueHeading = new TrueHeading(90),
+                IndicatedAirspeed = taxiingKts,
+                IsOnGround = true,
+                AirportId = "OAK",
+            }
+        );
+        return stage;
+    }
+
     private Stage AtOak(string callsign, string type, string stand)
     {
         Assert.SkipWhen(_zoa is null, "ZOA config not available");

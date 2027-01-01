@@ -2949,7 +2949,7 @@ public class GroundCommandHandlerTests
         CommandResult result = GroundCommandHandler.TryGiveWay(ac, "UAL999");
 
         Assert.True(result.Success);
-        Assert.Contains("Behind the traffic (UAL999)", result.Message!);
+        Assert.Contains("Give way to the traffic (UAL999)", result.Message!);
         Assert.True(ac.Ground.IsImmobile);
         Assert.NotNull(ac.Ground.Hold);
         Assert.Equal(HoldKind.GiveWay, ac.Ground.Hold!.Kind);

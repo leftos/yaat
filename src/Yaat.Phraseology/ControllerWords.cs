@@ -65,7 +65,28 @@ public static class ControllerWords
         };
 
     /// <summary>"runway 30, taxi via T, U, W" (7110.65 3-7-2.b) or "taxi to gate 29 via W, V" (3-7-2.a), then the runways.</summary>
-    private static Phrase Taxi(TaxiItem taxi) => Lead(taxi.To) + Via(taxi.Path) + Runways(taxi.OnTheWay);
+    private static Phrase Taxi(TaxiItem taxi)
+    {
+        Phrase movement = Lead(taxi.To) + Via(taxi.Path) + Runways(taxi.OnTheWay);
+        return taxi.Condition switch
+        {
+            null => movement,
+            // The aircraft does not move until the traffic has passed, so the wait is heard first (7110.65 3-7-2.a "BEHIND (traffic)").
+            { Form: TaxiConditionForm.Behind } wait => Awaited("behind", wait.Traffic) + Phrase.Plain(", ") + movement,
+            // The aircraft starts at once and yields on the way, so the yield comes after everything on that way.
+            { Form: TaxiConditionForm.GiveWay } wait => movement + Phrase.Plain(", ") + Awaited("give way to", wait.Traffic),
+            _ => throw new ArgumentOutOfRangeException(nameof(taxi), taxi.Condition.Form, "no words for this form"),
+        };
+    }
+
+    /// <summary>"behind the Southwest taxiing east on T" or "give way to the Southwest taxiing east on T".</summary>
+    private static Phrase Awaited(string lead, TrafficOnRoute awaited)
+    {
+        (Traffic traffic, CompassPoint? way, string? taxiway) = awaited;
+        Phrase moving = (way is { } toward) ? Phrase.Plain($" taxiing {Compass.Word(toward)}") : Phrase.None;
+        Phrase where = (taxiway is null) ? Phrase.None : Phrase.Plain(" on ") + Phrase.Taxiway(taxiway);
+        return Phrase.Plain($"{lead} the ") + TrafficWords.Called(traffic) + moving + where;
+    }
 
     private static Phrase Lead(TaxiTo to) =>
         to switch

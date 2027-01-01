@@ -904,7 +904,7 @@ public partial class ReadbackAgreementTests
     [InlineData("RES pre-clears taxiway bar", "Continue taxi (past B)")]
     [InlineData("RES pre-clears spot bar", "Continue taxi (past spot 17)")]
     [InlineData("HOLD on taxiway B", "Hold position (on taxiway B)")]
-    [InlineData("GIVEWAY N123", "Behind the traffic (N123)")]
+    [InlineData("GIVEWAY N123", "Give way to the traffic (N123)")]
     [InlineData("ATXI 28L", "Air taxi to runway 28L (holding short)")]
     [InlineData("EXIT while held after LAHSO", "Exit left C, holding short of runway 1L (stored until cleared to cross)")]
     [InlineData("DVIA", "Descend via the SERFR4 arrival")]

@@ -1344,7 +1344,7 @@ public static class CommandDescriber
             HoldShortCommand hs => $"Hold short of {HoldShortTargetNatural(hs.Target)}",
             FollowCommand follow => $"Follow {follow.TargetCallsign}",
             FollowGroundCommand follow => $"Follow {follow.TargetCallsign} (ground)",
-            GiveWayCommand gw => $"Behind the traffic ({gw.TargetCallsign})",
+            GiveWayCommand gw => $"Give way to the traffic ({gw.TargetCallsign})",
             ExitLeftCommand el => (el.Taxiway is not null ? $"Exit left {el.Taxiway}" : "Exit left") + (el.Expedite ? WithoutDelaySuffix : ""),
             ExitRightCommand er => (er.Taxiway is not null ? $"Exit right {er.Taxiway}" : "Exit right") + (er.Expedite ? WithoutDelaySuffix : ""),
             ExitTaxiwayCommand et => $"Exit {et.Taxiway}" + (et.Expedite ? WithoutDelaySuffix : ""),

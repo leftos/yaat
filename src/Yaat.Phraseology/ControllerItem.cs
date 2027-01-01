@@ -12,7 +12,23 @@ public abstract record ControllerItem : Item
 /// <param name="To">Where the taxi ends.</param>
 /// <param name="Path">What it follows, in order; empty when nothing is named.</param>
 /// <param name="OnTheWay">The runways on it, up to the first hold short.</param>
-public sealed record TaxiItem(TaxiTo To, IReadOnlyList<PathPiece> Path, RunwaysOnTheWay OnTheWay) : ControllerItem;
+/// <param name="Condition">The traffic it waits for, said where <see cref="TaxiConditionForm"/> puts it; null for a taxi that waits for none.</param>
+public sealed record TaxiItem(TaxiTo To, IReadOnlyList<PathPiece> Path, RunwaysOnTheWay OnTheWay, TaxiCondition? Condition) : ControllerItem;
+
+/// <summary>Which way a taxi was told to wait for traffic, which picks the words for it.</summary>
+public enum TaxiConditionForm
+{
+    /// <summary>A condition before the taxi: "behind the ...", said first (7110.65 3-7-2.a).</summary>
+    Behind,
+
+    /// <summary>An instruction to yield on the way: "give way to the ...", said after the taxi.</summary>
+    GiveWay,
+}
+
+/// <summary>The traffic a taxi waits for.</summary>
+/// <param name="Form">Which of the two forms was given.</param>
+/// <param name="Traffic">The traffic, where it moves and the taxiway it is on; an unknown part is left out of the words.</param>
+public sealed record TaxiCondition(TaxiConditionForm Form, TrafficOnRoute Traffic);
 
 /// <summary>The release from a hold short of a taxiway: "continue taxiing", then the runways after it.</summary>
 /// <param name="OnTheWay">The runways after it, up to the next hold short.</param>

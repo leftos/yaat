@@ -1153,7 +1153,7 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
         AircraftState aircraft = accepted.Spawned.Aircraft;
         CommandResult giveWay = accepted.Spawned.Engine.SendCommand(Arrival, "GIVEWAY UAL123");
         Assert.True(giveWay.Success, giveWay.Message);
-        Assert.Equal("Behind the traffic (UAL123)", giveWay.Message);
+        Assert.Equal("Give way to the traffic (UAL123)", giveWay.Message);
         Assert.Equal(HoldKind.GiveWay, aircraft.Ground.Hold?.Kind);
     }
 

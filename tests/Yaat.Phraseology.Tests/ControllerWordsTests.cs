@@ -18,7 +18,7 @@ public class ControllerWordsTests
     private static readonly (ControllerItem Item, string Written, string Spoken)[] Items =
     [
         (
-            new TaxiItem(new ToRunway("01L"), [Taxiway("T"), Taxiway("W1")], new RunwaysOnTheWay(["28R"], Taxiway("Z2"))),
+            new TaxiItem(new ToRunway("01L"), [Taxiway("T"), Taxiway("W1")], new RunwaysOnTheWay(["28R"], Taxiway("Z2")), null),
             "runway 1L, taxi via T, W1, cross runway 28R, hold short of Z2",
             "runway one left, taxi via tango, whiskey one, cross runway two eight right, hold short of zulu two"
         ),
@@ -103,7 +103,7 @@ public class ControllerWordsTests
         Assert.Equal(KindsOf<PushPlace>(), NamesOf(places));
         Assert.Equal(KindsOf<TrafficOperator>(), NamesOf(operators));
 
-        Assert.Equal(["runway 30, taxi", "taxi to gate S5"], ends.Select(end => SayAlone(new TaxiItem(end, [], NoRunways)).Written));
+        Assert.Equal(["runway 30, taxi", "taxi to gate S5"], ends.Select(end => SayAlone(new TaxiItem(end, [], NoRunways, null)).Written));
         Assert.Equal(
             ["pushback onto tango approved", "pushback onto spot seven alpha approved"],
             places.Select(place => SayAlone(new PushbackItem(place, null, AtYourDiscretion: false)).Spoken)
@@ -120,23 +120,109 @@ public class ControllerWordsTests
     [InlineData(StandNoun.Parking, "RON9", "taxi to parking RON9", "taxi to parking romeo oscar november nine")]
     [InlineData(StandNoun.Spot, "SPOT7", "taxi to spot 7", "taxi to spot seven")]
     public void Stand_TakesItsNoun(StandNoun noun, string name, string written, string spoken) =>
-        Assert.Equal(new Said(written, spoken), SayAlone(new TaxiItem(new ToStand(new StandName(noun, name)), [], NoRunways)));
+        Assert.Equal(new Said(written, spoken), SayAlone(new TaxiItem(new ToStand(new StandName(noun, name)), [], NoRunways, null)));
 
     [Fact]
     public void Taxi_SaysThePathInOrder_AndARunwayTaxiedAlongAsOne()
     {
-        Said said = SayAlone(new TaxiItem(new ToStand(GateS5), [Taxiway("A"), new PathPiece(PathPieceKind.Runway, "09"), Taxiway("28R")], NoRunways));
+        Said said = SayAlone(
+            new TaxiItem(new ToStand(GateS5), [Taxiway("A"), new PathPiece(PathPieceKind.Runway, "09"), Taxiway("28R")], NoRunways, null)
+        );
 
         AssertInOrder(said.Written, "gate S5", "via A", "on runway 9", "28R");
         AssertInOrder(said.Spoken, "gate sierra five", "via alpha", "on runway nine", "two eight romeo");
         Assert.DoesNotContain("runway 28R", said.Written);
     }
 
+    [Theory]
+    [InlineData(
+        TaxiConditionForm.Behind,
+        "Southwest",
+        WakeWord.None,
+        CompassPoint.East,
+        "T",
+        "behind the Southwest taxiing east on T, runway 30, taxi via U, W",
+        "behind the southwest taxiing east on tango, runway three zero, taxi via uniform, whiskey"
+    )]
+    [InlineData(
+        TaxiConditionForm.GiveWay,
+        "Southwest",
+        WakeWord.None,
+        CompassPoint.East,
+        "T",
+        "runway 30, taxi via U, W, cross runway 28R, hold short of Z2, give way to the Southwest taxiing east on T",
+        "runway three zero, taxi via uniform, whiskey, cross runway two eight right, hold short of zulu two, "
+            + "give way to the southwest taxiing east on tango"
+    )]
+    [InlineData(
+        TaxiConditionForm.Behind,
+        "Southwest",
+        WakeWord.None,
+        CompassPoint.East,
+        null,
+        "behind the Southwest taxiing east, runway 30, taxi via U, W",
+        "behind the southwest taxiing east, runway three zero, taxi via uniform, whiskey"
+    )]
+    [InlineData(
+        TaxiConditionForm.GiveWay,
+        "Southwest",
+        WakeWord.None,
+        null,
+        "T",
+        "runway 30, taxi via U, W, cross runway 28R, hold short of Z2, give way to the Southwest on T",
+        "runway three zero, taxi via uniform, whiskey, cross runway two eight right, hold short of zulu two, give way to the southwest on tango"
+    )]
+    [InlineData(
+        TaxiConditionForm.Behind,
+        null,
+        WakeWord.Heavy,
+        null,
+        null,
+        "behind the traffic, runway 30, taxi via U, W",
+        "behind the traffic, runway three zero, taxi via uniform, whiskey"
+    )]
+    [InlineData(
+        TaxiConditionForm.GiveWay,
+        "Hawaiian",
+        WakeWord.Heavy,
+        null,
+        null,
+        "runway 30, taxi via U, W, cross runway 28R, hold short of Z2, give way to the Hawaiian heavy",
+        "runway three zero, taxi via uniform, whiskey, cross runway two eight right, hold short of zulu two, give way to the hawaiian heavy"
+    )]
+    public void ConditionalTaxi_SaysTheTrafficWhereItIsWaitedFor(
+        TaxiConditionForm form,
+        string? name,
+        WakeWord wake,
+        CompassPoint? taxiing,
+        string? taxiway,
+        string written,
+        string spoken
+    )
+    {
+        var traffic = new Traffic((name is null) ? null : new Name(name, name.ToLowerInvariant()), wake);
+        var condition = new TaxiCondition(form, new TrafficOnRoute(traffic, taxiing, taxiway));
+
+        // A give-way is said after everything on the way, so its rows have a crossing and a hold short before it.
+        RunwaysOnTheWay ahead = (form == TaxiConditionForm.GiveWay) ? new RunwaysOnTheWay(["28R"], Taxiway("Z2")) : NoRunways;
+
+        Said said = SayAlone(new TaxiItem(new ToRunway("30"), [Taxiway("U"), Taxiway("W")], ahead, condition));
+
+        Assert.Equal(new Said(written, spoken), said);
+    }
+
+    [Fact]
+    public void PlainTaxi_SaysNoTraffic() =>
+        Assert.Equal(
+            new Said("runway 30, taxi via U, W", "runway three zero, taxi via uniform, whiskey"),
+            SayAlone(new TaxiItem(new ToRunway("30"), [Taxiway("U"), Taxiway("W")], NoRunways, null))
+        );
+
     [Fact]
     public void RunwaysOnTheWay_AreEachCrossedInOrder_AndTheHoldShortIsLast()
     {
         var ahead = new RunwaysOnTheWay(["28R", "28L", "30"], Runway("01R"));
-        ControllerItem[] both = [new TaxiItem(new ToRunway("9"), [Taxiway("B")], ahead), new CrossRunwayItem("10L", null, ahead)];
+        ControllerItem[] both = [new TaxiItem(new ToRunway("9"), [Taxiway("B")], ahead, null), new CrossRunwayItem("10L", null, ahead)];
 
         Assert.All(
             both,

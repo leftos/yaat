@@ -496,6 +496,7 @@ public sealed partial class ControllerSpeechTests
             RadioName = "Oakland Ground",
             FirstTransmission = false,
             ShortenRegistration = false,
+            TaxiCondition = null,
             TaxiRoute = null,
             CrossingTaxiway = null,
             CrossingClearedRunways = [],

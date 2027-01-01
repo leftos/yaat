@@ -358,7 +358,7 @@ Grouped by trigger. All return `PilotSpeechText`; follow/traffic builders set `R
 
   `BuildArmedFollowClause` (a `FOLLOWG` armed at a runway bar reads back `follow the traffic, hold short of runway 1R`: the follow form never names the leader, and the hold-short is read back per AIM 4-3-18a.9(c)).
 
-  `FOLLOWG` reads back `follow the traffic` (`BuildFollowGroundClause`). `GIVEWAY` names the traffic: `behind the Hawaiian heavy`, `behind the Cessna` (`BuildGiveWayClause`; 7110.65 §3-7-2.a FOLLOW / BEHIND (traffic)). Their `RpoTerminal` gives the callsign (`follow N2468K`, `behind UAL456`).
+  `FOLLOWG` reads back `follow the traffic` (`BuildFollowGroundClause`). `GIVEWAY` alone or after a taxi names the traffic: `give way to the Hawaiian heavy`, `give way to the Cessna` (`BuildGiveWayClause`). A `BEHIND` condition reads back `behind` instead (7110.65 §3-7-2.a BEHIND (traffic)). Their `RpoTerminal` gives the callsign (`follow N2468K`, `give way to UAL456`).
 
   The name comes from `TrafficName`: the airline's telephony, else the type's manufacturer (7110.65 §2-4-21), else the type designator (spelled when spoken), with `heavy` or `super` by wake class. Traffic that is gone or cannot be named stays `the traffic`. AI Ground's standby command text uses the coded form of the same name (`HAL heavy`); its words are under [The controller's words](#the-controllers-words).
 
@@ -366,7 +366,7 @@ Grouped by trigger. All return `PilotSpeechText`; follow/traffic builders set `R
 
   An airborne FOLLOW is accepted only after the pilot has reported the traffic in sight, so the readback does not restate it. The spoken form takes the `FollowTrafficAirborne` rows: a quiet "we'll follow the traffic" and a busy "following the traffic, {cs}", while `FOLLOWG` and `GIVEWAY` stay canonical, so a busy airborne follow and a ground one word it differently.
 
-  As a condition prefix (`GIVEWAY UAL456 TAXI …`) GIVEWAY leads the readback: `behind the United, taxi to runway 1R via A A1` (`FormatCondition` / `FormatConditionTerminal` / `FormatConditionForRpo`).
+  As a condition prefix (`GIVEWAY UAL456 TAXI …`) it is a condition, as `BEHIND` is, and leads the readback: `behind the United, taxi to runway 1R via A A1` (`FormatCondition` / `FormatConditionTerminal` / `FormatConditionForRpo`).
 
   `BuildReadback` assembles a third body beside Terminal and Tts from each clause's `TerminalForRpo`, with the same condition leads and joins, and sets `RpoTerminal` only when it differs from Terminal. `WithBravoClearance` (solo: appends `, cleared into/through the bravo` to a readback that implies a Class B clearance — see airspace-database.md).
 - **Airspace requests** — `BuildBravoClearanceRequest` (`request clearance into/through the bravo.`; into when the destination sits in that Class B at the surface — the controller's CLEARED THROUGH / TO ENTER split, 7110.65 §7-9-2.a; AIM §3-2-3.d.2). `BuildBravoOrbitAdvisory` is the advisory as an in-phase orbit starts (`that'll take us into the bravo; we'll orbit {left|right} here, request bravo clearance.`, without the request under `RMOB`) and `BuildUnableToHold` the `unable to hold, continuing.` below 400 ft AGL. `BuildBravoBoundaryReask` is the repeat while the pilot waits at the boundary: `{callsign}, orbiting outside the bravo, still request clearance into/through the bravo.` or `{callsign}, level {altitude} below the bravo, still request clearance into/through the bravo.`. `RMOB` answers: `BuildRemainOutsideBravoClause` reads back `remain outside the bravo` (`, expect clearance in {minutes} minute(s)`, the minutes digit by digit when spoken, 7110.65 §4-6-1.c), `we're inside the bravo, say intentions` from inside the Class B, or `say again, we're not near the bravo` near none. `BuildBravoEstimateAsk` is the one `{callsign}, any estimate on the bravo?` that follows. A vector or direct into a Class B the pilot must remain outside reads back as `NotClearedIntoBravoClause` in its place in the compound (`heading zero niner zero takes us into the bravo, we're not cleared`, `turn left two zero degrees ...`, `direct {fix} ...`, `that turn ...`; 7110.65 §7-9-2 NOTE 1, AIM 4-4-7.b), never given the quiet flavour.
@@ -463,6 +463,12 @@ Grouped by trigger. All return `PilotSpeechText`; follow/traffic builders set `R
 `ControllerSpeech.Say(ParsedCommand, ControllerSpeechContext)` gives the words an AI controller says for a command it issued, as a `PilotSpeechText` (written and spoken), in 7110.65 phraseology. Nothing is said that the command does not hold, apart from what the context supplies.
 
 The words themselves are in `Yaat.Phraseology`: `Say` maps the command to a `ControllerItem` (`TaxiItem`, `ContinueTaxiingItem`, `CrossRunwayItem`, `HoldPositionItem`, `ContactItem`, `PushbackItem`, `StandByItem`), puts it in an `Utterance`, and `ControllerWords.Say` words it. That spoken text is not yet prepared for a voice, so `ControllerSpeech.Say` passes it through `SpokenText.Normalize`.
+
+A taxi that waits for traffic names it. A `BEHIND` condition is said first, since nothing moves before the traffic has passed: `behind the Southwest taxiing east on T, runway 30, taxi via U, W` (`BEHIND X TAXI …`; 7110.65 §3-7-2.a BEHIND (traffic)). `GIVEWAY` typed before the taxi (`GIVEWAY X TAXI …`) is the same condition: the aircraft waits in place, and the pilot reads it back `behind`.
+
+A `GIVEWAY` after the taxi (`TAXI … GIVEWAY X`) is said last, after any crossing and hold short, since the aircraft starts at once and yields on the way: `runway 30, taxi via T, U, W, give way to the Southwest taxiing east on T`.
+
+The traffic is named as it is when the words are made: one that stands still or is on a tow has no `taxiing …`, one on no taxiway has no `on …`, and one nothing names is `the traffic`. Any other compound has no words.
 
 `ControllerAi/Host/TransmissionWords.For` builds the context and calls it; yaat-server shows the written form in the terminal under the AI's command ([controller-ai.md](controller-ai.md), What the controller says and why). The AI positions still issue the canonical command, and the words are not voiced.
 

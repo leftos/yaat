@@ -35,12 +35,23 @@ internal static class GroundTrafficSaid
     /// </summary>
     public static SaidReason Traffic(AircraftState aircraft, AirportGroundLayout layout, bool hasRoute)
     {
-        // One with a route may be taxiing off the ramp, so the nearest taxiway still says where to look for it.
-        string? taxiway = hasRoute ? layout.FindNearestTaxiEdge(aircraft.Position)?.Edge.TaxiwayName : Taxiway(aircraft, layout);
-        CompassPoint? taxiing = hasRoute ? Compass.Nearest(aircraft.TrueHeading.Degrees) : null;
+        TrafficOnRoute seen = Seen(aircraft, layout, hasRoute);
+        string? taxiway = seen.Taxiway;
         string named = (TrafficName.Of(aircraft) is { } name) ? $"traffic {name.Coded}" : "traffic";
         string moving = hasRoute ? $" taxiing {Direction(aircraft.TrueHeading)}" : "";
-        return SaidReason.Of($"{named}{moving} on {taxiway ?? "your route"}", new TrafficOnRoute(Called(aircraft), taxiing, taxiway));
+        return SaidReason.Of($"{named}{moving} on {taxiway ?? "your route"}", seen);
+    }
+
+    /// <summary>
+    /// The traffic as it is seen: its name, and for one that is <paramref name="taxiing"/> the direction it moves in and the taxiway
+    /// nearest it; for one that is not, no direction and the taxiway <see cref="Taxiway"/> gives.
+    /// </summary>
+    public static TrafficOnRoute Seen(AircraftState aircraft, AirportGroundLayout layout, bool taxiing)
+    {
+        // One that taxies may be leaving the ramp, so the nearest taxiway still says where to look for it.
+        string? taxiway = taxiing ? layout.FindNearestTaxiEdge(aircraft.Position)?.Edge.TaxiwayName : Taxiway(aircraft, layout);
+        CompassPoint? way = taxiing ? Compass.Nearest(aircraft.TrueHeading.Degrees) : null;
+        return new TrafficOnRoute(Called(aircraft), way, taxiway);
     }
 
     /// <summary>

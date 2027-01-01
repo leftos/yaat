@@ -10938,7 +10938,7 @@ public static partial class GroundCommandHandler
         aircraft.Ground.Hold = HoldDirective.GiveWay(targetCallsign);
         EndRouteExpedite(aircraft);
         SpendBreakOnStandHold(aircraft);
-        return CommandDispatcher.Ok($"Behind the traffic ({targetCallsign})");
+        return CommandDispatcher.Ok($"Give way to the traffic ({targetCallsign})");
     }
 
     public static CommandResult TryAirTaxi(AircraftState aircraft, string? destination, AirportGroundLayout? groundLayout)
