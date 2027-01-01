@@ -143,6 +143,7 @@ public class GroundViewModelApproachLegOverlayTests
             ListAircraft = () => [aircraft],
             ValidateDctFixes = false,
             AutoCrossRunwayMode = AutoCrossRunwayMode.Off,
+            AutoPullUpToParallel = false,
             SoloTrainingMode = false,
             SoloRpoCommandsAllowed = false,
             RpoShowPilotSpeech = false,

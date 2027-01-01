@@ -371,6 +371,7 @@ public sealed partial class SimulationEngine
             ListAircraft = () => World.GetSnapshot(),
             ValidateDctFixes = Scenario?.ValidateDctFixes ?? true,
             AutoCrossRunwayMode = Scenario?.AutoCrossRunwayMode ?? AutoCrossRunwayMode.Off,
+            AutoPullUpToParallel = Scenario?.AutoPullUpToParallel ?? false,
             SoloTrainingMode = Scenario?.SoloTrainingMode ?? false,
             SoloRpoCommandsAllowed = Scenario?.SoloRpoCommandsAllowed ?? false,
             RpoShowPilotSpeech = Scenario?.RpoShowPilotSpeech ?? false,

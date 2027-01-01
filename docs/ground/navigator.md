@@ -288,7 +288,9 @@ A `CROSS` for the runway held at, or for the `CrossingRunwayPhase` a `HOLD` stop
 
 A `CROSS` given before the `HOLD` and applied after it goes through `TryCrossKeepingHold` and leaves the `HOLD`. `GroundCommandHandler.HoldPosition` marks what waits at that moment (`DeferredDispatch.GivenBeforeHold`, `CommandBlock.GivenBeforeHold`), except the blocks of its own or a later transmission and the deferrals typed after a `HOLD` that itself waited.
 
-With the follow ended by the `HOLD`, a `CROSS` at a bar not cleared builds the crossing as for an aircraft with no route, whatever route the follow left (`PrepareOnwardAfterCrossingRelease`, `HasEndedFollow`), and the break-off hold stays behind it. A second runway has no way to be judged on and is refused as `RES` is there (`SecondRunwayRefusal`), nothing applied.
+With the follow ended by the `HOLD`, a `CROSS` at a bar not cleared builds the crossing as for an aircraft with no route, whatever route the follow left (`PrepareOnwardAfterCrossingRelease`, `HasEndedFollow`), and the break-off hold stays behind it.
+
+The one second runway it can reach is the next parallel along the same taxiway with no intersection between (`GroundCommandHandler.TryCrossOnward`, [the pull-up's walk](../landing-and-runway-exit.md)). Any other is refused as `RES` is there (`SecondRunwayRefusal`), nothing applied.
 
 A `FOLLOWG` under a `HOLD` at a cleared bar ends the `HOLD` (`GroundCommandHandler.ReleaseHoldAheadOfFollow`) and keeps the crossing in front of the new follow (`TryKeepCrossingUnderHold`), and its answer carries no hold short.
 

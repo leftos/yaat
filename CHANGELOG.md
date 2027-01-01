@@ -17,6 +17,7 @@
 - CROSS of the runway an aircraft is held at ends a HOLD given there, and the aircraft crosses at once instead of reading it back and staying.
 - HS given at a runway hold short takes back a crossing not yet begun, and RES no longer crosses that runway; only CROSS does.
 - CROSS 1R HS 1L to an aircraft following another keeps both: it holds short of 1L, and later crosses 1R.
+- After HOLD ended a follow at a runway hold short, CROSS 1L 1R crosses both, and CROSS 1L can pull up to 1R as an arrival does.
 
 ## v0.22.3-beta [2027/01/01]
 

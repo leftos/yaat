@@ -119,7 +119,6 @@ public sealed partial class AutoCrossFollowerTakenBackCrossTests
     [InlineData("CROSS 1L", false)]
     [InlineData("CROSS 19R", true)]
     [InlineData("CROSS 1L EXP", false)]
-    [InlineData("CROSS 1L HS 1R", false)]
     public void TheClearedCrossingUnderAHold_IsFlownOnAReleaseOrACross(string command, bool restored)
     {
         if (WaitingAtOneLeft(Crossing.Typed, AutoCrossRunwayMode.Off) is not { } staged)
@@ -160,7 +159,6 @@ public sealed partial class AutoCrossFollowerTakenBackCrossTests
     [InlineData(true, "CROSS 1L")]
     [InlineData(true, "CROSS")]
     [InlineData(true, "CROSS 19R EXP")]
-    [InlineData(true, "CROSS 1L HS 1R")]
     [InlineData(false, "CROSS 1L")]
     [InlineData(false, "CROSS")]
     public void ACrossAtABarNotClearedUnderAHold_EndsPastTheRunway(bool routeUnfinished, string cross)
@@ -241,12 +239,14 @@ public sealed partial class AutoCrossFollowerTakenBackCrossTests
         Assert.Equal(spoken, result.PilotReadback?.Speech.Tts);
     }
 
+    /// <summary>A second runway named alone, and both once the crossing of the first has begun: no route leads to it.</summary>
     public static TheoryData<Ended, string> SecondRunways()
     {
         var rows = new TheoryData<Ended, string>();
         foreach (Ended ended in Enum.GetValues<Ended>())
         {
-            foreach (string cross in new[] { "CROSS 1R", "CROSS 1L 1R", "CROSS 1R HS 1L" })
+            string[] refused = ended == Ended.CrossingBegun ? ["CROSS 1R", "CROSS 1L 1R", "CROSS 1R HS 1L"] : ["CROSS 1R", "CROSS 1R HS 1L"];
+            foreach (string cross in refused)
             {
                 rows.Add(ended, cross);
                 rows.Add(ended, $"RES {cross}");

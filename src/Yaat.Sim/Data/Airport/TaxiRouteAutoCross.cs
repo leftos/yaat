@@ -31,8 +31,9 @@ public static class TaxiRouteAutoCross
     /// are never touched. Nor is the runway bar a route without a
     /// destination ends at (<see cref="HoldShortPoint.EndsNoDestinationRoute"/>): a route issued up
     /// to a runway's hold-short point is the hold-short instruction (7110.65 §3-7-2.a.1), so the
-    /// aircraft holds there until a CROSS clears it. Nor are the bars of an arrival's pull-up to a parallel runway
-    /// (<see cref="HoldShortPoint.AwaitsTaxiClearance"/>): it waits there for a taxi clearance or a CROSS.
+    /// aircraft holds there until a CROSS clears it. Nor are the bars of a pull-up to a parallel runway, by an arrival or
+    /// by an aircraft whose follow a HOLD ended (<see cref="HoldShortPoint.AwaitsTaxiClearance"/>): it waits there for a taxi
+    /// clearance or a CROSS.
     /// </summary>
     public static void Apply(TaxiRoute route, AutoCrossRunwayMode mode, IReadOnlyList<ActiveRunway> activeAtAirport)
     {

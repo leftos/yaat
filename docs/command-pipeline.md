@@ -274,6 +274,7 @@ Threaded through `DispatchCompound` and every handler. Holds:
 | `FindAircraft` | callsign → `AircraftState?` lookup for relative commands |
 | `ValidateDctFixes` | strict mode for direct-to off-route fixes |
 | `AutoCrossRunwayMode` | which runway crossings to pre-clear (Off / All / InactiveOnly, the last judged against `ActiveRunways`) |
+| `AutoPullUpToParallel` | whether a `CROSS` after a `HOLD` ended a follow goes on to the next parallel runway's bar; false outside a scenario |
 | `SoloTrainingMode`, `SoloRpoCommandsAllowed`, `RpoShowPilotSpeech` | scenario flags |
 | `ScriptedArm` | required, nullable: the engine's scripted route (`ApplyScriptedArm`) for a room-wide squawk a chain carries; null in a test harness, where such a chain is refused; the dry run swaps in one that answers success without running the body |
 | `IsScenarioScripted` | the dispatch is a scenario preset, the automated tower or an AI controller, never the student establishing contact (see `DispatchOrigin`) |
@@ -464,7 +465,7 @@ Commands/RouteFixAliasText.cs       # TryPickOnSending: the aliases of a line pi
 Commands/ConditionalList.cs         # Unified conditional list: pending queue trigger blocks + DeferredDispatches (WAIT/WAITD/BEHIND)
                                     # Enumerate/Items/ToLines/Delete — backs SHOWAT/SHOWCOND, the pending-command displays, DELAT/DELCOND/DC; Items gives each entry's reason; excludes reaction-delay deferrals
 Commands/PendingCommandItem.cs      # PendingCommandItem(Number, Reason, Command, FiresAtSeconds) — the wire record for one conditional-list entry, shared by server and client; PendingCommandText composes the reason ("in 0:42") and the "[n] reason: command" line at a scenario second
-Commands/DispatchContext.cs         # Record: GroundLayout, Rng, Weather, FindAircraft/ListAircraft, ValidateDctFixes, AutoCrossRunwayMode, PreserveConditionals, IsScenarioScripted, ScriptedArm, SpeechContextFor,
+Commands/DispatchContext.cs         # Record: GroundLayout, Rng, Weather, FindAircraft/ListAircraft, ValidateDctFixes, AutoCrossRunwayMode, AutoPullUpToParallel, PreserveConditionals, IsScenarioScripted, ScriptedArm, SpeechContextFor,
                                     # TransmissionId (set by the dispatcher and the block's apply action only: a DVIA's crossing-restriction scoping, and the transmission a speed is stamped with),
                                     # SessionStartUtc (the session clock for pilot speech that names a time of day — SAYEXIT's estimate; never DateTime.UtcNow),
                                     # AsdexSafetyLogicConfigs (required: the room's live Safety Logic configuration per facility, for RunwaySafetyAdvisor's stand-down)

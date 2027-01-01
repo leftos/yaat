@@ -235,8 +235,8 @@ public static partial class GroundCommandHandler
 
     /// <summary>
     /// The refusal of a CROSS or RES naming a runway beyond the one the aircraft is held at or crossing, once a HOLD has ended its
-    /// follow: it has no route to reach another by. Null when no such runway is among <paramref name="runways"/>, and for any other
-    /// aircraft.
+    /// follow: it has no route to reach another by, unless it goes on to it (<see cref="TryCrossOnward"/>). Null when no such runway is
+    /// among <paramref name="runways"/>, and for any other aircraft.
     /// </summary>
     private static CommandResult? SecondRunwayRefusal(AircraftState aircraft, IReadOnlyList<string> runways) =>
         (OnlyRunwayAhead(aircraft) is { } only) && runways.Any(runway => IsRunwayName(runway) && !HoldShortAnnotator.TargetMatches(only, runway))

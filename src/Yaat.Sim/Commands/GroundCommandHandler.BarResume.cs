@@ -183,6 +183,11 @@ public static partial class GroundCommandHandler
         DispatchContext ctx
     )
     {
+        if (TryResumeAsCross(aircraft, resume, layout, ctx) is { } crossed)
+        {
+            return crossed;
+        }
+
         // A release onto a follow queued at a controller taxiway point reads back only what was said, as CROSS there does: the follow
         // drives, so the assigned route is not the route ahead.
         bool releasesIntoQueuedFollow = TaxiwayPointFollow(aircraft) is not null;

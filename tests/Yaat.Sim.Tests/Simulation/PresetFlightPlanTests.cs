@@ -467,6 +467,7 @@ public class PresetFlightPlanTests
             ListAircraft = () => engine.World.GetSnapshot(),
             ValidateDctFixes = engine.Scenario!.ValidateDctFixes,
             AutoCrossRunwayMode = engine.Scenario.AutoCrossRunwayMode,
+            AutoPullUpToParallel = engine.Scenario.AutoPullUpToParallel,
             SoloTrainingMode = engine.Scenario.SoloTrainingMode,
             SoloRpoCommandsAllowed = engine.Scenario.SoloRpoCommandsAllowed,
             RpoShowPilotSpeech = engine.Scenario.RpoShowPilotSpeech,

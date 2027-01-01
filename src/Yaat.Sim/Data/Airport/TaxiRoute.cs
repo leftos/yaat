@@ -1045,8 +1045,9 @@ public sealed class HoldShortPoint
     public bool EndsNoDestinationRoute { get; set; }
 
     /// <summary>
-    /// True at the bars of an arrival's own pull-up to a parallel runway, which no taxi clearance gave: auto-cross passes them over
-    /// and is this flag's only reader. Every other command treats them as plain crossings.
+    /// True at the bars of a pull-up to a parallel runway, which no taxi clearance gave: an arrival's own, and that of an aircraft whose
+    /// follow a <c>HOLD</c> ended, cleared across the runway before it. Auto-cross passes them over and is this flag's only reader.
+    /// Every other command treats them as plain crossings.
     /// </summary>
     public bool AwaitsTaxiClearance { get; set; }
 }

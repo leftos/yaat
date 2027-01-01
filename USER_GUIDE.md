@@ -1089,7 +1089,9 @@ A typed `BEHIND X PUSH`, `PUSHF`, `PUSHP` or `FOLLOWG` keeps the aircraft where 
 
 A delayed `CROSS` you gave before the `HOLD` (`WAIT 30 CROSS 1L`) clears the crossing when it comes due but does not end the `HOLD`: `RES` starts the crossing. What counts is which you typed last, not which applies last.
 
-A following aircraft told to `HOLD` has no route left: it can cross the runway it is held at, but a second runway (`CROSS 1L 1R`) is answered `unable, request taxi instructions`.
+A following aircraft told to `HOLD` has no route left. It can cross the runway it is held at, and reach the next parallel runway when that runway's hold line is next along the same taxiway with no intersection between (SFO 1L, then 1R). `CROSS 1L 1R` crosses both and holds past 1R. Any other second runway is answered `unable, request taxi instructions`.
+
+At that bar, `CROSS 1L HS 1R` crosses 1L and holds short of 1R, and so does `CROSS` or `CROSS 1L` when **Taxi up to the parallel runway after landing** is on. **Resume taxi** or `CROSS 1R` then crosses 1R; auto-cross does not. With the setting off, `CROSS 1L` stops past 1L. `RES CROSS` works like `CROSS`.
 
 Until the crossing has begun, `HS 1L` takes a crossing of 1L back. `RES` does not release an aircraft at a runway you told it there to hold short of: it ends a `HOLD`, and the aircraft waits for your `CROSS`. The menus offer no **Resume taxi** there unless a `HOLD` stands.
 
@@ -4728,7 +4730,7 @@ The room has one auto cleared-to-land switch, one auto arrival spacing switch an
   Only shown when the server you are connected to has live traffic enabled (each deployment carries its own `LiveTraffic:Enabled` flag; servers run from source have it on). Off by default; needs sim rate 1x, and shows nothing until the server's SWIM feed is connected. **Live traffic ceiling** below it caps the mirrored altitude (0 = automatic).
 - **Taxi up to the parallel runway after landing** — When an aircraft lands and vacates between two parallel runways, it automatically taxis up to hold short of the parallel runway (e.g. SFO 19L exit G → 19R, OAK 28L exit G/H → 28R) instead of stopping at the landing runway's exit — but only when the parallel hold-short is the next thing along the same taxiway with no intersection in between. It waits there for your `TAXI` or `CROSS`; auto-cross does not take it across.
 
-  A bare `CROSS` then takes it across without a prior TAXI. **On by default**; the aircraft still always waits for an explicit CROSS before entering the parallel.
+  A bare `CROSS` then takes it across without a prior TAXI. **On by default**; the aircraft still always waits for an explicit CROSS before entering the parallel. The setting also takes a `CROSS` on to the parallel for a following aircraft you told to `HOLD` at a runway bar.
 
   Giving `CROSS 19R` earlier works too: on the rollout it steers the exit toward that runway's side, and during the exit it clears the crossing in advance, so the aircraft pulls up and crosses without stopping at the near bar (with this setting off it still pulls up to that runway, never past it uncleared). With an `HS` set on the exit, `CROSS` also works for any runway on the exit path up to the held one.
 

@@ -70,16 +70,24 @@ public static partial class CommandDispatcher
         return result;
     }
 
-    /// <summary>The ordinary crossing clearance, which ends a <c>HOLD</c> at the bar unless that HOLD was given after it.</summary>
+    /// <summary>
+    /// The ordinary crossing clearance, which ends a <c>HOLD</c> at the bar unless that HOLD was given after it. Once a HOLD has ended
+    /// the aircraft's follow it may go on to the next parallel runway (<see cref="GroundCommandHandler.TryCrossOnward"/>).
+    /// </summary>
     private static CommandResult CrossOnTheWay(
         CrossRunwayCommand cross,
         AircraftState aircraft,
         AirportGroundLayout? groundLayout,
         DispatchContext ctx
-    ) =>
-        GroundCommandHandler.HoldNewerThan(aircraft, ctx) is null
-            ? GroundCommandHandler.TryCrossRunway(aircraft, cross, groundLayout, ctx.FindAircraft, ctx.ActiveRunways)
-            : GroundCommandHandler.TryCrossKeepingHold(aircraft, cross, groundLayout, ctx.FindAircraft, ctx.ActiveRunways);
+    )
+    {
+        CommandResult Cross(CrossRunwayCommand given) =>
+            GroundCommandHandler.HoldNewerThan(aircraft, ctx) is null
+                ? GroundCommandHandler.TryCrossRunway(aircraft, given, groundLayout, ctx.FindAircraft, ctx.ActiveRunways)
+                : GroundCommandHandler.TryCrossKeepingHold(aircraft, given, groundLayout, ctx.FindAircraft, ctx.ActiveRunways);
+
+        return GroundCommandHandler.TryCrossOnward(aircraft, cross, groundLayout, ctx, Cross) ?? Cross(cross);
+    }
 
     /// <summary>
     /// At a taxiway hold short, the refusal of a transmission whose first takeoff or line-up clearance carries crossings from a
@@ -700,8 +708,9 @@ public static partial class CommandDispatcher
                 return PatternCommandHandler.TryHoldAtFix(aircraft, hfixH.FixName, hfixH.Lat, hfixH.Lon, null);
 
             // RES where a HOLD broke off a follow and nothing comes after the hold it ends in, held short ahead of it included: no
-            // route or follow is left to resume, so it is refused before the hold-short release below could run.
-            case ResumeCommand when GroundCommandHandler.HasNothingToResume(aircraft):
+            // route or follow is left to resume, so it is refused before the hold-short release below could run, unless it clears the
+            // aircraft across the runway it is held at.
+            case ResumeCommand ended when GroundCommandHandler.HasNothingToResume(aircraft, ended):
                 return GroundCommandHandler.RefuseResumeAfterBreakOff(aircraft);
 
             // RES while the aircraft waits on its stand with no hold: refused while an aircraft blocks the turn (only BREAK makes it go);

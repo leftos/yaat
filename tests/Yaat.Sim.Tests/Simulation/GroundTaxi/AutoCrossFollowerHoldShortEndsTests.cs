@@ -84,7 +84,7 @@ public sealed class AutoCrossFollowerHoldShortEndsTests(ITestOutputHelper output
         }
 
         (SfoGround ground, AircraftState follower) = staged;
-        Assert.False(ground.Engine.SendCommand(Follower, "RES CROSS 1R").Success);
+        Assert.False(ground.Engine.SendCommand(Follower, "RES").Success);
         AssertSent(ground, Follower, $"FOLLOWG {Leader}");
 
         HoldAtTheBar(ground, follower, TickToHoldAt(ground, follower, "1R"));

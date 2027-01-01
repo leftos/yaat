@@ -77,6 +77,12 @@ public sealed record DispatchContext
     /// <summary>Which runway crossings the scenario pre-clears (<see cref="SimScenarioState.AutoCrossRunwayMode"/>).</summary>
     public required AutoCrossRunwayMode AutoCrossRunwayMode { get; init; }
 
+    /// <summary>
+    /// Whether an aircraft clear of a runway pulls up to the next parallel one (<see cref="SimScenarioState.AutoPullUpToParallel"/>);
+    /// false outside a scenario.
+    /// </summary>
+    public required bool AutoPullUpToParallel { get; init; }
+
     public required bool SoloTrainingMode { get; init; }
 
     /// <summary>

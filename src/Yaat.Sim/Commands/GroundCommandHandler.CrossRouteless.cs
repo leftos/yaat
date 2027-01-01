@@ -39,8 +39,34 @@ public static partial class GroundCommandHandler
         if (
             (nearBar.RunwayId is not { } runwayId)
             || (CrossingPath(crossing, runwayId) is not { } path)
-            || (RunwayExitPhase.BuildRouteSegments(path, taxiway) is not { } segments)
+            || (RouteAlong(layout, path, taxiway, aircraft, activeRunways) is not { } route)
         )
+        {
+            return null;
+        }
+
+        ClearCrossingAt(route, nearBar.Id);
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.CrossingFromBarAlong(aircraft.Callsign, runwayId, nearBar.Id, taxiway, string.Join("→", path.Select(n => n.Id)));
+        }
+
+        return route;
+    }
+
+    /// <summary>
+    /// The route from where the aircraft stands along <paramref name="path"/> on <paramref name="taxiway"/>, holding short at every runway
+    /// bar it enters, none cleared. Null when two nodes of the path are not joined.
+    /// </summary>
+    private static TaxiRoute? RouteAlong(
+        AirportGroundLayout layout,
+        List<GroundNode> path,
+        string taxiway,
+        AircraftState aircraft,
+        ActiveRunways activeRunways
+    )
+    {
+        if (RunwayExitPhase.BuildRouteSegments(path, taxiway) is not { } segments)
         {
             return null;
         }
@@ -55,12 +81,6 @@ public static partial class GroundCommandHandler
             aircraft.Position,
             RunwayCrossingEnd.TailOverNamer(aircraft.Position, layout, activeRunways, aircraft.Phases?.AssignedRunway)
         );
-        ClearCrossingAt(route, nearBar.Id);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.CrossingFromBarAlong(aircraft.Callsign, runwayId, nearBar.Id, taxiway, string.Join("→", path.Select(n => n.Id)));
-        }
-
         return route;
     }
 

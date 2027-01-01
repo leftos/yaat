@@ -62,6 +62,7 @@ internal static class TestDispatch
             ListAircraft = listAircraft,
             ValidateDctFixes = validateDctFixes,
             AutoCrossRunwayMode = autoCrossRunwayMode,
+            AutoPullUpToParallel = false,
             SoloTrainingMode = soloTrainingMode,
             SoloRpoCommandsAllowed = false,
             RpoShowPilotSpeech = rpoShowPilotSpeech,
