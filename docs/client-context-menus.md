@@ -134,6 +134,8 @@ The aircraft right-click menus on the Scope, ground and aircraft-list views. Thi
 
   On the radar a dimmed row follows the title: `{FRD} · {d} nm, bearing {brg} from the aircraft`, the distance in whole nm (one decimal under 1 nm) and the bearing magnetic as three digits, without the FRD where the fixes cannot name the point. The radar's own FRD row is left out below when this row carries the FRD.
 
+  On the radar with the **FIX** overlay on, a right click within `ScopeCanvas.FixHoverRadiusPx` (12 px) of a drawn fix builds the whole point menu for the fix's own position (`ScopeCanvas.PointMeant`), so its header, every item and Copy FRD name the fix; the menu still opens at the click. The overlay labels the fix under the pointer within the same reach.
+
   Then comes the point menu's strip, of the same shape as the quick-command strip: the ground point items that apply (Taxi here, Taxi to runway, Push to, Custom taxi…), or, on a radar point with an airborne aircraft, Fly heading, Direct to, Hold (the point hold flyout), Left 360s, Right 360s and Warp here (the Warp flyout); then a separator, then the text items.
 
   Only an enabled item gets an icon, except Taxi here with no route: its button stays, faded and inert, its label line reading `Taxi here — No route found` (`QuickCommandStrip.MarkInert`, `IsInert`), and "No route found" stays a text row too.

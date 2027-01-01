@@ -47,8 +47,11 @@ public sealed partial class ScopeCanvas
 
     private DatablockDeconflictMode _deconflictMode;
 
-    /// <summary>How far from a fix the pointer may sit for the FIX overlay to label it, in pixels.</summary>
-    internal const float FixHoverRadiusPx = 20f;
+    /// <summary>
+    /// How far from a fix the pointer may sit, in pixels, for the FIX overlay to label it and for a right click there to take
+    /// it: one reach, so a label always means the menu takes that fix.
+    /// </summary>
+    internal const float FixHoverRadiusPx = 12f;
 
     /// <summary>The fixes the FIX overlay draws, or null while it is off; the view sets it from its view model.</summary>
     internal IReadOnlyList<(string Name, double Lat, double Lon)>? ShownFixes
@@ -73,12 +76,25 @@ public sealed partial class ScopeCanvas
     }
 
     /// <summary>
-    /// The name of the fix of <paramref name="fixes"/> nearest <paramref name="pointer"/> on <paramref name="vp"/>, within
+    /// The point a right click at <paramref name="at"/> on the canvas means: while the FIX overlay is on, the position of the
+    /// drawn fix within <see cref="FixHoverRadiusPx"/> of it, else <paramref name="clicked"/>.
+    /// </summary>
+    internal LatLon PointMeant(LatLon clicked, Point at) =>
+        (_shownFixes is { } fixes) && (NearestFix(fixes, Viewport, new SKPoint((float)at.X, (float)at.Y)) is { } fix)
+            ? new LatLon(fix.Lat, fix.Lon)
+            : clicked;
+
+    /// <summary>
+    /// The fix of <paramref name="fixes"/> nearest <paramref name="pointer"/> on <paramref name="vp"/>, within
     /// <see cref="FixHoverRadiusPx"/>; null when none lies that near.
     /// </summary>
-    internal static string? NearestFix(IReadOnlyList<(string Name, double Lat, double Lon)> fixes, MapViewport vp, SKPoint pointer)
+    internal static (string Name, double Lat, double Lon)? NearestFix(
+        IReadOnlyList<(string Name, double Lat, double Lon)> fixes,
+        MapViewport vp,
+        SKPoint pointer
+    )
     {
-        string? nearest = null;
+        (string Name, double Lat, double Lon)? nearest = null;
         float best = FixHoverRadiusPx;
         foreach ((string name, double lat, double lon) in fixes)
         {
@@ -87,7 +103,7 @@ public sealed partial class ScopeCanvas
             if (distance <= best)
             {
                 best = distance;
-                nearest = name;
+                nearest = (name, lat, lon);
             }
         }
 
@@ -217,7 +233,7 @@ public sealed partial class ScopeCanvas
 
         string? hovered =
             ((_mapToolsPointer is { } pointer) && IsPointerOver && (Viewport.PixelWidth >= 1))
-                ? NearestFix(fixes, Viewport, new SKPoint((float)pointer.X, (float)pointer.Y))
+                ? NearestFix(fixes, Viewport, new SKPoint((float)pointer.X, (float)pointer.Y))?.Name
                 : null;
         return new ScopeFixLayer(fixes, ProgrammedFixes(), hovered);
     }

@@ -42,6 +42,7 @@
 - Load Scenario lists and loads only scenarios of ARTCCs you are authorized for, whatever room you are in; a scenario file from elsewhere is refused.
 - "Download for offline use" is gone from Load Scenario, and Create room no longer asks for an ARTCC.
 - Loading a recording into a room needs a mentor, training staff or an instructor, as loading a scenario does.
+- With FIX on, a right-click within 12 pixels of a drawn fix takes that fix in the whole Radar menu, exactly where its label shows.
 - Beacon codes come at random from the facility's own banks, a center's Internal or External by destination, and no two aircraft share one.
 
 ### Fixed

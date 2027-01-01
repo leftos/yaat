@@ -72,7 +72,7 @@ public enum ScopeMarkerSymbol
 /// <summary>The FIX overlay: a cross per chart fix, the programmed and the hovered ones labelled.</summary>
 /// <param name="Fixes">The chart's fixes.</param>
 /// <param name="Programmed">The selected aircraft's programmed fixes, drawn larger in teal and labelled; empty with none selected.</param>
-/// <param name="Hovered">The fix within 20 px of the pointer nearest it, labelled; null for none.</param>
+/// <param name="Hovered">The fix within 12 px of the pointer nearest it, labelled; null for none.</param>
 public sealed record ScopeFixLayer(IReadOnlyList<(string Name, double Lat, double Lon)> Fixes, IReadOnlySet<string> Programmed, string? Hovered);
 
 /// <summary>
