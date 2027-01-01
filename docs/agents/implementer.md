@@ -54,7 +54,7 @@ pwsh tools/gate.ps1 run --cd <worktree>/yaat --log .tmp/<name>.log --timeout <se
 - Before renaming or re-signing a public `Yaat.Sim` member, search its name in `../yaat-server` and edit that side too.
 - **Runner options** come after `--` (Microsoft.Testing.Platform): `--filter-method "*Name*"`, `--filter-class "*.Class"`, `--filter-trait "Category=Nightly"`, `--report-xunit-trx`. The VSTest forms (`--filter`, `--logger`) are refused.
 - Never pass `-q` to a `dotnet` command.
-- **Format** each file you touched from the worktree's own root, with relative paths: `dotnet csharpier format <files>` for the layout, then `pwsh tools/gate.ps1 csharp format <files>` for the style rules, which runs `dotnet format style` and not CSharpier. An absolute path, or one into another worktree, matches nothing and still exits 0. Then `dotnet csharpier check <files>`. No bare `dotnet format`, and no `prek run`: the orchestrator's commit runs the hooks.
+- **Format** each file you touched from the worktree's own root, with relative paths: `dotnet csharpier format <files>` for the layout, then `pwsh tools/gate.ps1 csharp format <files>` for the style rules, which runs `dotnet format style` and not CSharpier. For CSharpier an absolute path, or one into another worktree, may match nothing and still exit 0. Then `dotnet csharpier check <files>`. No bare `dotnet format`, and no `prek run`: the orchestrator's commit runs the hooks.
 - `src/Yaat.Sim/Data/PrecomputeCache/` is never regenerated in an item. In `yaat-server`, `extern/yaat` is never bumped.
 - A server started from source listens on `http://localhost:5130`. Stop what you started, and close the client before a build that needs its DLLs.
 
