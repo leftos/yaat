@@ -585,6 +585,7 @@ public static partial class GroundConflictDetector
         (LeadChainExemption exemption, string? closing) = LeadChainExemptionOf(a.Ac, a.State, b.Ac, b.State, byCallsign);
         if (exemption == LeadChainExemption.Both)
         {
+            JudgeExemptPair(a.Ac, b.Ac, distNm * FtPerNm, diagnosticLog);
             return;
         }
 
@@ -2420,7 +2421,7 @@ public static partial class GroundConflictDetector
             return;
         }
 
-        if (BlocksTow(other.Aircraft, pusher, pushDir))
+        if (BlocksTow(other.Aircraft, pusher, pushDir) && !TowLeadsClear(pusher, other.Aircraft))
         {
             ApplyMinLimit(pusher, 0, new LimitCause("pushback yield", other.Aircraft, distFt, RoomFt: null, StopClosure.None), yieldKind);
             NoteTugTrafficStop(pusher, 0);

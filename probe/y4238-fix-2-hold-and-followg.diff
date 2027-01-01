@@ -1,0 +1,75 @@
+diff --git a/src/Yaat.Sim/GroundConflictDetector.LetGo.cs b/src/Yaat.Sim/GroundConflictDetector.LetGo.cs
+index d9849fcbc..9a0bb681a 100644
+--- a/src/Yaat.Sim/GroundConflictDetector.LetGo.cs
++++ b/src/Yaat.Sim/GroundConflictDetector.LetGo.cs
+@@ -41,7 +41,7 @@ public static partial class GroundConflictDetector
+     }
+
+     /// <summary>
+-    /// The aircraft of <paramref name="pair"/> its rules let go, with the one they stop: null for a push, which its own rules judge
++    /// The aircraft of <paramref name="pair"/> its rules let go, with the one they stop or that rests: null for a push, which its own rules judge
+     /// by both swept paths, for a pair judged by a mutual stop, and when they stop both or neither.
+     /// </summary>
+     private static (AircraftState Held, AircraftState Goer)? LetGoOf(PairView pair)
+@@ -53,9 +53,9 @@ public static partial class GroundConflictDetector
+             return null;
+         }
+
+-        bool aStops = LeastOf(limits, a) is <= 0.0;
+-        bool bStops = LeastOf(limits, b) is <= 0.0;
+-        return (aStops == bStops) ? null
++        bool aStops = (LeastOf(limits, a) is <= 0.0) || ((pair.A.State == MovementState.Stationary) && !IsOnATow(b));
++        bool bStops = (LeastOf(limits, b) is <= 0.0) || ((pair.B.State == MovementState.Stationary) && !IsOnATow(a));
++        return (aStops == bStops) ? null
+             : aStops ? (a, b)
+             : (b, a);
+     }
+@@ -108,4 +108,28 @@ public static partial class GroundConflictDetector
+         ApplyMutualStop(stop, verdict, diagnosticLog);
+         letGo.Goer.Ground.AutoYieldTarget = letGo.Held.Callsign;
+     }
++
++    /// <summary>
++    /// Stops <paramref name="mover"/> of a FOLLOWG pair the detector leaves to the follow phase short of where its way meets
++    /// <paramref name="other"/>'s outline: the follow phase keeps a distance along the trail, not one between outlines side by side.
++    /// </summary>
++    private static void StopShortOfContact(AircraftState mover, MovementState state, AircraftState other, double distFt, Action<string>? diagnosticLog)
++    {
++        if (
++            mover.IsShadow
++            || IsOnATow(mover)
++            || (state == MovementState.Stationary)
++            || (FirstFoulOnto(mover, KnownWayOf(mover), other) is not { } way)
++            || LeadsClear(mover, way, other)
++        )
++        {
++            return;
++        }
++
++        double holdFt = GoerStopFt(new MutualStop(other, mover, LetGoReason, LetGoReason, distFt), way);
++        double limitKts = GoerStopKts(mover, holdFt);
++        diagnosticLog?.Invoke($"  [LeadChain] {mover.Callsign} stops {holdFt:F1}ft ahead at {limitKts:F2}kt, short of {other.Callsign}");
++        NoteGoerStop(mover, other, holdFt);
++        ApplyHolderLimit(mover, (limitKts, OutlineStopReason, holdFt, StopClosure.None), other, distFt, EdgeKind.Hard);
++    }
+ }
+diff --git a/src/Yaat.Sim/GroundConflictDetector.cs b/src/Yaat.Sim/GroundConflictDetector.cs
+index 6e49a44bf..07fac6586 100644
+--- a/src/Yaat.Sim/GroundConflictDetector.cs
++++ b/src/Yaat.Sim/GroundConflictDetector.cs
+@@ -582,13 +582,15 @@ public static partial class GroundConflictDetector
+             return;
+         }
+
++        double distFt = distNm * FtPerNm;
+         (LeadChainExemption exemption, string? closing) = LeadChainExemptionOf(a.Ac, a.State, b.Ac, b.State, byCallsign);
+         if (exemption == LeadChainExemption.Both)
+         {
++            StopShortOfContact(a.Ac, a.State, b.Ac, distFt, diagnosticLog);
++            StopShortOfContact(b.Ac, b.State, a.Ac, distFt, diagnosticLog);
+             return;
+         }
+
+-        double distFt = distNm * FtPerNm;
+         PairKind kind = ClassifyPair(a.Ac, a.State, b.Ac, b.State, layout);
+         var pair = new PairView(a, b, distFt, kind);

@@ -40,8 +40,9 @@ public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests
         Assert.Fail(all.ToString());
     }
 
-    private string CrosserCase(int mode, double pastFt, string blocker)
+    private string CrosserCase(int mode, double pastFt, string blocker, StringBuilder? trace = null, int fromSecond = 0)
     {
+        var raw = new List<string>();
         SfoGround ground = SfoGroundHarness.Build(output, AutoCrossRunwayMode.Off)!.Value;
         GroundNode NodeAt((string, string, string) bar)
         {
@@ -86,6 +87,18 @@ public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests
         string phases = "";
         GroundConflictDetector.DebugSink = l =>
         {
+            if (
+                l.Contains("[GoerFoul]")
+                || l.Contains("mutual")
+                || l.Contains("ApplyMinLimit")
+                || l.Contains("[Pair]")
+                || l.Contains("[Conv")
+                || l.Contains("[Clos")
+                || l.Contains("[Cross")
+            )
+            {
+                raw.Add(l.Trim());
+            }
             if (l.Contains("[GoerFoul]") || l.Contains("mutual") || l.Contains("ApplyMinLimit"))
             {
                 string k = System.Text.RegularExpressions.Regex.Replace(l.Trim(), "[0-9.]+(ft|kt)|limit=[0-9.]+|was [0-9.]+", "#");
@@ -103,6 +116,16 @@ public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests
                 (s, sub) =>
                 {
                     double ft = GroundOutline.ClearanceBetween(crosser, false, b);
+                    if ((trace is not null) && (s >= fromSecond) && (s <= fromSecond + 14))
+                    {
+                        trace.AppendLine(
+                            FormattableString.Invariant(
+                                $"t={s}.{sub} clr {ft:F2} | CRS gs {crosser.GroundSpeed:F1} lim {Kts(crosser.Ground.SpeedLimit)} hdg {crosser.TrueHeading.Degrees:F0} | BLK gs {b.GroundSpeed:F1} lim {Kts(b.Ground.SpeedLimit)} hdg {b.TrueHeading.Degrees:F0} {b.Phases?.CurrentPhase?.Name} | {((sub == 0) ? GroundConflictDetector.ProbeWay(b, crosser) : "")} | {string.Join(" ; ", raw)}"
+                            )
+                        );
+                    }
+
+                    raw.Clear();
                     string p = crosser.Phases?.CurrentPhase?.Name ?? "-";
                     if (!phases.EndsWith(p, StringComparison.Ordinal))
                     {

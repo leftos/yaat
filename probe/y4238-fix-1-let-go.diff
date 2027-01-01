@@ -1,0 +1,177 @@
+diff --git a/src/Yaat.Sim/GroundConflictDetector.KeptStop.cs b/src/Yaat.Sim/GroundConflictDetector.KeptStop.cs
+index 27d5f4e2c..e6fa72649 100644
+--- a/src/Yaat.Sim/GroundConflictDetector.KeptStop.cs
++++ b/src/Yaat.Sim/GroundConflictDetector.KeptStop.cs
+@@ -28,9 +28,10 @@ public static partial class GroundConflictDetector
+     /// </summary>
+     private static AircraftState? ResolvePairKeepingStop(PairView pair, AirportGroundLayout? layout, Action<string>? diagnosticLog)
+     {
++        _pairLimits?.Clear();
+         if (CarriedGoerOf(pair) is not { } kept)
+         {
+-            return ApplyPairResolution(pair, layout, diagnosticLog);
++            return ResolvePairJudgingTheOneLetGo(pair, layout, diagnosticLog);
+         }
+
+         var goerBefore = GroundLimits.Of(kept.Goer);
+@@ -46,6 +47,11 @@ public static partial class GroundConflictDetector
+         (GoerFoulOutcome Outcome, double HoldFt) verdict = GoerFoulOutcomeOf(stop);
+         if (verdict.Outcome == GoerFoulOutcome.AsChosen)
+         {
++            if ((LetGoOf(pair) is { } letGo) && !ReferenceEquals(letGo.Goer, kept.Goer))
++            {
++                JudgeLetGo(letGo, pair.DistFt, (goerBefore, otherBefore), edgeMark, diagnosticLog);
++            }
++
+             return releasedPusher;
+         }
+
+diff --git b/src/Yaat.Sim/GroundConflictDetector.LetGo.cs b/src/Yaat.Sim/GroundConflictDetector.LetGo.cs
+new file mode 100644
+index 000000000..d9849fcbc
+--- /dev/null
++++ b/src/Yaat.Sim/GroundConflictDetector.LetGo.cs
+@@ -0,0 +1,111 @@
++using Yaat.Sim.Data.Airport;
++using Yaat.Sim.Phases.Ground;
++
++namespace Yaat.Sim;
++
++/// <summary>
++/// The release of a pair's one aircraft by any rule but a mutual stop: whenever a pair stops one and lets the other go, the one
++/// let go is judged at contact as a mutual stop's goer is
++/// (<see cref="GoerFoulOutcomeOf"/>). The pair's own rules look at the direction each moves in, so an aircraft that stands beside
++/// the other, or turns past it, counts as not closing while its nose, wing or tail has still to swing through it.
++/// </summary>
++public static partial class GroundConflictDetector
++{
++    /// <summary>The key a release's holder is logged with: no relation, so the roles may swap.</summary>
++    private const string LetGoReason = "let go";
++
++    /// <summary>
++    /// The limits the pair in flight wrote (<see cref="ApplyMinLimit"/>), emptied for each pair. Opened and dropped with
++    /// <see cref="_goerStops"/>.
++    /// </summary>
++    [ThreadStatic]
++    private static List<(AircraftState Limited, double Kts)>? _pairLimits;
++
++    /// <summary>
++    /// Runs the handler of the pair's kind (<see cref="ApplyPairResolution"/>), then judges the one it let go
++    /// (<see cref="JudgeLetGo"/>). Returns the pusher the handler released, if any.
++    /// </summary>
++    private static AircraftState? ResolvePairJudgingTheOneLetGo(PairView pair, AirportGroundLayout? layout, Action<string>? diagnosticLog)
++    {
++        var beforeA = GroundLimits.Of(pair.A.Ac);
++        var beforeB = GroundLimits.Of(pair.B.Ac);
++        int edgeMark = WaitEdgeCount;
++        AircraftState? releasedPusher = ApplyPairResolution(pair, layout, diagnosticLog);
++        if (LetGoOf(pair) is { } letGo)
++        {
++            bool goerIsB = ReferenceEquals(letGo.Goer, pair.B.Ac);
++            JudgeLetGo(letGo, pair.DistFt, goerIsB ? (beforeA, beforeB) : (beforeB, beforeA), edgeMark, diagnosticLog);
++        }
++
++        return releasedPusher;
++    }
++
++    /// <summary>
++    /// The aircraft of <paramref name="pair"/> its rules let go, with the one they stop: null for a push, which its own rules judge
++    /// by both swept paths, for a pair judged by a mutual stop, and when they stop both or neither.
++    /// </summary>
++    private static (AircraftState Held, AircraftState Goer)? LetGoOf(PairView pair)
++    {
++        AircraftState a = pair.A.Ac;
++        AircraftState b = pair.B.Ac;
++        if ((pair.Kind == PairKind.Pushback) || (_pairLimits is not { } limits) || WasMutualStopJudged(a, b))
++        {
++            return null;
++        }
++
++        bool aStops = LeastOf(limits, a) is <= 0.0;
++        bool bStops = LeastOf(limits, b) is <= 0.0;
++        return (aStops == bStops) ? null
++            : aStops ? (a, b)
++            : (b, a);
++    }
++
++    private static double? LeastOf(List<(AircraftState Limited, double Kts)> limits, AircraftState ac)
++    {
++        double? least = null;
++        foreach ((AircraftState limited, double kts) in limits)
++        {
++            least = ReferenceEquals(limited, ac) ? Math.Min(least ?? kts, kts) : least;
++        }
++
++        return least;
++    }
++
++    /// <summary>
++    /// Judges the goer of a release at contact: nothing changes when its way is clear; the roles swap when the held one may go; else
++    /// the goer stops short of it. The held one keeps the limit its own rule wrote unless the roles swap.
++    /// </summary>
++    private static void JudgeLetGo(
++        (AircraftState Held, AircraftState Goer) letGo,
++        double distFt,
++        (GroundLimits Held, GroundLimits Goer) before,
++        int edgeMark,
++        Action<string>? diagnosticLog
++    )
++    {
++        if (letGo.Goer.IsShadow || StandPresence.IsParkedOnStandForOthers(letGo.Held))
++        {
++            return;
++        }
++
++        var stop = new MutualStop(letGo.Held, letGo.Goer, LetGoReason, LetGoReason, distFt);
++        (GoerFoulOutcome Outcome, double HoldFt) verdict = GoerFoulOutcomeOf(stop);
++        if (verdict.Outcome == GoerFoulOutcome.BothStop)
++        {
++            _mutualStopsJudged?.Add((stop.Holder, stop.Goer));
++            StopGoerShort(stop, verdict.HoldFt, diagnosticLog);
++        }
++
++        if (verdict.Outcome != GoerFoulOutcome.Swap)
++        {
++            return;
++        }
++
++        before.Held.RestoreTo(letGo.Held);
++        before.Goer.RestoreTo(letGo.Goer);
++        DropWaitEdgesSince(letGo.Held, edgeMark);
++        DropWaitEdgesSince(letGo.Goer, edgeMark);
++        ApplyMutualStop(stop, verdict, diagnosticLog);
++        letGo.Goer.Ground.AutoYieldTarget = letGo.Held.Callsign;
++    }
++}
+diff --git a/src/Yaat.Sim/GroundConflictDetector.Sweeps.cs b/src/Yaat.Sim/GroundConflictDetector.Sweeps.cs
+index 2b6d521b4..708f705d3 100644
+--- a/src/Yaat.Sim/GroundConflictDetector.Sweeps.cs
++++ b/src/Yaat.Sim/GroundConflictDetector.Sweeps.cs
+@@ -67,6 +67,7 @@ public static partial class GroundConflictDetector
+         _brakingWays = new Dictionary<AircraftState, BrakingWay>(ReferenceEqualityComparer.Instance);
+         _goerStops = new Dictionary<AircraftState, List<AircraftGroundOps.GoerStopNote>>(ReferenceEqualityComparer.Instance);
+         _mutualStopsJudged = [];
++        _pairLimits = [];
+     }
+
+     /// <summary>Drops the pass's shared paths.</summary>
+@@ -79,6 +80,7 @@ public static partial class GroundConflictDetector
+         _brakingWays = null;
+         _goerStops = null;
+         _mutualStopsJudged = null;
++        _pairLimits = null;
+     }
+
+     /// <summary>The sweep of a taxier's path ahead (<see cref="TaxierPathAhead"/>), out to <see cref="TaxierSweepLookAheadFt"/>.</summary>
+diff --git a/src/Yaat.Sim/GroundConflictDetector.cs b/src/Yaat.Sim/GroundConflictDetector.cs
+index 4db3f464a..6e49a44bf 100644
+--- a/src/Yaat.Sim/GroundConflictDetector.cs
++++ b/src/Yaat.Sim/GroundConflictDetector.cs
+@@ -3966,6 +3966,7 @@ public static partial class GroundConflictDetector
+         }
+
+         NoteWaitEdge(aircraft, maxSpeed, cause.Other, kind);
++        _pairLimits?.Add((aircraft, maxSpeed));
+         double? existing = aircraft.Ground.SpeedLimit;
+         if (existing is { } ex)
+         {

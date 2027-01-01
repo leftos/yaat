@@ -49,7 +49,7 @@ public static partial class GroundConflictDetector
         {
             if (LetGoOf(pair) is { } other && !ReferenceEquals(other.Goer, kept.Goer))
             {
-                JudgeLetGo(other, pair.DistFt, otherBefore, goerBefore, edgeMark, diagnosticLog);
+                JudgeLetGo(other, pair.DistFt, goerBefore, otherBefore, edgeMark, diagnosticLog);
             }
 
             return releasedPusher;
