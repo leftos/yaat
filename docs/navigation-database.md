@@ -347,7 +347,7 @@ A record's position is the VOR's when it has one, else the DME's, so a standalon
 `RouteExpander.Expand(route, navDb, includeAllTransitionsOnMismatch = true)` splits the route on spaces and
 walks tokens left to right. For each token it tries, in order:
 
-1. **SID** — `navDb.ResolveSidId(rawName)` matches → emit the SID body, then resolve the transition (see RV-SID section below).
+1. **SID** — `navDb.ResolveSidId(rawName)` matches → emit the SID body from the join point, then resolve the transition (`ExpandSid`; see RV-SID section below).
 2. **STAR** — `navDb.ResolveStarId(rawName)` matches → emit body from the join point (`ExpandStar`).
 3. **Dot-airway** — `FIX.AIRWAY` (e.g. `PORTE.V25`) → emit the head fix, then the airway segment from that fix to the next
    non-numeric token.
@@ -356,6 +356,8 @@ walks tokens left to right. For each token it tries, in order:
 
 Adjacent duplicates are collapsed (`EmitDeduped`). Numeric tokens (altitude/speed constraints like `050`, `250`) are skipped
 (`double.TryParse` guard at `:49` and in `FindNextNonNumericToken`).
+
+`ExpandSid` joins at the fix emitted before the SID. A fix in the SID's body: emission resumes after it, then the transition as usual. Otherwise a fix in the transition the next token names: only that transition's fixes after it, and no body. Otherwise (a fix on neither, one found only in a transition the next token does not name, or nothing emitted yet) the whole body. The SID's `ProcedureSpans` span starts at the join fix.
 
 `ExpandStar` (`:177`) finds the join point: if the preceding emitted fix appears in the STAR body, emission resumes after it;
 otherwise it checks the STAR's transitions for the join fix and emits the remaining transition fixes plus the full body.

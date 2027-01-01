@@ -45,6 +45,9 @@
 ### Fixed
 
 - In CRC's ERAM data block, a climbing or descending aircraft keeps its arrow until it levels off, with no - or + flashing just before.
+- In CRC's ERAM display, QU with a fix shows the amended route line, and keeps the filed SID or STAR from a fix on it.
+- ERAM's controller list shows the Q and F prefixes for NCT and Fresno positions when you work ZOA, and other centers' TRACON letters likewise.
+- A CRR group in ERAM takes more than four aircraft; one entry still takes up to four.
 - PUSH, PUSHM, PUSHP and WARPG name a stored clearance they drop, and an arrival pushed back before its taxi call still makes it.
 - The unsaved-changes question in the scenario windows says that discarding loses the edits; its No used to do so without saying it.
 - A full scenario export says which of YAAT's own parts are in the file and which stay in the scenario sidecar; it used to call them all kept.

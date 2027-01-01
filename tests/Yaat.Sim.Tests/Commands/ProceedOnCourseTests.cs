@@ -20,7 +20,7 @@ namespace Yaat.Sim.Tests.Commands;
 /// with a pending approach clearance, on a military route and on the ground. Real navdata throughout.
 /// </summary>
 [Collection("NavDbMutator")]
-public sealed class ProceedOnCourseTests
+public sealed partial class ProceedOnCourseTests
 {
     private const string KaseRoute = "LINDZ1 LINDZ JNC BEVRR KATTS INYOE DYAMD5";
 
