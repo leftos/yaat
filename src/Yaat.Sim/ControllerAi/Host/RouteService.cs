@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.ControllerAi.Picture;
 using Yaat.ControllerAi.Routes;
 using Yaat.ControllerAi.Services;
+using Yaat.Sim.ControllerAi.Knowledge;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Pathfinding;
@@ -62,7 +63,7 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
         }
 
         (AircraftState aircraft, AirportGroundLayout layout, PlannedTaxi planned, FieldRoute inMind) = asked;
-        if (WordsFor(asked) is not { } worded)
+        if ((WordsFor(asked) is not { } plain) || (HoldingShortOfAStretch(asked, plain) is not { } worded))
         {
             return null;
         }
@@ -82,7 +83,36 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
             AgainstTheFlow = IsAgainstTheFlow(asked, resolved),
             AvoidedTaxiways = AvoidedOn(layout, resolved),
             LeavesToward = (resolved.Segments is [var first, ..]) ? PictureBuilder.DirectionOf(new TrueHeading(first.Edge.DepartureBearing)) : null,
+            HoldShortOf = worded.HoldShortOf,
         };
+    }
+
+    /// <summary>Where the route comes to the first stretch it runs that belongs to another position now; null when it runs none.</summary>
+    private StretchEntry? BorrowedOn(AirportGroundLayout layout, TaxiRoute route)
+    {
+        List<BorrowedStretch> borrowed = [.. StretchRows.KnownAt(layout).Where(stretch => StretchRows.IsBorrowed(scope, layout, stretch))];
+        return (StretchRows.EntriesOf(layout, route, borrowed) is [var first, ..]) ? first : null;
+    }
+
+    /// <summary>
+    /// <paramref name="plain"/> with a hold short of the first borrowed stretch its route runs; itself when it runs none. The hold is added
+    /// last, so it never changes the route. Null when the command would hold elsewhere: an aircraft is not sent through unasked.
+    /// </summary>
+    private ExplicitTaxi? HoldingShortOfAStretch(TicketedRoute asked, ExplicitTaxi plain)
+    {
+        if (BorrowedOn(asked.Layout, plain.Resolved) is not { } entry)
+        {
+            return plain;
+        }
+
+        var wording = new TaxiWording(scope, asked.Aircraft, asked.Layout, asked.Planned);
+        ExplicitTaxi? held = TaxiInstruction.HoldingShort(wording, plain, entry.HoldShortOf, entry.HoldNode);
+        if (held is null)
+        {
+            Log.HoldBindsElsewhere(asked.Aircraft.Callsign, plain.Canonical, entry.HoldShortOf, entry.HoldNode, entry.Stretch.Name);
+        }
+
+        return held;
     }
 
     /// <summary>The taxi route a ticket was given for.</summary>
@@ -220,6 +250,12 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
 
 internal static partial class RouteServiceLog
 {
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign}: {Canonical} HS {Taxiway} does not hold at node {Node}, short of {Stretch}; the taxi is not given"
+    )]
+    internal static partial void HoldBindsElsewhere(this ILogger logger, string callsign, string canonical, string taxiway, int node, string stretch);
+
     [LoggerMessage(
         Level = LogLevel.Debug,
         Message = "{Callsign}: the route of {Canonical} is {WordedFt:F0} ft, the router's {RouterFt:F0} ft: over the reroute cost bound"

@@ -95,13 +95,20 @@ public class AiRejectionDetectorTests
         log.Open(AiAnomalyKind.PushbackHeld, "gnd", "N1", 20, "pushback from stand A1 held, nothing it waits for can clear");
         log.Open(AiAnomalyKind.CoordinationTimeout, "gnd", "N1", 22, "crossing of runway 30 requested at 5s is still not approved");
         log.Open(AiAnomalyKind.UnansweredPilotRequest, "twr", "N2", 24, "Takeoff request first made at 10s");
+        log.Open(AiAnomalyKind.ForgottenHold, "gnd", "N3", 24, "N3 still holds short of Z2; the west end is free: RES releases it");
         detector.Observe(Context(log, 24));
         log.Close(AiAnomalyKind.PushbackHeld, "gnd", "N1", 70);
+        log.Close(AiAnomalyKind.ForgottenHold, "gnd", "N3", 70);
         detector.Observe(Context(log, 70));
         detector.Finish(Context(log, 90));
         IReadOnlyList<SoakFinding> findings = aggregator.Finish(90);
 
-        Assert.Equal(3, findings.Count);
+        Assert.Equal(4, findings.Count);
+        SoakFinding forgotten = findings.Single(f => f.Message.Contains("ForgottenHold", StringComparison.Ordinal));
+        Assert.Equal(SoakTier.Progress, forgotten.Tier);
+        Assert.Equal(24, forgotten.SimTimeFirst);
+        Assert.Equal(70, forgotten.SimTimeLast);
+        Assert.Equal(["N3"], forgotten.Aircraft);
         SoakFinding pushback = findings.Single(f => f.Message.Contains("PushbackHeld", StringComparison.Ordinal));
         Assert.Equal(SoakTier.Progress, pushback.Tier);
         Assert.Equal(20, pushback.SimTimeFirst);

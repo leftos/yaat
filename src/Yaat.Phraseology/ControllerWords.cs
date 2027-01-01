@@ -55,6 +55,7 @@ public static class ControllerWords
         item switch
         {
             TaxiItem taxi => Taxi(taxi),
+            ContinueTaxiingItem release => Phrase.Plain("continue taxiing") + Runways(release.OnTheWay),
             CrossRunwayItem cross => Cross(cross),
             HoldPositionItem => Phrase.Plain("hold position"),
             ContactItem contact => Contact(contact),
@@ -63,7 +64,7 @@ public static class ControllerWords
             _ => throw new ArgumentException($"a controller has no words for {item.GetType().Name}", nameof(item)),
         };
 
-    /// <summary>"runway 30, taxi via T, U, W" (7110.65 3-7-2.b) or "taxi to gate 29 via W, V" (3-7-2.a).</summary>
+    /// <summary>"runway 30, taxi via T, U, W" (7110.65 3-7-2.b) or "taxi to gate 29 via W, V" (3-7-2.a), then the runways.</summary>
     private static Phrase Taxi(TaxiItem taxi) => Lead(taxi.To) + Via(taxi.Path) + Runways(taxi.OnTheWay);
 
     private static Phrase Lead(TaxiTo to) =>
@@ -80,16 +81,17 @@ public static class ControllerWords
         Phrase words = Phrase.None;
         for (int i = 0; i < path.Count; i++)
         {
-            bool isRunway = path[i].Kind == PathPieceKind.Runway;
             string lead = (i == 0) ? " " : ", ";
-            string link = isRunway ? "on " : ((i == 0) ? "via " : "");
-            words += Phrase.Plain(lead + link) + (isRunway ? Phrase.Runway(path[i].Name) : Phrase.Taxiway(path[i].Name));
+            string link = (path[i].Kind == PathPieceKind.Runway) ? "on " : ((i == 0) ? "via " : "");
+            words += Phrase.Plain(lead + link) + Named(path[i]);
         }
 
         return words;
     }
 
-    /// <summary>", cross runway 28L" for each runway cleared, then ", hold short of runway 30" (7110.65 3-7-2.a to .c).</summary>
+    /// <summary>
+    /// ", cross runway 28L" for each runway cleared, then ", hold short of runway 30" or ", hold short of Z2" (7110.65 3-7-2.a to .c).
+    /// </summary>
     private static Phrase Runways(RunwaysOnTheWay ahead)
     {
         Phrase words = Phrase.None;
@@ -98,8 +100,10 @@ public static class ControllerWords
             words += Phrase.Plain(", cross ") + Phrase.Runway(runway);
         }
 
-        return (ahead.HoldShortOf is { } bar) ? words + Phrase.Plain(", hold short of ") + Phrase.Runway(bar) : words;
+        return (ahead.HoldShortOf is { } stop) ? words + Phrase.Plain(", hold short of ") + Named(stop) : words;
     }
+
+    private static Phrase Named(PathPiece piece) => (piece.Kind == PathPieceKind.Runway) ? Phrase.Runway(piece.Name) : Phrase.Taxiway(piece.Name);
 
     /// <summary>"cross runway 28R at B" (7110.65 3-7-2.a), then the runways after it.</summary>
     private static Phrase Cross(CrossRunwayItem cross)

@@ -159,7 +159,7 @@ public static class CrossingGate
 
     /// <summary>
     /// Past the farther bar by the aircraft's own length, and by enough that its tail clears the bar by the crosser's half wingspan
-    /// (§3-7-2.a.7(2) item 4). Never with a bar unknown.
+    /// (§3-7-2.g.2(b)). Never with a bar unknown.
     /// </summary>
     private static bool IsPastByTheLanderMargin(RunwayUser user, CrossingQuestion question, string runwayId)
     {
@@ -175,7 +175,7 @@ public static class CrossingGate
 
     /// <summary>
     /// The exit's holding position, widened by the aircraft's half wingspan, lies before the first bar, narrowed by the crosser's
-    /// half wingspan (§3-7-2.a.7(2) item 3). Never with a bar or the exit unknown.
+    /// half wingspan (§3-7-2.g.2(c)(3)). Never with a bar or the exit unknown.
     /// </summary>
     private static bool ExitsWhollyBefore(RunwayUser user, CrossingQuestion question, string runwayId)
     {

@@ -294,7 +294,7 @@ internal static class TaxiFlow
         var resolved = new List<FlowStretch>();
         foreach (AgainstFlowStretch stretch in known)
         {
-            if (MovesOf(layout, stretch) is { Count: > 0 } moves)
+            if (MovesBetween(layout, stretch.Taxiway, stretch.From, stretch.To) is { Count: > 0 } moves)
             {
                 resolved.Add(new FlowStretch(stretch, new CostedStretch(moves.ToHashSet(), stretch.CostNm)));
             }
@@ -311,12 +311,14 @@ internal static class TaxiFlow
     /// The moves along the taxiway's centreline between its two junctions; null when a junction is not on the map or no run of the
     /// taxiway's own straight edges joins them.
     /// </summary>
-    private static List<(int From, int To)>? MovesOf(AirportGroundLayout layout, AgainstFlowStretch stretch) =>
-        (
-            (layout.FindIntersectionNode(stretch.Taxiway, stretch.From) is { } from)
-            && (layout.FindIntersectionNode(stretch.Taxiway, stretch.To) is { } to)
-        )
-            ? AlongTheCentreline(from, to, stretch.Taxiway)
+    /// <param name="layout">The ground it is on.</param>
+    /// <param name="taxiway">The taxiway.</param>
+    /// <param name="from">The taxiway that bounds the moves where they start.</param>
+    /// <param name="to">The taxiway that bounds them where they end.</param>
+    /// <returns>The moves, in the order driven from the one to the other.</returns>
+    internal static List<(int From, int To)>? MovesBetween(AirportGroundLayout layout, string taxiway, string from, string to) =>
+        ((layout.FindIntersectionNode(taxiway, from) is { } start) && (layout.FindIntersectionNode(taxiway, to) is { } end))
+            ? AlongTheCentreline(start, end, taxiway)
             : null;
 
     private static List<(int From, int To)>? AlongTheCentreline(GroundNode from, GroundNode to, string taxiway)

@@ -153,7 +153,12 @@ internal static class TaxiChooser
         scope.SendAnswer(ask, issued, SaidWith(scope, ask, reply));
         if ((reply.Route is { } route) && (issued.Instruction is Instruction.Taxi taxi))
         {
-            ask.Memo.IssuedTaxi = IssuedOf(host.RouteOf(route.Ticket), new TaxiDestination(taxi.Goal.RunwayEnd, taxi.Goal.Stand), scope, ask);
+            TaxiRoute given = host.RouteOf(route.Ticket);
+            ask.Memo.IssuedTaxi = IssuedOf(given, new TaxiDestination(taxi.Goal.RunwayEnd, taxi.Goal.Stand), scope, ask);
+            ask.Memo.StretchHold =
+                (taxi.HoldShortOf is null)
+                    ? null
+                    : new StretchHold(given.HoldShortPoints.Single(bar => bar.Reason == HoldShortReason.ExplicitHoldShort).NodeId, null);
         }
     }
 

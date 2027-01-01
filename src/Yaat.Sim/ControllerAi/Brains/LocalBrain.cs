@@ -7,10 +7,11 @@ namespace Yaat.Sim.ControllerAi.Brains;
 
 /// <summary>
 /// The AI Local position: runs the watchdog rules over its jurisdiction, unpaced, answers Ground's runway-crossing requests on
-/// the interphone (<see cref="ApproveCrossingRule"/>, 7110.65 §3-1-3), and hands each IFR departure off its
+/// the interphone (<see cref="ApproveCrossingRule"/>, 7110.65 §3-1-3), lets aircraft through the taxiway stretches it lends Ground
+/// (<see cref="ApproveStretch"/>), and hands each IFR departure off its
 /// airport's runways to departure control about half a mile past the runway end (<see cref="HandToDepartureRule"/>,
 /// 7110.65 §3-9-3.b.1), paced like a real frequency. Per-aircraft memos remember what was issued; last tick's outcomes
-/// settle them before any rule runs. The watchdogs run first; then the core runs the other two rules in their order
+/// settle them before any rule runs. The watchdogs run first; then the core runs the other three rules in their order
 /// (<see cref="LocalConductor"/>), and this class words and sends what they said. Last, an aircraft the position has given up on is
 /// flagged (<see cref="GivenUpRule"/>).
 /// </summary>
@@ -65,6 +66,9 @@ public sealed class LocalBrain(AiPositionConfig position) : IPositionBrain
         _handToDeparture.Reset();
     }
 
+    private static void Show(AiRuleScope scope, TickCrossingChecks traffic, StretchSaid line) =>
+        traffic.Find(line.AircraftId)?.PendingWarnings.Add(CoordinationWords.For(scope.Position.Callsign, line));
+
     private void Conduct(AiRuleScope scope)
     {
         AiTickContext context = scope.Tick;
@@ -76,7 +80,7 @@ public sealed class LocalBrain(AiPositionConfig position) : IPositionBrain
             scope.Now,
             context.Coordination.Ledger,
             checks,
-            Stretches: null,
+            new LocalStretches(context.Coordination.Stretches, new TickStretchChecks(context), line => Show(scope, checks, line)),
             () => _handToDeparture.PictureFor(scope),
             rule => context.CurrentRule = rule
         );

@@ -1594,7 +1594,7 @@ How readily an AI position's plan revises what it has already set in motion, in 
 The list of a position's rules in the order they run, which the core is to hold: Local's is there (`LocalConductor`), while `GroundBrain` still conducts in `Yaat.Sim` (docs/plans/controller-ai/15-shared-core.md).
 
 **Coordination bus**:
-The in-memory record of what AI positions have asked of and approved for each other, standing in for the interphone: AI Ground's runway-crossing requests and AI Local's approvals (`AiCoordinationBus`, the host's shell over the **Crossing ledger**). Unrelated to the STARS coordination channels of the RD lists.
+The in-memory record of what AI positions have asked of and approved for each other, standing in for the interphone: AI Ground's requests for a runway crossing or a **Borrowed stretch** and AI Local's approvals (`AiCoordinationBus`, the host's shell over the **Crossing ledger** and the owner of the stretches' ledger). Unrelated to the STARS coordination channels of the RD lists.
 
 **Core (controller AI)**:
 `Yaat.ControllerAi`, the part of the controller AI that decides from the picture and answers with instructions, and references nothing of `Yaat.Sim` (docs/controller-ai/core.md).

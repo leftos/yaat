@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 
@@ -307,7 +308,8 @@ public static partial class CommandDispatcher
 
     /// <summary>
     /// A dry-run clone of <paramref name="aircraft"/> as the commands still inside their own reaction delay will leave it: each
-    /// one's payload, less what an instructor verb has cut from it (<see cref="CutOvertaken"/>), dispatched on the clone, in issue
+    /// one's payload, less what an instructor verb has cut from it (<see cref="CutOvertaken"/>) and a release of an AI position that
+    /// would be dropped (<see cref="DelayedRelease.WhatTakesEffect"/>), dispatched on the clone, in issue
     /// order, as an immediate command. One refused there is skipped, as its undelayed refusal would have been.
     /// </summary>
     private static AircraftState CloneAfterPendingReactions(AircraftState aircraft, DispatchContext ctx)
@@ -326,7 +328,7 @@ public static partial class CommandDispatcher
                 ActingAs = pending.ActingAs,
                 GivenInTransmission = pending.GivenInTransmission,
             };
-            CompoundCommand payload = CutOvertaken(pending).Payload;
+            CompoundCommand payload = DelayedRelease.WhatTakesEffect(pending, CutOvertaken(pending).Payload, clone, payloadCtx.GroundLayout);
             if (payload.Blocks.Count == 0)
             {
                 continue;

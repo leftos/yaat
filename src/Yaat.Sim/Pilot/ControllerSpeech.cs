@@ -39,6 +39,7 @@ public static class ControllerSpeech
         {
             TaxiCommand taxi => Taxi(taxi, context),
             CrossRunwayCommand cross => Cross(cross, context),
+            ResumeCommand { CrossRunways.Count: 0, HoldShorts.Count: 0 } => new ContinueTaxiingItem(context.AfterTheRelease),
             HoldPositionCommand => new HoldPositionItem(),
             ContactCommand contact => Contact(contact, context),
             PushbackCommand push => Push(push, context.PushAtYourDiscretion),
@@ -65,7 +66,7 @@ public static class ControllerSpeech
     private static Name RadioName(string name) => new(name.Trim(), name.Trim().ToLowerInvariant());
 
     /// <summary>
-    /// The runway or the stand, the path and the runways on the route (<see cref="RunwayBars"/>). Null for a form no AI position
+    /// The runway or the stand, the path and the runways on the route (<see cref="OnTheWay"/>). Null for a form no AI position
     /// issues (<see cref="IsIssued"/>).
     /// </summary>
     private static TaxiItem? Taxi(TaxiCommand taxi, ControllerSpeechContext context)
@@ -78,12 +79,12 @@ public static class ControllerSpeech
         ControllerTaxiRoute route =
             context.TaxiRoute ?? throw new ArgumentException("a TAXI needs the route it resolves to, for the runways on it", nameof(context));
         TaxiTo to = taxi.DestinationRunway is { } runway ? new ToRunway(runway) : new ToStand(PilotResponder.StandNamed(taxi.DestinationParking!));
-        return new TaxiItem(to, [.. taxi.Path.Select(PieceOf)], RunwayBars(taxi, route));
+        return new TaxiItem(to, [.. taxi.Path.Select(PieceOf)], OnTheWay(taxi, route));
     }
 
     /// <summary>
-    /// Whether an AI position issues this form of <c>TAXI</c>: named taxiways to one runway or one stand, with no modifier. The
-    /// others hold parts these words would drop.
+    /// Whether an AI position issues this form of <c>TAXI</c>: named taxiways to one runway or one stand, with no modifier but a hold
+    /// short of one taxiway. The others hold parts these words would drop.
     /// </summary>
     private static bool IsIssued(TaxiCommand taxi)
     {
@@ -91,17 +92,27 @@ public static class ControllerSpeech
         bool plainPath = taxi.Path.All(name => name.IndexOfAny(['#', '~']) < 0) && (taxi.PathTurnHints?.All(hint => hint is null) ?? true);
         return oneDestination
             && plainPath
-            && taxi is { HoldShorts.Count: 0, CrossRunways: null or { Count: 0 }, DestinationSpot: null, Expedite: false, NoDelete: false };
+            && HoldsShortOfNoneOrOneTaxiway(taxi)
+            && taxi is { CrossRunways: null or { Count: 0 }, DestinationSpot: null, Expedite: false, NoDelete: false };
     }
+
+    private static bool HoldsShortOfNoneOrOneTaxiway(TaxiCommand taxi) =>
+        taxi.HoldShorts switch
+        {
+            [] => true,
+            [{ IsSpot: false, OnTaxiway: null } only] => !CommandParser.IsRunwayArg(only.Target),
+            _ => false,
+        };
 
     private static PathPiece PieceOf(string name) => new(CommandParser.IsRunwayArg(name) ? PathPieceKind.Runway : PathPieceKind.Taxiway, name);
 
     /// <summary>
     /// The runways on the route, in its order and each once (7110.65 3-7-2.a to .c): to cross each cleared one up to the first bar
-    /// that is not, then to hold short of that one, and nothing beyond it. The departure runway's own
-    /// bar is left out, since the runway assignment says it, and so are the route's unsaid bars.
+    /// that is not, or to the command's hold short of a taxiway when that comes first, then to hold short of that one, and nothing beyond
+    /// it. The departure runway's own bar is left out, since the runway assignment says it, and so are the route's unsaid bars. A hold
+    /// short the route has no bar for is said when nothing else stops the aircraft.
     /// </summary>
-    private static RunwaysOnTheWay RunwayBars(TaxiCommand taxi, ControllerTaxiRoute taxiRoute)
+    private static RunwaysOnTheWay OnTheWay(TaxiCommand taxi, ControllerTaxiRoute taxiRoute)
     {
         TaxiRoute route = taxiRoute.Route;
         List<string> named = [.. taxi.Path.Where(CommandParser.IsRunwayArg)];
@@ -110,42 +121,54 @@ public static class ControllerSpeech
             named.Add(destination);
         }
 
-        IEnumerable<HoldShortPoint> bars = route
-            .HoldShortPoints.Where(bar => IsRunwayOnTheWay(bar) && !taxiRoute.UnsaidBars.Contains(bar))
+        IEnumerable<HoldShortPoint> bars = InRouteOrder(route, bar => IsRunwayOnTheWay(bar) || IsTaxiwayHold(bar))
+            .Where(bar => !taxiRoute.UnsaidBars.Contains(bar));
+        RunwaysOnTheWay ahead = RunwaysAhead(bars, bar => PhraseologyVerbalizer.RunwayEndNamed(bar.TargetName!, named, taxiRoute.UnnamedEnd));
+        PathPiece? told = (taxi.HoldShorts is [var only]) ? new PathPiece(PathPieceKind.Taxiway, only.Target) : null;
+        return ahead with { HoldShortOf = ahead.HoldShortOf ?? told };
+    }
+
+    /// <summary>The bars of the route that are wanted, in the order it comes to them; one it never reaches is left out.</summary>
+    /// <param name="route">The route.</param>
+    /// <param name="wanted">Which bars.</param>
+    /// <returns>The bars.</returns>
+    internal static IEnumerable<HoldShortPoint> InRouteOrder(TaxiRoute route, Func<HoldShortPoint, bool> wanted) =>
+        route
+            .HoldShortPoints.Where(wanted)
             .Where(bar => GroundCommandHandler.BarSegment(route, bar) != int.MaxValue)
             .OrderBy(bar => GroundCommandHandler.BarSegment(route, bar));
-        (List<string> cleared, string? holdShort) = RunwaysAhead(
-            bars,
-            bar => PhraseologyVerbalizer.RunwayEndNamed(bar.TargetName!, named, taxiRoute.UnnamedEnd)
-        );
-        return new RunwaysOnTheWay(cleared, holdShort);
-    }
 
     /// <summary>
     /// The runways <paramref name="bars"/>, in the route's order, are cleared to cross, each once, up to the first bar that is not
-    /// cleared, and that bar's runway as the one to hold short of; nothing beyond it.
+    /// cleared, and that bar's runway or taxiway as the one to hold short of; nothing beyond it.
     /// </summary>
-    /// <param name="bars">The runway bars ahead.</param>
-    /// <param name="endOf">The runway end a bar is said by.</param>
-    internal static (List<string> Cleared, string? HoldShort) RunwaysAhead(IEnumerable<HoldShortPoint> bars, Func<HoldShortPoint, string> endOf)
+    /// <param name="bars">The runway bars ahead, and the holds short of a taxiway among them.</param>
+    /// <param name="endOf">The runway end a runway's bar is said by.</param>
+    internal static RunwaysOnTheWay RunwaysAhead(IEnumerable<HoldShortPoint> bars, Func<HoldShortPoint, string> endOf)
     {
         List<string> cleared = [];
         foreach (HoldShortPoint bar in bars)
         {
-            string end = endOf(bar);
+            PathPiece what = IsTaxiwayHold(bar)
+                ? new PathPiece(PathPieceKind.Taxiway, bar.TargetName!)
+                : new PathPiece(PathPieceKind.Runway, endOf(bar));
             if (!bar.IsCleared)
             {
-                return (cleared, end);
+                return new RunwaysOnTheWay(cleared, what);
             }
 
-            if (!cleared.Contains(end, StringComparer.OrdinalIgnoreCase))
+            if ((what.Kind == PathPieceKind.Runway) && !cleared.Contains(what.Name, StringComparer.OrdinalIgnoreCase))
             {
-                cleared.Add(end);
+                cleared.Add(what.Name);
             }
         }
 
-        return (cleared, null);
+        return new RunwaysOnTheWay(cleared, null);
     }
+
+    /// <summary>Whether <paramref name="bar"/> is a controller's hold short of a taxiway; one of a spot has no words here.</summary>
+    internal static bool IsTaxiwayHold(HoldShortPoint bar) =>
+        (bar is { Reason: HoldShortReason.ExplicitHoldShort, TargetName: [not '$', ..] }) && !HoldingShortPhase.ProtectsRunway(bar);
 
     /// <summary>Whether <paramref name="bar"/> is a runway's bar on the way, other than the departure runway's own.</summary>
     private static bool IsRunwayOnTheWay(HoldShortPoint bar) =>
@@ -163,11 +186,8 @@ public static class ControllerSpeech
             return null;
         }
 
-        return new CrossRunwayItem(
-            runway,
-            context.CrossingTaxiway,
-            new RunwaysOnTheWay(context.CrossingClearedRunways, context.CrossingHoldShortRunway)
-        );
+        PathPiece? stop = (context.CrossingHoldShortRunway is { } next) ? new PathPiece(PathPieceKind.Runway, next) : null;
+        return new CrossRunwayItem(runway, context.CrossingTaxiway, new RunwaysOnTheWay(context.CrossingClearedRunways, stop));
     }
 
     /// <summary>

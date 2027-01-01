@@ -376,7 +376,7 @@ public partial class CrossingCoordinationE2ETests
     /// The snapshot with two labels masked that are not the AI's doing: the process-wide virtual node ids, and the times a TDLS
     /// item was queued at and expires at, which a replay (at the load) and a bare engine (at its first tick) put one second apart.
     /// </summary>
-    private static string SnapshotOf(SimulationEngine engine)
+    internal static string SnapshotOf(SimulationEngine engine)
     {
         string json = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
         json = TdlsTimesRegex().Replace(json, "$1");

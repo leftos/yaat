@@ -29,6 +29,11 @@ public enum GroundIntent
 /// <param name="AssignedBefore">The route the aircraft had assigned when it was issued: any other one since is a newer taxi's.</param>
 public sealed record IssuedTaxi(TaxiRoute Route, TaxiDestination Destination, double IssuedAtSeconds, TaxiRoute? AssignedBefore);
 
+/// <summary>A hold short of a borrowed taxiway stretch that is Ground's to release, whether or not the stretch is borrowed still.</summary>
+/// <param name="Node">The node of the hold.</param>
+/// <param name="On">The taxi route it is on; null until the taxi that gave it is the aircraft's route.</param>
+internal sealed record StretchHold(int Node, TaxiRoute? On);
+
 /// <summary>
 /// What a brain remembers about one aircraft between ticks. The core's <see cref="AircraftMemory"/> holds the think time, the
 /// instruction in flight, the bounded-retry ledger, the mark of an instruction that stands, the last intent, the crossing asked
@@ -56,6 +61,41 @@ public sealed class AiAircraftMemo
 
     /// <summary>The core's memory of the aircraft.</summary>
     internal AircraftMemory Memory { get; } = new();
+
+    /// <summary>
+    /// The hold short of a borrowed stretch Ground last gave the aircraft or asked about; null when it did neither, and once the hold is
+    /// cleared or the aircraft has another route.
+    /// </summary>
+    internal StretchHold? StretchHold { get; set; }
+
+    /// <summary>
+    /// The node of the hold the aircraft was reported to stand at although Ground does not know it as its own
+    /// (<see cref="ForgottenHolds"/>); null when it was not, and once it has moved on.
+    /// </summary>
+    internal int? ReportedHoldNode { get; set; }
+
+    /// <summary>When the aircraft was last seen at a hold short held or stalled, so not free to be released; null when it never was.</summary>
+    internal double? HeldAtBarAtSeconds { get; set; }
+
+    /// <summary>
+    /// Notes the route <see cref="StretchHold"/> is on once the taxi that gave it is installed, and forgets the hold when it is cleared,
+    /// passed or on a route the aircraft no longer has.
+    /// </summary>
+    /// <param name="aircraft">The aircraft.</param>
+    internal void KeepStretchHold(AircraftState aircraft)
+    {
+        if ((StretchHold is not { } hold) || ((hold.On is null) && (IssuedTaxi is not null)))
+        {
+            return;
+        }
+
+        TaxiRoute? driven = aircraft.Ground.AssignedTaxiRoute;
+        bool stands =
+            (driven is not null)
+            && ((hold.On is null) || ReferenceEquals(hold.On, driven))
+            && (AiCoordinationBus.UnclearedTaxiwayHold(aircraft, hold.Node) is not null);
+        StretchHold = stands ? hold with { On = driven } : null;
+    }
 
     /// <summary>The ground layout the aircraft is on, whose frame <see cref="IssuedTaxi"/>'s route is told to the core in.</summary>
     internal AirportGroundLayout? GroundLayout { get; set; }

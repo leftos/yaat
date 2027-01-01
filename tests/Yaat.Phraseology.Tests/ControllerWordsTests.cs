@@ -18,12 +18,17 @@ public class ControllerWordsTests
     private static readonly (ControllerItem Item, string Written, string Spoken)[] Items =
     [
         (
-            new TaxiItem(new ToRunway("01L"), [Taxiway("T"), Taxiway("W1")], new RunwaysOnTheWay(["28R"], "28L")),
-            "runway 1L, taxi via T, W1, cross runway 28R, hold short of runway 28L",
-            "runway one left, taxi via tango, whiskey one, cross runway two eight right, hold short of runway two eight left"
+            new TaxiItem(new ToRunway("01L"), [Taxiway("T"), Taxiway("W1")], new RunwaysOnTheWay(["28R"], Taxiway("Z2"))),
+            "runway 1L, taxi via T, W1, cross runway 28R, hold short of Z2",
+            "runway one left, taxi via tango, whiskey one, cross runway two eight right, hold short of zulu two"
         ),
         (
-            new CrossRunwayItem("28R", "B", new RunwaysOnTheWay(["28L"], "30")),
+            new ContinueTaxiingItem(new RunwaysOnTheWay(["1L"], Runway("1R"))),
+            "continue taxiing, cross runway 1L, hold short of runway 1R",
+            "continue taxiing, cross runway one left, hold short of runway one right"
+        ),
+        (
+            new CrossRunwayItem("28R", "B", new RunwaysOnTheWay(["28L"], Runway("30"))),
             "cross runway 28R at B, cross runway 28L, hold short of runway 30",
             "cross runway two eight right at bravo, cross runway two eight left, hold short of runway three zero"
         ),
@@ -130,7 +135,7 @@ public class ControllerWordsTests
     [Fact]
     public void RunwaysOnTheWay_AreEachCrossedInOrder_AndTheHoldShortIsLast()
     {
-        var ahead = new RunwaysOnTheWay(["28R", "28L", "30"], "01R");
+        var ahead = new RunwaysOnTheWay(["28R", "28L", "30"], Runway("01R"));
         ControllerItem[] both = [new TaxiItem(new ToRunway("9"), [Taxiway("B")], ahead), new CrossRunwayItem("10L", null, ahead)];
 
         Assert.All(
@@ -236,6 +241,8 @@ public class ControllerWordsTests
     }
 
     private static PathPiece Taxiway(string name) => new(PathPieceKind.Taxiway, name);
+
+    private static PathPiece Runway(string name) => new(PathPieceKind.Runway, name);
 
     private static Said Pushing(OperatedTraffic traffic) => ControllerWords.Reason(new TrafficPushing(traffic, null));
 

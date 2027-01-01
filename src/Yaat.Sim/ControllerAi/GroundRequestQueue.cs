@@ -1,3 +1,4 @@
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
@@ -13,26 +14,29 @@ public enum QueuedRequestKind
     TaxiIn,
     Crossing,
     Transfer,
+
+    /// <summary>A hold short of a borrowed taxiway stretch.</summary>
+    Stretch,
 }
 
 /// <summary>
 /// One aircraft's claim on the queue before it is ranked: what it asks for, when the pilot's call was heard (null for a claim
 /// with no pilot request, such as a runway crossing or a transfer to Local), and the distance to the bar for a crossing or a
-/// transfer (zero otherwise).
+/// transfer or to the hold for a borrowed stretch (zero otherwise).
 /// </summary>
 public readonly record struct QueueCandidate(QueuedRequestKind Kind, double? HeardAtSeconds, double BarDistanceFt);
 
 /// <summary>
 /// One ranked entry: the aircraft, what it asks for, the urgency tier it ranks at after the age promotion (1 is the most
-/// urgent), when the pilot's call was heard (null for a crossing or a transfer), and the distance to the bar for a crossing or a
-/// transfer.
+/// urgent), when the pilot's call was heard (null for a crossing, a borrowed stretch or a transfer), and the distance to the bar or the
+/// hold for those.
 /// </summary>
 public sealed record QueuedRequest(AircraftState Aircraft, QueuedRequestKind Kind, int EffectiveTier, double? HeardAtSeconds, double BarDistanceFt);
 
 /// <summary>
 /// The position's pending requests in the order it serves them, derived afresh each tick from the jurisdiction (never
 /// stored, so a snapshot restore or a brain reset keeps it). Ranked by effective tier, then — within a tier — claims with no
-/// request time (crossings and transfers) before pilot requests, the former by distance to the bar, requests by when their call was heard;
+/// request time (crossings, stretches and transfers) before pilot requests, the former by distance, requests by when their call was heard;
 /// the callsign's ordinal order breaks any tie. An entry whose call was heard more than
 /// <see cref="AgePromotionSeconds"/> ago ranks one tier higher, once. The role filter (which claims an aircraft makes) and
 /// the urgency function (which tier a claim gets) are the caller's, so another position can rank its own requests the
@@ -103,19 +107,26 @@ public sealed class GroundRequestQueue
     }
 
     /// <summary>
-    /// Ground's queue for the scope: every open pilot request Ground has heard and answers, every crossing it would clear and every transfer
-    /// to Local it owes.
+    /// Ground's queue for the scope: every open pilot request Ground has heard and answers, every crossing it would clear, every hold short
+    /// of a borrowed stretch it would release and every transfer to Local it owes. An aircraft has a crossing or a stretch, never both: the
+    /// one its route meets first.
     /// </summary>
     public static GroundRequestQueue ForGround(AiRuleScope scope) =>
         Build(
             scope.Jurisdiction,
-            [aircraft => GroundRequestOf(scope, aircraft), aircraft => CrossingOf(scope, aircraft), aircraft => TransferOf(scope, aircraft)],
+            [
+                aircraft => GroundRequestOf(scope, aircraft),
+                aircraft => CrossingOf(scope, aircraft),
+                aircraft => StretchOf(scope, aircraft),
+                aircraft => TransferOf(scope, aircraft),
+            ],
             (aircraft, candidate) => GroundTier(aircraft, candidate, scope.Tick.LayoutFor(aircraft)),
             scope.Now
         );
 
     /// <summary>
-    /// Ground's urgency, highest first. Tier 1: a crossing for an aircraft moving toward its bar, and a taxi request from an
+    /// Ground's urgency, highest first; a hold short of a borrowed stretch ranks as a crossing bar does. Tier 1: a crossing for an aircraft
+    /// moving toward its bar, and a taxi request from an
     /// aircraft whose tail is still inside a runway (an exit, a hold after one, a <c>CLRWY</c> hold or a taxiway hold short).
     /// Tier 2: a crossing at the bar (stopped), and a taxi request from an aircraft holding after its runway exit or after a
     /// runway clearing (<c>CLRWY</c>). Tier 3: a transfer to Local. Tier 4: a taxi request from an aircraft holding after its
@@ -125,7 +136,7 @@ public sealed class GroundRequestQueue
     public static int GroundTier(AircraftState aircraft, QueueCandidate candidate, AirportGroundLayout? layout) =>
         candidate.Kind switch
         {
-            QueuedRequestKind.Crossing => aircraft.GroundSpeed > MovingGroundSpeedKts ? 1 : 2,
+            QueuedRequestKind.Crossing or QueuedRequestKind.Stretch => aircraft.GroundSpeed > MovingGroundSpeedKts ? 1 : 2,
             QueuedRequestKind.TaxiOut or QueuedRequestKind.TaxiIn => TaxiTier(aircraft, layout),
             QueuedRequestKind.Transfer => 3,
             QueuedRequestKind.Pushback => 6,
@@ -235,6 +246,12 @@ public sealed class GroundRequestQueue
             ? null
             : new QueueCandidate(QueuedRequestKind.Crossing, null, pending.DistanceFt);
     }
+
+    /// <summary>The hold short of a borrowed stretch the aircraft stands at or is within the pre-clear distance of.</summary>
+    private static QueueCandidate? StretchOf(AiRuleScope scope, AircraftState aircraft) =>
+        (StretchRows.AskOf(scope, aircraft) is { DistanceFt: <= RunwayCrossingRule.PreClearDistanceFt } ask)
+            ? new QueueCandidate(QueuedRequestKind.Stretch, null, ask.DistanceFt)
+            : null;
 
     /// <summary>The transfer to Local a departure is due: <see cref="HandToLocalRule.TransferDistanceFt"/>.</summary>
     private static QueueCandidate? TransferOf(AiRuleScope scope, AircraftState aircraft) =>

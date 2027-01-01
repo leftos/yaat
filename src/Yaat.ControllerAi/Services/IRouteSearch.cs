@@ -43,6 +43,12 @@ public sealed record WordedRoute
 
     /// <summary>The direction it sets out in; null when it has no legs.</summary>
     public required FieldDirection? LeavesToward { get; init; }
+
+    /// <summary>
+    /// The taxiway the words tell the aircraft to hold short of, since a stretch past it belongs to another position; null when they tell
+    /// it of none.
+    /// </summary>
+    public required string? HoldShortOf { get; init; }
 }
 
 /// <summary>

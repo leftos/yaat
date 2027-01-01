@@ -4,7 +4,8 @@ namespace Yaat.Sim.ControllerAi.Brains;
 
 /// <summary>
 /// The AI Ground position: answers pushback (with a recorded push off the stand), ready-to-taxi and taxi-in requests,
-/// clears (or asks Local for) runway crossings along the way, and hands departures to the tower before the hold-short —
+/// clears (or asks Local for) runway crossings along the way, releases (or asks Local for) aircraft held short of a taxiway stretch it
+/// borrows, and hands departures to the tower before the hold-short —
 /// all as canonical commands through the sink, paced like a real frequency. The watchdog rules run first, unpaced, so a
 /// stuck or unanswered aircraft is reported whatever the decision rules are doing. The decisions then walk the tick's
 /// request queue (<see cref="GroundRequestQueue"/>), most urgent and earliest asker first (every pushback answer decided
@@ -26,6 +27,7 @@ public sealed class GroundBrain : IPositionBrain
     private readonly PushOffStandRule _pushOffStand = new();
     private readonly AnswerTaxiOutRule _taxiOut = new();
     private readonly RunwayCrossingRule _crossing = new();
+    private readonly BorrowStretchRule _stretch = new();
     private readonly AnswerTaxiInRule _taxiIn = new();
     private readonly GivenUpRule _givenUp = new();
     private readonly IQueueServingRule[] _servers;
@@ -37,7 +39,7 @@ public sealed class GroundBrain : IPositionBrain
     {
         Position = position;
         _memos = new AircraftMemos(position);
-        _servers = [_pushOffStand, _taxiOut, _crossing, _taxiIn, _handToLocal];
+        _servers = [_pushOffStand, _taxiOut, _crossing, _stretch, _taxiIn, _handToLocal];
     }
 
     public AiPositionConfig Position { get; }
@@ -122,6 +124,7 @@ public sealed class GroundBrain : IPositionBrain
             QueuedRequestKind.Pushback => _pushOffStand,
             QueuedRequestKind.TaxiOut => _taxiOut,
             QueuedRequestKind.Crossing => _crossing,
+            QueuedRequestKind.Stretch => _stretch,
             QueuedRequestKind.TaxiIn => _taxiIn,
             QueuedRequestKind.Transfer => _handToLocal,
             _ => throw new InvalidOperationException($"no Ground rule serves {kind} entries"),

@@ -17,16 +17,20 @@ internal sealed record StretchServed(IssuedInstruction? Issued, StretchSaid? Sai
 /// <summary>
 /// Ground rule: an aircraft held short of a taxiway stretch that belongs to the tower is released once the tower lets it through. Ground
 /// asks when the aircraft comes within <see cref="RunwayClaims.PreClearDistanceFt"/> of the hold, asks again while no approval comes, and
-/// judges the stretch once more just before the release. While nobody works the tower, Ground makes that judgement alone. The host ranks
-/// the aircraft among the position's other work, so the rule is run in parts: a pass over the position's aircraft, then each one waiting
-/// at a stretch when its turn comes.
+/// judges the stretch once more just before the release. While nobody works the tower, Ground makes that judgement alone, and so it does,
+/// without a question, once the stretch is not the tower's any more. The host ranks the aircraft among the position's other work, so the
+/// rule is run in parts: a pass over the position's aircraft, then each one waiting at a stretch when its turn comes. The host serves only
+/// one a release would do nothing else to (<see cref="IStretchChecks.IsFreeToGo"/>); the others keep what the rule remembers of them.
 /// </summary>
 internal static class BorrowStretch
 {
     /// <summary>The rule's name. It feeds the think-time draw, so it never changes.</summary>
     public const string RuleName = "borrow-stretch";
 
-    /// <summary>Forgets each aircraft that no longer waits at a stretch, with its think time, its release and its request.</summary>
+    /// <summary>
+    /// Forgets each aircraft that no longer waits at a stretch, with its think time, its release and its request, and puts back the request
+    /// of one whose release was dropped.
+    /// </summary>
     /// <param name="aircraftIds">The position's aircraft.</param>
     /// <param name="waiting">Those with an uncleared hold short of a borrowed stretch.</param>
     /// <param name="desk">The position's desk.</param>
@@ -41,7 +45,25 @@ internal static class BorrowStretch
             memory.ReleasedHoldNode = null;
         }
 
+        foreach (string aircraftId in aircraftIds.Where(waiting.Contains))
+        {
+            PutBackWhenDropped(aircraftId, desk.MemoryOf(aircraftId), ledger);
+        }
+
         ledger.KeepRequests(desk.PositionId, aircraftIds.Where(waiting.Contains).ToHashSet(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// A release dropped before the pilot acted on it, because something had begun that it would have ended, used no approval: the request
+    /// stands where it stood, and its owner judges it anew.
+    /// </summary>
+    private static void PutBackWhenDropped(string aircraftId, AircraftMemory memory, StretchLedger ledger)
+    {
+        if (memory is { IsLastDropped: true, ReleasedHoldNode: { } hold })
+        {
+            ledger.Reopen(aircraftId, hold);
+            memory.ReleasedHoldNode = null;
+        }
     }
 
     /// <summary>Releases the aircraft, asks for the stretch, or leaves it for a later tick.</summary>
@@ -63,14 +85,19 @@ internal static class BorrowStretch
             return StretchServed.Nothing;
         }
 
+        if (!ask.IsBorrowed)
+        {
+            return ReleaseIfSafe(ask, $"{ask.Stretch} no longer borrowed; resume taxi", desk, ledger, checks);
+        }
+
         if (!ask.LocalStaffed)
         {
-            return ReleaseIfSafe(ask, "combined position", desk, ledger, checks);
+            return ReleaseIfSafe(ask, ClearedBy("combined position", ask), desk, ledger, checks);
         }
 
         return (ledger.ApprovalFor(ask.AircraftId, ask.HoldNode) is null)
             ? AskLocal(ask, desk, ledger)
-            : ReleaseIfSafe(ask, "Local approved", desk, ledger, checks);
+            : ReleaseIfSafe(ask, ClearedBy("Local approved", ask), desk, ledger, checks);
     }
 
     /// <summary>A release was given at this very hold, nobody refused it, and it still has time to show there.</summary>
@@ -80,15 +107,14 @@ internal static class BorrowStretch
         return memory.IsStanding(RuleName) && (memory.ReleasedHoldNode == ask.HoldNode) && (desk.NowSeconds <= memory.DeadlineSeconds);
     }
 
-    private static StretchServed ReleaseIfSafe(StretchAsk ask, string authority, Desk desk, StretchLedger ledger, IStretchChecks checks)
-    {
-        if (!checks.CheckOf(ask.FieldId, ask.Stretch).IsSafe)
-        {
-            return StretchServed.Nothing;
-        }
+    private static string ClearedBy(string authority, StretchAsk ask) => $"{authority}, {ask.Stretch} clear of departures; resume taxi";
 
-        var why = new Reason(RuleName, $"{authority}, {ask.Stretch} clear of departures; resume taxi");
-        if (desk.TryGive(ask.AircraftId, new Instruction.Resume(), why) is not { } issued)
+    private static StretchServed ReleaseIfSafe(StretchAsk ask, string why, Desk desk, StretchLedger ledger, IStretchChecks checks) =>
+        checks.CheckOf(ask.FieldId, ask.Stretch).IsSafe ? Release(ask, why, desk, ledger) : StretchServed.Nothing;
+
+    private static StretchServed Release(StretchAsk ask, string why, Desk desk, StretchLedger ledger)
+    {
+        if (desk.TryGive(ask.AircraftId, new Instruction.Resume(), new Reason(RuleName, why)) is not { } issued)
         {
             return StretchServed.Nothing;
         }

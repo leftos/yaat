@@ -17,7 +17,8 @@ public abstract record Instruction
     /// <param name="Ticket">
     /// The host's number for the route chosen, good for the tick in which the host applies the instruction and never saved.
     /// </param>
-    public sealed record Taxi(IReadOnlyList<string> Taxiways, TaxiGoal Goal, int Ticket) : Instruction;
+    /// <param name="HoldShortOf">The taxiway to hold short of on the way; null for none.</param>
+    public sealed record Taxi(IReadOnlyList<string> Taxiways, TaxiGoal Goal, int Ticket, string? HoldShortOf) : Instruction;
 
     /// <summary>Stand by: the request waits.</summary>
     /// <param name="Cause">Why, as far as the crew is told.</param>

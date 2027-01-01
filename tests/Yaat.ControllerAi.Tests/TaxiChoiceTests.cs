@@ -444,6 +444,7 @@ public class TaxiChoiceTests
             AgainstTheFlow = false,
             AvoidedTaxiways = [],
             LeavesToward = (route.Legs.Count == 0) ? null : North,
+            HoldShortOf = null,
         };
 
     private static void AssertIssued(WordedRoute? route, string why, TaxiChoice choice)

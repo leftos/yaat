@@ -24,7 +24,7 @@ Under each command an AI position gives, the terminal shows what it says (kind `
 
 ## Problems the AI notices
 
-The brains and the service record problems in the scenario's anomaly log (`SimScenarioState.AiAnomalies`). In a hosted room, `RoomEngine.ReportAiAnomaliesAsync` empties it after each sim-second and shows each newly opened one in the words of `AiAnomalyReport`: a warning line in the terminal (initials AI), `{position callsign}: {phrase}: {detail}`, and a timeline bookmark, `AI {position callsign}: {phrase}`.
+The brains and the service record problems in the scenario's anomaly log (`SimScenarioState.AiAnomalies`). In a hosted room, `RoomEngine.ReportAiAnomaliesAsync` empties it after each sim-second and shows each newly opened one in the words of `AiAnomalyReport`: a warning line in the terminal (initials AI), `{position callsign}: {phrase}: {detail}`, and a timeline bookmark, `AI {position callsign}: {phrase}`. A `ForgottenHold` gets the bookmark alone, since the simulation has said its line already.
 
 A problem that closes and reopens within one sim-second gives no new line. A conflict alert's note adds the pair, a stalled departure queue's the runway end, a failed rule's the rule name and a knowledge conflict's the airport. No bookmark is added when one with the same note and aircraft lies within 600 sim-seconds; the line still shows. The soak runner reads the log itself and never calls this method.
 

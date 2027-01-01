@@ -29,6 +29,18 @@ public static class TaxiRouteProgress
         return (ahead is null) ? null : new PendingHoldShort(PointOf(aircraft, ahead.Bar), ahead.DistanceFt);
     }
 
+    /// <summary>
+    /// The controller's uncleared hold short of a taxiway the aircraft stops at next, or null when there is none or another hold comes
+    /// first. An aircraft standing at it reports it at distance 0.
+    /// </summary>
+    public static PendingHoldShort? NextUnclearedTaxiwayHold(AircraftState aircraft, AirportGroundLayout? layout) =>
+        (
+            (RouteAhead.NextTaxiwayHold(RouteRows.PlaceOf(aircraft), RouteRows.RouteOf(aircraft, layout)) is { } ahead)
+            && (PointOf(aircraft, ahead.Bar) is { Reason: HoldShortReason.ExplicitHoldShort } point)
+        )
+            ? new PendingHoldShort(point, ahead.DistanceFt)
+            : null;
+
     /// <summary>Along-route distance to the departure-runway bar, or null when the route has none or the aircraft is not taxiing toward it.</summary>
     public static double? DistanceToDestinationBarFt(AircraftState aircraft, AirportGroundLayout? layout) =>
         RouteAhead.DepartureBar(RouteRows.PlaceOf(aircraft), RouteRows.RouteOf(aircraft, layout))?.DistanceFt;

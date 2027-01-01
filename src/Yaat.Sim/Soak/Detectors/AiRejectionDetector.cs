@@ -7,7 +7,7 @@ namespace Yaat.Sim.Soak.Detectors;
 /// Tier B: maps the controller AI's anomaly ledger into Progress findings. <see cref="AiAnomalyKind.CommandRejected"/>
 /// is deduplicated by (position, verb, reason template) with the callsigns attached as occurrences; the reason
 /// template drops a trailing parenthesized suffix and replaces every digit run with '#'. PushbackHeld,
-/// CoordinationTimeout, UnansweredPilotRequest and CommandAbandoned map one-to-one as open/close episodes owning their callsign.
+/// CoordinationTimeout, UnansweredPilotRequest, CommandAbandoned and ForgottenHold map one-to-one as open/close episodes owning their callsign.
 /// StuckAircraft stays in the anomaly log only (the stuck-aircraft detector owns that condition), as do
 /// DepartureQueueStalled and LongWait, which make no finding.
 /// </summary>
@@ -57,6 +57,7 @@ public sealed class AiRejectionDetector(FindingAggregator aggregator) : ISoakDet
             case AiAnomalyKind.CoordinationTimeout:
             case AiAnomalyKind.UnansweredPilotRequest:
             case AiAnomalyKind.CommandAbandoned:
+            case AiAnomalyKind.ForgottenHold:
                 ObserveProgressEpisode(anomaly);
                 break;
             default:

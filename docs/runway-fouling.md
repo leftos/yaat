@@ -42,7 +42,7 @@ The AI callers of `Classify` are `ControllerAi/PositionJurisdiction.cs`, `Contro
 
 Jurisdiction and the crossing gate leave a fouler out: `PositionJurisdiction` does not hand a holder to Tower merely for overrunning the line, and the crossing gate does not close a crossing for one (a lander turning off is judged separately, below).
 
-The gate also releases a departure that has passed the crossing point or turned away, and a landing aircraft that has completed its landing roll and passed the crossing point (7110.65 3-7-2.a.7, `CrossingGate` in `Yaat.ControllerAi`). A forced landing or rollout that has stopped, reported no exit ahead or committed to a backtrack (`RunwayExitPhase.BacktrackCommitted`) does not release this way; a non-forced lander that reported no exit ahead does, once past the point.
+The gate also releases a departure that has passed the crossing point or turned away, and a landing aircraft that has completed its landing roll and passed the crossing point (7110.65 3-7-2.g, `CrossingGate` in `Yaat.ControllerAi`). A forced landing or rollout that has stopped, reported no exit ahead or committed to a backtrack (`RunwayExitPhase.BacktrackCommitted`) does not release this way; a non-forced lander that reported no exit ahead does, once past the point.
 
 A lander turning off is judged before `Classify`. On the approach leg down the centreline to its exit it closes the crossing as a rolling lander. In the turn it closes it until it has vacated (`RunwayExitPhase.Vacated`: tail past the holding position marking), unless it is past the crossing point by the lander margin (along the reciprocal heading for a backtrack) or its exit's hold-short lies wholly before the point.
 

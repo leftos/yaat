@@ -29,6 +29,9 @@ internal sealed record ExplicitTaxi(string Canonical, TaxiRoute Resolved)
 {
     /// <summary>The taxiways it names, in order; empty when it names the destination alone.</summary>
     public required IReadOnlyList<string> Taxiways { get; init; }
+
+    /// <summary>The taxiway it holds short of on the way; null for none.</summary>
+    public required string? HoldShortOf { get; init; }
 }
 
 /// <summary>
@@ -71,8 +74,12 @@ internal static class TaxiInstruction
             DispatchOf(scope)
         );
 
-    /// <summary>The <c>TAXI</c> naming <paramref name="taxiways"/> and then where it goes: <c>TAXI T U W 30</c>.</summary>
-    public static string CanonicalOf(IReadOnlyList<string> taxiways, TaxiDestination to) => $"TAXI {string.Join(' ', [.. taxiways, to.Token])}";
+    /// <summary>
+    /// The <c>TAXI</c> naming <paramref name="taxiways"/> and then where it goes, <c>TAXI T U W 30</c>, and the taxiway it holds short of
+    /// when there is one: <c>TAXI B Z C @41-12 HS Z2</c>.
+    /// </summary>
+    public static string CanonicalOf(IReadOnlyList<string> taxiways, TaxiDestination to, string? holdShortOf) =>
+        string.Join(' ', ["TAXI", .. taxiways, to.Token, .. (holdShortOf is null) ? Array.Empty<string>() : ["HS", holdShortOf]]);
 
     /// <summary>
     /// The <c>TAXI</c> that names the taxiways of <paramref name="planned"/>, and the route it resolves to. To a runway, a last
@@ -88,7 +95,7 @@ internal static class TaxiInstruction
     {
         List<string> names = TaxiRouteFormatter.CleanTaxiwaySequence(planned.Route);
         var wording = new TaxiWording(scope, aircraft, layout, planned);
-        if (Resolve(wording, names) is not { } full)
+        if (Resolve(wording, names, null) is not { } full)
         {
             return null;
         }
@@ -104,6 +111,23 @@ internal static class TaxiInstruction
         }
 
         return SameRoute(wording, names[1..], full) ?? full;
+    }
+
+    /// <summary>
+    /// <paramref name="plain"/> with a hold short of <paramref name="taxiway"/> added. Null when the longer text does not drive the same
+    /// nodes, or does not hold at <paramref name="holdNode"/> and nowhere else for that taxiway.
+    /// </summary>
+    public static ExplicitTaxi? HoldingShort(TaxiWording wording, ExplicitTaxi plain, string taxiway, int holdNode)
+    {
+        if ((Resolve(wording, plain.Taxiways, taxiway) is not { } held) || !SameNodes(held.Resolved, plain.Resolved))
+        {
+            return null;
+        }
+
+        IEnumerable<int> holds = held
+            .Resolved.HoldShortPoints.Where(bar => (bar.Reason == HoldShortReason.ExplicitHoldShort) && !bar.IsCleared)
+            .Select(bar => bar.NodeId);
+        return holds.SequenceEqual([holdNode]) ? held : null;
     }
 
     /// <summary>
@@ -139,7 +163,7 @@ internal static class TaxiInstruction
     /// </summary>
     private static ExplicitTaxi? ByTheConnector(TaxiWording wording, List<string> taxiways, ExplicitTaxi full) =>
         (
-            (Resolve(wording, taxiways) is { } other)
+            (Resolve(wording, taxiways, null) is { } other)
             && TaxiRouteFormatter.CleanTaxiwaySequence(other.Resolved).SequenceEqual(TaxiRouteFormatter.CleanTaxiwaySequence(full.Resolved))
         )
             ? other
@@ -147,16 +171,16 @@ internal static class TaxiInstruction
 
     /// <summary>The clearance naming <paramref name="taxiways"/> when it drives the same nodes as <paramref name="full"/>, else null.</summary>
     private static ExplicitTaxi? SameRoute(TaxiWording wording, List<string> taxiways, ExplicitTaxi full) =>
-        ((Resolve(wording, taxiways) is { } other) && SameNodes(other.Resolved, full.Resolved)) ? other : null;
+        ((Resolve(wording, taxiways, null) is { } other) && SameNodes(other.Resolved, full.Resolved)) ? other : null;
 
     /// <summary>
-    /// The clearance naming <paramref name="taxiways"/>, with the route it resolves to; null when it resolves to none, or to one that
-    /// ends elsewhere than <paramref name="planned"/> does (<see cref="EndTogether"/>).
+    /// The clearance naming <paramref name="taxiways"/>, and the one to hold short of if any, with the route it resolves to; null when it
+    /// resolves to none, or to one that ends elsewhere than <paramref name="planned"/> does (<see cref="EndTogether"/>).
     /// </summary>
-    private static ExplicitTaxi? Resolve(TaxiWording wording, List<string> taxiways)
+    private static ExplicitTaxi? Resolve(TaxiWording wording, IReadOnlyList<string> taxiways, string? holdShortOf)
     {
         (AiRuleScope scope, AircraftState aircraft, AirportGroundLayout layout, PlannedTaxi planned) = wording;
-        string canonical = CanonicalOf(taxiways, planned.Destination);
+        string canonical = CanonicalOf(taxiways, planned.Destination, holdShortOf);
         CompoundCommand? parsed = CommandParser.ParseCompound(canonical).Value;
         if (parsed?.Blocks.SelectMany(block => block.Commands).OfType<TaxiCommand>().FirstOrDefault() is not { } taxi)
         {
@@ -164,7 +188,9 @@ internal static class TaxiInstruction
         }
 
         TaxiRoute? route = GroundCommandHandler.ResolveTaxiRoute(aircraft, taxi, layout, DispatchOf(scope));
-        return ((route is not null) && EndTogether(route, planned.Route)) ? new ExplicitTaxi(canonical, route) { Taxiways = taxiways } : null;
+        return ((route is not null) && EndTogether(route, planned.Route))
+            ? new ExplicitTaxi(canonical, route) { Taxiways = taxiways, HoldShortOf = holdShortOf }
+            : null;
     }
 
     /// <summary>

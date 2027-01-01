@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Sim.Asdex;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
@@ -174,7 +175,8 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// Dispatches one ready deferral: what its overtakes leave of it, with the flown-route aliases of the part that applies now
     /// picked off the route being flown (<see cref="CommandDispatcher.PickFixes"/>), so the line announcing it names the fix. A part
-    /// with nothing to name is dropped with a warning.
+    /// with nothing to name is dropped with a warning, and an AI position's release that would now end more than its hold without a word
+    /// (<see cref="DelayedRelease.WhatTakesEffect"/>).
     /// </summary>
     /// <returns>The part that applied: the whole payload, or of a refused one the blocks ahead of the refusal.</returns>
     private CompoundCommand FireReadyDeferral(
@@ -187,7 +189,8 @@ public sealed partial class SimulationEngine
         // An instructor verb issued during the delay has already taken effect, so its axes go before the dispatch.
         OvertakenPayload due = CommandDispatcher.CutOvertaken(d);
         CommandDispatcher.PickedCompound picked = CommandDispatcher.PickFixes(due.Payload, aircraft);
-        CompoundCommand payload = picked.Compound;
+        AirportGroundLayout? layout = aircraft.Ground.Layout ?? ResolveGroundLayout(aircraft);
+        CompoundCommand payload = DelayedRelease.WhatTakesEffect(d, picked.Compound, aircraft, layout);
         aircraft.PendingWarnings.AddRange(picked.Warnings);
 
         // Reaction delays (the command-run delay) fire silently — the controller already saw

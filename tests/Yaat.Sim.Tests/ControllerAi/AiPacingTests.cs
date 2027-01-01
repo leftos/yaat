@@ -40,6 +40,7 @@ public class AiPacingTests
             new AnswerTaxiInRule(),
             new AnswerTaxiOutRule(),
             new ApproveCrossingRule(),
+            new BorrowStretchRule(),
             new ConflictAlertInAiJurisdictionRule(),
             new HandoffUnacceptedRule(),
             new HandToDepartureRule(),

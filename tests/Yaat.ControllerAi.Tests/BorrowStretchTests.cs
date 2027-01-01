@@ -128,6 +128,32 @@ public class BorrowStretchTests
         Assert.Equal(StretchServed.Nothing, At(Seen + 1001 + Pacing.ThinkMaxSeconds + 10, combined));
     }
 
+    /// <summary>
+    /// The runways turned while the aircraft waited: it goes unasked, at the pace of any release, once the last departure is out of the way.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StretchNoLongerBorrowed_IsReleasedUnasked_Once(bool localStaffed)
+    {
+        StretchAsk own = Staffed with { IsBorrowed = false, LocalStaffed = localStaffed };
+        _checks.Blocks[WestEnd] = new StretchBlock(StretchBlockCause.Rolling, "UAL1");
+        Assert.Equal(StretchServed.Nothing, At(Seen, own));
+        Assert.Equal(StretchServed.Nothing, At(Thought, own));
+
+        _checks.Blocks.Clear();
+        At(Thought + 100, own);
+        StretchServed served = At(Thought + 100 + Pacing.ThinkMaxSeconds, own);
+
+        Assert.Equal((null, null), (served.Said, served.Overdue));
+        Assert.Equal(new Instruction.Resume(), served.Issued!.Instruction);
+        Assert.Equal(new Reason(BorrowStretch.RuleName, "West end no longer borrowed; resume taxi"), served.Issued.Why);
+        Assert.True(_ledger.IsEmpty);
+
+        Report(served.Issued, ReportKind.Accepted);
+        Assert.Equal(StretchServed.Nothing, At(Thought + 100 + Pacing.ThinkMaxSeconds + 10, own));
+    }
+
     [Fact]
     public void LocalLeaving_LetsGroundReleaseTheAircraftItAskedFor()
     {
@@ -262,6 +288,7 @@ public class BorrowStretchTests
             HoldNode = Hold,
             DistanceFt = 100,
             Stretch = WestEnd,
+            IsBorrowed = true,
             LocalStaffed = true,
         };
 

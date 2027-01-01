@@ -17,21 +17,24 @@ internal static class RouteAhead
     /// <param name="place">Where the aircraft is.</param>
     /// <param name="route">Its route; null when it has none.</param>
     /// <returns>Null when another kind of bar comes first or none does, and for an aircraft neither taxiing nor at a crossing.</returns>
-    public static BarAhead? NextCrossing(Place place, FieldRoute? route)
-    {
-        if (place is { Kind: PlaceKind.HoldingShort, Bar: { Kind: BarKind.RunwayCrossing, IsCleared: false } bar })
-        {
-            return new BarAhead(bar, 0);
-        }
+    public static BarAhead? NextCrossing(Place place, FieldRoute? route) => NextStop(place, route, BarKind.RunwayCrossing);
 
-        return FirstUncleared(place, route, BarKind.RunwayCrossing);
-    }
+    /// <summary>The hold short of a taxiway the aircraft stops at next; one it has stopped at already is at distance zero.</summary>
+    /// <param name="place">Where the aircraft is.</param>
+    /// <param name="route">Its route; null when it has none.</param>
+    /// <returns>Null when another kind of bar comes first or none does, and for an aircraft neither taxiing nor at such a hold.</returns>
+    public static BarAhead? NextTaxiwayHold(Place place, FieldRoute? route) => NextStop(place, route, BarKind.Taxiway);
 
     /// <summary>The bar of the departure runway, when the aircraft stops there next.</summary>
     /// <param name="place">Where the aircraft is.</param>
     /// <param name="route">Its route; null when it has none.</param>
     /// <returns>Null when another kind of bar comes first or none does, and for an aircraft not taxiing.</returns>
     public static BarAhead? DepartureBar(Place place, FieldRoute? route) => FirstUncleared(place, route, BarKind.DepartureRunway);
+
+    private static BarAhead? NextStop(Place place, FieldRoute? route, BarKind wanted) =>
+        ((place is { Kind: PlaceKind.HoldingShort, Bar: { IsCleared: false } bar }) && (bar.Kind == wanted))
+            ? new BarAhead(bar, 0)
+            : FirstUncleared(place, route, wanted);
 
     private static BarAhead? FirstUncleared(Place place, FieldRoute? route, BarKind wanted)
     {

@@ -46,13 +46,57 @@ public class ApproveStretchTests
         Assert.Equal([Said(CoordinationStep.Approved, "A")], Evaluate(LongAfter + 1));
     }
 
+    /// <summary>One at a time: the next waits until the one before it has been released.</summary>
     [Fact]
     public void WaitingAircraft_AreAnsweredInTheOrderTheyAsked()
     {
         Ask("A", 20);
         Ask("B", 10);
 
-        Assert.Equal([Said(CoordinationStep.Approved, "B"), Said(CoordinationStep.Approved, "A")], Evaluate(LongAfter));
+        Assert.Equal([Said(CoordinationStep.Approved, "B")], Evaluate(LongAfter));
+        Assert.Empty(Evaluate(LongAfter + 1));
+
+        _ledger.MarkReleased("B", Hold);
+        Assert.Equal([Said(CoordinationStep.Approved, "A")], Evaluate(LongAfter + 2));
+    }
+
+    /// <summary>An approved aircraft that is held loses its approval with one line, keeps its place, and holds up nobody meanwhile.</summary>
+    [Fact]
+    public void ApprovedAircraftThatIsHeld_LosesItsApproval_AndHoldsUpNobody()
+    {
+        Ask("A", 10);
+        Ask("B", 20);
+        Evaluate(LongAfter);
+        StretchRequest asked = Of("A", 10);
+        _checks.Kept.Add("A");
+
+        Assert.Equal([Said(CoordinationStep.Withdrawn, "A"), Said(CoordinationStep.Approved, "B")], Evaluate(LongAfter + 1));
+        Assert.Empty(Evaluate(LongAfter + 2));
+        StretchRequest open = Assert.Single(_ledger.OpenRequests("SFO"));
+        Assert.Equal(("A", asked.RequestedAtSeconds, asked.LastAskedAtSeconds), (open.AircraftId, open.RequestedAtSeconds, open.LastAskedAtSeconds));
+    }
+
+    /// <summary>A stall that comes and goes draws one line, and the approval comes again after a whole think time free.</summary>
+    [Fact]
+    public void AircraftStoppedOffAndOn_IsApprovedAgainOnlyAfterAThinkTimeFree()
+    {
+        Ask("A", 10);
+        Evaluate(LongAfter);
+        double lastStopped = LongAfter + 4;
+        List<StretchSaid> said = [];
+        for (double now = LongAfter + 1; now <= lastStopped; now++)
+        {
+            _checks.Kept.Clear();
+            said.AddRange(Evaluate(now - 0.5));
+            _checks.Kept.Add("A");
+            said.AddRange(Evaluate(now));
+        }
+
+        Assert.Equal([Said(CoordinationStep.Withdrawn, "A")], said);
+
+        _checks.Kept.Clear();
+        Assert.Empty(Evaluate(Math.BitDecrement(ThoughtOver("A", lastStopped))));
+        Assert.Equal([Said(CoordinationStep.Approved, "A")], Evaluate(ThoughtOver("A", lastStopped)));
     }
 
     [Fact]
@@ -69,7 +113,10 @@ public class ApproveStretchTests
         Assert.True(ThoughtOver(quick, 10.5) < ThoughtOver(slow, 10));
 
         Assert.Empty(Evaluate(ThoughtOver(quick, 10.5)));
-        Assert.Equal([slow, quick], Evaluate(ThoughtOver(slow, 10)).Select(said => said.AircraftId));
+        Assert.Equal([slow], Evaluate(ThoughtOver(slow, 10)).Select(said => said.AircraftId));
+
+        _ledger.MarkReleased(slow, Hold);
+        Assert.Equal([quick], Evaluate(ThoughtOver(slow, 10)).Select(said => said.AircraftId));
     }
 
     [Fact]

@@ -811,14 +811,9 @@ public static partial class CommandDispatcher
                 return GroundCommandHandler.TryHoldPosition(aircraft, ctx.ActiveRunways);
             // Bare RES to an aircraft rolling free on a taxi route — not held, not stalled by the ground conflict detector —
             // pre-clears the next hold short ahead when it is a taxiway or spot bar. A held or stalled aircraft keeps the
-            // release below, and so does one with no active route ("Aircraft is not held"). The route is the one the aircraft
-            // drives: a FOLLOWG follower's follow or clearing route, never the assigned route FOLLOWG leaves stale.
+            // release below, and so does one with no active route ("Aircraft is not held").
             case ResumeCommand { CrossRunways.Count: 0, HoldShorts.Count: 0 }
-                when (currentPhase is not HoldingShortPhase)
-                    && aircraft.IsOnGround
-                    && !aircraft.Ground.IsImmobile
-                    && !GroundCommandHandler.IsDetectorStalled(aircraft)
-                    && (FollowingPhase.DrivenRouteOf(aircraft) is { IsComplete: false } preClearRoute):
+                when GroundCommandHandler.RouteABareResPreClearsOn(aircraft) is { } preClearRoute:
                 // A pre-clearance while rolling releases nothing from a stop, so a route expedite keeps running (YAAT-658 ruling).
                 return GroundCommandHandler.TryPreClearNextTaxiwayHoldShort(aircraft, preClearRoute, groundLayout, ctx.ActiveRunways);
             case ResumeCommand groundResume when currentPhase is not HoldingShortPhase:

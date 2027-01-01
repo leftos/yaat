@@ -53,6 +53,9 @@ internal sealed class AircraftMemory
     /// <summary>The number of the instruction nothing has been reported on yet; null when there is none.</summary>
     public long? InFlight { get; private set; }
 
+    /// <summary>The last instruction was accepted or in flight and came to nothing, refused by nobody.</summary>
+    public bool IsLastDropped { get; private set; }
+
     /// <summary>When the last instruction was given; kept once it is settled.</summary>
     public double IssuedAtSeconds { get; private set; }
 
@@ -162,6 +165,7 @@ internal sealed class AircraftMemory
     {
         InFlight = number;
         _lastIssued = number;
+        IsLastDropped = false;
         if (isStandby)
         {
             _standbys.Add(number);
@@ -232,6 +236,7 @@ internal sealed class AircraftMemory
                 CountRefusal(nowSeconds);
                 break;
             case ReportKind.Dropped:
+                IsLastDropped |= report.Number == _lastIssued;
                 StopStanding(report.Number);
                 break;
             default:

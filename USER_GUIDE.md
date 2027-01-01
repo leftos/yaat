@@ -179,6 +179,12 @@ It holds an aircraft short of a runway that is active, in use or of unknown stat
 
 Answer by giving that aircraft `CROSS {runway}`. An unanswered request repeats every 120 seconds, each time with an amber "no answer from Tower" warning. If nobody plays Tower, those aircraft and the departures wait.
 
+At San Francisco the west end, taxiway Z between C and Z2, is Tower's while the 28s depart. AI Ground taxis an aircraft bound through it with a hold short (`HS Z2` from the south, `HS Z` from C) and asks when it is near: `[AI-COORD] SFO_GND requests the west end for UAL4607`. Answer by giving that aircraft `RES` once no departure is in the way. An unanswered request repeats like one for a crossing. If the 28s stop departing, AI Ground releases the aircraft itself once no departure is in the way.
+
+After a rewind, or when you gave the hold short yourself, AI Ground does not know the hold as its own and leaves the aircraft there. After two minutes the terminal says so once: `UAL4607 still holds short of Z2; the west end is free: RES releases it`.
+
+AI Ground says one hold short at a time. The taxi names the first place the aircraft must stop at, and the release names the next: `continue taxiing, hold short of runway 1L`.
+
 The **Why** chip hides the reasons, and the **SAY** chip hides what pilots and AI controllers say. The **Filter...** box keeps or hides a reason together with its command, and copying leaves out the indent.
 
 #### Timestamp Mode

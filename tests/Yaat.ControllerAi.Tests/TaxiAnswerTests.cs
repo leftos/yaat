@@ -37,6 +37,7 @@ public class TaxiAnswerTests
             AgainstTheFlow = false,
             AvoidedTaxiways = [],
             LeavesToward = new FieldDirection(1, 0),
+            HoldShortOf = null,
         },
     };
     private readonly WaitGraph _waits = new();

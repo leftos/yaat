@@ -6,11 +6,17 @@ public abstract record ControllerItem : Item
     private protected ControllerItem() { }
 }
 
-/// <summary>A taxi clearance: "runway 30, taxi via T, U, W" or "taxi to gate 29 via W, V", then the runways on the way.</summary>
+/// <summary>
+/// A taxi clearance: "runway 30, taxi via T, U, W" or "taxi to gate 29 via W, V", then the runways on the way and where it stops first.
+/// </summary>
 /// <param name="To">Where the taxi ends.</param>
 /// <param name="Path">What it follows, in order; empty when nothing is named.</param>
-/// <param name="OnTheWay">The runways on it.</param>
+/// <param name="OnTheWay">The runways on it, up to the first hold short.</param>
 public sealed record TaxiItem(TaxiTo To, IReadOnlyList<PathPiece> Path, RunwaysOnTheWay OnTheWay) : ControllerItem;
+
+/// <summary>The release from a hold short of a taxiway: "continue taxiing", then the runways after it.</summary>
+/// <param name="OnTheWay">The runways after it, up to the next hold short.</param>
+public sealed record ContinueTaxiingItem(RunwaysOnTheWay OnTheWay) : ControllerItem;
 
 /// <summary>A crossing clearance: "cross runway 28R at B", then the runways after it.</summary>
 /// <param name="Runway">The runway to cross.</param>
@@ -64,15 +70,15 @@ public enum PathPieceKind
     Runway,
 }
 
-/// <summary>One piece of a taxi path.</summary>
+/// <summary>One piece of a taxi path, or what it holds short of.</summary>
 /// <param name="Kind">Whether it is a taxiway or a runway taxied along.</param>
 /// <param name="Name">Its name.</param>
 public sealed record PathPiece(PathPieceKind Kind, string Name);
 
-/// <summary>The runways ahead that a clearance speaks of.</summary>
-/// <param name="Cross">The runways cleared to cross, in order.</param>
-/// <param name="HoldShortOf">The runway to hold short of after them; null when there is none.</param>
-public sealed record RunwaysOnTheWay(IReadOnlyList<string> Cross, string? HoldShortOf);
+/// <summary>The runways ahead that a clearance speaks of, in route order, up to the first place the aircraft must stop at.</summary>
+/// <param name="Cross">The runways cleared to cross before it, in order.</param>
+/// <param name="HoldShortOf">The runway or the taxiway to hold short of after them; null when there is none.</param>
+public sealed record RunwaysOnTheWay(IReadOnlyList<string> Cross, PathPiece? HoldShortOf);
 
 /// <summary>Where a push ends.</summary>
 public abstract record PushPlace

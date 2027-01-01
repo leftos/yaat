@@ -61,6 +61,19 @@ public sealed partial class ControllerSpeechTests
     }
 
     [Fact]
+    public void TaxiWithATaxiwayHoldShort_SaysItLast()
+    {
+        const string command = "TAXI T U W 30 HS W";
+        PilotSpeechText said = Said(command, OakTaxi(command, "T/S1", "U/T"));
+
+        Assert.Equal("Southwest 919, runway 30, taxi via T, U, W, hold short of W", said.Terminal);
+        Assert.EndsWith("hold short of whiskey", said.Tts);
+    }
+
+    [Fact]
+    public void Resume_SaysContinueTaxiing() => Assert.Equal("Southwest 919, continue taxiing", Said("RES", Later("SWA919", "B738")).Terminal);
+
+    [Fact]
     public void TaxiWithCrossingsAutoCrossed_SaysCross()
     {
         const string command = "TAXI C B W 30";
@@ -487,6 +500,7 @@ public sealed partial class ControllerSpeechTests
             CrossingTaxiway = null,
             CrossingClearedRunways = [],
             CrossingHoldShortRunway = null,
+            AfterTheRelease = new RunwaysOnTheWay([], null),
             ContactTarget = null,
             PushAtYourDiscretion = false,
             StandbyReason = null,

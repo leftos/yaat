@@ -558,7 +558,8 @@ public class SfoNorthSideArrivalTests
     }
 
     /// <summary>A B738 for the gates, landed on 28L and stopped off it on E: left, as an airline jet with no stand in its remarks leaves.</summary>
-    private static (SimulationEngine Engine, AircraftState Jet, AiPositionConfig Ground) LandedAtE() => LandedAndStopped(Callsign, "B738", "E", null);
+    internal static (SimulationEngine Engine, AircraftState Jet, AiPositionConfig Ground) LandedAtE() =>
+        LandedAndStopped(Callsign, "B738", "E", null);
 
     private static (SimulationEngine Engine, AircraftState Jet, AiPositionConfig Ground) LandedAndStopped(
         string callsign,

@@ -126,7 +126,17 @@ A `borrowedStretches` entry names a stretch of `taxiway` between its junctions w
 
 KSFO lists the west end: Z between C and Z2, Local's while 28L or 28R departs.
 
-The controller core holds the rules for such a stretch. `BorrowStretch` has Ground ask Local for an aircraft near its hold short of the stretch and release it with `RES` on an approval that is still safe; while nobody works the tower, Ground judges that alone. `ApproveStretch` has Local approve while no departure is cleared for takeoff, rolling, or airborne short of the stretch. The simulation does not run these rules yet, so the entry changes no taxi.
+AI Ground adds a hold short to the `TAXI` of an aircraft whose route drives an edge of the stretch while it is borrowed (`ControllerAi/Host/StretchRows`, `RouteService`): short of the bounding taxiway when the route comes along the stretch's own taxiway (`HS Z2` from the south), short of the stretch's taxiway when it turns onto it (`HS Z` from C).
+
+A route that only crosses the taxiway at an end gets none, and neither does one that starts inside the stretch. The hold is added to the route already chosen, so it never changes the way. A person's `TAXI` or `TAXIAUTO` gets none.
+
+Near that hold Ground asks Local (`BorrowStretch`), again every 120 s, and releases the aircraft with `RES` on an approval that is still safe.
+
+While nobody works the tower, Ground judges that alone. Local approves (`ApproveStretch`) while no departure off a `whileDeparting` end is cleared for takeoff, rolling, or airborne with its tail not yet past the stretch (`TickStretchChecks`, `StretchDepartures`), whatever its phase. A go-around or a low approach counts from the threshold. A departure that is itself held short of the stretch does not count, since it cannot take off before it is let through.
+
+While the stretch is borrowed, any uncleared hold short at its entry is such a wait, whoever gave it. Once its runways no longer depart, Ground releases an aircraft unasked, but only from a hold it gave itself or has asked about, and only once no departure is in the way.
+
+Any other hold there may be an instructor's, and after a rewind Ground no longer knows its own. It leaves the aircraft, and once it has stood there 120 s and the stretch is clear it says so once (`ForgottenHolds`).
 
 ## Authoring
 

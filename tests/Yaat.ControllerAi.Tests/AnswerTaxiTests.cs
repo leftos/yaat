@@ -341,6 +341,7 @@ public class AnswerTaxiTests
                 AgainstTheFlow = false,
                 AvoidedTaxiways = [],
                 LeavesToward = new FieldDirection(1, 0),
+                HoldShortOf = null,
             };
 
         public IRouteSearch Routes => this;

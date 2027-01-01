@@ -290,7 +290,8 @@ internal static class ActionArms
         }
 
         CommandDispatcher.SupersedeAtIssue(aircraft, compound, judgement.Superseded, dispatchContext with { ActingAs = ctx.Identity });
-        return DeferAccepted(ctx, compound, seconds, dispatchContext.FacilityHint);
+        CommandResult accepted = DeferAccepted(ctx, compound, seconds, dispatchContext.FacilityHint);
+        return ControllerAi.Host.DelayedRelease.WithReadback(accepted, compound, aircraft, dispatchContext);
     }
 
     /// <summary>
@@ -324,10 +325,7 @@ internal static class ActionArms
                 or CanonicalCommandType.ExpectApproach
                 or CanonicalCommandType.ChangeDestination;
 
-    /// <summary>
-    /// Defers an accepted compound for the pilot's reaction delay, carrying the dispatch's resolved facility hint, and answers
-    /// "Pilot complying in Ns".
-    /// </summary>
+    /// <summary>Defers an accepted compound for the pilot's reaction delay, with its facility hint, and answers "Pilot complying in Ns".</summary>
     private static CommandResult DeferAccepted(ArmContext ctx, CompoundCommand compound, double seconds, string? facilityHint)
     {
         SimulationEngine.DeferForReaction(ctx.Aircraft!, compound, seconds, ctx.Origin, facilityHint);

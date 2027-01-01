@@ -462,7 +462,7 @@ Grouped by trigger. All return `PilotSpeechText`; follow/traffic builders set `R
 
 `ControllerSpeech.Say(ParsedCommand, ControllerSpeechContext)` gives the words an AI controller says for a command it issued, as a `PilotSpeechText` (written and spoken), in 7110.65 phraseology. Nothing is said that the command does not hold, apart from what the context supplies.
 
-The words themselves are in `Yaat.Phraseology`: `Say` maps the command to a `ControllerItem` (`TaxiItem`, `CrossRunwayItem`, `HoldPositionItem`, `ContactItem`, `PushbackItem`, `StandByItem`), puts it in an `Utterance`, and `ControllerWords.Say` words it. That spoken text is not yet prepared for a voice, so `ControllerSpeech.Say` passes it through `SpokenText.Normalize`.
+The words themselves are in `Yaat.Phraseology`: `Say` maps the command to a `ControllerItem` (`TaxiItem`, `ContinueTaxiingItem`, `CrossRunwayItem`, `HoldPositionItem`, `ContactItem`, `PushbackItem`, `StandByItem`), puts it in an `Utterance`, and `ControllerWords.Say` words it. That spoken text is not yet prepared for a voice, so `ControllerSpeech.Say` passes it through `SpokenText.Normalize`.
 
 `ControllerAi/Host/TransmissionWords.For` builds the context and calls it; yaat-server shows the written form in the terminal under the AI's command ([controller-ai.md](controller-ai.md), What the controller says and why). The AI positions still issue the canonical command, and the words are not voiced.
 
@@ -472,6 +472,8 @@ Every transmission starts with the callsign (an airline's telephony and flight n
 |---------|-------|------------------|
 | `TAXI` to a runway | `runway 30, taxi via T, U, W` (§3-7-2.b), then the runways on the route | `TaxiRoute` |
 | `TAXI` to a stand | `taxi to gate 29 via W, U, TE` (§3-7-2.a), then the runways on the route | `TaxiRoute` |
+| `TAXI` with an `HS` of one taxiway | the same, ending `, hold short of Z2` (§3-7-2.a) when the aircraft comes to the taxiway before any runway it must hold short of; otherwise that runway alone | `TaxiRoute` |
+| `RES` | `continue taxiing` (§3-7-2.a), then each runway already cleared before the next hold short, then `, hold short of runway 1L`. A hold short of a spot before those ends what the release says: nothing beyond the spot is said, and the spot is not named | `AfterTheRelease` (nothing added when it is empty) |
 | `CROSS` of one runway | `cross runway 28R at B`, then each runway already cleared before the next hold short (§3-7-2.c), then `, hold short of runway 30` | `CrossingTaxiway`, `CrossingClearedRunways`, `CrossingHoldShortRunway` (each clause left out when null or empty) |
 | `HP` | `hold position` | |
 | `CT` naming a position | `contact Tower, 127.2` (§2-1-17.b): the function alone within the facility or between two radio names of the same location, else the radio name | `ContactTarget`, `RadioName` |
@@ -480,13 +482,17 @@ Every transmission starts with the callsign (an airline's telephony and flight n
 
 The facing clause is left out of a push that gives none. A stand takes the noun the pilot reads it back with (`gate 29`, `parking RON9`, or a name that reads as a word, alone). A ramp spot takes "spot", and a leading "SPOT" in its name is not repeated (`SPOT7` is `spot 7`). A runway taxied along is said `on runway 28R`.
 
-The runways on a taxi route are said in route order, each once: `cross runway 28L` for each cleared bar, then `hold short of runway 28R` for the first that is not, and nothing beyond it. The departure runway's own bar is left out, and so are the context's `UnsaidBars`: the ones the pilot's readback passes in silence, and a carried crossing where the route only leaves that runway.
+The runways on a taxi route are said in route order, each once: `cross runway 28L` for each cleared bar, then `hold short of runway 28R` for the first that is not, and nothing beyond it. A hold short of a taxiway takes its place in that order, so one clearance says one hold short, and the release from it says the next.
+
+The departure runway's own bar is left out, and so are the context's `UnsaidBars`: the ones the pilot's readback passes in silence, and a carried crossing where the route only leaves that runway.
+
+The pilot reads the same hold short back (AIM 4-3-18.a.9), also when the release waits out the reaction delay (`GroundCommandHandler.BareResumeReadback`). Only an AI position's `RES` reads the route back at once in that case; a person's reads back `resume taxi`.
 
 The caller settles the route first with `GroundCommandHandler.SettleRunwayCrossings`, so a bar the dispatch clears is said as a crossing.
 
 `Say` returns null for a command, or a form of one, that no AI position issues:
 
-- A `TAXI` without exactly one destination runway or stand, or with a spot destination, hold shorts, `CROSS` keywords, turn hints, `#` or `~` path tokens, expedite or `NODEL`.
+- A `TAXI` without exactly one destination runway or stand, or with a spot destination, more than one hold short or one of a runway or a spot, `CROSS` keywords, turn hints, `#` or `~` path tokens, expedite or `NODEL`.
 - A `CROSS` of anything but one runway, or with hold shorts or expedite.
 - A bare `CT`.
 - A `PUSH` that forces the tug's motion, faces a taxiway, or names neither a taxiway nor a spot.

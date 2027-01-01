@@ -136,7 +136,7 @@ internal static class TaxiAnswer
 
     private static TaxiReply Issue(TaxiRequest request, PilotAsk ask, TaxiChoice.Issue issue)
     {
-        var taxi = new Instruction.Taxi(issue.Route.Taxiways, request.Question.Goal, issue.Route.Ticket);
+        var taxi = new Instruction.Taxi(issue.Route.Taxiways, request.Question.Goal, issue.Route.Ticket, issue.Route.HoldShortOf);
         string detail = (issue.Why.Length == 0) ? request.Why : $"{request.Why}; {issue.Why}";
         if (Give(request, ask, taxi, detail) is not { } issued)
         {

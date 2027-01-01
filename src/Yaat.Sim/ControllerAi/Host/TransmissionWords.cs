@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
+using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases.Ground;
@@ -17,6 +18,8 @@ namespace Yaat.Sim.ControllerAi.Host;
 public static class TransmissionWords
 {
     private static readonly ILogger Log = SimLog.CreateLogger("TransmissionWords");
+
+    private static readonly RunwaysOnTheWay NothingAhead = new([], null);
 
     /// <summary>What a <c>CROSS</c> says beyond the runway it names (<see cref="ControllerSpeechContext"/>).</summary>
     private sealed record CrossingAhead(string? Taxiway, IReadOnlyList<string> ClearedRunways, string? HoldShort)
@@ -81,6 +84,7 @@ public static class TransmissionWords
             CrossingTaxiway = crossing.Taxiway,
             CrossingClearedRunways = crossing.ClearedRunways,
             CrossingHoldShortRunway = crossing.HoldShort,
+            AfterTheRelease = (command is ResumeCommand) ? AfterTheReleaseOf(setting) : NothingAhead,
             ContactTarget = (command is ContactCommand { Target: { } target }) ? ContactTargetOf(setting, target) : null,
             PushAtYourDiscretion = (command is PushbackCommand) && PushbackDiscretion.AppliesTo(setting.Aircraft, setting.Layout),
             StandbyReason = setting.Request.StandbyWords,
@@ -152,13 +156,7 @@ public static class TransmissionWords
             return CrossingAhead.Unknown;
         }
 
-        List<HoldShortPoint> bars =
-        [
-            .. route
-                .HoldShortPoints.Where(bar => (bar.TargetName is { Length: > 0 }) && HoldingShortPhase.ProtectsRunway(bar))
-                .Where(bar => GroundCommandHandler.BarSegment(route, bar) != int.MaxValue)
-                .OrderBy(bar => GroundCommandHandler.BarSegment(route, bar)),
-        ];
+        List<HoldShortPoint> bars = [.. ControllerSpeech.InRouteOrder(route, IsRunwayBar)];
         int crossed = bars.FindIndex(bar => !bar.IsCleared && IsCrossed(bar));
         if (crossed < 0)
         {
@@ -166,14 +164,51 @@ public static class TransmissionWords
         }
 
         PhraseologyVerbalizer.RunwayEndChooser chooser = EndChooser(setting);
-        (List<string> cleared, string? holdShort) = ControllerSpeech.RunwaysAhead(
-            bars.Skip(crossed + 1).Where(bar => !IsCrossed(bar) && !(bar.IsCleared && (bar.Reason == HoldShortReason.DestinationRunway))),
+        RunwaysOnTheWay ahead = ControllerSpeech.RunwaysAhead(
+            bars.Skip(crossed + 1).Where(bar => !IsCrossed(bar) && !IsClearedDepartureBar(bar)),
             bar => PhraseologyVerbalizer.RunwayEndNamed(bar.TargetName!, [], chooser)
         );
-        return new CrossingAhead(TaxiwayAt(setting, route, bars[crossed]), cleared, holdShort);
+        return new CrossingAhead(TaxiwayAt(setting, route, bars[crossed]), ahead.Cross, ahead.HoldShortOf?.Name);
 
         bool IsCrossed(HoldShortPoint bar) => HoldShortAnnotator.TargetMatches(bar.TargetName, runway);
     }
+
+    /// <summary>
+    /// What a release from the hold short of a taxiway the aircraft stops at next leads to: the runways after it that the aircraft is
+    /// already cleared to cross, up to the first runway or taxiway it must hold short of, the departure runway's bar included, as the pilot
+    /// reads it back (<see cref="GroundCommandHandler.BareResumeReadback"/>). A hold short of a spot is where the aircraft stops, and has
+    /// no words here, so nothing beyond it is said.
+    /// </summary>
+    private static RunwaysOnTheWay AfterTheReleaseOf(Setting setting)
+    {
+        if (
+            (setting.Aircraft.Ground.AssignedTaxiRoute is not { } route)
+            || (TaxiRouteProgress.NextUnclearedTaxiwayHold(setting.Aircraft, setting.Layout) is not { } released)
+        )
+        {
+            return NothingAhead;
+        }
+
+        int at = GroundCommandHandler.BarSegment(route, released.Point);
+        PhraseologyVerbalizer.RunwayEndChooser chooser = EndChooser(setting);
+        return ControllerSpeech.RunwaysAhead(
+            ControllerSpeech
+                .InRouteOrder(
+                    route,
+                    bar => (IsRunwayBar(bar) || ControllerSpeech.IsTaxiwayHold(bar) || IsSpotStop(bar)) && !IsClearedDepartureBar(bar)
+                )
+                .Where(bar => GroundCommandHandler.BarSegment(route, bar) > at)
+                .TakeWhile(bar => !IsSpotStop(bar)),
+            bar => PhraseologyVerbalizer.RunwayEndNamed(bar.TargetName!, [], chooser)
+        );
+    }
+
+    private static bool IsRunwayBar(HoldShortPoint bar) => (bar.TargetName is { Length: > 0 }) && HoldingShortPhase.ProtectsRunway(bar);
+
+    private static bool IsSpotStop(HoldShortPoint bar) =>
+        (bar is { IsCleared: false, Reason: HoldShortReason.ExplicitHoldShort }) && HoldShortTarget.IsSpotTargetName(bar.TargetName);
+
+    private static bool IsClearedDepartureBar(HoldShortPoint bar) => bar.IsCleared && (bar.Reason == HoldShortReason.DestinationRunway);
 
     /// <summary>The taxiway <paramref name="bar"/> sits on, else the one the route reaches it on.</summary>
     private static string? TaxiwayAt(Setting setting, TaxiRoute route, HoldShortPoint bar) =>

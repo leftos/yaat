@@ -270,7 +270,7 @@ internal static class RunwayUserRows
         );
 
     /// <summary>
-    /// Whether <paramref name="other"/> has completed its landing roll (§3-7-2.a.7(2) item 4, P/CG LANDING ROLL): stopped in
+    /// Whether <paramref name="other"/> has completed its landing roll (§3-7-2.g.2(c), P/CG LANDING ROLL): stopped in
     /// <see cref="RunwayHoldingPhase"/> or <see cref="HoldingAfterExitPhase"/> inside the holding distance (both stopped
     /// phases, speed-free); or at or below the category's rollout coast speed
     /// (<see cref="CategoryPerformance.RolloutCoastSpeed"/>) in <see cref="LandingPhase"/> or <see cref="RunwayExitPhase"/>,

@@ -44,6 +44,12 @@ public sealed record ControllerSpeechContext
     /// </summary>
     public required string? CrossingHoldShortRunway { get; init; }
 
+    /// <summary>
+    /// What a <c>RES</c> leads to: the runways the aircraft is already cleared over after the hold it releases, and the next hold short.
+    /// Empty when nothing is ahead, and for any other command.
+    /// </summary>
+    public required RunwaysOnTheWay AfterTheRelease { get; init; }
+
     /// <summary>The position a <c>CT</c> sends the aircraft to; null for any other command.</summary>
     public required ControllerContactTarget? ContactTarget { get; init; }
 

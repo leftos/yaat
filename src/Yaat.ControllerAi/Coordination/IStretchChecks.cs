@@ -46,6 +46,14 @@ internal interface IStretchChecks
     /// <returns>True when it is.</returns>
     bool IsThere(string aircraftId);
 
+    /// <summary>
+    /// Whether a release would take the aircraft past its hold and do nothing else. It would not for one told to hold or to give way, nor for
+    /// one stopped behind traffic short of the hold: the release would end that too.
+    /// </summary>
+    /// <param name="aircraftId">The aircraft.</param>
+    /// <returns>True when it may be released; false also for one not in the traffic.</returns>
+    bool IsFreeToGo(string aircraftId);
+
     /// <summary>Whether a departure from one of the stretch's runways is in the way of an aircraft on the stretch.</summary>
     /// <param name="fieldId">The field, as normalised by the host.</param>
     /// <param name="stretch">The stretch's name; the field has it.</param>

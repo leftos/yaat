@@ -71,7 +71,15 @@ public sealed class RunwayCrossingRule : IQueueServingRule
         }
     }
 
-    public void EndPass(AiRuleScope scope) => scope.CloseVanished(AiAnomalyKind.CoordinationTimeout, _timedOut);
+    /// <summary>
+    /// Closes the episodes of the crossings no longer overdue. An aircraft waiting at a borrowed stretch shares the kind and has no
+    /// crossing request, so its episode is left to <see cref="BorrowStretchRule"/>.
+    /// </summary>
+    public void EndPass(AiRuleScope scope) =>
+        scope.CloseVanished(
+            AiAnomalyKind.CoordinationTimeout,
+            BorrowStretchRule.WaitingIn(scope).Select(aircraft => aircraft.Callsign).Concat(_timedOut).ToHashSet(StringComparer.Ordinal)
+        );
 
     private void Report(AiRuleScope scope, Finding.CoordinationTimeout overdue)
     {

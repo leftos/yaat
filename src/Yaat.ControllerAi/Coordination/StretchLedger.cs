@@ -49,6 +49,19 @@ public sealed class StretchLedger
     public void WithdrawApproval(string aircraftId, int holdNode) =>
         Replace(aircraftId, holdNode, standing => standing.IsReleased ? standing : standing with { ApprovedBy = null, ApprovedAtSeconds = null });
 
+    /// <summary>Puts a request back whose release the aircraft never acted on: it is open again, in its old place.</summary>
+    /// <param name="aircraftId">The aircraft.</param>
+    /// <param name="holdNode">The node of the hold.</param>
+    public void Reopen(string aircraftId, int holdNode) =>
+        Replace(aircraftId, holdNode, standing => standing with { ApprovedBy = null, ApprovedAtSeconds = null, IsReleased = false });
+
+    /// <summary>Notes that the aircraft cannot go now, whatever the answer; its request keeps its place.</summary>
+    /// <param name="aircraftId">The aircraft.</param>
+    /// <param name="holdNode">The node of the hold.</param>
+    /// <param name="nowSeconds">The time.</param>
+    public void MarkKept(string aircraftId, int holdNode, double nowSeconds) =>
+        Replace(aircraftId, holdNode, standing => standing with { KeptAtSeconds = nowSeconds });
+
     /// <summary>The approval that lets the aircraft past the hold.</summary>
     /// <param name="aircraftId">The aircraft.</param>
     /// <param name="holdNode">The node of the hold.</param>
@@ -66,6 +79,17 @@ public sealed class StretchLedger
     /// <returns>The requests, in the ledger's order.</returns>
     public IReadOnlyList<StretchRequest> OpenRequests(string fieldId) =>
         InOrder(request => !request.IsApproved && !request.IsReleased && string.Equals(request.FieldId, fieldId, StringComparison.Ordinal));
+
+    /// <summary>Whether an approval for the stretch, whoever gave it, has not been used.</summary>
+    /// <param name="fieldId">The field, as normalised by the host.</param>
+    /// <param name="stretch">The stretch's name.</param>
+    /// <returns>True while an aircraft is approved and not yet released.</returns>
+    public bool IsApprovalOut(string fieldId, string stretch) =>
+        _requests.Values.Any(request =>
+            request is { IsApproved: true, IsReleased: false }
+            && string.Equals(request.FieldId, fieldId, StringComparison.Ordinal)
+            && string.Equals(request.Stretch, stretch, StringComparison.Ordinal)
+        );
 
     /// <summary>The approvals a position has given that have not been used.</summary>
     /// <param name="positionId">The position.</param>

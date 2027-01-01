@@ -13,15 +13,15 @@ public class InstructionWordsTests
 {
     [Fact]
     public void Taxi_NamesItsTaxiwaysThenItsRunway() =>
-        Assert.Equal("TAXI T U W 30", InstructionWords.For(new Instruction.Taxi(["T", "U", "W"], new TaxiGoal("30", null), 1)));
+        Assert.Equal("TAXI T U W 30", InstructionWords.For(new Instruction.Taxi(["T", "U", "W"], new TaxiGoal("30", null), 1, null)));
 
     [Fact]
     public void Taxi_WithNoTaxiways_NamesTheRunwayAlone() =>
-        Assert.Equal("TAXI 30", InstructionWords.For(new Instruction.Taxi([], new TaxiGoal("30", null), 1)));
+        Assert.Equal("TAXI 30", InstructionWords.For(new Instruction.Taxi([], new TaxiGoal("30", null), 1, null)));
 
     [Fact]
     public void Taxi_ToAStand_NamesItWithAnAt() =>
-        Assert.Equal("TAXI W U TE @29", InstructionWords.For(new Instruction.Taxi(["W", "U", "TE"], new TaxiGoal(null, "29"), 1)));
+        Assert.Equal("TAXI W U TE @29", InstructionWords.For(new Instruction.Taxi(["W", "U", "TE"], new TaxiGoal(null, "29"), 1, null)));
 
     [Fact]
     public void Resume_IsTheBareVerb() => Assert.Equal("RES", InstructionWords.For(new Instruction.Resume()));

@@ -62,6 +62,12 @@ public enum AiAnomalyKind
     /// or is at a parking stand with no pushback or taxi request open and no command waiting out the pilot's reaction delay.
     /// </summary>
     CommandAbandoned,
+
+    /// <summary>
+    /// An aircraft still stands at a hold short of a stretch that is free, a hold Ground does not know as its own and so never releases.
+    /// The simulation says the line itself.
+    /// </summary>
+    ForgottenHold,
 }
 
 public enum AiAnomalyEventKind
@@ -184,6 +190,7 @@ public sealed record AiAnomalyReport
             AiAnomalyKind.PushbackHeld => new(anomaly, "pushback held too long", anomaly.SubjectKey, null),
             AiAnomalyKind.RuleFailed => new(anomaly, "a rule failed", null, anomaly.SubjectKey),
             AiAnomalyKind.CommandAbandoned => new(anomaly, "gave up after repeated refusals", anomaly.SubjectKey, null),
+            AiAnomalyKind.ForgottenHold => new(anomaly, "still holding short, the way is free", anomaly.SubjectKey, null),
             _ => throw new ArgumentOutOfRangeException(nameof(anomaly), anomaly.Kind, "No words for this anomaly kind"),
         };
 

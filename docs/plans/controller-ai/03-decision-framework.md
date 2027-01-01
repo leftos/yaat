@@ -68,6 +68,7 @@ Result: no every-tick spam, realistic cadence, bounded per-tick work.
 | `HandoffUnaccepted` | HO pending past the patience watchdog |
 | `ConflictAlertInAiJurisdiction` | CA pair involving AI-controlled traffic |
 | `CoordinationTimeout` | bus request unanswered |
+| `ForgottenHold` | an aircraft still at a hold short of a free stretch whose hold AI Ground does not know as its own |
 | `KnowledgeConflict` | facility knowledge names runways that violate the tailwind limits |
 | `PushbackHeld` | a parked aircraft's pushback request AI Ground keeps answering with standby |
 | `RuleFailed` | a rule threw; the tick's commands are dropped, and the brains and the coordination bus cleared (the runway choice stays) |

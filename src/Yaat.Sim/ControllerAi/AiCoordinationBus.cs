@@ -44,16 +44,20 @@ public sealed record CoordinatedCrossing
 
 /// <summary>
 /// Owns the core's ledger (<see cref="CrossingLedger"/>) of what the AI positions have asked of and approved for each other: the runway
-/// crossings Ground requests and Local approves. The core's rules read and write <see cref="Ledger"/> itself; the host drops from it what
-/// the traffic shows is over (<see cref="Prune"/>) and empties it on a reset (<see cref="Clear"/>). The members that take or give a
-/// <see cref="CoordinatedCrossing"/>, and those that look one up, serve the tests: they normalise the ids of the airport and the runway
-/// end, so either may be written in any usual form. It is brain memory, never recorded or snapshotted: the commands an approval leads to
-/// are recorded, and a request lost to a rewind is made again.
+/// crossings Ground requests and Local approves; and beside it the one of the taxiway stretches Ground borrows
+/// (<see cref="StretchLedger"/>). The core's rules read and write <see cref="Ledger"/> and <see cref="Stretches"/> themselves; the host
+/// drops from them what the traffic shows is over (<see cref="Prune"/>) and empties them on a reset (<see cref="Clear"/>). The members
+/// that take or give a <see cref="CoordinatedCrossing"/>, and those that look one up, serve the tests: they normalise the ids of
+/// the airport and the runway end, so either may be written in any usual form. It is brain memory, never recorded or snapshotted: the
+/// commands an approval leads to are recorded, and a request lost to a rewind is made again.
 /// </summary>
 public sealed class AiCoordinationBus
 {
     /// <summary>The crossings themselves, for the core's rules.</summary>
     internal CrossingLedger Ledger { get; } = new();
+
+    /// <summary>The borrowed stretches, for the core's rules.</summary>
+    internal StretchLedger Stretches { get; } = new();
 
     /// <inheritdoc cref="CrossingLedger.Request"/>
     public void Request(CoordinatedCrossing crossing) =>
@@ -96,44 +100,60 @@ public sealed class AiCoordinationBus
     public void KeepRequests(string positionId, IReadOnlySet<string> stillAsking) => Ledger.KeepRequests(positionId, stillAsking);
 
     /// <summary>
-    /// Drops what no longer stands: a crossing whose aircraft is gone, whose bar is cleared or behind the aircraft, or whose asker
-    /// is not active; and the unused approvals of a position that is not active, whose requests are open again.
+    /// Drops what no longer stands: a crossing or a stretch whose aircraft is gone, whose bar or hold is cleared or behind the aircraft, or
+    /// whose asker is not active; and the unused approvals of a position that is not active, whose requests are open again.
     /// </summary>
     public void Prune(IReadOnlyList<AircraftState> aircraft, IReadOnlyList<AiPositionConfig> active)
     {
-        if (Ledger.IsEmpty)
+        if (Ledger.IsEmpty && Stretches.IsEmpty)
         {
             return;
         }
 
-        Ledger.Prune(crossing => IsOver(crossing, aircraft), active.Select(position => position.PositionId).ToHashSet(StringComparer.Ordinal));
+        var activeIds = active.Select(position => position.PositionId).ToHashSet(StringComparer.Ordinal);
+        Ledger.Prune(crossing => IsOver(crossing, aircraft), activeIds);
+        Stretches.Prune(stretch => IsOver(stretch, aircraft), activeIds);
     }
 
-    public void Clear() => Ledger.Clear();
+    public void Clear()
+    {
+        Ledger.Clear();
+        Stretches.Clear();
+    }
 
     /// <summary>
     /// The uncleared crossing bar at a node that the aircraft holds short at or still has ahead on its taxi route; null when none
     /// is.
     /// </summary>
-    internal static HoldShortPoint? UnclearedBar(AircraftState aircraft, int barNodeId)
+    internal static HoldShortPoint? UnclearedBar(AircraftState aircraft, int barNodeId) =>
+        Uncleared(aircraft, barNodeId, HoldShortReason.RunwayCrossing);
+
+    /// <summary>
+    /// The controller's uncleared hold short at a node that the aircraft stands at or still has ahead on its taxi route; null when none is.
+    /// </summary>
+    internal static HoldShortPoint? UnclearedTaxiwayHold(AircraftState aircraft, int nodeId) =>
+        Uncleared(aircraft, nodeId, HoldShortReason.ExplicitHoldShort);
+
+    private static HoldShortPoint? Uncleared(AircraftState aircraft, int nodeId, HoldShortReason reason)
     {
-        if ((aircraft.Phases?.CurrentPhase is HoldingShortPhase { HoldShort: var held }) && IsUnclearedCrossing(held, barNodeId))
+        bool IsIt(HoldShortPoint bar) => (bar.NodeId == nodeId) && (bar.Reason == reason) && !bar.IsCleared;
+        if ((aircraft.Phases?.CurrentPhase is HoldingShortPhase { HoldShort: var held }) && IsIt(held))
         {
             return held;
         }
 
         TaxiRoute? route = aircraft.Ground.AssignedTaxiRoute;
-        return (route is not null) && (route.SegmentIndexAhead(barNodeId) != int.MaxValue)
-            ? route.HoldShortPoints.Find(bar => IsUnclearedCrossing(bar, barNodeId))
-            : null;
+        return ((route is not null) && (route.SegmentIndexAhead(nodeId) != int.MaxValue)) ? route.HoldShortPoints.Find(IsIt) : null;
     }
 
-    private static bool IsUnclearedCrossing(HoldShortPoint bar, int nodeId) =>
-        (bar.NodeId == nodeId) && (bar.Reason == HoldShortReason.RunwayCrossing) && !bar.IsCleared;
-
     private static bool IsOver(CrossingRequest crossing, IReadOnlyList<AircraftState> aircraft) =>
-        (aircraft.FirstOrDefault(ac => string.Equals(ac.Callsign, crossing.AircraftId, StringComparison.Ordinal)) is not { } crosser)
-        || (UnclearedBar(crosser, crossing.BarNode) is null);
+        (Find(aircraft, crossing.AircraftId) is not { } crosser) || (UnclearedBar(crosser, crossing.BarNode) is null);
+
+    private static bool IsOver(StretchRequest stretch, IReadOnlyList<AircraftState> aircraft) =>
+        (Find(aircraft, stretch.AircraftId) is not { } holder) || (UnclearedTaxiwayHold(holder, stretch.HoldNode) is null);
+
+    private static AircraftState? Find(IReadOnlyList<AircraftState> aircraft, string callsign) =>
+        aircraft.FirstOrDefault(ac => string.Equals(ac.Callsign, callsign, StringComparison.Ordinal));
 
     private static List<CoordinatedCrossing> CrossingsOf(IReadOnlyList<CrossingRequest> requests) => [.. requests.Select(CrossingOf)];
 

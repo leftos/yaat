@@ -26,6 +26,12 @@ public sealed record StretchRequest
     /// <summary>When it last asked, which the wait for an answer runs from.</summary>
     public required double LastAskedAtSeconds { get; init; }
 
+    /// <summary>
+    /// When the aircraft was last seen unable to go (<see cref="IStretchChecks.IsFreeToGo"/>); null when it never was. The owner thinks the
+    /// request over anew from then.
+    /// </summary>
+    public double? KeptAtSeconds { get; init; }
+
     /// <summary>The position whose approval stands; null while there is none.</summary>
     public string? ApprovedBy { get; init; }
 

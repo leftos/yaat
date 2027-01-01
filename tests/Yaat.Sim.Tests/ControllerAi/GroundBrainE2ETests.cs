@@ -118,6 +118,7 @@ public partial class GroundBrainE2ETests
                         or AiAnomalyKind.UnansweredPilotRequest
                         or AiAnomalyKind.StuckAircraft
                         or AiAnomalyKind.CoordinationTimeout
+                        or AiAnomalyKind.ForgottenHold
             )
             .ToList();
         Assert.True(bad.Count == 0, string.Join(" | ", bad.Select(e => $"{e.Kind} {e.SubjectKey} @{e.AtSeconds:F0}s: {e.Detail}")));
