@@ -23,7 +23,7 @@ namespace Yaat.Sim.Tests.Simulation;
 /// must approach before the leader's tail has cleared the node.
 /// </para>
 /// </summary>
-public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixFixture prefix) : IClassFixture<SfoGiveWayPrefixFixture>
+public partial class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixFixture prefix) : IClassFixture<SfoGiveWayPrefixFixture>
 {
     private const string BundlePath = SfoGiveWayPrefixFixture.BundlePath;
     private const string HeldCallsign = "UAL2237";
@@ -370,28 +370,7 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
             {
                 AircraftState held = Assert.IsType<AircraftState>(engine.FindAircraft(HeldCallsign));
                 AircraftState traffic = Assert.IsType<AircraftState>(engine.FindAircraft(TrafficCallsign));
-                TaxiCommand taxi = TaxiOf("TAXI GL L A F 28L");
-                bool Cleared() =>
-                    (engine.PreviewDeferredTaxiRoute(held, taxi, isScenarioScripted: false) is { } route)
-                    && (GroundConflictDetector.GiveWayRouteVerdictOf(held, traffic, route) is { Clear: true });
-
-                for (int t = FirstBandSecond + 1; (t <= 2400) && !Cleared(); t++)
-                {
-                    engine.TickOneSecond();
-                }
-
-                Assert.True(Cleared(), "test setup: UAL926 should clear the shared node");
-                CommandResult hold = engine.SendCommand(TrafficCallsign, "HOLD");
-                Assert.True(hold.Success, hold.Message);
-                for (int i = 0; (i < 60) && (traffic.GroundSpeed > 0); i++)
-                {
-                    engine.TickOneSecond();
-                }
-
-                var trigger = new BlockTrigger { Type = BlockTriggerType.GiveWay, TargetCallsign = TrafficCallsign };
-                Assert.True(traffic.GroundSpeed <= 0, "test setup: UAL926 should have stopped");
-                Assert.True(Cleared(), "test setup: UAL926 should still be past the shared node");
-                Assert.False(FlightPhysics.IsGiveWayMet(held, trigger, engine.FindAircraft), "test setup: the geometry should say hold");
+                StopTrafficPastTheSharedNode(engine, held, traffic);
 
                 Defer(engine, held, "GIVEWAY UAL926 TAXI GL L A F 28L");
                 engine.TickOneSecond();
@@ -568,28 +547,7 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
             {
                 AircraftState held = Assert.IsType<AircraftState>(engine.FindAircraft(HeldCallsign));
                 AircraftState traffic = Assert.IsType<AircraftState>(engine.FindAircraft(TrafficCallsign));
-                TaxiCommand taxi = TaxiOf("TAXI GL L A F 28L");
-                bool Cleared() =>
-                    (engine.PreviewDeferredTaxiRoute(held, taxi, isScenarioScripted: false) is { } route)
-                    && (GroundConflictDetector.GiveWayRouteVerdictOf(held, traffic, route) is { Clear: true });
-
-                for (int t = FirstBandSecond + 1; (t <= 2400) && !Cleared(); t++)
-                {
-                    engine.TickOneSecond();
-                }
-
-                Assert.True(Cleared(), "test setup: UAL926 should clear the shared node");
-                CommandResult hold = engine.SendCommand(TrafficCallsign, "HOLD");
-                Assert.True(hold.Success, hold.Message);
-                for (int i = 0; (i < 60) && (traffic.GroundSpeed > 0); i++)
-                {
-                    engine.TickOneSecond();
-                }
-
-                var trigger = new BlockTrigger { Type = BlockTriggerType.GiveWay, TargetCallsign = TrafficCallsign };
-                Assert.True(traffic.GroundSpeed <= 0, "test setup: UAL926 should have stopped");
-                Assert.True(Cleared(), "test setup: UAL926 should still be past the shared node");
-                Assert.False(FlightPhysics.IsGiveWayMet(held, trigger, engine.FindAircraft), "test setup: the geometry should say hold");
+                BlockTrigger trigger = StopTrafficPastTheSharedNode(engine, held, traffic);
 
                 CommandResult result = engine.SendCommand(HeldCallsign, "TAXI GL L A F 28L; GIVEWAY UAL926 RWY 28L");
                 Assert.True(result.Success, result.Message);
@@ -1245,7 +1203,7 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
     private const int StartNodeId = 278;
 
     /// <summary>
-    /// Restores the band state <see cref="SfoGiveWayPrefixFixture"/> replayed once for the class, so UAL2237 is held short at
+    /// Restores the band state <see cref="SfoGiveWayPrefixFixture"/> made once for the class, so UAL2237 is held short at
     /// <see cref="FirstBandSecond"/>, and runs <paramref name="test"/> there.
     /// </summary>
     private void WithEngineInBand(Action<SimulationEngine, AirportGroundLayout> test)

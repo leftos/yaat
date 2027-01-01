@@ -22,24 +22,19 @@ namespace Yaat.Sim.Tests.Simulation;
 public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
 {
     private const string RecordingPath = "TestData/issue1467-sfo-exit-onto-runway-recording.yaat-bug-report-bundle.zip";
+    private const string LayoutWhy = "an exit onto a crossing runway needs the runway split at the crossing node";
     private const string GateF14 = "/V/ GATE F14, 28R";
     private const string Signature = "/V/ PARKING SIGNATURE, 28R";
 
     [Fact]
     public void Cmd257_Exit1L_TurnsOffOnto1LAndHoldsBetween28RAnd28L()
     {
-        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
-        if (archive is null)
+        if (RestoreAtTheRollout() is not { } rollout)
         {
             return;
         }
 
-        SimLogBuilder.CreateForTest(output).InitializeSimLog();
-        var engine = new SimulationEngine(
-            RecordingGroundData.Evergreen("an exit onto a crossing runway needs the runway split at the crossing node"),
-            PushPlanStore.CreateShipped()
-        );
-        AircraftState aircraft = ReplayToTheRollout(engine, archive);
+        (SimulationEngine engine, AircraftState aircraft) = rollout;
         Assert.NotNull(engine.Scenario);
         engine.Scenario.AutoPullUpToParallel = false;
         var lines = new List<string>();
@@ -61,14 +56,12 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
     [Fact]
     public void Cmd257_Exit1L_CountsOn1LFromNosePastEdgeUntilHold()
     {
-        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
-        if (archive is null)
+        if (RestoreAtTheRollout() is not { } rollout)
         {
             return;
         }
 
-        SimulationEngine engine = BuildEngine();
-        AircraftState aircraft = ReplayToTheRollout(engine, archive);
+        (SimulationEngine engine, AircraftState aircraft) = rollout;
         Assert.NotNull(engine.Scenario);
         engine.Scenario.AutoPullUpToParallel = false;
         AirportGroundLayout layout = SfoLayout();
@@ -129,14 +122,12 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
     [Fact]
     public void Cmd257_HeldOn1L_DoesNotHoldASimulatedTower28LDeparture()
     {
-        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
-        if (archive is null)
+        if (RestoreAtTheRollout() is not { } rollout)
         {
             return;
         }
 
-        SimulationEngine engine = BuildEngine();
-        AircraftState aircraft = ReplayToTheRollout(engine, archive);
+        (SimulationEngine engine, AircraftState aircraft) = rollout;
         Assert.NotNull(engine.Scenario);
         engine.Scenario.AutoPullUpToParallel = false;
         Assert.True(engine.SendCommand("CMD257", "EXIT 1L").Success);
@@ -199,21 +190,24 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
 
     /// <summary>
     /// A snapshot taken mid-rollout after EXIT 1L, once the 1L candidate is chosen, restores into a fresh engine that
-    /// finishes the exit exactly as the unrestored run does: it ends holding on 1L between 28R and 28L at the same
+    /// finishes the exit as the live run it was taken from does: it ends holding on 1L between 28R and 28L at the same
     /// hold-short node, within 1 ft of the live rest position.
+    ///
+    /// <para>
+    /// The live run is itself restored, from the shared second of the rollout (<see cref="SharedReplayPrefix"/>).
+    /// <see cref="SharedReplayPrefixFidelityTests.ExitOntoRunway_RestoredEngine_TicksAsAFreshReplay"/> compares that second with a
+    /// real replay, on the same EXIT 1L.
+    /// </para>
     /// </summary>
     [Fact]
     public void SnapshotMidRollout_With1LCandidateChosen_RestoresToHoldOn1LBetween28RAnd28L()
     {
-        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
-        if (archive is null)
+        if (RestoreAtTheRollout() is not { } rollout)
         {
             return;
         }
 
-        SimulationEngine engine = BuildEngine();
-        SessionRecording recording = archive.ToBaseSessionRecording();
-        AircraftState aircraft = ReplayToTheRollout(engine, recording);
+        (SimulationEngine engine, AircraftState aircraft) = rollout;
         Assert.NotNull(engine.Scenario);
         engine.Scenario.AutoPullUpToParallel = false;
         Assert.True(engine.SendCommand("CMD257", "EXIT 1L").Success);
@@ -226,26 +220,29 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
         );
         Assert.IsType<LandingPhase>(aircraft.Phases?.CurrentPhase);
         output.WriteLine($"mid-rollout snapshot: t={engine.Scenario.ElapsedSeconds} twy={aircraft.Ground.CurrentTaxiway}");
-        AssertRestoredRestMatchesLive(recording, engine, aircraft, snapshot);
+        AssertRestoredRestMatchesLive(engine, aircraft, snapshot);
     }
 
     /// <summary>
-    /// A snapshot taken mid-turn onto 1L restores into a fresh engine that finishes the exit onto 1L exactly as the
-    /// unrestored run does: holding on 1L between 28R and 28L at the same hold-short node, within 1 ft of the live rest
+    /// A snapshot taken mid-turn onto 1L restores into a fresh engine that finishes the exit onto 1L as the live run
+    /// it was taken from does: holding on 1L between 28R and 28L at the same hold-short node, within 1 ft of the live rest
     /// position.
+    ///
+    /// <para>
+    /// The live run is itself restored, from the shared second of the rollout (<see cref="SharedReplayPrefix"/>).
+    /// <see cref="SharedReplayPrefixFidelityTests.ExitOntoRunway_RestoredEngine_TicksAsAFreshReplay"/> compares that second with a
+    /// real replay, on the same EXIT 1L.
+    /// </para>
     /// </summary>
     [Fact]
     public void SnapshotMidTurnOnto1L_RestoresToHoldOn1LBetween28RAnd28L()
     {
-        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
-        if (archive is null)
+        if (RestoreAtTheRollout() is not { } rollout)
         {
             return;
         }
 
-        SimulationEngine engine = BuildEngine();
-        SessionRecording recording = archive.ToBaseSessionRecording();
-        AircraftState aircraft = ReplayToTheRollout(engine, recording);
+        (SimulationEngine engine, AircraftState aircraft) = rollout;
         Assert.NotNull(engine.Scenario);
         engine.Scenario.AutoPullUpToParallel = false;
         Assert.True(engine.SendCommand("CMD257", "EXIT 1L").Success);
@@ -258,7 +255,7 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
         );
         Assert.IsType<RunwayExitPhase>(aircraft.Phases?.CurrentPhase);
         output.WriteLine($"mid-turn snapshot: t={engine.Scenario.ElapsedSeconds} twy={aircraft.Ground.CurrentTaxiway}");
-        AssertRestoredRestMatchesLive(recording, engine, aircraft, snapshot);
+        AssertRestoredRestMatchesLive(engine, aircraft, snapshot);
     }
 
     private static StateSnapshotDto CaptureWhen(SimulationEngine engine, AircraftState aircraft, Func<AircraftState, bool> condition, string what)
@@ -281,12 +278,7 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
     /// engine through the recording's JSON options, ticks it on the same way, and asserts both hold at the same node
     /// within 1 ft of each other.
     /// </summary>
-    private void AssertRestoredRestMatchesLive(
-        SessionRecording recording,
-        SimulationEngine liveEngine,
-        AircraftState liveAircraft,
-        StateSnapshotDto snapshot
-    )
+    private void AssertRestoredRestMatchesLive(SimulationEngine liveEngine, AircraftState liveAircraft, StateSnapshotDto snapshot)
     {
         StateSnapshotDto reread = JsonSerializer.Deserialize<StateSnapshotDto>(
             JsonSerializer.Serialize(snapshot, RecordingJsonOptions.Default),
@@ -295,8 +287,9 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
         AssertStopsOn1L(liveEngine, liveAircraft, ExitSide.Left);
         HoldingAfterExitPhase livePhase = Assert.IsType<HoldingAfterExitPhase>(liveAircraft.Phases?.CurrentPhase);
 
-        SimulationEngine restoredEngine = BuildEngine();
-        restoredEngine.Replay(recording, 0);
+        SimLogBuilder.CreateForTest(output).InitializeSimLog();
+        var restoredEngine = new SimulationEngine(RecordingGroundData.Evergreen(LayoutWhy), PushPlanStore.CreateShipped());
+        restoredEngine.Replay(Assert.IsType<SessionRecording>(RecordingLoader.Load(RecordingPath)), 0);
         restoredEngine.RestoreFromSnapshot(reread);
         AircraftState restored = Assert.IsType<AircraftState>(restoredEngine.FindAircraft("CMD257"));
         AssertStopsOn1L(restoredEngine, restored, ExitSide.Left);
@@ -319,14 +312,12 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
     [Fact]
     public void Cmd257_HeldOn1L_CrossesOnCross28L()
     {
-        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
-        if (archive is null)
+        if (RestoreAtTheRollout() is not { } rollout)
         {
             return;
         }
 
-        SimulationEngine engine = BuildEngine();
-        AircraftState aircraft = ReplayToTheRollout(engine, archive);
+        (SimulationEngine engine, AircraftState aircraft) = rollout;
         Assert.NotNull(engine.Scenario);
         engine.Scenario.AutoPullUpToParallel = false;
         Assert.True(engine.SendCommand("CMD257", "EXIT 1L").Success);
@@ -345,14 +336,12 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
     [Fact]
     public void Cmd257_HeldOn1L_ReadsCross28LBackAtRunway1L()
     {
-        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
-        if (archive is null)
+        if (RestoreAtTheRollout() is not { } rollout)
         {
             return;
         }
 
-        SimulationEngine engine = BuildEngine();
-        AircraftState aircraft = ReplayToTheRollout(engine, archive);
+        (SimulationEngine engine, AircraftState aircraft) = rollout;
         Assert.NotNull(engine.Scenario);
         engine.Scenario.AutoPullUpToParallel = false;
         Assert.True(engine.SendCommand("CMD257", "EXIT 1L").Success);
@@ -375,14 +364,12 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
     [Fact]
     public void Cmd257_AutoPullUp_HoldsShortOf28LOn1L_ThenCrosses()
     {
-        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
-        if (archive is null)
+        if (RestoreAtTheRollout() is not { } rollout)
         {
             return;
         }
 
-        SimulationEngine engine = BuildEngine();
-        AircraftState aircraft = ReplayToTheRollout(engine, archive);
+        (SimulationEngine engine, AircraftState aircraft) = rollout;
         Assert.NotNull(engine.Scenario);
         engine.Scenario.AutoPullUpToParallel = true;
         Assert.True(engine.SendCommand("CMD257", "EXIT 1L").Success);
@@ -415,15 +402,6 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
         output.WriteLine($"CROSS 28L: {cross.Success} {cross.Message}");
         Assert.True(cross.Success, cross.Message);
         AssertCrosses28LAlong1L(engine, aircraft);
-    }
-
-    private SimulationEngine BuildEngine()
-    {
-        SimLogBuilder.CreateForTest(output).InitializeSimLog();
-        return new SimulationEngine(
-            RecordingGroundData.Evergreen("an exit onto a crossing runway needs the runway split at the crossing node"),
-            PushPlanStore.CreateShipped()
-        );
     }
 
     /// <summary>
@@ -461,18 +439,12 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
     [Fact]
     public void Cmd257_Exit1LThenExitE_LeavesTheSideUnsaid()
     {
-        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
-        if (archive is null)
+        if (RestoreAtTheRollout() is not { } rollout)
         {
             return;
         }
 
-        SimLogBuilder.CreateForTest(output).InitializeSimLog();
-        var engine = new SimulationEngine(
-            RecordingGroundData.Evergreen("an exit onto a crossing runway needs the runway split at the crossing node"),
-            PushPlanStore.CreateShipped()
-        );
-        AircraftState aircraft = ReplayToTheRollout(engine, archive);
+        (SimulationEngine engine, AircraftState aircraft) = rollout;
         engine.TickOneSecond();
         CommandResult exit1L = engine.SendCommand("CMD257", "EXIT 1L");
         Assert.True(exit1L.Success, exit1L.Message);
@@ -489,19 +461,22 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
         Assert.Null(aircraft.Phases?.RequestedExit?.Side);
     }
 
-    private AircraftState ReplayToTheRollout(SimulationEngine engine, RecordingArchive archive) =>
-        ReplayToTheRollout(engine, archive.ToBaseSessionRecording());
-
-    private AircraftState ReplayToTheRollout(SimulationEngine engine, SessionRecording recording)
+    /// <summary>An engine of the test's own at CMD257's rollout on 28R, a second before its recorded EXIT 1L; null without the recording.</summary>
+    private (SimulationEngine Engine, AircraftState Aircraft)? RestoreAtTheRollout()
     {
-        engine.Replay(recording, 1378);
+        SimLogBuilder.CreateForTest(output).InitializeSimLog();
+        if (SharedReplayPrefix.NewEvergreenEngine(RecordingPath, 1378, LayoutWhy) is not { } engine)
+        {
+            return null;
+        }
+
         AircraftState aircraft = Assert.IsType<AircraftState>(engine.FindAircraft("CMD257"));
         output.WriteLine(
             $"t=1378: pos=({aircraft.Position.Lat:F6},{aircraft.Position.Lon:F6}) gs={aircraft.GroundSpeed:F0} "
                 + $"phase={aircraft.Phases?.CurrentPhase?.Name}"
         );
         Assert.IsType<LandingPhase>(aircraft.Phases?.CurrentPhase);
-        return aircraft;
+        return (engine, aircraft);
     }
 
     private static void Capture(SimulationEngine engine, AircraftState aircraft, List<string> lines)

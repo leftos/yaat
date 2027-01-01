@@ -526,18 +526,13 @@ public class ExitOntoRunwayUnableTests(ITestOutputHelper output)
 
     private (SimulationEngine Engine, AircraftState Aircraft)? ReplayCmd257()
     {
-        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
-        if (archive is null)
+        SimLogBuilder.CreateForTest(output).InitializeSimLog();
+        const string why = "an exit onto a crossing runway needs the runway split at the crossing node";
+        if (SharedReplayPrefix.NewEvergreenEngine(RecordingPath, 1378, why) is not { } engine)
         {
             return null;
         }
 
-        SimLogBuilder.CreateForTest(output).InitializeSimLog();
-        var engine = new SimulationEngine(
-            RecordingGroundData.Evergreen("an exit onto a crossing runway needs the runway split at the crossing node"),
-            PushPlanStore.CreateShipped()
-        );
-        engine.Replay(archive.ToBaseSessionRecording(), 1378);
         AircraftState aircraft = Assert.IsType<AircraftState>(engine.FindAircraft("CMD257"));
         output.WriteLine($"t=1378: type={aircraft.AircraftType} gs={aircraft.GroundSpeed:F0} phase={aircraft.Phases?.CurrentPhase?.Name}");
         Assert.IsType<LandingPhase>(aircraft.Phases?.CurrentPhase);

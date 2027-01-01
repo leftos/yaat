@@ -87,20 +87,24 @@ public class Issue1429SfoChordChainTrackingTests(ITestOutputHelper output)
     /// <summary>
     /// AAL436 snapshotted a few seconds into LF, restored into a second engine: the restored aircraft keeps the original's
     /// position and speed for <see cref="SnapshotCompareSeconds"/> s, so nothing the curve needs is lost across the round trip.
+    ///
+    /// <para>
+    /// The original engine is itself restored, at t=1683 (<see cref="SharedReplayPrefix"/>).
+    /// <see cref="SharedReplayPrefixFidelityTests.TaxiCurve_RestoredEngine_PlaysOnAsAFreshReplay"/> compares that second with a real
+    /// replay.
+    /// </para>
     /// </summary>
     [Fact]
     public void ChordChainCurve_SurvivesSnapshotRoundTripMidCurve()
     {
-        SessionRecording? recording = RecordingLoader.Load(RecordingPath);
+        const string why = "a chord-chain curve on today's SFO resumes after a snapshot round trip";
         TestVnasData.EnsureInitialized();
-        var groundData = RecordingGroundData.Evergreen("a chord-chain curve on today's SFO resumes after a snapshot round trip");
-        if ((recording is null) || (groundData.GetLayout("SFO") is null))
+        var groundData = RecordingGroundData.Evergreen(why);
+        if ((groundData.GetLayout("SFO") is null) || (SharedReplayPrefix.NewEvergreenEngine(RecordingPath, 1683, why) is not { } engine))
         {
             return;
         }
 
-        var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
-        engine.Replay(recording, 1683);
         AircraftState aircraft = Assert.IsType<AircraftState>(engine.FindAircraft("AAL436"));
         int onLfSubTicks = 0;
         for (int i = 0; (i < 400 * SimulationEngine.PhysicsSubTickRate) && (onLfSubTicks < 3 * SimulationEngine.PhysicsSubTickRate); i++)
@@ -147,7 +151,7 @@ public class Issue1429SfoChordChainTrackingTests(ITestOutputHelper output)
     /// <summary>
     /// One aircraft's pass along one taxiway, replayed from <see cref="Pass.StartSecond"/> to at most <see cref="Pass.LastSecond"/>.
     /// </summary>
-    private readonly record struct Pass(string Callsign, string Taxiway, double StartSecond, int LastSecond, string[]? Joins, bool AfterExitArc);
+    private readonly record struct Pass(string Callsign, string Taxiway, int StartSecond, int LastSecond, string[]? Joins, bool AfterExitArc);
 
     private sealed class PassRun
     {
@@ -170,16 +174,16 @@ public class Issue1429SfoChordChainTrackingTests(ITestOutputHelper output)
 
     private static PassRun? Run(Pass pass)
     {
-        SessionRecording? recording = RecordingLoader.Load(RecordingPath);
+        const string why = "a gentle chord-chain curve on today's SFO is flown on its centreline";
         TestVnasData.EnsureInitialized();
-        var groundData = RecordingGroundData.Evergreen("a gentle chord-chain curve on today's SFO is flown on its centreline");
-        if ((recording is null) || (groundData.GetLayout("SFO") is not { } layout))
+        if (
+            (RecordingGroundData.Evergreen(why).GetLayout("SFO") is not { } layout)
+            || (SharedReplayPrefix.NewEvergreenEngine(RecordingPath, pass.StartSecond, why) is not { } engine)
+        )
         {
             return null;
         }
 
-        var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
-        engine.Replay(recording, pass.StartSecond);
         var run = new PassRun();
         List<string> seen = [];
         bool entered = false;
