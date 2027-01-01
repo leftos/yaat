@@ -178,7 +178,9 @@ public static partial class CommandDispatcher
                 .Select(c => AssignedAltitudeInBlock(c, presentAltitudeFt))
                 .LastOrDefault(altitude => altitude is not null),
             HoldAltitudeLaterInBlock = HoldLegAltitude.LastAssignedFt(commands.Skip(index + 1)),
-            FollowsATaxiInItsBlock = commands.Take(index).Any(c => c is TaxiCommand or TaxiAutoCommand or ReRouteTaxiCommand),
+            FollowsATaxiInItsBlock = commands
+                .Take(index)
+                .Any(c => c is TaxiCommand or TaxiAutoCommand or ReRouteTaxiCommand or ResumeCommand or CrossRunwayCommand),
         };
 
     /// <summary>
@@ -377,7 +379,7 @@ public static partial class CommandDispatcher
             GroundCommandHandler.DepartureRunwayClearance.Taxi
         )
         {
-            ClearsHeldCrossing = !ctx.SoloTrainingMode && !ctx.IsControllerAi,
+            ClearsHeldCrossing = GroundCommandHandler.TaxiClearsHeldCrossing(ctx.SoloTrainingMode, ctx.IsControllerAi),
         };
         switch (command)
         {

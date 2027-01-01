@@ -54,6 +54,9 @@ public static partial class GroundCommandHandler
         return GoesOverRunway(route, groundLayout, aircraft, priorRwy) ? (crossingRwy, null, carried) : (null, carried, carried);
     }
 
+    /// <summary>Whether a TAXI clears the crossing the aircraft holds short of (<see cref="TaxiDispatch.ClearsHeldCrossing"/>).</summary>
+    internal static bool TaxiClearsHeldCrossing(bool isSoloRoom, bool isControllerAi) => !isSoloRoom && !isControllerAi;
+
     /// <summary>
     /// The runway a TAXI names when <paramref name="route"/> has no hold short to carry for it: the one the aircraft is crossing now.
     /// Null when the route enters that runway at the first bar of it that it meets, which is a crossing of its own, when it has a hold

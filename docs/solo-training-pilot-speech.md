@@ -343,7 +343,9 @@ Then no tower-type call reaches the student (`ResolveFor` finds nobody for `TWR`
 
   He also waits for everyone cleared across his runway or onto it at a bar between him and that exit who has not entered yet (`ClearedRunwayEntry`), however far from the bar and whatever keeps it there. The tower coordinates the cancellation with a student on Ground: "[Sim tower] Cancel SWA300's crossing of runway 28R at E, traffic taxiing off the runway", or "[Sim tower] Cancel SWA300's clearance onto runway 28R at E, traffic taxiing off the runway" for one cleared to line up or take off.
 
-  The line comes when he is otherwise ready, again every 120 s (`CancelRepeatSeconds`) while the clearance stands, and at once for a clearance given ahead of him while he taxies off. The student's `HS 28R` takes a crossing's clearance back and `CTOC` a takeoff clearance not yet used, and the order comes within the next second or two; no aircraft holds short by itself.
+  The line comes when he is otherwise ready, again every 120 s (`CancelRepeatSeconds`) while the clearance stands, and at once for a clearance given ahead of him while he taxies off. The student's `HS 28R` takes a crossing's clearance back, one given for later behind `WAIT`, `WAITD`, `BEHIND`, `AT` or in a queued block included, and `CTOC` a takeoff clearance not yet used, and the order comes within the next second or two; no aircraft holds short by itself.
+
+  `HS 28R@E` takes back a crossing at E alone. A crossing that belongs to a taxi not carried out yet may be at any bar on the aircraft's side, and so may a `CROSS 28R` or `RES CROSS 28R` that waits beside such a taxi, whichever was given first. He goes on waiting for it at the others.
 
   With AI Ground or nobody on Ground there is no line, and from 300 s after his stop (`StandsForGoodSeconds`) a cleared aircraft that stands still no longer counts.
 

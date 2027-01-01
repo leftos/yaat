@@ -119,6 +119,7 @@ Every field on the aircraft falls into one of three buckets. Pick the right one 
 2. **Runtime-only (`[JsonIgnore]`)** — deliberately not serialized on the state; reconstructed on the first tick, carried by a separate field, or allowed to restart from its default:
    - `AircraftState.DeclinationCachePosition` — carried by `AircraftSnapshotDto.DeclinationCachePosition`, so it survives a snapshot round-trip; `null` only for a cold cache.
    - `AircraftState.RepositionCount` — no carrier: a restored aircraft starts at 0. The soak `physics-sanity` detector compares it between seconds to tell a `WARP`/`WARPG` from a teleport.
+   - `AircraftState.HoldShortsNotApplied` — no carrier: a restored aircraft starts with none told. It keeps which hold shorts given for later have been told as "not applied", so that the terminal says each once.
    - `AircraftGroundOps.Layout` (`AircraftGroundOps.cs`) — the heavy `AirportGroundLayout` object, stored separately in recording archives. Its `LayoutAirportId` (`AircraftGroundOps.cs`) **does** round-trip so `SimulationEngine` can re-resolve the layout on restore.
 3. **Transient per-tick drain lists** — get-only `List<…>` outboxes producers fill during the tick and `SimulationWorld` empties after. They are
    **not** in the snapshot tree and must not be relied on across a replay round-trip:

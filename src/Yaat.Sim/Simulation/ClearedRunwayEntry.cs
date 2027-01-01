@@ -22,13 +22,19 @@ internal readonly record struct ClearedRunwayEntry(LatLon At, string? Taxiway, b
     /// <summary>
     /// The entries onto <paramref name="runway"/> that <paramref name="aircraft"/> is cleared for, from the moment the clearance is given: those
     /// that can be cancelled first, and of each kind the nearest crossing first. One that waits for <paramref name="waitingPilot"/> to have gone
-    /// is none of them, since he would wait for it in turn.
+    /// is none of them, since he would wait for it in turn. In a solo room (<paramref name="isSoloRoom"/>) a taxi clears no crossing by itself.
     /// </summary>
-    public static IReadOnlyList<ClearedRunwayEntry> Of(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout layout, string waitingPilot) =>
+    public static IReadOnlyList<ClearedRunwayEntry> Of(
+        AircraftState aircraft,
+        RunwayInfo runway,
+        AirportGroundLayout layout,
+        string waitingPilot,
+        bool isSoloRoom
+    ) =>
         aircraft.IsOnGround
         && (aircraft.Phases?.CurrentPhase is not (LineUpPhase or LinedUpAndWaitingPhase or TakeoffPhase))
         && NavigationDatabase.AirportIdsMatch(PilotContactRoster.SurfaceAirportOf(aircraft), runway.AirportId)
-            ? [.. new RunwayEntryHomes(aircraft, runway, layout, waitingPilot).All()]
+            ? [.. new RunwayEntryHomes(aircraft, runway, layout, waitingPilot, isSoloRoom).All()]
             : [];
 
     /// <summary>Whether the aircraft has gone past its bar on its way across the runway, or has not yet finished crossing it.</summary>

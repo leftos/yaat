@@ -23,17 +23,12 @@ public class ClearedRunwayTakenBackTests
     private const string Other = "SWA300";
     private const string Third = "SWA400";
     private const string Across = "crossing of";
-    private const string CouldNotApply = "could not apply";
+    internal const string CouldNotApply = "could not apply";
 
     public ClearedRunwayTakenBackTests() => TestVnasData.EnsureInitialized();
 
-    [Theory]
-    [InlineData("WAIT 90 TAXIAUTO 19R")]
-    [InlineData("WAIT 90 TAXI E 19R")]
-    [InlineData("WAIT 90 RES")]
-    [InlineData("BEHIND SWA400 TAXI E 19R")]
-    [InlineData("ONHO TAXIAUTO 19R")]
-    public void ATaxiOnAConditionAtTheBar_IsWaitedFor_ThoughItNamesNoCrossing(string command)
+    [Fact]
+    public void GoingOnLaterAtTheBar_IsWaitedFor_ThoughItNamesNoCrossing()
     {
         if (Load("SFO", null) is not { } room)
         {
@@ -43,12 +38,43 @@ public class ClearedRunwayTakenBackTests
         HoldingAtItsBar(room);
         room.HoldShortAt(Third, "1R", room.Bar("1R", 0));
         ReadyIn(room, 1);
-        room.Send(Other, command);
+        room.Send(Other, "WAIT 90 RES");
 
         AssertWaits(room, Across, "E", 30);
         AssertTakenBackBy(room, "HS 28R");
         AssertHoldsShortAndGoesAfterHim(room);
         Assert.Equal(1, TimesAsked(room));
+    }
+
+    /// <summary>A solo student's taxi clears no crossing, so there is none to ask about, but a hold short still goes behind it.</summary>
+    [Theory]
+    [InlineData("WAIT 90 TAXIAUTO 19R")]
+    [InlineData("WAIT 90 TAXI E 19R")]
+    [InlineData("BEHIND SWA400 TAXI E 19R")]
+    [InlineData("ONHO TAXIAUTO 19R")]
+    public void ATaxiOnAConditionAtTheBar_IsNotWaitedFor_WhenItNamesNoCrossing(string command)
+    {
+        if (Load("SFO", null) is not { } room)
+        {
+            return;
+        }
+
+        AircraftState other = HoldingAtItsBar(room);
+        room.HoldShortAt(Third, "1R", room.Bar("1R", 0));
+        ReadyIn(room, 1);
+        room.Send(Other, command);
+        Assert.Empty(Entries(room));
+        room.Send(Other, "HS 28R");
+        IEnumerable<ParsedCommand> given =
+        [
+            .. other.DeferredDispatches.SelectMany(deferral => deferral.Payload.Blocks).SelectMany(block => block.Commands),
+            .. other.Queue.Blocks.Where(block => !block.IsApplied).SelectMany(block => block.ParsedCommands ?? []),
+        ];
+        Assert.Single(given.OfType<HoldShortCommand>());
+
+        AssertOrderedWithinTwoSeconds(room);
+        AssertHoldsShortAndGoesAfterHim(room);
+        Assert.Equal(0, TimesAsked(room));
     }
 
     [Theory]
@@ -172,7 +198,7 @@ public class ClearedRunwayTakenBackTests
     }
 
     private static IReadOnlyList<ClearedRunwayEntry> EntriesOnto1L(SfoDepartureRoom room) =>
-        ClearedRunwayEntry.Of(room.Aircraft(Other), room.RunwayHere("1L"), room.Layout, Pilot);
+        ClearedRunwayEntry.Of(room.Aircraft(Other), room.RunwayHere("1L"), room.Layout, Pilot, isSoloRoom: true);
 
     private static bool HasEntered(SfoDepartureRoom room)
     {
@@ -321,14 +347,11 @@ public class ClearedRunwayTakenBackTests
     public static TheoryData<string, bool> OnACondition =>
         EachWithARestore(
             "BEHIND SWA400 TAXI E 19R CROSS 28R",
-            "BEHIND SWA400 TAXI E 19R",
             "BEHIND SWA400 TAXI E 19R, CROSS 28R",
             "WAIT 15 CROSS 28R",
             "WAIT 15 CROSS",
             "WAIT 15 CROSS 28R; SQ 1234",
             "WAIT 15 TAXI E 19R CROSS 28R",
-            "WAIT 15 TAXI E 19R",
-            "WAIT 15 TAXIAUTO 19R",
             "WAIT 15 RTAXI E CROSS 28R",
             "WAIT 15 RES CROSS 28R",
             "WAIT 15 RES",
@@ -472,13 +495,120 @@ public class ClearedRunwayTakenBackTests
         Assert.Empty(Entries(room));
     }
 
-    private static string Payload(SfoDepartureRoom room) =>
-        string.Join(
-            "; ",
-            Assert
-                .Single(room.Aircraft(Other).DeferredDispatches)
-                .Payload.Blocks.Select(block => string.Join(", ", block.Commands.Select(CommandDescriber.DescribeCommand)))
+    /// <summary>Told on its way to the bar to taxi later; the time comes while it stands there.</summary>
+    [Theory]
+    [InlineData("WAIT 60 TAXI E 19R, CROSS 28R", "HS 28R")]
+    [InlineData("WAIT 60 TAXI E 19R", "HS 28R")]
+    [InlineData("WAIT 60 TAXIAUTO 19R, CROSS 28R", "HS 28R")]
+    [InlineData("WAIT 60 TAXIAUTO 19R", "HS 28R")]
+    [InlineData("WAIT 60 RTAXI E, CROSS 28R", "HS 28R")]
+    [InlineData("WAIT 60 RTAXI E", "HS 28R")]
+    [InlineData("WAIT 60 RES, CROSS 28R", "HS 28R")]
+    [InlineData("WAIT 60 RES", "HS 28R")]
+    [InlineData("WAIT 60 TAXI E 19R, CROSS 28R", "HS 28R@E")]
+    [InlineData("WAIT 60 TAXI E 19R", "HS 28R@E")]
+    [InlineData("BEHIND SWA400 TAXI E 19R, CROSS 28R", "HS 28R")]
+    [InlineData("BEHIND SWA400 TAXI E 19R", "HS 28R")]
+    public void ATaxiForLater_GivenOnTheWayToTheBar_HoldsShortThere(string command, string holdShort)
+    {
+        if (Load("SFO", null) is not { } room)
+        {
+            return;
+        }
+
+        AircraftState other = CrosserBefore28R(room, 12);
+        room.HoldShortAt(Third, "1R", room.Bar("1R", 0));
+        room.Send(Other, command);
+        room.Send(Other, holdShort);
+        string left = Payload(room);
+        AssertReadsBackAsItsPayload(room);
+
+        int? firedAt = null;
+        for (int second = 1; second <= 200; second++)
+        {
+            if ((second == 60) && command.StartsWith("BEHIND", StringComparison.Ordinal))
+            {
+                room.Engine.World.RemoveAircraft(Third);
+            }
+
+            bool stoodAtTheBar = other.Phases?.CurrentPhase is HoldingShortPhase;
+            room.Engine.TickOneSecond();
+            Assert.False(IsAcross(room) || (other.Phases?.CurrentPhase is CrossingRunwayPhase), $"went across at {second} s: {State(room)}");
+            if ((firedAt is null) && (other.DeferredDispatches.Count == 0))
+            {
+                Assert.True(stoodAtTheBar, $"not at its bar at {second} s: {State(room)}");
+                firedAt = second;
+            }
+        }
+
+        Assert.InRange(firedAt ?? 0, 58, 65);
+        Assert.Equal(0, room.TimesSaid(Other, CouldNotApply));
+        HoldingShortPhase hold = Assert.IsType<HoldingShortPhase>(other.Phases?.CurrentPhase);
+        Assert.Contains("28R", hold.HoldShort.TargetName, StringComparison.Ordinal);
+        Assert.EndsWith($", {holdShort}", left, StringComparison.Ordinal);
+    }
+
+    /// <summary>The text a snapshot and the client's conditional list keep says what will be done.</summary>
+    internal static void AssertReadsBackAsItsPayload(SfoDepartureRoom room) =>
+        AssertReadsBackAsItsPayload(Assert.Single(room.Aircraft(Other).DeferredDispatches));
+
+    internal static void AssertReadsBackAsItsPayload(DeferredDispatch pending)
+    {
+        CompoundCommand whole = CommandParser.ParseCompound(pending.SourceText!).Value!;
+        List<ParsedBlock> readBack = Assert.IsType<List<ParsedBlock>>(CommandDispatcher.StripDeferralGateBlocks(whole));
+        Assert.Equal(
+            pending.Payload.Blocks.SelectMany(block => block.Commands).Select(CommandDescriber.DescribeCommand),
+            readBack.SelectMany(block => block.Commands).Select(CommandDescriber.DescribeCommand)
         );
+    }
+
+    /// <summary>The route it goes on along never meets the runway, so the hold short is left out and the aircraft still goes.</summary>
+    [Fact]
+    public void GoingOnLaterAwayFromTheRunway_StillGoes_AfterHoldShort()
+    {
+        if (Load("SFO", null) is not { } room)
+        {
+            return;
+        }
+
+        AircraftState other = room.Aircraft(Other);
+        room.Send(Other, "TAXIAUTO 1L");
+        SfoDepartureRoom.PutBefore(other, room.DepartureBarOf(other), 40);
+        room.Send(Other, "HOLD");
+        Assert.Equal(
+            ExplicitHoldShortOutcome.NotOnRoute,
+            HoldShortAnnotator.PlanExplicitHoldShort(room.Layout, other.Ground.AssignedTaxiRoute!, new HoldShortTarget("28R", null, false)).Outcome
+        );
+        room.Send(Other, "WAIT 10 RES");
+        room.Send(Other, "HS 28R");
+        Assert.True(room.TickUntil(() => other.DeferredDispatches.Count == 0, 15), State(room));
+        Assert.Equal(0, room.TimesSaid(Other, CouldNotApply));
+        Assert.True(room.TickUntil(() => other.GroundSpeed > 1, 10), State(room));
+    }
+
+    /// <summary>Its new route crosses 28R at D, so a hold short at E finds nothing there and the taxi goes without it.</summary>
+    [Fact]
+    public void ATaxiForLaterByAnotherTaxiway_StillGoes_AfterHoldShortAtAPlace()
+    {
+        if (Load("SFO", null) is not { } room)
+        {
+            return;
+        }
+
+        AircraftState other = room.Aircraft(Other);
+        other.Ground.Layout = room.Layout;
+        room.Send(Other, "WAIT 30 TAXI A D C 19R CROSS 28R");
+        room.Send(Other, "HS 28R@E");
+        Assert.True(room.TickUntil(() => other.DeferredDispatches.Count == 0, 35), State(room));
+        Assert.True(room.TimesSaid(Other, CouldNotApply) == 0, State(room));
+        Assert.IsType<TaxiingPhase>(other.Phases?.CurrentPhase);
+        Assert.Contains(other.Ground.AssignedTaxiRoute!.HoldShortPoints, bar => bar.TargetName!.Contains("28R", StringComparison.Ordinal));
+    }
+
+    internal static string Payload(SfoDepartureRoom room) => PayloadOf(Assert.Single(room.Aircraft(Other).DeferredDispatches));
+
+    internal static string PayloadOf(DeferredDispatch pending) =>
+        string.Join("; ", pending.Payload.Blocks.Select(block => string.Join(", ", block.Commands.Select(CommandDescriber.DescribeCommand))));
 
     [Fact]
     public void HoldShortAtAPlace_TakesBackTheClearancesThereAlone()
@@ -534,7 +664,7 @@ public class ClearedRunwayTakenBackTests
         other.Ground.CurrentTaxiway = "D";
 
         room.Send(Other, "WAIT 10 TAXIAUTO 19L");
-        Assert.NotEmpty(Entries(room));
+        Assert.Empty(Entries(room));
         room.Send(Other, "HS 28R");
         Assert.Empty(Entries(room));
         Assert.True(room.TickUntil(() => other.Phases?.CurrentPhase is TaxiingPhase, 30), $"{room.Heard(Other)}");

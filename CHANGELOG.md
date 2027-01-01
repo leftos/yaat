@@ -70,6 +70,7 @@
 - A BEHIND {traffic} PUSH or FOLLOWG waits until the traffic has passed the push or follow path, instead of starting as headings cross.
 - In solo sessions, the session report scores only the traffic you work and counts only your own commands, not a mentor's or an AI's.
 - A pilot told to taxi while still leaving a runway no longer reads back a crossing of it that nobody gave.
+- HS also takes back a CROSS of that runway given for later, with WAIT, BEHIND or AT, and a TAXI still waiting holds short of it too.
 - In solo sessions, IFR traffic a center student works is scored against 5 NM, not 3; pairs handed up by approach and growing are spared.
 - RTIS, RTISF, FOLLOW and FOLLOWF naming the aircraft's own callsign are refused instead of sending the pilot looking for itself.
 - In vStrips, a palm already resting on the racks when a pen stroke starts, or landing on the scrollbar during one, no longer scrolls them.

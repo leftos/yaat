@@ -262,7 +262,8 @@ public sealed record DispatchContext
     public int? HoldAltitudeLaterInBlock { get; internal init; }
 
     /// <summary>
-    /// True when a taxi clearance stands before the command being applied in its own block. Set per command as the block applies.
+    /// True when a taxi clearance, a RES that goes on with one or a CROSS stands before the command being applied in its own block. Set per
+    /// command as the block applies.
     /// </summary>
     internal bool FollowsATaxiInItsBlock { get; init; }
 

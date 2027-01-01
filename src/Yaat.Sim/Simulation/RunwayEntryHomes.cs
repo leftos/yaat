@@ -1,7 +1,6 @@
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.ControllerAi.Host;
-using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
@@ -18,7 +17,8 @@ namespace Yaat.Sim.Simulation;
 /// <param name="runway">The runway the clearances are for.</param>
 /// <param name="layout">The airport's ground layout.</param>
 /// <param name="waitingPilot">Who waits for those clearances: one that waits for him in turn is left out.</param>
-internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout layout, string waitingPilot)
+/// <param name="isSoloRoom">Whether the room is a solo student's, where a taxi clears no crossing by itself.</param>
+internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout layout, string waitingPilot, bool isSoloRoom)
 {
     /// <summary>The follow it is on, or takes up again behind the hold or the crossing it is in; its assigned route is then stale.</summary>
     private readonly FollowingPhase? _follow = aircraft.Phases is { CurrentPhase: FollowingPhase or HoldingShortPhase or CrossingRunwayPhase } phases
@@ -28,6 +28,10 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
     /// <summary>The hold it is in at a bar of the runway.</summary>
     private readonly HoldingShortPhase? _hold =
         (aircraft.Phases?.CurrentPhase is HoldingShortPhase { ProtectsARunway: true } hold) && IsBarOf(hold.HoldShort, runway) ? hold : null;
+
+    private readonly Lazy<IReadOnlySet<int>> _waitingTaxis = new(() =>
+        GivenForLater.WaitingTaxis(aircraft.DeferredDispatches, WaitingIn(aircraft), CommandsOf)
+    );
 
     private Phase? Current => aircraft.Phases?.CurrentPhase;
 
@@ -178,36 +182,62 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
             .SelectMany(GivenIn)
             .Concat(GivenInTheQueue())
             .Where(given => !given.WaitsForThePilot)
-            .SelectMany(given => OnceCarriedOut(given.Block, given.Index));
+            .SelectMany(given => LessThoseHeldShortOf(given.What, OnceCarriedOut(given.What)));
 
     /// <summary>
-    /// The entries the command at <paramref name="index"/> of <paramref name="block"/> clears it for once its condition is met. Told to taxi or to
-    /// go on at a bar of the runway it goes across there, whether or not the crossing is named, unless it is told to hold short with it.
+    /// The entries <paramref name="given"/> clears it for once its condition is met, whatever it is told to hold short of with it. Told to go on
+    /// at a bar of the runway it goes across there, whether or not the crossing is named, and told to taxi where a taxi clears that crossing.
     /// </summary>
-    private IEnumerable<ClearedRunwayEntry> OnceCarriedOut(IReadOnlyList<ParsedCommand> block, int index)
-    {
-        ParsedCommand command = block[index];
-        if (IsToldToHoldShort(block, index))
-        {
-            return [];
-        }
-
-        return !ClearsAcross(command) && ReleasesTheBarBeside(command) && (BarBeside() is { } bar)
+    private IEnumerable<ClearedRunwayEntry> OnceCarriedOut(GivenForLater given) =>
+        !ClearsAcross(given) && ReleasesTheBarBeside(given) && (BarBeside() is { } bar)
             ? AtBar(bar.Id, crosses: true, canBeCancelled: true)
-            : ClearedBy(command, atAKnownBar: true, elsewhere: true);
-    }
+            : ClearedBy(given, atAKnownBar: true, elsewhere: true);
 
     /// <summary>
-    /// Whether a hold short of the runway takes something from the command at <paramref name="index"/> of <paramref name="block"/>, which waits for
-    /// its condition: a clearance across it, or onto it at a crossing bar, at <paramref name="onTaxiway"/> when that is given. A clearance of a
-    /// departure at its own bar is cancelled as a takeoff clearance is.
+    /// Whether a hold short of the runway takes something from <paramref name="given"/>, which waits for its condition: a clearance across it, or
+    /// onto it at a crossing bar, at <paramref name="onTaxiway"/> when that is given. A clearance of a departure at its own bar is cancelled as a
+    /// takeoff clearance is.
     /// </summary>
-    public bool IsTakenBack(IReadOnlyList<ParsedCommand> block, int index, string? onTaxiway)
+    public bool IsTakenBack(GivenForLater given, string? onTaxiway)
     {
         bool atItsDepartureBar = _hold is null ? DepartureBarAhead() is not null : !CrossingRows.IsCrossingBar(_hold.HoldShort);
-        return !(atItsDepartureBar && ClearsOnto(block[index]))
-            && OnceCarriedOut(block, index).Any(entry => (onTaxiway is null) || IsAtABarOn(entry, onTaxiway));
+        return !(atItsDepartureBar && ClearsOnto(given.Command))
+            && !IsHeldShort(given, onTaxiway)
+            && OnceCarriedOut(given).Any(entry => (onTaxiway is null) || IsAtABarOn(entry, onTaxiway));
     }
+
+    /// <summary>
+    /// Whether <paramref name="given"/> has the aircraft taxi, or clears a taxi of its transmission, or one that waits beside it, across the
+    /// runway, or may by then, as a bare CROSS behind a RES. A follow stops at every bar it is not cleared across, so it is none.
+    /// </summary>
+    public bool IsPartOfATaxi(GivenForLater given) =>
+        IsTaxi(given.Command)
+        || (
+            (given.Command is CrossRunwayCommand)
+            && (IsBareCross(given.Command) || ClearsAcross(given))
+            && (IsForAWaitingTaxi(given) || given.Before.Concat(given.Block).Any(IsTaxi))
+        );
+
+    /// <summary>
+    /// Whether <paramref name="given"/> is a bare CROSS behind a RES while the next bar is another runway's. It stays for that bar, and may be
+    /// for this runway's once the aircraft is past it.
+    /// </summary>
+    public bool IsForAnotherBarBehindARes(GivenForLater given) =>
+        IsBareCross(given.Command) && !IsForWhateverBarIsNext(given) && !ClearsAcross(given);
+
+    /// <summary>
+    /// Whether <paramref name="given"/>, or a command behind it in its block, holds short of the runway: everywhere, or at
+    /// <paramref name="onTaxiway"/> when that is given.
+    /// </summary>
+    public bool IsHeldShort(GivenForLater given, string? onTaxiway) =>
+        !ClearsOnto(given.Command) && HoldShortsBehind(given).Any(target => Covers(target, onTaxiway));
+
+    private static bool IsTaxi(ParsedCommand command) => (command is ResumeCommand) || IsNewRoute(command);
+
+    internal static bool IsNewRoute(ParsedCommand command) => command is TaxiCommand or TaxiAutoCommand or ReRouteTaxiCommand;
+
+    private static bool Covers(HoldShortTarget target, string? onTaxiway) =>
+        (target.OnTaxiway is null) || string.Equals(target.OnTaxiway, onTaxiway, StringComparison.OrdinalIgnoreCase);
 
     public bool IsThisRunway(string designator) => ClearedRunwayEntry.IsOf(designator, runway);
 
@@ -216,14 +246,32 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
             (node.Position == entry.At) && RunwayOccupancy.IsBarOf(layout, node.Id, runway) && node.Edges.Exists(edge => edge.MatchesTaxiway(taxiway))
         );
 
-    /// <summary>A route from the bar, or going on from a hold there that is no departure's, releases it without a CROSS.</summary>
-    private bool ReleasesTheBarBeside(ParsedCommand command) =>
-        (command is TaxiCommand or TaxiAutoCommand)
-        || ((command is ResumeCommand) && ((_hold is null) || CrossingRows.IsCrossingBar(_hold.HoldShort)));
+    /// <summary>
+    /// A route from the bar releases it without a CROSS where a taxi clears that crossing, and so does going on from a hold there that is no
+    /// departure's.
+    /// </summary>
+    private bool ReleasesTheBarBeside(GivenForLater given) =>
+        ((given.Command is TaxiCommand or TaxiAutoCommand) && GroundCommandHandler.TaxiClearsHeldCrossing(isSoloRoom, given.IsControllerAi))
+        || ((given.Command is ResumeCommand) && ((_hold is null) || CrossingRows.IsCrossingBar(_hold.HoldShort)));
 
-    /// <summary>Whether the command holds short of the runway itself, or one behind it in its block does.</summary>
-    private bool IsToldToHoldShort(IReadOnlyList<ParsedCommand> block, int index) =>
-        !ClearsOnto(block[index]) && block.Skip(index).SelectMany(HoldShortsOf).Any(HoldsItThere);
+    /// <summary>
+    /// <paramref name="entries"/> less those at a bar <paramref name="given"/>, or a command behind it in its block, holds short at. A clearance
+    /// onto the runway is no crossing, and stays.
+    /// </summary>
+    private IEnumerable<ClearedRunwayEntry> LessThoseHeldShortOf(GivenForLater given, IEnumerable<ClearedRunwayEntry> entries)
+    {
+        if (ClearsOnto(given.Command))
+        {
+            return entries;
+        }
+
+        List<HoldShortTarget> holds = [.. HoldShortsBehind(given)];
+        return entries.Where(entry => !holds.Exists(target => (target.OnTaxiway is not { } taxiway) || IsAtABarOn(entry, taxiway)));
+    }
+
+    /// <summary>The hold shorts of the runway given with the command or behind it in its block.</summary>
+    private IEnumerable<HoldShortTarget> HoldShortsBehind(GivenForLater given) =>
+        given.Block.Skip(given.Index).SelectMany(HoldShortsOf).Where(IsHoldShortOfIt);
 
     private static IEnumerable<HoldShortTarget> HoldShortsOf(ParsedCommand command) =>
         command switch
@@ -236,11 +284,7 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
             _ => [],
         };
 
-    private bool HoldsItThere(HoldShortTarget target) =>
-        !target.IsSpot
-        && CommandParser.IsRunwayArg(target.Target)
-        && IsThisRunway(target.Target)
-        && ((target.OnTaxiway is not { } taxiway) || (BarBeside() is not { } bar) || bar.Edges.Exists(edge => edge.MatchesTaxiway(taxiway)));
+    private bool IsHoldShortOfIt(HoldShortTarget target) => !target.IsSpot && CommandParser.IsRunwayArg(target.Target) && IsThisRunway(target.Target);
 
     /// <summary>
     /// What the pilot has been told and has not acted on. A crossing, line-up or takeoff clearance at a bar that is known can be taken back at
@@ -256,57 +300,56 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
 
     private IEnumerable<ClearedRunwayEntry> NotActedOn(Given given)
     {
-        if (IsToldToHoldShort(given.Block, given.Index))
-        {
-            return [];
-        }
-
-        bool movesIt = given.Command is TaxiCommand or TaxiAutoCommand or ReRouteTaxiCommand or ResumeCommand or FollowGroundCommand;
-        return movesIt && (BarBeside() is { } bar)
-            ? AtBar(bar.Id, crosses: true, canBeCancelled: false)
-            : ClearedBy(given.Command, atAKnownBar: !movesIt && given.IsImmediate, elsewhere: false);
+        ParsedCommand command = given.What.Command;
+        bool movesIt = IsTaxi(command) || (command is FollowGroundCommand);
+        return LessThoseHeldShortOf(
+            given.What,
+            movesIt && !MayCrossElsewhere(given.What) && (BarBeside() is { } bar)
+                ? AtBar(bar.Id, crosses: true, canBeCancelled: false)
+                : ClearedBy(given.What, atAKnownBar: !movesIt && given.What.IsImmediate, elsewhere: false)
+        );
     }
 
     /// <summary>A command it has been given and has not carried out.</summary>
-    /// <param name="Block">The commands of its block.</param>
-    /// <param name="Index">Which of them it is.</param>
-    /// <param name="IsImmediate">Whether it takes effect as soon as the pilot reacts, with no condition, time or distance to wait for.</param>
+    /// <param name="What">The command, in its transmission.</param>
     /// <param name="WaitsForThePilot">Whether it waits for the pilot who waits for this aircraft.</param>
-    private readonly record struct Given(IReadOnlyList<ParsedCommand> Block, int Index, bool IsImmediate, bool WaitsForThePilot)
-    {
-        public ParsedCommand Command => Block[Index];
-    }
+    private readonly record struct Given(GivenForLater What, bool WaitsForThePilot);
 
     private IEnumerable<Given> GivenIn(DeferredDispatch deferral)
     {
         bool waitsForThePilot = IsThePilot(deferral.GiveWayTarget);
-        bool isImmediate = deferral.IsReactionDelay;
-        foreach (ParsedBlock block in deferral.Payload.Blocks)
+        foreach (GivenForLater start in GivenForLater.StartsOfBlocks(deferral, _waitingTaxis.Value))
         {
+            ParsedBlock block = deferral.Payload.Blocks[start.BlockIndex];
             waitsForThePilot |= (block.Condition is GiveWayCondition giveWay) && IsThePilot(giveWay.TargetCallsign);
-            isImmediate &= ReactionDelayed.IsImmediate(block);
-            for (int i = 0; i < block.Commands.Count; i++)
+            foreach (GivenForLater given in start.InItsBlock)
             {
-                yield return new Given(block.Commands, i, isImmediate, waitsForThePilot);
+                yield return new Given(given, waitsForThePilot);
             }
         }
     }
 
+    private static List<CommandBlock> WaitingIn(AircraftState aircraft) =>
+        aircraft.Queue.Blocks.FindAll(block => !block.IsApplied && !block.IsPassed);
+
+    /// <summary>
+    /// The commands are null only between a restore and the start of the next second, where the engine reads them from their text again.
+    /// </summary>
+    private static IReadOnlyList<ParsedCommand> CommandsOf(CommandBlock block) => block.ParsedCommands ?? [];
+
     private IEnumerable<Given> GivenInTheQueue()
     {
         var behindThePilot = new HashSet<int>();
-        foreach (CommandBlock block in aircraft.Queue.Blocks.Where(block => !block.IsApplied && !block.IsPassed))
+        foreach ((CommandBlock block, GivenForLater start) in GivenForLater.StartsOfBlocks(WaitingIn(aircraft), CommandsOf, _waitingTaxis.Value))
         {
             if ((block.Trigger is { Type: BlockTriggerType.GiveWay } trigger) && IsThePilot(trigger.TargetCallsign))
             {
                 behindThePilot.Add(block.TransmissionId);
             }
 
-            // Null only between a restore and the start of the next second, where the engine reads them from their text again.
-            List<ParsedCommand> commands = block.ParsedCommands ?? [];
-            for (int i = 0; i < commands.Count; i++)
+            foreach (GivenForLater given in start.InItsBlock)
             {
-                yield return new Given(commands, i, IsImmediate: false, behindThePilot.Contains(block.TransmissionId));
+                yield return new Given(given, behindThePilot.Contains(block.TransmissionId));
             }
         }
     }
@@ -314,32 +357,84 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
     private bool IsThePilot(string? callsign) => string.Equals(callsign, waitingPilot, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The entries onto the runway <paramref name="command"/> clears it for once carried out: at the bars its hold, its follow or its route have,
+    /// The entries onto the runway <paramref name="given"/> clears it for once carried out: at the bars its hold, its follow or its route have,
     /// else at the one beside it, else at any it may come to.
     /// </summary>
-    private IEnumerable<ClearedRunwayEntry> ClearedBy(ParsedCommand command, bool atAKnownBar, bool elsewhere)
+    private IEnumerable<ClearedRunwayEntry> ClearedBy(GivenForLater given, bool atAKnownBar, bool elsewhere)
     {
-        bool crosses = ClearsAcross(command);
-        if (!crosses && !ClearsOnto(command))
+        bool crosses = ClearsAcross(given);
+        if (!crosses && !ClearsOnto(given.Command))
         {
             return [];
         }
 
-        List<int> bars = IsBareCross(command) && (BarBeside() is null) && (NextToCross() is { } next) ? [next.NodeId] : [.. KnownBars(crosses)];
+        List<int> bars = BarsNamedBy(given, crosses);
         if (bars.Count > 0)
         {
             return bars.SelectMany(bar => AtBar(bar, crosses, atAKnownBar));
         }
 
-        return LahsoHold() is null ? AtAnyBar(crosses, elsewhere) : [new ClearedRunwayEntry(WhereItsRunwayMeets(), null, crosses, elsewhere)];
+        return LahsoHold() is null ? AtAnyBar(given, crosses, elsewhere) : [new ClearedRunwayEntry(WhereItsRunwayMeets(), null, crosses, elsewhere)];
     }
 
+    private List<int> BarsNamedBy(GivenForLater given, bool crosses)
+    {
+        if (IsOnANewRoute(given))
+        {
+            return [];
+        }
+
+        HoldShortPoint? next = IsBareCross(given.Command) && (BarBeside() is null) ? NextToCross() : null;
+        IEnumerable<int> first = next is null ? [] : [next.NodeId];
+        if (IsForWhateverBarIsNext(given))
+        {
+            return [.. first.Concat(BarsForABareCross()).Distinct()];
+        }
+
+        return [.. next is null ? KnownBars(crosses) : first];
+    }
+
+    /// <summary>
+    /// Whether the command is for a route that replaces the one the aircraft has, whose bars then say nothing: a taxi, or a crossing given behind
+    /// one in its transmission, ahead of one in its block, which carries it onto its route, or for one that waits beside it.
+    /// </summary>
+    private static bool IsOnANewRoute(GivenForLater given) =>
+        IsNewRoute(given.Command) || (IsCrossing(given.Command) && (IsForAWaitingTaxi(given) || given.Before.Concat(given.Block).Any(IsNewRoute)));
+
+    /// <summary>
+    /// Whether the crossing may be for the route of a taxi given in another transmission, which the aircraft does not have yet. A bare CROSS the
+    /// pilot is only reacting to is for the next bar of the route it has.
+    /// </summary>
+    private static bool IsForAWaitingTaxi(GivenForLater given) =>
+        given.AnotherTaxiWaits && IsCrossing(given.Command) && (!IsBareCross(given.Command) || IsForWhateverBarIsNext(given));
+
+    /// <summary>
+    /// Whether it is a bare CROSS that waits and of which nothing says at which bar it will come due: it clears whichever is next by then. Behind a
+    /// taxi of its own it is for that taxi's route, and behind a RES of its own for the bar that is next now, unless a taxi of another transmission
+    /// waits. Every hold short of a runway takes it back, and it counts for each runway ahead.
+    /// </summary>
+    public static bool IsForWhateverBarIsNext(GivenForLater given) =>
+        IsBareCross(given.Command) && !given.IsImmediate && !given.Before.Any(IsNewRoute) && (given.AnotherTaxiWaits || !given.Before.Any(IsTaxi));
+
+    /// <summary>Whether the command is a CROSS, or a RES that names the runways to cross.</summary>
+    private static bool IsCrossing(ParsedCommand command) => command is CrossRunwayCommand or ResumeCommand { CrossRunways.Count: > 0 };
+
+    /// <summary>
+    /// Whether the crossing may be at another bar than the one the aircraft stands at: its route is not known yet, and it is told to hold short
+    /// at one place.
+    /// </summary>
+    private bool MayCrossElsewhere(GivenForLater given) =>
+        IsOnANewRoute(given) && ClearsAcross(given) && HoldShortsBehind(given).Any(target => target.OnTaxiway is not null);
+
     /// <summary>At every bar it may come to by a clearance not in effect yet, since nothing says which; where it is when there is none.</summary>
-    private IEnumerable<ClearedRunwayEntry> AtAnyBar(bool crosses, bool canBeCancelled)
+    private IEnumerable<ClearedRunwayEntry> AtAnyBar(GivenForLater given, bool crosses, bool canBeCancelled)
     {
         if (BarBeside() is { } beside)
         {
-            return AtBar(beside.Id, crosses, canBeCancelled);
+            IEnumerable<ClearedRunwayEntry> there = AtBar(beside.Id, crosses, canBeCancelled);
+            IEnumerable<GroundNode> others = RunwayHoldBars.SameSideBars(layout, runway, aircraft.Position).Where(bar => bar.Id != beside.Id);
+            bool isForAnyBar = IsForWhateverBarIsNext(given) && IsForAWaitingTaxi(given);
+            return isForAnyBar || MayCrossElsewhere(given) ? there.Concat(AtAnyOf(others, crosses, canBeCancelled)) : there;
         }
 
         List<ClearedRunwayEntry> entries =
@@ -353,16 +448,26 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
 
     private static bool IsBareCross(ParsedCommand command) => command is CrossRunwayCommand { RunwayIds.Count: 0, HoldShorts.Count: 0 };
 
-    private bool ClearsAcross(ParsedCommand command) =>
-        command switch
+    /// <summary>
+    /// Whether the command clears it across the runway, or may. Hold shorts and the simulated tower's list both read a bare CROSS here.
+    /// </summary>
+    public bool ClearsAcross(GivenForLater given) =>
+        given.Command switch
         {
-            CrossRunwayCommand when IsBareCross(command) => IsNextToCross(),
+            CrossRunwayCommand when IsBareCross(given.Command) => MayBareCrossClearIt(given),
             CrossRunwayCommand cross => cross.RunwayIds.Any(IsThisRunway),
             TaxiCommand { CrossRunways: { } crossed } => crossed.Exists(IsThisRunway),
             ReRouteTaxiCommand { Route.CrossRunways: { } crossed } => crossed.Exists(IsThisRunway),
             ResumeCommand resume => resume.CrossRunways.Any(IsThisRunway),
             _ => false,
         };
+
+    /// <summary>
+    /// Which bar a bare CROSS behind a taxi will be for is not known before the taxi is carried out, so it counts for each runway, and so does one
+    /// that waits while a new route does. Without one it may be for each runway ahead on the route the aircraft has, or for the next alone.
+    /// </summary>
+    private bool MayBareCrossClearIt(GivenForLater given) =>
+        given.Before.Any(IsNewRoute) || IsNextToCross() || (IsForWhateverBarIsNext(given) && (IsOnANewRoute(given) || BarsForABareCross().Any()));
 
     private bool ClearsOnto(ParsedCommand command) =>
         command switch
@@ -388,15 +493,21 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
     /// <summary>Whether the runway is the one a CROSS that names none is for: held short of, or the next to hold short of.</summary>
     private bool IsNextToCross() => (BarBeside() is not null) || (LahsoHold() is not null) || (NextToCross() is not null);
 
-    /// <summary>The bar on its route a bare CROSS would clear, when that is one of the runway; held anywhere, it is for that hold instead.</summary>
+    /// <summary>
+    /// The bar on its route a bare CROSS would clear, when that is one of the runway; held anywhere, it is for that hold instead. At the
+    /// departure's own bar it takes the route on across.
+    /// </summary>
     private HoldShortPoint? NextToCross() =>
         (Current is not (HoldingShortPhase or RunwayHoldingPhase))
         && (aircraft.ActiveOrStoredTaxiRoute is { } route)
         && (GroundCommandHandler.NextToCross(route) is { } next)
-        && CrossingRows.IsCrossingBar(next)
+        && IsForABareCross(next)
         && IsBarOf(next, runway)
             ? next
             : null;
+
+    /// <summary>A follower's assigned route is stale, so the departure's bar on it says nothing.</summary>
+    private bool IsForABareCross(HoldShortPoint bar) => _follow is null ? HoldingShortPhase.ProtectsRunway(bar) : CrossingRows.IsCrossingBar(bar);
 
     /// <summary>The bars of the runway a clearance could be for that its hold, its follow or its route show now.</summary>
     private IEnumerable<int> KnownBars(bool crosses)
@@ -412,9 +523,15 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
             return (_hold is null) && (DepartureBarAhead() is { } bar) ? [bar] : held;
         }
 
-        TaxiRoute?[] routes = [aircraft.Ground.AssignedTaxiRoute, aircraft.Phases?.TaxiRoute];
-        return held.Concat(routes.OfType<TaxiRoute>().SelectMany(CrossingsAheadOn).Select(bar => bar.NodeId));
+        return held.Concat(Routes().SelectMany(CrossingsAheadOn).Select(bar => bar.NodeId));
     }
+
+    /// <summary>The bars of the runway a bare CROSS that waits may be for: those of its crossings, and the departure's own bar.</summary>
+    private IEnumerable<int> BarsForABareCross() =>
+        KnownBars(crosses: true).Concat(_follow is null ? Routes().Select(DepartureBarAheadOn).OfType<int>() : []);
+
+    /// <summary>The route it has, and the one stored for after the rollout or the exit.</summary>
+    private IEnumerable<TaxiRoute> Routes() => new[] { aircraft.Ground.AssignedTaxiRoute, aircraft.Phases?.TaxiRoute }.OfType<TaxiRoute>();
 
     private IEnumerable<ClearedRunwayEntry> ClearedCrossingsOn(TaxiRoute route) =>
         CrossingsAheadOn(route).Where(bar => bar.IsCleared).SelectMany(bar => AtBar(bar.NodeId, crosses: true, canBeCancelled: true));
@@ -456,12 +573,12 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
         return !isBesideTheEdge && (alongFt >= 0) && (alongFt <= runway.PavementLengthFt);
     }
 
-    private int? DepartureBarAhead() =>
-        aircraft.Ground.AssignedTaxiRoute is { } route
-            ? route
-                .HoldShortPoints.FindLast(bar => (bar.Reason == HoldShortReason.DestinationRunway) && IsBarOf(bar, runway) && IsAhead(route, bar))
-                ?.NodeId
-            : null;
+    private int? DepartureBarAhead() => aircraft.Ground.AssignedTaxiRoute is { } route ? DepartureBarAheadOn(route) : null;
+
+    private int? DepartureBarAheadOn(TaxiRoute route) =>
+        route
+            .HoldShortPoints.FindLast(bar => (bar.Reason == HoldShortReason.DestinationRunway) && IsBarOf(bar, runway) && IsAhead(route, bar))
+            ?.NodeId;
 
     private GroundNode? NextBarOfTheFollow() =>
         (Current is FollowingPhase) && (FollowingPhase.DrivenRouteOf(aircraft) is { } route)

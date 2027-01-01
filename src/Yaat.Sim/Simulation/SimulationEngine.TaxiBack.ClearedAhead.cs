@@ -29,9 +29,10 @@ public sealed partial class SimulationEngine
     /// Who is cleared to enter the runway between the pilot and <paramref name="exitEnd"/> and is not on it yet. What such an aircraft waits for
     /// itself plays no part, since that may end at any time.
     /// </summary>
-    private static List<ClearedAircraft> ClearedAhead(PilotOnRunway pilot, LatLon exitEnd, List<AircraftState> traffic)
+    private List<ClearedAircraft> ClearedAhead(PilotOnRunway pilot, LatLon exitEnd, List<AircraftState> traffic)
     {
         List<ClearedAircraft> found = [];
+        bool isSoloRoom = Scenario!.SoloTrainingMode;
         foreach (AircraftState other in traffic)
         {
             if (ReferenceEquals(other, pilot.Aircraft) || HasEntered(other, pilot))
@@ -39,7 +40,7 @@ public sealed partial class SimulationEngine
                 continue;
             }
 
-            foreach (ClearedRunwayEntry entry in ClearedRunwayEntry.Of(other, pilot.Runway, pilot.Layout, pilot.Aircraft.Callsign))
+            foreach (ClearedRunwayEntry entry in ClearedRunwayEntry.Of(other, pilot.Runway, pilot.Layout, pilot.Aircraft.Callsign, isSoloRoom))
             {
                 if (IsAheadUpTo(pilot, exitEnd, other, entry.At))
                 {

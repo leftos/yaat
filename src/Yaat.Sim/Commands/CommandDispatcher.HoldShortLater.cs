@@ -11,8 +11,9 @@ namespace Yaat.Sim.Commands;
 public static partial class CommandDispatcher
 {
     /// <summary>
-    /// <c>HS</c> with all it takes back. One that takes back nothing but a clearance given for later is taken too, and so is one given with a taxi
-    /// for later whose route never meets the runway: the taxi stands.
+    /// <c>HS</c> with all it takes back. One that takes back nothing but a clearance given for later is taken too, unless that is a bare CROSS and
+    /// the runway is not ahead, and so is one given with a taxi for later whose route has no bar it names: the taxi stands, and a warning says that
+    /// the hold short does not.
     /// </summary>
     private static CommandResult HoldShortNowAndLater(
         AircraftState aircraft,
@@ -22,18 +23,47 @@ public static partial class CommandDispatcher
     )
     {
         CommandResult result = GroundCommandHandler.HoldShort(aircraft, hs, groundLayout, ctx.ActiveRunways);
-        bool tookBack = TakeBackWhatIsForLater(aircraft, hs.Target, groundLayout, ctx);
-        return result.Success || !(tookBack || KeepsClearByItsRoute(aircraft, hs.Target, ctx))
-            ? result
-            : GroundCommandHandler.HoldShortReadback(hs.Target, unable: false);
+        bool isForLater = TakeBackWhatIsForLater(aircraft, hs.Target, groundLayout, ctx);
+        if (result.Success)
+        {
+            return result;
+        }
+
+        bool taxiStands = KeepsClearByItsRoute(aircraft, hs.Target, groundLayout, ctx);
+        if (taxiStands && aircraft.HoldShortsNotApplied.IsNew(hs.Target, ctx.GivenTransmissionId))
+        {
+            aircraft.PendingWarnings.Add($"HS {hs.Target.ToCanonical()} not applied: not on the route");
+        }
+
+        return isForLater || taxiStands ? GroundCommandHandler.HoldShortReadback(hs.Target, unable: false) : result;
     }
 
-    private static bool KeepsClearByItsRoute(AircraftState aircraft, HoldShortTarget target, DispatchContext ctx) =>
-        ctx.FiresOnACondition
-        && ctx.FollowsATaxiInItsBlock
-        && IsRunway(target)
-        && (aircraft.ActiveOrStoredTaxiRoute is { } route)
-        && !route.HoldShortPoints.Exists(bar => HoldShortAnnotator.TargetMatches(bar.TargetName, target.MatchKey));
+    /// <summary>
+    /// Whether the hold short, behind a taxi or a crossing that waited for its condition, has nothing left to hold short of: no bar it names is
+    /// ahead on the route. Refusing it would refuse the taxi with it.
+    /// </summary>
+    private static bool KeepsClearByItsRoute(
+        AircraftState aircraft,
+        HoldShortTarget target,
+        AirportGroundLayout? groundLayout,
+        DispatchContext ctx
+    ) => ctx.FiresOnACondition && ctx.FollowsATaxiInItsBlock && IsRunway(target) && FindsNoBar(OutcomeOnItsRoute(aircraft, target, groundLayout));
+
+    /// <summary>Every deferral of the aircraft, those set aside while another one fires included.</summary>
+    private static List<List<DeferredDispatch>> PoolsOf(AircraftState aircraft, DispatchContext ctx) =>
+        [aircraft.DeferredDispatches, .. ctx.DeferralsSetAside];
+
+    private static List<ParsedCommand> CommandsOfQueued(CommandBlock block, AircraftState aircraft) =>
+        block.ParsedCommands ?? CommandsFromSource(block, aircraft) ?? [];
+
+    private static bool FindsNoBar(ExplicitHoldShortOutcome? outcome) =>
+        outcome is null or ExplicitHoldShortOutcome.NotOnRoute or ExplicitHoldShortOutcome.AlreadyEntered;
+
+    /// <summary>What the hold short does to the route the aircraft has; null when it has none.</summary>
+    private static ExplicitHoldShortOutcome? OutcomeOnItsRoute(AircraftState aircraft, HoldShortTarget target, AirportGroundLayout? groundLayout) =>
+        aircraft.ActiveOrStoredTaxiRoute is { } route
+            ? HoldShortAnnotator.PlanExplicitHoldShort(aircraft.Ground.Layout ?? groundLayout, route, target).Outcome
+            : null;
 
     private static bool IsRunway(HoldShortTarget target) => !target.IsSpot && CommandParser.IsRunwayArg(target.Target);
 
@@ -41,43 +71,156 @@ public static partial class CommandDispatcher
     /// Takes the runway of <paramref name="target"/> out of everything given before this command that waits for its condition. A reaction delay is
     /// left alone, since the pilot acts on what he is told in the order he is told it.
     /// </summary>
+    /// <returns>Whether the hold short means something for what waits (<see cref="TakenBack.IsAnsweredBy"/>).</returns>
     private static bool TakeBackWhatIsForLater(AircraftState aircraft, HoldShortTarget target, AirportGroundLayout? groundLayout, DispatchContext ctx)
     {
-        if (
-            !aircraft.IsOnGround
-            || !IsRunway(target)
-            || ((aircraft.Ground.Layout ?? groundLayout) is not { } layout)
-            || (ResolveRunway(aircraft, target.Target) is not { } runway)
-        )
+        if (HomesOf(aircraft, target, groundLayout, ctx) is not { } homes)
         {
             return false;
         }
 
-        var takesBack = new TakenBack(new RunwayEntryHomes(aircraft, runway, layout, waitingPilot: ""), target);
-        bool tookBack = false;
-        List<List<DeferredDispatch>> pools = [aircraft.DeferredDispatches, .. ctx.DeferralsSetAside];
+        List<List<DeferredDispatch>> pools = PoolsOf(aircraft, ctx);
+        // Read as a whole first, since each block that loses something is replaced in the queue.
+        IReadOnlySet<int> waitingTaxis = WaitingTaxisOf(aircraft, pools);
+        List<(CommandBlock Block, GivenForLater Start)> queued = StartsOfQueued(aircraft, waitingTaxis, ctx);
+        List<GivenForLater> commands =
+        [
+            .. pools
+                .SelectMany(pool => WaitingIn(pool, ctx))
+                .SelectMany(pending => GivenForLater.StartsOfBlocks(pending, waitingTaxis))
+                .Concat(queued.Select(block => block.Start))
+                .SelectMany(start => start.InItsBlock),
+        ];
+        // Past the bar the hold short is refused, unless a crossing for later gives it something to hold: then every taxi for later gets it, or
+        // auto-cross would take the one that lost the crossing across.
+        bool holdsLater =
+            (OutcomeOnItsRoute(aircraft, target, groundLayout) is not ExplicitHoldShortOutcome.AlreadyEntered) || commands.Exists(homes.ClearsAcross);
+        WarnOfBareCrossings(aircraft, commands);
+        var takesBack = new TakenBack(homes, target, holdsLater, waitingTaxis);
+        bool isForLater = commands.Exists(takesBack.IsAnsweredBy);
         foreach (List<DeferredDispatch> pool in pools)
         {
-            tookBack |= TakeBackFrom(pool, aircraft, takesBack, ctx);
+            TakeBackFrom(pool, aircraft, takesBack, ctx);
         }
 
-        List<CommandBlock> waiting = aircraft.Queue.Blocks.FindAll(b => !b.IsApplied && !b.IsPassed);
-        foreach (CommandBlock block in waiting.Where(b => b.GivenTransmissionId < ctx.GivenTransmissionId))
+        foreach ((CommandBlock block, GivenForLater start) in queued)
         {
-            tookBack |= TakeBackFrom(block, aircraft, takesBack, ctx);
+            TakeBackFrom(block, start, aircraft, takesBack, ctx);
         }
 
-        return tookBack;
+        return isForLater;
     }
+
+    private static IReadOnlySet<int> WaitingTaxisOf(AircraftState aircraft, List<List<DeferredDispatch>> pools) =>
+        GivenForLater.WaitingTaxis(
+            pools.SelectMany(pool => pool),
+            aircraft.Queue.Blocks.Where(block => !block.IsApplied && !block.IsPassed),
+            block => CommandsOfQueued(block, aircraft)
+        );
+
+    /// <summary>The blocks of the queue given before this command that wait.</summary>
+    private static List<(CommandBlock Block, GivenForLater Start)> StartsOfQueued(
+        AircraftState aircraft,
+        IReadOnlySet<int> waitingTaxis,
+        DispatchContext ctx
+    )
+    {
+        List<CommandBlock> waiting = aircraft.Queue.Blocks.FindAll(block =>
+            !block.IsApplied && !block.IsPassed && (block.GivenTransmissionId < ctx.GivenTransmissionId)
+        );
+        return [.. GivenForLater.StartsOfBlocks(waiting, block => CommandsOfQueued(block, aircraft), waitingTaxis)];
+    }
+
+    /// <summary>A bare CROSS that goes may have been meant for another runway, so the controller is told of it and can give it again.</summary>
+    private static void WarnOfBareCrossings(AircraftState aircraft, List<GivenForLater> commands)
+    {
+        List<GivenForLater> bare = commands.FindAll(RunwayEntryHomes.IsForWhateverBarIsNext);
+        if (bare.Count > 0)
+        {
+            WarnCutWhole(aircraft, bare.Select(crossing => crossing.Command));
+        }
+    }
+
+    /// <summary>Reads which commands clear the aircraft for the runway of <paramref name="target"/>; null when there is nothing to read.</summary>
+    private static RunwayEntryHomes? HomesOf(
+        AircraftState aircraft,
+        HoldShortTarget target,
+        AirportGroundLayout? groundLayout,
+        DispatchContext ctx
+    ) =>
+        aircraft.IsOnGround
+        && IsRunway(target)
+        && ((aircraft.Ground.Layout ?? groundLayout) is { } layout)
+        && (ResolveRunway(aircraft, target.Target) is { } runway)
+            ? new RunwayEntryHomes(aircraft, runway, layout, waitingPilot: "", ctx.SoloTrainingMode)
+            : null;
 
     /// <summary>What a hold short takes back.</summary>
     /// <param name="Homes">Reads which commands clear the aircraft for the runway.</param>
     /// <param name="Target">The runway, and the taxiway when one is named.</param>
-    private sealed record TakenBack(RunwayEntryHomes Homes, HoldShortTarget Target);
+    /// <param name="HoldsLater">Whether a taxi for later gets the hold short behind it.</param>
+    /// <param name="WaitingTaxis">The transmissions with a taxi for later (<see cref="GivenForLater.WaitingTaxis"/>).</param>
+    private sealed record TakenBack(RunwayEntryHomes Homes, HoldShortTarget Target, bool HoldsLater, IReadOnlySet<int> WaitingTaxis)
+    {
+        /// <summary>What stands in place of <paramref name="given"/>; null when it stays as it is.</summary>
+        public IEnumerable<ParsedCommand>? InPlaceOf(GivenForLater given)
+        {
+            if (RunwayEntryHomes.IsForWhateverBarIsNext(given))
+            {
+                return [];
+            }
+
+            if (StaysUnderTheHoldShort(given))
+            {
+                return WithTheHoldShortBehind(given);
+            }
+
+            if (!Homes.IsTakenBack(given, Target.OnTaxiway) && !NeedsTheHoldShort(given))
+            {
+                return null;
+            }
+
+            IEnumerable<ParsedCommand> left = WithoutTheRunway(given.Command, this);
+            return given.InItsBlock.Skip(given.Index + 1).Any(StaysUnderTheHoldShort)
+                ? left.Where(command => command != new HoldShortCommand(Target))
+                : left;
+        }
+
+        /// <summary>
+        /// Whether the hold short goes behind the command or takes back a clearance that could be for the runway. A bare CROSS goes either way, but
+        /// with the runway behind the aircraft or not on its way it was never for it.
+        /// </summary>
+        public bool IsAnsweredBy(GivenForLater given) =>
+            (InPlaceOf(given) is not null) && (!RunwayEntryHomes.IsForWhateverBarIsNext(given) || Homes.ClearsAcross(given));
+
+        /// <summary>
+        /// Whether the command stays as it is with the hold short behind it: with a taxiway named, whatever may cross elsewhere, and otherwise a
+        /// bare CROSS that is for another runway's bar.
+        /// </summary>
+        private bool StaysUnderTheHoldShort(GivenForLater given) =>
+            !RunwayEntryHomes.IsForWhateverBarIsNext(given)
+            && (Target.OnTaxiway is null ? Homes.IsForAnotherBarBehindARes(given) : Homes.IsPartOfATaxi(given));
+
+        /// <summary>The hold short closes the bar again. One is enough, behind the last command of the block that could open it.</summary>
+        private ParsedCommand[]? WithTheHoldShortBehind(GivenForLater given)
+        {
+            bool isTheLast = !given.InItsBlock.Skip(given.Index + 1).Any(StaysUnderTheHoldShort);
+            return isTheLast && NeedsTheHoldShort(given) ? [given.Command, new HoldShortCommand(Target)] : null;
+        }
+
+        /// <summary>
+        /// A taxi may go across with no crossing named, since from the runway's bar it leads across without one, and where it will start from is
+        /// not known yet. One that loses its crossing gets the hold short too, or auto-cross would give it back.
+        /// </summary>
+        private bool NeedsTheHoldShort(GivenForLater given) => HoldsLater && GoesAcrossUnheld(given);
+
+        /// <summary>Whether the command may take the aircraft across where it is to hold short, with nothing behind it to close the bar.</summary>
+        public bool GoesAcrossUnheld(GivenForLater given) => Homes.IsPartOfATaxi(given) && !Homes.IsHeldShort(given, Target.OnTaxiway);
+    }
 
     /// <summary>What a hold short leaves of a block's commands.</summary>
     /// <param name="Commands">The commands, those that lost the runway written anew.</param>
-    /// <param name="Untouched">The indices of the commands that stay as they were.</param>
+    /// <param name="Untouched">The indices of the commands that stay as they were where the block cannot be written anew.</param>
     private sealed record LeftOfBlock(List<ParsedCommand> Commands, List<int> Untouched)
     {
         /// <summary>Nothing is left that does anything, a WAIT that held back what went included.</summary>
@@ -85,29 +228,36 @@ public static partial class CommandDispatcher
             (Commands.Count == 0) || (!holdsBackMore && Commands.TrueForAll(c => c is WaitCommand or WaitDistanceCommand));
     }
 
-    /// <summary>What is left of <paramref name="commands"/>, one block's; null when it loses nothing.</summary>
-    private static LeftOfBlock? LeftOf(List<ParsedCommand> commands, TakenBack takesBack)
+    /// <summary>What is left of the block that starts with <paramref name="start"/>; null when it loses nothing.</summary>
+    private static LeftOfBlock? LeftOf(GivenForLater start, TakenBack takesBack)
     {
         List<ParsedCommand> left = [];
         List<int> untouched = [];
-        for (int i = 0; i < commands.Count; i++)
+        foreach (GivenForLater given in start.InItsBlock)
         {
-            if (takesBack.Homes.IsTakenBack(commands, i, takesBack.Target.OnTaxiway))
+            if (takesBack.InPlaceOf(given) is { } inItsPlace)
             {
-                left.AddRange(WithoutTheRunway(commands[i], takesBack));
+                left.AddRange(inItsPlace);
                 continue;
             }
 
-            left.Add(commands[i]);
-            untouched.Add(i);
+            left.Add(given.Command);
+            untouched.Add(given.Index);
         }
 
-        return untouched.Count == commands.Count ? null : new LeftOfBlock(left, untouched);
+        if (untouched.Count == start.Block.Count)
+        {
+            return null;
+        }
+
+        // Without the text there is no hold short for the taxi, so it goes with its crossing rather than across.
+        untouched.RemoveAll(index => takesBack.GoesAcrossUnheld(start with { Index = index }));
+        return new LeftOfBlock(left, untouched);
     }
 
     /// <summary>
-    /// What stays of a command that clears the aircraft for the runway: a CROSS its other runways, a taxi or a RES all but the crossing, with the
-    /// hold short behind it, since from the runway's bar it would lead across without one.
+    /// What stays of a command that clears the aircraft for the runway, or may: a CROSS its other runways, a taxi or a RES all but the crossing,
+    /// with the hold short behind it, since from the runway's bar it would lead across without one.
     /// </summary>
     private static IEnumerable<ParsedCommand> WithoutTheRunway(ParsedCommand command, TakenBack takesBack)
     {
@@ -133,20 +283,23 @@ public static partial class CommandDispatcher
         List<string> Others(IEnumerable<string> runways) => [.. runways.Where(runway => !takesBack.Homes.IsThisRunway(runway))];
     }
 
-    private static bool TakeBackFrom(List<DeferredDispatch> pool, AircraftState aircraft, TakenBack takesBack, DispatchContext ctx)
+    /// <summary>What was given before this command and waits for its condition, a reaction delay left out.</summary>
+    private static List<DeferredDispatch> WaitingIn(List<DeferredDispatch> pool, DispatchContext ctx) =>
+        pool.FindAll(d => !d.IsReactionDelay && ((d.GivenInTransmission ?? 0) < ctx.GivenTransmissionId));
+
+    private static void TakeBackFrom(List<DeferredDispatch> pool, AircraftState aircraft, TakenBack takesBack, DispatchContext ctx)
     {
-        bool tookBack = false;
-        foreach (DeferredDispatch pending in pool.FindAll(d => !d.IsReactionDelay && ((d.GivenInTransmission ?? 0) < ctx.GivenTransmissionId)))
+        foreach (DeferredDispatch pending in WaitingIn(pool, ctx))
         {
-            List<LeftOfBlock?> left = pending.Payload.Blocks.ConvertAll(block => LeftOf(block.Commands, takesBack));
+            List<LeftOfBlock?> left = [.. GivenForLater.StartsOfBlocks(pending, takesBack.WaitingTaxis).Select(start => LeftOf(start, takesBack))];
             if (left.TrueForAll(block => block is null))
             {
                 continue;
             }
 
-            tookBack = true;
             if (WhatIsLeftOf(pending, left, aircraft) is { } renewed)
             {
+                aircraft.HoldShortsNotApplied.PutBehind(takesBack.Target, pending.GivenInTransmission ?? 0, ctx.GivenTransmissionId);
                 pool[pool.IndexOf(pending)] = renewed;
             }
             else
@@ -154,8 +307,6 @@ public static partial class CommandDispatcher
                 pool.Remove(pending);
             }
         }
-
-        return tookBack;
     }
 
     /// <summary>The deferral with what is <paramref name="left"/> of its blocks, null for a block that lost nothing; null when nothing is.</summary>
@@ -271,11 +422,11 @@ public static partial class CommandDispatcher
 
     private static (BlockCondition?, string) DescribedWhole(ParsedBlock block) => (block.Condition, CanonicalText(block.Commands));
 
-    private static bool TakeBackFrom(CommandBlock block, AircraftState aircraft, TakenBack takesBack, DispatchContext ctx)
+    private static void TakeBackFrom(CommandBlock block, GivenForLater start, AircraftState aircraft, TakenBack takesBack, DispatchContext ctx)
     {
-        if (((block.ParsedCommands ?? CommandsFromSource(block, aircraft)) is not { } commands) || (LeftOf(commands, takesBack) is not { } left))
+        if (LeftOf(start, takesBack) is not { } left)
         {
-            return false;
+            return;
         }
 
         CommandQueue queue = aircraft.Queue;
@@ -288,15 +439,15 @@ public static partial class CommandDispatcher
         }
         else if (Renewed(block, left.Commands, aircraft, ctx) is { } renewed)
         {
+            aircraft.HoldShortsNotApplied.PutBehind(takesBack.Target, block.GivenTransmissionId, ctx.GivenTransmissionId);
             queue.Blocks[queue.Blocks.IndexOf(block)] = renewed;
         }
         else
         {
+            List<ParsedCommand> commands = [.. start.Block];
             WarnCutWhole(aircraft, TouchedOf(commands, left));
             LeaveQueued(aircraft, block, commands, left.Untouched);
         }
-
-        return true;
     }
 
     /// <summary>

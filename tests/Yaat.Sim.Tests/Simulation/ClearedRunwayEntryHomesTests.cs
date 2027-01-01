@@ -198,6 +198,32 @@ public class ClearedRunwayEntryHomesTests
         Assert.Equal(1, TimesAsked(room));
     }
 
+    /// <summary>The route it is on crosses at E; the one it is told to take instead crosses at D.</summary>
+    [Theory]
+    [InlineData("WAIT 90 TAXI A D C 19R CROSS 28R", 0)]
+    [InlineData("WAIT 90 TAXI A D C 19R, CROSS 28R", 0)]
+    [InlineData("WAIT 90 RTAXI A D C CROSS 28R", 0)]
+    [InlineData("TAXI A D C 19R CROSS 28R", 20)]
+    public void ACrossingOnATaxiNotYetCarriedOut_CountsWhereItsOwnRouteCrosses(string command, int reactionSeconds)
+    {
+        if (Load("SFO", null) is not { } room)
+        {
+            return;
+        }
+
+        AircraftState crosser = CrosserBefore28R(room, 12);
+        List<GroundNode> bars = [.. RunwayHoldBars.SameSideBars(room.Layout, room.RunwayHere("28R"), crosser.Position)];
+        GroundNode onItsRoute = CrossingBarOf28R(room, crosser);
+        GroundNode onTheNewRoute = Assert.Single(bars, bar => RunwayHoldBars.BarTaxiwayName(bar) == "D");
+        Assert.Contains(onItsRoute, bars);
+        Assert.Equal("E", RunwayHoldBars.BarTaxiwayName(onItsRoute));
+
+        SetRunDelay(room, reactionSeconds);
+        room.Send(Other, command);
+        Assert.NotEmpty(crosser.DeferredDispatches);
+        Assert.Contains(Entries(room), entry => entry.Crosses && (entry.At == onTheNewRoute.Position));
+    }
+
     [Fact]
     public void AClearanceQueuedForAPlaceOnItsWay_IsWaitedFor_UntilItIsDeleted()
     {
@@ -509,7 +535,7 @@ public class ClearedRunwayEntryHomesTests
         AircraftState crosser = room.Aircraft(Other);
         Assert.Single(crosser.DeferredDispatches);
         Assert.Empty(Entries(room));
-        Assert.NotEmpty(ClearedRunwayEntry.Of(crosser, room.RunwayHere("28R"), room.Layout, Third));
+        Assert.NotEmpty(ClearedRunwayEntry.Of(crosser, room.RunwayHere("28R"), room.Layout, Third, isSoloRoom: true));
 
         AssertOrderedWithinTwoSeconds(room);
         Assert.Equal(0, room.TimesSaid(Other, "Cancel"));
@@ -687,7 +713,7 @@ public class ClearedRunwayEntryHomesTests
     }
 
     internal static IReadOnlyList<ClearedRunwayEntry> Entries(SfoDepartureRoom room) =>
-        ClearedRunwayEntry.Of(room.Aircraft(Other), room.RunwayHere("28R"), room.Layout, Pilot);
+        ClearedRunwayEntry.Of(room.Aircraft(Other), room.RunwayHere("28R"), room.Layout, Pilot, room.Engine.Scenario!.SoloTrainingMode);
 
     internal static int TimesAsked(SfoDepartureRoom room) => room.TimesSaid(Other, "[Sim tower] Cancel");
 
