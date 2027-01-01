@@ -48,6 +48,8 @@ public sealed partial class UserPreferences
         ("soloAdvisoryPrefill", EnumName<SoloAdvisoryPrefill>()),
         ("soloAdvisoryLiveCheck", Flag),
         ("rpoShowPilotSpeech", Flag),
+        ("pilotsSayWhenToDescendApp", Flag),
+        ("pilotsSayWhenToDescendCtr", Flag),
         ("pilotVoiceEnabled", Flag),
         ("pilotVoiceVolume", IntRange(0, 100)),
         ("pilotVoiceRadioFxEnabled", Flag),

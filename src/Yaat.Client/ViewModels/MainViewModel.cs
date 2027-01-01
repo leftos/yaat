@@ -112,6 +112,7 @@ public partial class MainViewModel : ObservableObject
         SessionAutoArrivalSpacingApplies = positionType is not ("APP" or "CTR");
         OnPropertyChanged(nameof(SessionAutoClearedToLandLabel));
         OnPropertyChanged(nameof(SessionAutoArrivalSpacingLabel));
+        OnPropertyChanged(nameof(SessionPilotsSayWhenToDescendLabel));
         OnPropertyChanged(nameof(StudentPositionType));
         OnStudentPositionTypeForScopeProfile();
     }
@@ -527,9 +528,6 @@ public partial class MainViewModel : ObservableObject
             AddWarningEntry(VfrCommandGate.BuildBypassAdvisory(callsign));
         }
     }
-
-    [ObservableProperty]
-    private bool _sessionRpoShowPilotSpeech;
 
     [ObservableProperty]
     private bool _isSessionSettingsOpen;
@@ -3695,6 +3693,7 @@ public partial class MainViewModel : ObservableObject
         SessionHasSoloParkingInitialCallupSource = dto.HasSoloParkingInitialCallupSource;
         SessionHasSoloArrivalGeneratorSource = dto.HasSoloArrivalGeneratorSource;
         SessionRpoShowPilotSpeech = dto.RpoShowPilotSpeech;
+        SessionPilotsSayWhenToDescend = dto.PilotsSayWhenToDescend;
         ApplySessionStudentLevels(dto.StudentLowestWorkedLevel, dto.StudentOwnLevel);
         _isApplyingSessionSettings = false;
 
@@ -3741,7 +3740,8 @@ public partial class MainViewModel : ObservableObject
                 state.LiveTrafficCeilingFt,
                 state.LiveTrafficFilter,
                 StudentLowestWorkedLevel: state.StudentLowestWorkedLevel,
-                StudentOwnLevel: state.StudentOwnLevel
+                StudentOwnLevel: state.StudentOwnLevel,
+                PilotsSayWhenToDescend: state.PilotsSayWhenToDescend
             )
         );
     }
@@ -3777,7 +3777,8 @@ public partial class MainViewModel : ObservableObject
                 dto.LiveTrafficCeilingFt,
                 dto.LiveTrafficFilter,
                 StudentLowestWorkedLevel: dto.StudentLowestWorkedLevel,
-                StudentOwnLevel: dto.StudentOwnLevel
+                StudentOwnLevel: dto.StudentOwnLevel,
+                PilotsSayWhenToDescend: dto.PilotsSayWhenToDescend
             )
         );
     }
@@ -3813,7 +3814,8 @@ public partial class MainViewModel : ObservableObject
                 result.LiveTrafficCeilingFt,
                 result.LiveTrafficFilter,
                 StudentLowestWorkedLevel: result.StudentLowestWorkedLevel,
-                StudentOwnLevel: result.StudentOwnLevel
+                StudentOwnLevel: result.StudentOwnLevel,
+                PilotsSayWhenToDescend: result.PilotsSayWhenToDescend
             )
         );
     }
@@ -4176,14 +4178,6 @@ public partial class MainViewModel : ObservableObject
         );
     }
 
-    partial void OnSessionRpoShowPilotSpeechChanged(bool value)
-    {
-        if (!_isApplyingSessionSettings)
-        {
-            _ = _connection.SetRpoShowPilotSpeechAsync(value);
-        }
-    }
-
     private async Task SendValidateDctFixes()
     {
         try
@@ -4193,18 +4187,6 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             _log.FailedToSetDCTValidationMode(ex);
-        }
-    }
-
-    private async Task SendRpoShowPilotSpeech()
-    {
-        try
-        {
-            await _connection.SetRpoShowPilotSpeechAsync(_preferences.RpoShowPilotSpeech);
-        }
-        catch (Exception ex)
-        {
-            _log.FailedToSetRPOPilotSpeech(ex);
         }
     }
 

@@ -802,6 +802,8 @@ The division of labour:
 
   A setting whose default is on (`RunScenarioStripMoves`) gets its t=0 record only when it is off, and each toggle during the scenario records `RecordedSettingChange("RunScenarioStripMoves")`; `SimulationEngine.ApplySettingChange` applies it on replay.
 
+  `PilotsSayWhenToDescend` is off for a room and for a scenario. The client that loaded the scenario then sends its default for the student's position, as it does for auto-cleared-to-land, and that change is recorded at the second it arrives.
+
   Only the live load and a restart record (a restart writes the room's non-default settings to its fresh log) — a rewind or recording load replays the log it already holds, so `PopulateRoom` must not.
 
   Why it matters: `RoomEngine.CreateTempReplayEngine` builds a brand-new `TrainingRoom` for the export's snapshot regeneration, so without it an exported bundle's snapshots are generated under default settings — the S2-OAK-4 bundle spoke "going around, traffic on the runway" at t=1100 in its terminal log while its own snapshots had the occupied-runway go-around off (then `AutoGoAroundOnOccupiedRunway: false`, now the `RunwayOccupied` flag of `AutoGoArounds`) and went around at t≈1108 from the no-clearance gate. The setting is recorded as a `RecordedSettingChange` named `AutoGoArounds` (the `Enum.ToString` form of the flags); a legacy `AutoGoAroundOnOccupiedRunway` True/False still replays, setting or clearing only `RunwayOccupied`.

@@ -362,6 +362,13 @@ public sealed class AircraftSnapshotDto
     public double? DescentRequestCappedAtSeconds { get; init; }
 
     /// <summary>
+    /// What the aircraft has told an RPO room about needing to start down. Optional and left out of the JSON while it has
+    /// said nothing, so no SnapshotSchemaMigrator step or SchemaVersion bump is required.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RpoDescentPromptDto? RpoDescentPrompt { get; init; }
+
+    /// <summary>
     /// The latest line this aircraft spoke. Non-required so older snapshots deserialize with none, and left out of the
     /// JSON when there is none.
     /// </summary>

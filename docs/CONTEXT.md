@@ -833,6 +833,8 @@ The airspace 14 CFR 91.117(b) holds to 200 KIAS: 4 NM around a Class C primary o
 **Top of descent**:
 The point where a descend via or a controller's crossing ceiling starts the aircraft down: the latest, over every in-force ceiling ahead, of the 3:1 distance (300 ft per NM, `FlightPhysics.TopOfDescentFtPerNm`) plus 1 NM per 10 kt it must slow by the ceiling's fix. Until then the aircraft holds level; a plain `DM` has none and descends at once. See `docs/flight-physics.md`, Vertical integration.
 
+A pilot's "top of descent" in a request for lower is a second computation: the point where the aircraft meets its descent profile to the field or to a STAR altitude ahead (`PilotProactive.DescentProfileFt`). It only times the call and never starts a descent. See `docs/solo-training-pilot-speech.md`, Descent request.
+
 **Turn model**:
 The scenario setting (`SimScenarioState.TurnModel`) for how aircraft enter and leave a turn: `Instant` (the full rate from the first tick, stopping dead on the heading) or `Ramp` (a roll-in and roll-out; a rolling non-helicopter's nose-wheel steering ramps too, `CategoryPerformance.GroundSteerRampSeconds`). A fresh live load flies `Ramp`; a recording, checkpoint or rebuild keeps its own, and one made before the field existed reads `Instant`.
 

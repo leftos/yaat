@@ -443,9 +443,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private int _soloArrivalGeneratorRatePercent;
 
     [ObservableProperty]
-    private bool _rpoShowPilotSpeech;
-
-    [ObservableProperty]
     private bool _pilotVoiceEnabled;
 
     [ObservableProperty]
@@ -1002,6 +999,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _selectedSoloAdvisoryPrefillIndex = (int)_preferences.SoloAdvisoryPrefill;
         _soloAdvisoryLiveCheck = _preferences.SoloAdvisoryLiveCheck;
         _rpoShowPilotSpeech = _preferences.RpoShowPilotSpeech;
+        _pilotsSayWhenToDescendApp = _preferences.PilotsSayWhenToDescendApp;
+        _pilotsSayWhenToDescendCtr = _preferences.PilotsSayWhenToDescendCtr;
         _pilotVoiceEnabled = _preferences.PilotVoiceEnabled;
         _pilotVoiceVolume = _preferences.PilotVoiceVolume;
         _pilotVoiceRadioFxEnabled = _preferences.PilotVoiceRadioFxEnabled;
@@ -1208,7 +1207,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _preferences.SetAutoDeleteOverride(IndexToAutoDeleteOverride(SelectedAutoDeleteIndex));
         _preferences.SetDepartureAutoDeleteDistanceNm(DepartureAutoDeleteDistanceNm is { } distanceNm ? (double)distanceNm : null);
         _preferences.SetValidateDctFixes(ValidateDctFixes);
-        _preferences.SetRpoShowPilotSpeech(RpoShowPilotSpeech);
+        SaveRpoPilotSettings();
         _preferences.SetSoloTrainingMode(SoloTrainingMode);
         _preferences.SetSoloGoAroundProbabilityGlobal(SoloGoAroundProbabilityPercent);
         ApplySoloPacingIfChanged();
@@ -2245,7 +2244,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         SoloArrivalGeneratorRatePercent = defaults.SoloArrivalGeneratorRatePercent;
         SelectedSoloAdvisoryPrefillIndex = (int)defaults.SoloAdvisoryPrefill;
         SoloAdvisoryLiveCheck = defaults.SoloAdvisoryLiveCheck;
-        RpoShowPilotSpeech = defaults.RpoShowPilotSpeech;
+        ResetRpoPilotSettings(defaults);
     }
 
     private void ResetRadar(UserPreferences defaults)

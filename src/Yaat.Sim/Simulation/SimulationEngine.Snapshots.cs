@@ -198,6 +198,7 @@ public sealed partial class SimulationEngine
             Scenario.HasSoloArrivalGeneratorSource = scenarioDto.HasSoloArrivalGeneratorSource;
             Scenario.NextSoloParkingInitialCallupSlotSeconds = scenarioDto.NextSoloParkingInitialCallupSlotSeconds;
             Scenario.RpoShowPilotSpeech = scenarioDto.RpoShowPilotSpeech;
+            Scenario.PilotsSayWhenToDescend = scenarioDto.PilotsSayWhenToDescend;
             Scenario.MetarReissuanceEnabled = scenarioDto.MetarReissuanceEnabled;
             Scenario.WeatherSourceJson = scenarioDto.WeatherSourceJson;
             // The config is state; the service (brains, staffing, sink) is the host's and is built from the config the host

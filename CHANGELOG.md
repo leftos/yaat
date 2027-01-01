@@ -14,6 +14,7 @@
 - PUSHP also moves an aircraft stopped on a taxiway, or holding short of one, back past a point behind it; the answer names an aircraft close behind.
 - The map menu's "Hold at {point}…" opens a flyout with course, legs, turns and a drawing, and sends a real holding pattern.
 - HOLDP takes a fix-radial-distance, as in HOLDP OAK106035 286 1M R.
+- In RPO sessions, arrivals say when they near and pass their top of descent; the setting is on for CTR students and off for APP.
 
 ### Changed
 
@@ -44,6 +45,7 @@
 
 ### Fixed
 
+- In solo sessions, "request lower" no longer comes early for an "at or above" STAR altitude, and a CFIX that needs no descent no longer silences it.
 - In CRC's ERAM data block, a climbing or descending aircraft keeps its arrow until it levels off, with no - or + flashing just before.
 - In CRC's ERAM display, QU with a fix shows the amended route line, and keeps the filed SID or STAR from a fix on it.
 - ERAM's controller list shows the Q and F prefixes for NCT and Fresno positions when you work ZOA, and other centers' TRACON letters likewise.

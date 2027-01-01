@@ -406,6 +406,12 @@ public sealed partial class SimulationEngine
                     scenario.RpoShowPilotSpeech = rpoShowPilotSpeech;
                 }
                 break;
+            case "PilotsSayWhenToDescend":
+                if (bool.TryParse(setting.Value, out bool pilotsSayWhenToDescend))
+                {
+                    scenario.PilotsSayWhenToDescend = pilotsSayWhenToDescend;
+                }
+                break;
         }
     }
 

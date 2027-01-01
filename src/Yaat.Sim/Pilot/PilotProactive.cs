@@ -3,7 +3,6 @@ using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airspace;
-using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Pattern;
@@ -21,7 +20,7 @@ namespace Yaat.Sim.Pilot;
 /// Each entry point is idempotent: it consults the aircraft's <see cref="AircraftState.HasMadeInitialContact"/>
 /// (or feature-specific flag) so it fires once per logical event.
 /// </summary>
-public static class PilotProactive
+public static partial class PilotProactive
 {
     private static readonly ILogger Log = SimLog.CreateLogger("PilotProactive");
 
@@ -382,7 +381,7 @@ public static class PilotProactive
             return;
         }
 
-        double aboveFt = aircraft.Altitude - DescentProfileFt(aircraft, destination.Position, destination.ElevationFt);
+        double aboveFt = aircraft.Altitude - DescentProfileFt(aircraft, destination.Position, destination.ElevationFt, 0.0);
         double thresholdFt = RequestThresholdAboveProfileFt(aircraft, scenario.ElapsedSeconds, reopen);
         if (aboveFt < thresholdFt)
         {
@@ -742,13 +741,13 @@ public static class PilotProactive
 
     /// <summary>
     /// Whether a descent is already authorised or waiting to be applied, so the pilot has no reason to ask: an assigned
-    /// altitude below it, a descend via, a controller's crossing on the route, an active or deferred approach clearance,
+    /// altitude below it, a descend via, a controller's crossing that takes it down, an active or deferred approach clearance,
     /// or a vertical command still queued behind a condition or a pilot-reaction delay.
     /// </summary>
     private static bool DescentAuthorized(AircraftState aircraft) =>
         ((aircraft.Targets.AssignedAltitude is { } assigned) && (assigned < aircraft.Altitude - FlightPhysics.AltitudeSnapFt))
         || aircraft.Procedure.StarViaMode
-        || aircraft.Targets.NavigationRoute.Exists(t => t.AltitudeRestriction is { Source: CifpAltitudeRestrictionSource.Atc })
+        || aircraft.Targets.NavigationRoute.Exists(t => IsCrossingDown(t, aircraft.Altitude))
         || HasApproachClearance(aircraft)
         || HasQueuedVerticalCommand(aircraft);
 
@@ -767,44 +766,34 @@ public static class PilotProactive
         HasApproachClearance(aircraft) || (aircraft.ExpectedApproachAdvisedAtSeconds is not null);
 
     /// <summary>
-    /// Whether a vertical command waits to be applied: in a queued block not yet applied (an <c>AT</c> condition), or in a
-    /// deferred dispatch (a pilot-reaction delay or a <c>WAIT</c>).
+    /// Whether a vertical command, or a crossing that takes the aircraft down, waits to be applied: in a queued block (an
+    /// <c>AT</c> condition), or in a deferred dispatch (a pilot-reaction delay or a <c>WAIT</c>).
     /// </summary>
     private static bool HasQueuedVerticalCommand(AircraftState aircraft)
     {
         foreach (CommandBlock block in aircraft.Queue.Blocks)
         {
-            if (!block.IsApplied && !block.TriggerMissed && (block.ParsedCommands is { } commands) && commands.Exists(IsVertical))
+            if (!block.IsApplied && !block.TriggerMissed && (block.ParsedCommands is { } commands) && AnyVertical(commands, aircraft.Altitude))
             {
                 return true;
             }
         }
 
-        foreach (DeferredDispatch deferred in aircraft.DeferredDispatches)
-        {
-            if (deferred.Payload.Blocks.Any(b => b.Commands.Any(IsVertical)))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return HasDeferredVerticalCommand(aircraft);
     }
-
-    private static bool IsVertical(ParsedCommand command) =>
-        (CommandDescriber.GetQueuedCommandDimension(command) & CommandDimension.Vertical) != CommandDimension.None;
 
     /// <summary>
     /// The highest altitude a constant descent to the field allows here: the field elevation plus
     /// <see cref="ProfileFtPerNm"/> of the along-route distance to the destination (the route, then direct to the field).
-    /// On a STAR, the first route fix whose published altitude (<see cref="CifpAltitudeRestriction.Altitude1Ft"/>, the
-    /// upper bound of a window) is below the aircraft gives a second line, that altitude plus <see cref="ProfileFtPerNm"/>
+    /// On a STAR, the first route fix with a published upper bound below the aircraft (<see cref="UpperBoundBelow"/>; an
+    /// "at or above" floor is none) gives a second line, that altitude plus <see cref="ProfileFtPerNm"/>
     /// back from the fix, and the lower of the two lines applies. Planning to an altitude never authorises flying it.
+    /// <paramref name="flownNm"/> asks for the profile that far further along the route.
     /// </summary>
-    private static double DescentProfileFt(AircraftState aircraft, LatLon destinationPosition, double fieldElevationFt)
+    private static double DescentProfileFt(AircraftState aircraft, LatLon destinationPosition, double fieldElevationFt, double flownNm)
     {
         double ceilingFt = aircraft.Altitude - FlightPhysics.AltitudeSnapFt;
-        double alongNm = 0.0;
+        double alongNm = -flownNm;
         LatLon previous = aircraft.Position;
         bool onStar = !string.IsNullOrEmpty(aircraft.Procedure.ActiveStarId);
         double? starLineFt = null;
@@ -812,9 +801,9 @@ public static class PilotProactive
         {
             alongNm += GeoMath.DistanceNm(previous, fix.Position);
             previous = fix.Position;
-            if ((starLineFt is null) && onStar && (fix.AltitudeRestriction is { } restriction) && (restriction.Altitude1Ft < ceilingFt))
+            if ((starLineFt is null) && onStar && (UpperBoundBelow(fix.AltitudeRestriction, ceilingFt) is { } boundFt))
             {
-                starLineFt = ProfileLineFt(aircraft, restriction.Altitude1Ft, alongNm);
+                starLineFt = ProfileLineFt(aircraft, boundFt, alongNm);
             }
         }
 

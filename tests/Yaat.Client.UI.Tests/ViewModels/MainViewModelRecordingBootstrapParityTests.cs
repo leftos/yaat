@@ -223,4 +223,28 @@ public class MainViewModelRecordingBootstrapParityTests
         Assert.False(vm.SessionAutoClearedToLand);
         Assert.True(vm.Preferences.GetAutoClearedToLand("TWR"), "a recording load must not write the preference");
     }
+
+    /// <summary>"Pilots say when they need to start down" follows the tape the same way, and the load sends the room nothing.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ApplyRecordingResult_StartDownCallsFollowTheTapeNotThePreference(bool onTheTape)
+    {
+        MainViewModel vm = NewVm();
+        vm.Preferences.SetPilotsSayWhenToDescend(app: !onTheTape, ctr: !onTheTape);
+        var sent = new List<bool>();
+        vm.PilotsSayWhenToDescendSending += sent.Add;
+
+        vm.ApplyRecordingResult(
+            LoadedTape(autoClearedToLand: false) with
+            {
+                StudentPositionType = "CTR",
+                SessionSettings = TapeSettings(autoClearedToLand: false) with { PilotsSayWhenToDescend = onTheTape },
+            }
+        );
+
+        Assert.Equal(onTheTape, vm.SessionPilotsSayWhenToDescend);
+        Assert.Empty(sent);
+        Assert.Equal(!onTheTape, vm.Preferences.GetPilotsSayWhenToDescend("CTR"));
+    }
 }

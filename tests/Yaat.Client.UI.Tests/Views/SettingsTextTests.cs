@@ -50,6 +50,8 @@ public partial class SettingsTextTests
     [InlineData(SettingsSectionId.ScenarioDefaults, "AutoRejectTakeoffOnOccupiedRunway", "auto rejected takeoff")]
     [InlineData(SettingsSectionId.ScenarioDefaults, "AutoArrivalSpacingOnOccupiedRunwayTwr", "auto arrival spacing")]
     [InlineData(SettingsSectionId.ScenarioDefaults, "RpoShowPilotSpeech", "sim-initiated pilot transmissions")]
+    [InlineData(SettingsSectionId.ScenarioDefaults, "PilotsSayWhenToDescendApp", "top of descent")]
+    [InlineData(SettingsSectionId.ScenarioDefaults, "PilotsSayWhenToDescendCtr", "request lower")]
     [InlineData(SettingsSectionId.ScenarioDefaults, "ValidateDctFixes", "validate programmed route")]
     [InlineData(SettingsSectionId.ScenarioEditor, "ResetHiddenMetricCardsCommand", "reset hidden metric cards")]
     [InlineData(SettingsSectionId.ScenarioEditor, "NNumberFinderExcludeHelicopters", "finder hides helicopters")]

@@ -356,6 +356,10 @@ public sealed class SimScenarioState
     // continue to land in PendingWarnings (orange) — current behavior preserved.
     public bool RpoShowPilotSpeech { get; set; }
 
+    // Whether pilots in an RPO room say when they need to start down (PilotProactive.TickRpoDescentPrompt). False here, so a
+    // recording made without the setting replays with no such line; the server turns it on for a live room.
+    public bool PilotsSayWhenToDescend { get; set; }
+
     // Weather timeline (v2 time-based weather evolution)
     public WeatherTimeline? WeatherTimeline { get; set; }
 
@@ -724,6 +728,7 @@ public sealed class SimScenarioState
             HasSoloArrivalGeneratorSource = HasSoloArrivalGeneratorSource,
             NextSoloParkingInitialCallupSlotSeconds = NextSoloParkingInitialCallupSlotSeconds,
             RpoShowPilotSpeech = RpoShowPilotSpeech,
+            PilotsSayWhenToDescend = PilotsSayWhenToDescend,
             MetarReissuanceEnabled = MetarReissuanceEnabled,
             WeatherSourceJson = WeatherSourceJson,
             IsPaused = IsPaused,

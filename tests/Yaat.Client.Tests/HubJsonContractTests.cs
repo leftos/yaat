@@ -318,7 +318,7 @@ public class HubJsonContractTests
             + """ "AutoRejectTakeoffOnOccupiedRunway":false,"AutoArrivalSpacingOnOccupiedRunway":false,"ValidateDctFixes":true,"""
             + """ "SoloTrainingMode":true,"SoloParkingInitialCallupRatePercent":100,"SoloArrivalGeneratorRatePercent":100,"""
             + """ "SoloGoAroundProbabilityPercent":0,"HasSoloParkingInitialCallupSource":false,"HasSoloArrivalGeneratorSource":false,"""
-            + """ "RpoShowPilotSpeech":false,"StudentLowestWorkedLevel":"DEL"}""";
+            + """ "RpoShowPilotSpeech":false,"StudentLowestWorkedLevel":"DEL","PilotsSayWhenToDescend":false}""";
         const string roomJson =
             """{"RoomId":"room-1","CreatorInitials":"CX","CreatorArtccId":"ZOA","Members":[],"AllAircraft":[],"""
             + """ "AircraftGenerators":[],"VfrArrivalGenerators":[],"OverflightGenerators":[],"Positions":[],"LoadingBy":null,"""
@@ -354,7 +354,7 @@ public class HubJsonContractTests
             + """ "RunScenarioStripMoves":true,"AutoRejectTakeoffOnOccupiedRunway":false,"AutoArrivalSpacingOnOccupiedRunway":false,"""
             + """ "ValidateDctFixes":true,"SoloTrainingMode":false,"SoloParkingInitialCallupRatePercent":100,"""
             + """ "SoloArrivalGeneratorRatePercent":100,"SoloGoAroundProbabilityPercent":0,"HasSoloParkingInitialCallupSource":false,"""
-            + """ "HasSoloArrivalGeneratorSource":false,"RpoShowPilotSpeech":false}""";
+            + """ "HasSoloArrivalGeneratorSource":false,"RpoShowPilotSpeech":false,"PilotsSayWhenToDescend":false}""";
         const string roomJson =
             """{"RoomId":"room-1","CreatorInitials":"CX","CreatorArtccId":"ZOA","Members":[],"AllAircraft":[],"""
             + """ "AircraftGenerators":[],"VfrArrivalGenerators":[],"OverflightGenerators":[],"Positions":[],"LoadingBy":null,"""
@@ -388,7 +388,7 @@ public class HubJsonContractTests
             + """ "RunScenarioStripMoves":false,"AutoRejectTakeoffOnOccupiedRunway":false,"AutoArrivalSpacingOnOccupiedRunway":false,"""
             + """ "ValidateDctFixes":true,"SoloTrainingMode":false,"SoloParkingInitialCallupRatePercent":100,"""
             + """ "SoloArrivalGeneratorRatePercent":100,"SoloGoAroundProbabilityPercent":0,"HasSoloParkingInitialCallupSource":false,"""
-            + """ "HasSoloArrivalGeneratorSource":false,"RpoShowPilotSpeech":false}""";
+            + """ "HasSoloArrivalGeneratorSource":false,"RpoShowPilotSpeech":false,"PilotsSayWhenToDescend":false}""";
         const string roomJson =
             """{"RoomId":"room-1","CreatorInitials":"CX","CreatorArtccId":"ZOA","Members":[],"AllAircraft":[],"""
             + """ "AircraftGenerators":[],"VfrArrivalGenerators":[],"OverflightGenerators":[],"Positions":[],"LoadingBy":null,"""
@@ -406,6 +406,41 @@ public class HubJsonContractTests
         Assert.Contains("\"RunScenarioStripMoves\":false", JsonSerializer.Serialize(settings, YaatHubJsonContext.Default.SessionSettingsDto));
         Assert.True(room?.RunScenarioStripMoves);
         Assert.True(loaded?.RunScenarioStripMoves);
+    }
+
+    // "Pilots say when they need to start down" rides the settings broadcast as sent; any carrier from a server that does not
+    // send it reads as off, the setting's default.
+    [Fact]
+    public void SessionSettings_PilotsSayWhenToDescend_RoundTrips_AndDefaultsOffWhenAbsent()
+    {
+        const string withoutIt =
+            """{"AutoDeleteOverride":null,"EffectiveAutoDeleteMode":null,"DepartureAutoDeleteDistanceNm":null,"AutoAcceptDelaySeconds":-1,"""
+            + """ "AutoClearedToLand":false,"AutoCrossRunwayMode":0,"AutoPullUpToParallel":false,"AutoGoArounds":6,"""
+            + """ "RunScenarioStripMoves":false,"AutoRejectTakeoffOnOccupiedRunway":false,"AutoArrivalSpacingOnOccupiedRunway":false,"""
+            + """ "ValidateDctFixes":true,"SoloTrainingMode":false,"SoloParkingInitialCallupRatePercent":100,"""
+            + """ "SoloArrivalGeneratorRatePercent":100,"SoloGoAroundProbabilityPercent":0,"HasSoloParkingInitialCallupSource":false,"""
+            + """ "HasSoloArrivalGeneratorSource":false,"RpoShowPilotSpeech":false""";
+        const string resultJson =
+            """{"Success":true,"Name":"OAK","ScenarioId":"s-1","AircraftCount":0,"DelayedCount":0,"IsPaused":true,"SimRate":1,"""
+            + """ "PrimaryAirportId":"OAK","Warnings":[],"AllAircraft":[],"ActiveRunways":{}}""";
+        const string roomJson =
+            """{"RoomId":"room-1","CreatorInitials":"CX","CreatorArtccId":"ZOA","Members":[],"AllAircraft":[],"""
+            + """ "AircraftGenerators":[],"VfrArrivalGenerators":[],"OverflightGenerators":[],"Positions":[],"LoadingBy":null,"""
+            + """ "ActiveRunways":{}}""";
+        const string loadedJson =
+            """{"ScenarioId":"s-1","ScenarioName":"OAK","PrimaryAirportId":"OAK","IsPaused":true,"SimRate":1,"AllAircraft":[],"""
+            + """ "ActiveRunways":{}}""";
+        YaatHubJsonContext context = YaatHubJsonContext.Default;
+
+        SessionSettingsDto? sent = JsonSerializer.Deserialize(withoutIt + ""","PilotsSayWhenToDescend":true}""", context.SessionSettingsDto);
+
+        Assert.NotNull(sent);
+        Assert.True(sent.PilotsSayWhenToDescend);
+        Assert.EndsWith("\"PilotsSayWhenToDescend\":true}", JsonSerializer.Serialize(sent, context.SessionSettingsDto), StringComparison.Ordinal);
+        Assert.False(JsonSerializer.Deserialize(withoutIt + "}", context.SessionSettingsDto)?.PilotsSayWhenToDescend);
+        Assert.False(JsonSerializer.Deserialize(resultJson, context.LoadScenarioResultDto)?.PilotsSayWhenToDescend);
+        Assert.False(JsonSerializer.Deserialize(roomJson, context.RoomStateDto)?.PilotsSayWhenToDescend);
+        Assert.False(JsonSerializer.Deserialize(loadedJson, context.ScenarioLoadedDto)?.PilotsSayWhenToDescend);
     }
 
     // The strips state broadcast in the server's camelCase wire shape (yaat-server's

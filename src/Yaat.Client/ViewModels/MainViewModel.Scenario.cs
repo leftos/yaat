@@ -906,7 +906,7 @@ public partial class MainViewModel
         _ = SendDepartureAutoDeleteDistance(_preferences.DepartureAutoDeleteDistanceNm);
         _ = SendValidateDctFixes();
         _ = SendSoloTrainingMode();
-        _ = SendRpoShowPilotSpeech();
+        _ = SendRpoPilotSettings();
         _ = SendAutoClearedToLand();
         _ = SendAutoCrossRunwayMode();
         _ = SendAutoPullUpToParallel();
