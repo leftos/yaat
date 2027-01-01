@@ -494,23 +494,33 @@ public static partial class GroundConflictDetector
         return $"{names} are blocking each other{inParentheses}: {WaitCycleAdvice(members)}";
     }
 
+    /// <summary>What <see cref="WaitActivity"/> calls a taxier.</summary>
+    private const string TaxiingActivity = "taxiing";
+
     /// <summary>What an aircraft in a cycle is doing: pushing, pulling, or taxiing (FOLLOWG included); null for any other phase.</summary>
     private static string? WaitActivity(AircraftState ac) =>
         ac.Phases?.CurrentPhase switch
         {
             PushbackPhase { Kind: PushbackLegKind.Pull } => "pulling",
             PushbackPhase => "pushing",
-            TaxiingPhase or FollowingPhase => "taxiing",
+            TaxiingPhase or FollowingPhase => TaxiingActivity,
             _ => null,
         };
 
     /// <summary>
     /// What the RPO is told to do: for two aircraft, one a push and the other not under tow, a new PUSH for a push still waiting
-    /// on its stand (<see cref="StandPresence.PushWaitsOnStand"/>), else a TAXI for the push; "move one of them" for a pull, two
-    /// tows, two taxiers or three or more aircraft.
+    /// on its stand (<see cref="StandPresence.PushWaitsOnStand"/>), else a TAXI for the push; for two taxiers
+    /// (<see cref="AreTwoTaxiers"/>), a PUSHP or another TAXI for one of them, and not BREAK, which would drive a pair stopped too
+    /// close to pass through each other; "move one of them" for a pull, two tows, a member doing none of these or three or more
+    /// aircraft.
     /// </summary>
     private static string WaitCycleAdvice(List<AircraftState> members)
     {
+        if (AreTwoTaxiers(members))
+        {
+            return "push one back (PUSHP) or taxi it another way (TAXI)";
+        }
+
         AircraftState? pusher = members.Find(m => m.Phases?.CurrentPhase is PushbackPhase { Kind: PushbackLegKind.Push });
         if ((members.Count != 2) || (pusher is null) || members.Exists(m => !ReferenceEquals(m, pusher) && (m.Phases?.CurrentPhase is PushbackPhase)))
         {
@@ -519,6 +529,9 @@ public static partial class GroundConflictDetector
 
         return StandPresence.PushWaitsOnStand(pusher) ? $"give {pusher.Callsign} a new PUSH" : $"give {pusher.Callsign} a TAXI";
     }
+
+    private static bool AreTwoTaxiers(List<AircraftState> members) =>
+        (members.Count == 2) && members.TrueForAll(m => string.Equals(WaitActivity(m), TaxiingActivity, StringComparison.Ordinal));
 
     /// <summary>
     /// The cycles of a wait-for graph given as (waiter, blocker) callsign edges: each strongly connected set of two or more

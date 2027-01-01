@@ -416,6 +416,61 @@ public class WaitCycleLineTests(ITestOutputHelper output)
         return (pusher, late);
     }
 
+    /// <summary>What the line tells the RPO to do with two taxiers.</summary>
+    private const string TwoTaxiersAdvice = "push one back (PUSHP) or taxi it another way (TAXI)";
+
+    /// <summary>
+    /// What the line tells the RPO by what each member of the cycle is doing: two taxiers, FOLLOWG included, are told apart by a
+    /// PUSHP or another TAXI; a taxier and a push off its stand by a TAXI for the push; a pull or a third aircraft gets no command.
+    /// </summary>
+    [Theory]
+    [InlineData("taxi,taxi", "AAA1 and BBB2", "AAA1 taxiing, BBB2 taxiing", TwoTaxiersAdvice)]
+    [InlineData("taxi,follow", "AAA1 and BBB2", "AAA1 taxiing, BBB2 taxiing", TwoTaxiersAdvice)]
+    [InlineData("taxi,pull", "AAA1 and BBB2", "AAA1 taxiing, BBB2 pulling", "move one of them")]
+    [InlineData("taxi,push", "AAA1 and BBB2", "AAA1 taxiing, BBB2 pushing", "give BBB2 a TAXI")]
+    [InlineData("taxi,taxi,taxi", "AAA1, BBB2 and CCC3", "AAA1 taxiing, BBB2 taxiing, CCC3 taxiing", "move one of them")]
+    public void JudgeWaitGraph_TheAdviceFollowsWhatEachMemberIsDoing(string phases, string names, string doing, string advice)
+    {
+        string[] callsigns = ["AAA1", "BBB2", "CCC3"];
+        List<AircraftState> world = [.. phases.Split(',').Zip(callsigns, (activity, callsign) => Doing(callsign, activity))];
+        for (int pass = 0; pass < 2; pass++)
+        {
+            GroundConflictDetector.JudgeWaitGraph(
+                world,
+                [.. world.Select((waiter, i) => new WaitEdge(waiter, world[(i + 1) % world.Count], EdgeKind.Hard))]
+            );
+        }
+
+        Assert.Equal([$"{names} are blocking each other ({doing}): {advice}"], world[0].PendingWarnings);
+    }
+
+    /// <summary>An aircraft at rest in the phase <paramref name="activity"/> names; a push or pull has left its stand.</summary>
+    private static AircraftState Doing(string callsign, string activity)
+    {
+        AircraftState aircraft = Synthetic(callsign);
+        aircraft.Phases = new PhaseList();
+        aircraft.Phases.Add(
+            activity switch
+            {
+                "taxi" => new TaxiingPhase(),
+                "follow" => new FollowingPhase("LEAD1"),
+                "push" => TowOffStand(aircraft, PushbackLegKind.Push),
+                "pull" => TowOffStand(aircraft, PushbackLegKind.Pull),
+                _ => throw new ArgumentOutOfRangeException(nameof(activity), activity, "no such activity"),
+            }
+        );
+        return aircraft;
+    }
+
+    private static PushbackPhase TowOffStand(AircraftState aircraft, PushbackLegKind kind) =>
+        new()
+        {
+            Move = TugMove.Straight(kind, 100.0),
+            PlannedEnd = aircraft.Position,
+            ContinuesIntoNextMove = false,
+            ContinuesStandPushOff = false,
+        };
+
     /// <summary>An aircraft on the ground at rest with no phase, for judging edges by hand.</summary>
     private static AircraftState Synthetic(string callsign) =>
         new()
