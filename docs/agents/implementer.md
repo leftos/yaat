@@ -46,7 +46,7 @@ pwsh tools/gate.ps1 run --cd <worktree>/yaat --log .tmp/<name>.log --timeout <se
 ```
 
 - **Timeouts**: 30 for a filtered test, 300 for a build, 660 for one whole test project. They are counted on a clock adjusted for load. `~/.claude/docs/gate.md` says how to read a `STALLED`, `TIMED OUT` or `BACKSTOP` verdict.
-- Never pass `--local`: the run belongs on a builder. Paths after `--` are relative to the worktree root.
+- Never pass `--local`: the run belongs on a builder. A test that needs Windows (`Yaat.ClientDriver.Mcp.Tests`: process handles, windows) takes `--os windows`, which keeps it off the Mac. Paths after `--` are relative to the worktree root.
 - **The last gate of a run** is three things, and never the whole suite: `pwsh tools/test-all.ps1 -BuildOnly` (both repositories build; a signature change that breaks `yaat-server` does not show in a yaat build), the test classes the change reaches, the at-risk ones of the brief included, and the **convention tests**, which fail for a change anywhere:
   - yaat: `--filter-class "*.RecordingCorpusRoutingCensusTests" "*.GroundPhaseConvention*" "*.PrecomputeSourceHashesTests" "*.SplitBlockPreservationTests" "*.ClassifyCommandCompletenessTests" "*.SnapshotSchema*" "*.TickPerformanceRegressionTests"` on `tests/Yaat.Sim.Tests`;
   - `yaat-server`: `--filter-class "*.ScenarioLoadPrepareCommitTests"` on `tests/Yaat.Server.Tests`.
