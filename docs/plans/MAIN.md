@@ -4,9 +4,6 @@
 
 ## Do first
 
-- [ ] YAAT-4766 TickPerformanceRegressionTests fails on the macOS builder in a filtered run and passes in the whole suite · release vNext — Urgent · Test fixtures and harness
-- [ ] YAAT-4773 FlightStripEditorWindowTests.OpensOnce_SecondClickActivatesTheSameWindow fails on a busy builder · release vNext — Urgent · Test fixtures and harness
-- [ ] YAAT-4775 ApplyRouteRefreshWindowTests gives its window 30 seconds of wall time and fails on a busy builder · release vNext — Urgent · Test fixtures and harness
 - [/] YAAT-4444 Controller AI decides from a plain picture of the traffic, filled by one adapter (border for a shared library) · release vNext — High · Controller AI (feat/controller-ai)
 
 ## Controller AI (feat/controller-ai)
@@ -40,6 +37,10 @@
   - [ ] YAAT-4220 AI Ground: hand a far-parallel departure to Local at the near runway; Local owns taxiways between active runways · ships when ready
   - [/] YAAT-4222 AI Ground: issue "behind" and "give way" in taxi and push instructions, with a head-on route check · ships when ready
     - [ ] YAAT-4432 AI Ground says "behind" and "give way" in taxi instructions for one moving aircraft · ships when ready
+      - [/] YAAT-4777 Behind and give way 1: the AI sees which aircraft is rolling, and a GIVEWAY still in its reaction delay · ships when ready
+      - [ ] YAAT-4778 Behind and give way 2: the words of a conditional taxi, written and spoken, and the pilot's readback · ships when ready
+      - [ ] YAAT-4779 Behind and give way 3: AI Ground picks a conditional taxi for one rolling aircraft · ships when ready
+      - [ ] YAAT-4780 Behind and give way 4: conditional taxis end to end at Oakland and San Francisco · ships when ready
     - [ ] YAAT-4433 AI Ground re-judges a wait that never ends, and tells the cut-off aircraft to give way · ships when ready
     - [ ] YAAT-4434 AI Ground says "behind" in a pushback approval when one taxier is passing · ships when ready
   - [ ] YAAT-4223 AI Ground: non-movement-area phraseology and the runway-crossing coordination protocol · ships when ready
@@ -87,7 +88,6 @@
     - [ ] YAAT-4637 San Francisco arrivals for the A ramp go through Yankee once B is one way
     - [ ] YAAT-4663 San Francisco: an arrival between the 28s at D for a south-side gate goes round by C, Z and B · ships when ready
     - [ ] YAAT-4700 San Francisco: a north-side arrival off 28L leaves right to be crossed by Tower, or left and round the west end, by the traffic on 28R
-      - [ ] YAAT-4715 AI Ground asks Local for San Francisco's west end when the 28s depart · ships when ready
       - [ ] YAAT-4716 Tower picks the exit side off 28L by the gap on 28R · ships when ready
   - [ ] YAAT-4577 AI Ground routes San Francisco traffic by the 19/10, 19/19 and 10/10 flows
   - [ ] YAAT-4578 AI Ground at San Francisco always holds west-end traffic short of B1, holds a line for an A380, and stays off the ramps it does not own
@@ -343,7 +343,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (32/65 done)
+### 1 Defects (32/66 done)
 - [ ] YAAT-1341 Reject a CROSS whose runway the aircraft has already crossed instead of answering OK · release vNext+1
 - [ ] YAAT-4315 Cause: Hold-short stop and fouling judged by nose only, centre, or different bars · release vNext+1
   - [ ] YAAT-410 Start-node hold aims the centre, not the nose; ILS/approach holds; firm taxi stop rate
@@ -400,11 +400,13 @@
 - [ ] YAAT-4660 TAXIAUTO from a stop on San Francisco 1L runs over two uncleared runway hold lines
 - [ ] YAAT-4726 An HS given inside a CROSS is said and then lost when a TAXI follows in the same line
 - [ ] YAAT-4755 FOLLOWG right after auto-cross releases a runway bar leaves the follower stuck there
-- [ ] YAAT-4765 HOLD and then CROSS at a runway bar: the pilot reads the crossing back and never moves
+- [/] YAAT-4765 HOLD and then CROSS at a runway bar: the pilot reads the crossing back and never moves · release vNext
 - [ ] YAAT-4767 A refused LUAW at a taxiway hold short releases the aircraft
-- [ ] YAAT-4771 HS and CROSS to a follower with an unused crossing: the other runway's CROSS is lost, and after a HOLD the old CROSS stays · release vNext
+- [/] YAAT-4771 HS and CROSS to a follower with an unused crossing: the other runway's CROSS is lost, and after a HOLD the old CROSS stays · release vNext
+- [ ] YAAT-4783 CROSS of a second runway still lands on a follower's stale taxi route in two rare states
 
-### 2 Refinements and rulings (9/10 done)
+### 2 Refinements and rulings (9/11 done)
+- [ ] YAAT-4776 After a HOLD ended its FOLLOWG, CROSS at a runway bar pulls up to the next parallel runway, or crosses both · release vNext
 
 ### 3 Hygiene and tests (5/5 done)
 
@@ -991,7 +993,7 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (22/50 done)
+### 1 Defects (22/51 done)
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
 - [ ] YAAT-701 Make push-plan seeds deterministic under read errors and sidecar reloads
@@ -1028,6 +1030,7 @@
   - [ ] YAAT-501 Live PUSH onto a taxiway can tow across other movement-area taxiways
   - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
   - [ ] YAAT-2113 Catch a hold-short stub swallowed by a later push sample
+- [ ] YAAT-4782 PUSHP past a taxiway that leaves at a shallow angle tows far beyond it (SFO A past AY1: 1,895 ft)
 
 ### 2 Refinements and rulings (23/57 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
@@ -1058,7 +1061,7 @@
   - [ ] YAAT-4674 A ground standoff costs a solo student points, and the ground view offers PUSHP to a stopped taxiing aircraft · release vNext
     - [ ] YAAT-4741 A ground standoff costs a solo student points · release vNext
     - [ ] YAAT-4742 The ground view offers a push back to an aircraft stopped on a taxiway · release vNext
-      - [ ] YAAT-4768 Push back past 1: the simulation lists the points behind a stopped aircraft that PUSHP takes, and the menu host asks it · release vNext
+      - [/] YAAT-4768 Push back past 1: the simulation lists the points behind a stopped aircraft that PUSHP takes, and the menu host asks it · release vNext
       - [ ] YAAT-4769 Push back past 2: the two menu items, the quick lists and the preferences migration · release vNext
       - [ ] YAAT-4770 Push back past 3: the tow and its end are drawn while a row is pointed at · release vNext
 - [ ] YAAT-3391 PUSHP: refuse a too-sharp turn and a search-limit miss with their own reasons, not "A ends before we clear X" (sub-issue of YAAT-4381)
@@ -1084,7 +1087,7 @@
 - [ ] YAAT-4087 Split ComputeTaxierHold and TugMovePlanner.NeighbourRefusal under the complexity cap
 - [ ] YAAT-4214 A routed taxier the detector holds to a stop drops its push pair back to the old pushback rules
 - [/] YAAT-4226 Crossing-hold and convergence stops leave converging taxiers with touching outlines at KSFO junctions
-  - [ ] YAAT-4238 YAAT-4226 A: judge every released ground goer at real contact; standoffs go to the RPO · release vNext
+  - [/] YAAT-4238 YAAT-4226 A: judge every released ground goer at real contact; standoffs go to the RPO · release vNext
     - [ ] YAAT-4251 YAAT-4238 A1: lay the slow-turn sweep with the nose the navigator flies · release vNext
     - [ ] YAAT-4252 YAAT-4238 A2: judge a taxier held for a pull against the tow's whole remaining path · release vNext
     - [ ] YAAT-4253 YAAT-4238 A3: skip the rank yield when the yielder's swept path keeps the pair floor · release vNext
@@ -2240,7 +2243,7 @@
 
 ## Test fixtures and harness
 
-### 1 Defects (51/70 done)
+### 1 Defects (52/70 done)
 - [ ] YAAT-2180 Stop HeldLayoutFetch.Dispose masking a test failure with Directory not empty
 - [ ] YAAT-2967 UI tests hang when a MessageBox.Avalonia box shows a blank line under the headless platform
 - [ ] YAAT-629 Give the tools that load TestVnasData the aircraft tables they now require
@@ -2249,7 +2252,6 @@
 - [ ] YAAT-2773 Make LayoutCloner.DeepClone copy every serialized runway member
 - [ ] YAAT-3102 AutomationWaitForTests asserts wall-clock times (WaitFor_Exists elapsed < 1 s, timeout lower bounds)
 - [ ] YAAT-2158 Declare brotli and ruff so the Python tool tests run on a fresh venv
-- [ ] YAAT-4089 Find why the tick allocation budget fails when TickPerformanceRegressionTests runs on its own
 - [ ] YAAT-4399 Cause: Process-wide test state written by parallel tests
   - [ ] YAAT-890 Guard TestVnasData.SetTestDataDir against parallel writers
   - [ ] YAAT-2677 Point Yaat.Sim.Tests at a temp app-data folder so no test writes the real %LOCALAPPDATA%/yaat
@@ -2312,6 +2314,7 @@
 - [ ] YAAT-3805 Share one recording-fixture resolver across the yaat-server replay tests
 - [ ] YAAT-4436 Stop tests from failing on nothing but a reworded sentence
 - [ ] YAAT-4652 Seven UI tests assert the status line without waiting for the navigation data load
+- [ ] YAAT-4781 The nightly tick CPU budget measures nothing on Windows, where thread CPU time moves in 16 ms steps
 
 ## Gate, test-all and CI runs
 
@@ -2512,7 +2515,6 @@
   - [ ] YAAT-4692 Failures the app hides or words wrongly: speech model download, weather profiles, approaches, live traffic
   - [ ] YAAT-4702 Settings at the largest interface size cuts off two boxes and a button; Always on top is written two ways
   - [ ] YAAT-4727 Scenario windows: raw JSON in the merge window, and cut or overlapping labels
-- [ ] YAAT-4676 The map menu sends an aircraft into a real holding pattern at the clicked fix or point · release vNext
 - [ ] YAAT-4682 The error for several matching half-strips names the bay and counts its rack from 1
 - [ ] YAAT-4691 TowerCab's height above ground is measured from the runway under the aircraft, not the field elevation
 - [ ] YAAT-4718 A pilot sent to the other SFO_GND (124.25) stays on the student's frequency
