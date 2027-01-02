@@ -644,7 +644,13 @@ An initial contact does not reopen, since the pilot has read an instruction back
 
   A `Taxi`, `Pushback` or `Clearance` request is also closed as `Superseded` once the aircraft is in any phase but one where a pilot still waits for a taxi clearance (`AtParkingPhase`, `HoldingAfterPushbackPhase`, `HoldingAfterExitPhase`, `HoldingInPositionPhase`, or `HoldingShortPhase` at a bar that protects no runway), so an aircraft taxiing or following never repeats "at parking GA16 … ready to taxi" from the taxiway.
 
-The request kinds: `Descent` (below), `FurtherClearance` (below), `Taxi`, `Pushback` (a jet or turboprop on a push-back stand asking for a push; mapped as Taxi is), `Takeoff`, `Landing`, `Approach`, `AirspaceEntry`, `Clearance` (an IFR or VFR departure's request to the lowest position the student works), `Release` (an untowered runway spawn's release request) and `InitialContact` (below).
+The request kinds: `Descent` (below), `FurtherClearance` (below), `Taxi`, `Pushback` (a jet or turboprop on a push-back stand asking for a push; mapped as Taxi is), `Takeoff`, `Landing`, `Approach`, `AirspaceEntry`, `Clearance` (an IFR or VFR departure's request to the lowest position the student works), `Release` (an untowered runway spawn's release request), `InitialContact` (below) and `GiveWayStopped` (below).
+
+### Holding for stopped traffic (`GiveWayStopped`)
+
+A pilot holding under a `GIVEWAY` for traffic that stands still says "holding for {traffic}, it appears stopped, request instructions" (`StoppedGiveWayRequest.Make`, called from `TaxiingPhase`). The call is an open request, repeated on the normal follow-up, or the standby one after `STBY`/`ROGER`.
+
+`RES`, `TAXI`, `TAXIAUTO`, `HOLD`, `GIVEWAY` and `FOLLOWG` answer it. `StoppedGiveWayRequest.CloseWhenMoot` closes it as `Superseded` once the hold it is about is gone or the traffic moves on; in the second case he may call again under the same `GIVEWAY`.
 
 ### Unanswered VFR check-in ("how do you hear me?")
 
@@ -806,6 +812,8 @@ Pilot/BravoPathPredictor.cs    # Static: the path a running pattern or approach 
 Pilot/PilotRequestTracker.cs   # Records pilot-originated requests, applies controller responses (TAXI/TAXIAUTO/PUSH/FOLLOWG… satisfy a Taxi request, a beacon code a Clearance request), SatisfyOpenRequest for answers that are not aircraft commands (REL/HFROFF → Release, TDLSS → Clearance), and schedules normal/standby follow-up reminders.
 Pilot/MonitoringCall.cs        # The calls a pilot withholds after a MON and what clears the mark (Make, ClearWhenAddressed; MonitorAddress is who an instruction came from); see Monitoring pilots
 Pilot/TaxiInRequest.cs         # The arrival's call to ground after the runway exit (AIM 4-3-21.c): "clear of runway 28R at W, taxi to gate 29" from the post-exit idle phases, recorded as a Taxi request with the pilot's parking; after a rejected takeoff, the request for taxi back to the runway instead
+Pilot/StoppedGiveWayRequest.cs # The request of a pilot holding under a GIVEWAY for stopped traffic: Make (the call and the GiveWayStopped request), AnswerOf (the commands that answer it), CloseWhenMoot
+Pilot/GroundRequestPhases.cs   # IsWaitingForTaxi: the ground phases in which an open Taxi, Pushback or Clearance request still stands
 Pilot/InitialCallupCall.cs     # The solo initial call-up shared by AtParkingPhase, HoldingAfterPushbackPhase, HoldingInPositionPhase and HoldingShortPhase: TryMake (pacing rate, answering GND, pacing slot → "ready to taxi" + Taxi request; an uncleared IFR departure instead asks the student for its clearance first (a student who works delivery there, else the student answering ground when nobody else covers delivery; a clearance request + Clearance request), and the ordinary ground call or pushback request follows to the same student 30 s after the clearance when it answers ground too), CanCall, the post-push and after-taxi-arrival delays, BeforeTow/AfterTow (call-up bookkeeping around a tug move)
 Pilot/ReadyToTaxiLocation.cs   # Where a ready-to-taxi or clearance-request call is made from (Ramp / Stand / Spot / Taxiway / PushedBackFrom / HoldingShort); ForStandCall picks stand, spawn taxiway, else ramp
 Pilot/RunwaySpawnCall.cs       # Runway-spawn rules at the lined-up call point (LinedUpCall / Silent / ReleaseRequest) for a student who does not work the tower there (only a radar student is asked for the IFR release; a GND or DEL student's spawn waits for a CTO); TryRequestRelease (IFR at an untowered field, 5–10 s after lining up: holds for release + Release request); IsAtAutoTakeoffPoint for SimulationEngine.ProcessRunwaySpawnAutoTakeoffs

@@ -354,9 +354,11 @@ When either aircraft drives no route, nothing shows the traffic has passed: neit
 
 Only when both routes exist and neither cross nor run head-on is the release the bearing/heading geometry of `IsGiveWayMet` with the safety timeout and stationary bypass. A normal release is silent; the Debug log names each kept and released reason.
 
-**Stopped traffic** (`FlightPhysics.IsHeldForStoppedTraffic`, said from `TaxiingPhase`): on a hold that routes meeting ahead or a missing route keeps, once the traffic has stood still for `GiveWayConstants.TargetStationaryThresholdSeconds` (its own `StationarySeconds`), the pilot keeps holding and says once per GIVEWAY "holding for {callsign}, it appears stopped, request instructions", routed like other sim-initiated reports (`PilotResponder.RouteByTunedPosition`).
+**Stopped traffic** (`FlightPhysics.IsHeldForStoppedTraffic`, said from `TaxiingPhase`): on a hold that routes meeting ahead or a missing route keeps, once the traffic has stood still for `GiveWayConstants.TargetStationaryThresholdSeconds` (its own `StationarySeconds`), the pilot keeps holding and says, once while the traffic stands, "holding for {callsign}, it appears stopped, request instructions", routed like other sim-initiated reports (`PilotResponder.RouteByTunedPosition`).
 
-The once-only latch, `AircraftGroundOps.GiveWayStoppedTrafficReported`, belongs to the GIVEWAY directive: a new GIVEWAY, a TAXI or any other clearing of the hold drops it, and a snapshot carries it.
+The latch, `AircraftGroundOps.GiveWayStoppedTrafficReported`, belongs to the GIVEWAY directive: a new GIVEWAY, a TAXI or any other clearing of the hold drops it, and a snapshot carries it.
+
+The call opens a `GiveWayStopped` pilot request (`Pilot/StoppedGiveWayRequest`). `CloseWhenMoot`, run after the give-way release, closes it once that hold is gone or its traffic no longer stands still. In the second case the latch is cleared too, so the pilot may call again under the same GIVEWAY. AI Ground answers the request ([controller-ai/core.md](controller-ai/core.md#core-and-host)).
 
 **Deferred form** (`GIVEWAY X TAXI …`, `SimulationEngine.IsGiveWayDeferredMet`): the aircraft waits in place with no route installed. Each judgement previews the route the TAXI would build (`PreviewDeferredTaxiRoute`, resolved under the fire path's switches, nothing installed, logged at Debug) and asks `GiveWayRouteVerdictOf` with it as the held route; the verdict is final over the geometry, whatever the heading difference.
 

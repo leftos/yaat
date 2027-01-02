@@ -2341,9 +2341,9 @@ public sealed partial class TaxiingPhase : Phase
     }
 
     /// <summary>
-    /// Says once per GIVEWAY that the aircraft holds for traffic that appears stopped and asks for instructions
-    /// (<see cref="PilotResponder.BuildHoldingForStoppedTraffic"/>), routed by where the pilot is tuned, once the traffic has stood
-    /// still for <see cref="GiveWayConstants.TargetStationaryThresholdSeconds"/> on a hold only it or the controller will end
+    /// Says, once while the traffic stands, that the aircraft holds for traffic that appears stopped, and asks for instructions
+    /// (<see cref="StoppedGiveWayRequest.Make"/>), once the traffic has stood still for
+    /// <see cref="GiveWayConstants.TargetStationaryThresholdSeconds"/> on a hold only it or the controller will end
     /// (<see cref="FlightPhysics.IsHeldForStoppedTraffic"/>). The latch is <see cref="AircraftGroundOps.GiveWayStoppedTrafficReported"/>.
     /// </summary>
     private static void SayHoldingForStoppedTraffic(PhaseContext ctx, string yieldTarget)
@@ -2357,12 +2357,7 @@ public sealed partial class TaxiingPhase : Phase
             return;
         }
 
-        ctx.Aircraft.Ground.GiveWayStoppedTrafficReported = true;
-        PilotResponder.RouteByTunedPosition(
-            ctx.Aircraft,
-            PilotReportRouting.From(ctx),
-            PilotResponder.BuildHoldingForStoppedTraffic(ctx.Aircraft, target.Callsign)
-        );
+        StoppedGiveWayRequest.Make(ctx, target.Callsign);
         Log.TaxiGivingWayToStoppedS(ctx.Aircraft.Callsign, target.Callsign, target.Ground.StationarySeconds);
     }
 

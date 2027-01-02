@@ -17,6 +17,9 @@ public enum QueuedRequestKind
 
     /// <summary>A hold short of a borrowed taxiway stretch.</summary>
     Stretch,
+
+    /// <summary>A pilot who gives way to traffic that has stopped asks for instructions.</summary>
+    StoppedGiveWay,
 }
 
 /// <summary>
@@ -130,8 +133,8 @@ public sealed class GroundRequestQueue
     /// aircraft whose tail is still inside a runway (an exit, a hold after one, a <c>CLRWY</c> hold or a taxiway hold short).
     /// Tier 2: a crossing at the bar (stopped), and a taxi request from an aircraft holding after its runway exit or after a
     /// runway clearing (<c>CLRWY</c>). Tier 3: a transfer to Local. Tier 4: a taxi request from an aircraft holding after its
-    /// push, or holding in position or short of a taxiway bar on a movement-area taxiway. Tier 5: any other taxi request (at a
-    /// stand, a spot or on the ramp). Tier 6: a pushback request.
+    /// push, or holding in position or short of a taxiway bar on a movement-area taxiway, and a pilot who gives way to stopped traffic.
+    /// Tier 5: any other taxi request (at a stand, a spot or on the ramp). Tier 6: a pushback request.
     /// </summary>
     public static int GroundTier(AircraftState aircraft, QueueCandidate candidate, AirportGroundLayout? layout) =>
         candidate.Kind switch
@@ -139,6 +142,7 @@ public sealed class GroundRequestQueue
             QueuedRequestKind.Crossing or QueuedRequestKind.Stretch => aircraft.GroundSpeed > MovingGroundSpeedKts ? 1 : 2,
             QueuedRequestKind.TaxiOut or QueuedRequestKind.TaxiIn => TaxiTier(aircraft, layout),
             QueuedRequestKind.Transfer => 3,
+            QueuedRequestKind.StoppedGiveWay => 4,
             QueuedRequestKind.Pushback => 6,
             _ => throw new InvalidOperationException($"Ground has no urgency tier for {candidate.Kind} entries"),
         };
@@ -231,6 +235,11 @@ public sealed class GroundRequestQueue
         if (AnswerTaxiInRule.Applies(aircraft, scope.Now))
         {
             return QueuedRequestKind.TaxiIn;
+        }
+
+        if (AnswerStoppedGiveWayRule.Applies(aircraft, scope.Now))
+        {
+            return QueuedRequestKind.StoppedGiveWay;
         }
 
         return (scope.Tick.LayoutFor(aircraft) is { } layout) && PushOffStandRule.Applies(aircraft, layout, scope.Now)

@@ -89,6 +89,7 @@ public class PictureBuilderTests
     [InlineData(PilotPendingRequestKind.Taxi, true, false, PilotPendingRequestResponseState.Standby, AskKind.TaxiIn)]
     [InlineData(PilotPendingRequestKind.Taxi, false, false, PilotPendingRequestResponseState.Satisfied, null)]
     [InlineData(PilotPendingRequestKind.Pushback, false, false, PilotPendingRequestResponseState.None, null)]
+    [InlineData(PilotPendingRequestKind.GiveWayStopped, false, false, PilotPendingRequestResponseState.None, AskKind.PastStoppedTraffic)]
     public void PendingRequest_IsTheAsk_WhileATaxiIsAskedFor(
         PilotPendingRequestKind kind,
         bool taxiIn,

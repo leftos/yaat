@@ -189,6 +189,8 @@ AI Ground does not send a taxi into other traffic: one met head-on, one stopped 
 
 When exactly one taxiing aircraft is in the way, it may issue the taxi with a condition instead. With `TAXI … , GIVEWAY {callsign}` the aircraft starts at once and stops short of where the routes meet. With `BEHIND {callsign} TAXI …` it waits where it stands until the other has passed, as it always does when the two would meet head-on.
 
+AI Ground also answers a pilot on its frequency who holds under a `GIVEWAY`, yours included, and reports that the traffic appears stopped. It sends `RES` when the stopped aircraft stands clear of what is left of his route (half of both wingspans plus 25 ft), nothing else blocks it, nobody waiting in line would be locked in and neither of the two is by a runway. Otherwise it answers `STBY` with the reason, once each time he asks, and judges again every 5 seconds.
+
 The **Why** chip hides the reasons, and the **SAY** chip hides what pilots and AI controllers say. The **Filter...** box keeps or hides a reason together with its command, and copying leaves out the indent.
 
 #### Timestamp Mode
@@ -1144,7 +1146,11 @@ The named runway sets the direction, so this works even when the taxiway crosses
 
 An aircraft that traffic brings to rest on the runway says "Holding position, not clear of runway 28R, traffic ahead" about three seconds after it stops, once, and you get the warning "{callsign} stopped on RWY 28R behind traffic, blocking the runway" with it. A `GIVEWAY` does not stop an aircraft on the runway (it carries on across and gives way beyond it), so it does not silence that call; a `HOLD` does.
 
-An aircraft giving way where its route and the traffic's meet, or where either has no route, keeps holding while the traffic stands still. After 30 s it says once per `GIVEWAY` "holding for {callsign}, it appears stopped, request instructions", and waits for you: `RES` releases it, or a new `TAXI` replaces the hold. With no route for either aircraft it is never released by position or by time, only when the traffic is gone or airborne, on `RES` or `TAXI`, or once both have routes and the traffic has passed the meeting point.
+An aircraft giving way where its route and the traffic's meet, or where either has no route, keeps holding while the traffic stands still. After 30 s it says "holding for {callsign}, it appears stopped, request instructions", and asks again until answered, every 120 seconds, or 150 seconds after a `STBY`.
+
+`RES` releases it, or a new `TAXI` replaces the hold; [AI Ground](#ai-controller-lines), where it is on, answers this call itself. If the traffic moves on, the request closes, and the pilot may call again should it stop again.
+
+With no route for either aircraft it is never released by position or by time, only when the traffic is gone or airborne, on `RES` or `TAXI`, or once both have routes and the traffic has passed the meeting point.
 
 A typed `BEHIND X PUSH`, `PUSHF`, `PUSHP` or `FOLLOWG` keeps the aircraft where it is until X has passed, along X's own route, the path the aircraft would drive; it goes at once when X's route never meets that path. It waits while X is parked, holding or pushing and the path gives no verdict, and a `FOLLOWG` also waits while its lead has no path to join yet or the aircraft stands ahead of the lead.
 
@@ -3880,7 +3886,9 @@ The rest of the line is the note, commas and semicolons included. Any room membe
 
 **Problems an AI controller notices.** On a local server with [AI Ground](#ai-controller-lines) on, a problem it notices, such as an aircraft that is not moving, shows as an amber warning line in the terminal (initials AI) and adds a bookmark such as `AI OAK_GND: aircraft not moving`, naming the aircraft when the problem is about one. A departure queue's bookmark adds the runway, a conflict alert's the pair, a failed rule's the rule name, and a runway-information disagreement's the airport.
 
-**An aircraft AI Ground gives up on.** After three refused commands in a row, AI Ground stops instructing that aircraft, and a person has to take it over. The terminal reads `{position}: gave up after repeated refusals: {command}: {reason}`, naming the last command refused, and the timeline gets a bookmark. AI Ground still answers that pilot's taxi or pushback request with `STBY`, once each time the pilot asks. The problem stays open until the aircraft leaves AI Ground's position, or is at a parking stand with no pushback or taxi request open.
+**An aircraft AI Ground gives up on.** After three refused commands in a row, AI Ground stops instructing that aircraft, and a person has to take it over. The terminal reads `{position}: gave up after repeated refusals: {command}: {reason}`, naming the last command refused, and the timeline gets a bookmark. AI Ground still answers that pilot's taxi or pushback request, or his report of stopped traffic under a `GIVEWAY`, with `STBY`, once each time the pilot asks.
+
+The problem stays open until the aircraft leaves AI Ground's position, or is at a parking stand with no such request open.
 
 The same problem of the same aircraft adds no second bookmark within 10 minutes of scenario time. When one of the AI's rules fails, the room runs on: the AI gives no commands that second and forgets what it was doing, though it keeps its choice of runway.
 

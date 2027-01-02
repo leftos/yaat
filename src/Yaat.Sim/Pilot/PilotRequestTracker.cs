@@ -4,7 +4,6 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
-using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Sim.Pilot;
@@ -805,25 +804,8 @@ public static class PilotRequestTracker
         // wrong. A minimal harness with no active phase is left alone.
         return (request.Kind is PilotPendingRequestKind.Taxi or PilotPendingRequestKind.Pushback or PilotPendingRequestKind.Clearance)
             && (aircraft.Phases?.CurrentPhase is { } phase)
-            && !IsWaitingForTaxi(phase);
+            && !GroundRequestPhases.IsWaitingForTaxi(phase);
     }
-
-    /// <summary>
-    /// The ground phases in which a pilot still legitimately awaits a taxi clearance: parked at a stand
-    /// (<see cref="AtParkingPhase"/>), holding after pushback (<see cref="HoldingAfterPushbackPhase"/>), stopped
-    /// after a runway exit for the taxi-in call (<see cref="HoldingAfterExitPhase"/>), or holding in position
-    /// (<see cref="HoldingInPositionPhase"/>), or holding short of a taxiway or spot bar (<see cref="HoldingShortPhase"/>
-    /// at a bar that protects no runway), where a spawn's preset taxi can end and its delayed call opens the request. Any
-    /// other ground phase means the aircraft is already moving on one. Asked only of an open Taxi, Pushback or Clearance
-    /// request.
-    /// </summary>
-    private static bool IsWaitingForTaxi(Phase phase) =>
-        phase
-            is AtParkingPhase
-                or HoldingAfterPushbackPhase
-                or HoldingAfterExitPhase
-                or HoldingInPositionPhase
-                or HoldingShortPhase { ProtectsARunway: false };
 
     /// <summary>
     /// How <paramref name="command"/> answers the open <paramref name="request"/> of <paramref name="aircraft"/>: as
@@ -971,6 +953,7 @@ public static class PilotRequestTracker
                 ContactCommand or MonitorCommand or FrequencyChangeApprovedCommand => PilotPendingRequestResponseState.Superseded,
                 _ => PilotPendingRequestResponseState.None,
             },
+            PilotPendingRequestKind.GiveWayStopped => StoppedGiveWayRequest.AnswerOf(command),
             // Any controller transmission to the aircraft answers an initial call: the pilot has been heard.
             PilotPendingRequestKind.InitialContact => PilotPendingRequestResponseState.Satisfied,
             _ => PilotPendingRequestResponseState.None,

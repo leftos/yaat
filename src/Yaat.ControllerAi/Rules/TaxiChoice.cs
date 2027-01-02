@@ -102,17 +102,23 @@ internal abstract record TaxiChoice
     /// it rolls. A rolling one drives on: a GIVEWAY makes it hold only when it takes effect, and a BEHIND lets only its own command wait.
     /// None for an aircraft the picture does not hold.
     /// </summary>
-    /// <param name="question">What the answer is chosen from.</param>
+    /// <param name="traffic">The traffic.</param>
+    /// <param name="issuedTo">The taxi last issued to an aircraft; null when it has none.</param>
     /// <param name="aircraftId">The id of the aircraft that yields.</param>
     /// <param name="alsoWhileRolling">The orders of one that rolls count too.</param>
     /// <returns>The ids of the others; one may come twice.</returns>
-    private static IEnumerable<string> YieldsOf(TaxiQuestion question, string aircraftId, bool alsoWhileRolling) =>
-        (question.Traffic.Aircraft.FirstOrDefault(other => string.Equals(other.Id, aircraftId, StringComparison.Ordinal)) is { } aircraft)
-            ? aircraft.HeldUpBy.Select(held => held.By).Concat((aircraft.Rolling && !alsoWhileRolling) ? [] : WaitsToldOf(question, aircraft))
+    internal static IEnumerable<string> YieldsOf(
+        TrafficPicture traffic,
+        Func<string, IssuedRoute?> issuedTo,
+        string aircraftId,
+        bool alsoWhileRolling
+    ) =>
+        (traffic.Aircraft.FirstOrDefault(other => string.Equals(other.Id, aircraftId, StringComparison.Ordinal)) is { } aircraft)
+            ? aircraft.HeldUpBy.Select(held => held.By).Concat((aircraft.Rolling && !alsoWhileRolling) ? [] : WaitsToldOf(issuedTo, aircraft))
             : [];
 
-    private static IEnumerable<string> WaitsToldOf(TaxiQuestion question, AircraftPicture aircraft) =>
-        aircraft.Told.Select(order => order.WaitsForAircraft).OfType<string>().Concat(question.IssuedTo(aircraft.Id)?.WaitsNotYetSeen ?? []);
+    private static IEnumerable<string> WaitsToldOf(Func<string, IssuedRoute?> issuedTo, AircraftPicture aircraft) =>
+        aircraft.Told.Select(order => order.WaitsForAircraft).OfType<string>().Concat(issuedTo(aircraft.Id)?.WaitsNotYetSeen ?? []);
 
     /// <summary>
     /// The answer to an asker that has something to drive. One stopped on its runway exit with its tail clear of the runway gives way to
@@ -217,7 +223,7 @@ internal abstract record TaxiChoice
 
     private static List<string> IdsOf(IReadOnlyList<RouteConflict> blockers) => [.. blockers.Select(blocker => blocker.AircraftId)];
 
-    private static string WordOf(RouteConflictKind kind) =>
+    internal static string WordOf(RouteConflictKind kind) =>
         kind switch
         {
             RouteConflictKind.HeadOn => "head-on",
@@ -251,7 +257,9 @@ internal abstract record TaxiChoice
     }
 
     private static bool ReachesTheAsker(TaxiQuestion question, IReadOnlyList<string> waitsOn, bool alsoWhileRolling) =>
-        question.Waits.Reach(waitsOn.ToHashSet(StringComparer.Ordinal), id => YieldsOf(question, id, alsoWhileRolling)).Contains(question.Asker.Id);
+        question
+            .Waits.Reach(waitsOn.ToHashSet(StringComparer.Ordinal), id => YieldsOf(question.Traffic, question.IssuedTo, id, alsoWhileRolling))
+            .Contains(question.Asker.Id);
 
     private static string ClearOf(IReadOnlyList<RouteConflict> blockers) => $"rerouted clear of {string.Join(", ", IdsOf(blockers))}";
 

@@ -32,6 +32,22 @@ public static class FieldMath
             : DistanceFt(point, new FieldPoint(start.EastFt + (along * east), start.NorthFt + (along * north)));
     }
 
+    /// <summary>What is left of a line from its point nearest <paramref name="point"/>: that point, then the line's points after it.</summary>
+    /// <param name="point">The point.</param>
+    /// <param name="line">The line's points, in order; at least two.</param>
+    /// <returns>The rest of the line, at least two points.</returns>
+    public static IReadOnlyList<FieldPoint> LineFrom(FieldPoint point, IReadOnlyList<FieldPoint> line)
+    {
+        int end = Enumerable.Range(1, line.Count - 1).MinBy(i => DistanceToSegmentFt(point, line[i - 1], line[i]));
+        FieldPoint start = line[end - 1];
+        double east = line[end].EastFt - start.EastFt;
+        double north = line[end].NorthFt - start.NorthFt;
+        double lengthSquared = (east * east) + (north * north);
+        double dot = ((point.EastFt - start.EastFt) * east) + ((point.NorthFt - start.NorthFt) * north);
+        double along = (lengthSquared == 0) ? 0 : Math.Clamp(dot / lengthSquared, 0, 1);
+        return [new FieldPoint(start.EastFt + (along * east), start.NorthFt + (along * north)), .. line.Skip(end)];
+    }
+
     /// <summary>The distance from <paramref name="point"/> to the nearest chord of <paramref name="line"/>.</summary>
     /// <param name="point">The point.</param>
     /// <param name="line">The line's points, in order; at least two.</param>

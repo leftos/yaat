@@ -5,7 +5,7 @@ namespace Yaat.Sim.ControllerAi.Brains;
 /// <summary>
 /// The AI Ground position: answers pushback (with a recorded push off the stand), ready-to-taxi and taxi-in requests,
 /// clears (or asks Local for) runway crossings along the way, releases (or asks Local for) aircraft held short of a taxiway stretch it
-/// borrows, and hands departures to the tower before the hold-short —
+/// borrows, answers a pilot who gives way to traffic that has stopped, and hands departures to the tower before the hold-short —
 /// all as canonical commands through the sink, paced like a real frequency. The watchdog rules run first, unpaced, so a
 /// stuck or unanswered aircraft is reported whatever the decision rules are doing. The decisions then walk the tick's
 /// request queue (<see cref="GroundRequestQueue"/>), most urgent and earliest asker first (every pushback answer decided
@@ -29,6 +29,7 @@ public sealed class GroundBrain : IPositionBrain
     private readonly RunwayCrossingRule _crossing = new();
     private readonly BorrowStretchRule _stretch = new();
     private readonly AnswerTaxiInRule _taxiIn = new();
+    private readonly AnswerStoppedGiveWayRule _stoppedGiveWay = new();
     private readonly GivenUpRule _givenUp = new();
     private readonly IQueueServingRule[] _servers;
     private readonly AircraftMemos _memos;
@@ -39,7 +40,7 @@ public sealed class GroundBrain : IPositionBrain
     {
         Position = position;
         _memos = new AircraftMemos(position);
-        _servers = [_pushOffStand, _taxiOut, _crossing, _stretch, _taxiIn, _handToLocal];
+        _servers = [_pushOffStand, _taxiOut, _crossing, _stretch, _taxiIn, _stoppedGiveWay, _handToLocal];
     }
 
     public AiPositionConfig Position { get; }
@@ -126,6 +127,7 @@ public sealed class GroundBrain : IPositionBrain
             QueuedRequestKind.Crossing => _crossing,
             QueuedRequestKind.Stretch => _stretch,
             QueuedRequestKind.TaxiIn => _taxiIn,
+            QueuedRequestKind.StoppedGiveWay => _stoppedGiveWay,
             QueuedRequestKind.Transfer => _handToLocal,
             _ => throw new InvalidOperationException($"no Ground rule serves {kind} entries"),
         };
@@ -137,6 +139,7 @@ public sealed class GroundBrain : IPositionBrain
         _pushOffStand.Reset();
         _taxiOut.Reset();
         _taxiIn.Reset();
+        _stoppedGiveWay.Reset();
         _waitGraph.Reset();
     }
 }

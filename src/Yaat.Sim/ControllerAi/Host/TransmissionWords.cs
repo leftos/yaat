@@ -221,12 +221,13 @@ public static class TransmissionWords
     /// What a release from the hold short of a taxiway the aircraft stops at next leads to: the runways after it that the aircraft is
     /// already cleared to cross, up to the first runway or taxiway it must hold short of, the departure runway's bar included, as the pilot
     /// reads it back (<see cref="GroundCommandHandler.BareResumeReadback"/>). A hold short of a spot is where the aircraft stops, and has
-    /// no words here, so nothing beyond it is said.
+    /// no words here, so nothing beyond it is said. Nothing either for an aircraft under a hold: the release clears that hold alone.
     /// </summary>
     private static RunwaysOnTheWay AfterTheReleaseOf(Setting setting)
     {
         if (
-            (setting.Aircraft.Ground.AssignedTaxiRoute is not { } route)
+            (setting.Aircraft.Ground.Hold is not null)
+            || (setting.Aircraft.Ground.AssignedTaxiRoute is not { } route)
             || (TaxiRouteProgress.NextUnclearedTaxiwayHold(setting.Aircraft, setting.Layout) is not { } released)
         )
         {

@@ -3,15 +3,16 @@ using Yaat.Sim.Pilot;
 namespace Yaat.Sim.ControllerAi.Rules;
 
 /// <summary>
-/// Watchdog: a pilot request this position should answer (taxi and pushback for Ground; takeoff and landing for Local; approach and
-/// airspace entry for the radar roles) that is still open after the controller heard it and the pilot has had to ask again — the follow-up the
-/// pilot makes on its own clock (<see cref="PilotRequestTracker.NormalFollowUpDelaySeconds"/>). An acknowledged wait never
-/// counts: a request standing by, or re-asked after a STANDBY (P/CG STAND BY: the caller re-establishes contact if the
-/// delay is lengthy; <see cref="PilotPendingRequest.ReaskedAfterStandby"/>), is not flagged until it goes unanswered after
-/// that re-ask and the pilot asks once more. A departure holding for release cannot be cleared (AIM 5-2-7), so its takeoff
-/// request is never overdue while the hold stands. A taxi request whose wait never ends by itself, held in
-/// a circle of waits nothing breaks or with no route that can be put into words (<see cref="TaxiChooser"/> opens the anomaly, saying
-/// which), counts until it is answered, acknowledged or not.
+/// Watchdog: a pilot request this position should answer (taxi, pushback and a give-way to stopped traffic for Ground; takeoff
+/// and landing for Local; approach and airspace entry for the radar roles) that is still open after the controller heard it and
+/// the pilot has had to ask again — the follow-up the pilot makes on its own clock
+/// (<see cref="PilotRequestTracker.NormalFollowUpDelaySeconds"/>). An acknowledged wait never counts: a request standing by, or
+/// re-asked after a STANDBY (P/CG STAND BY: the caller re-establishes contact if the delay is
+/// lengthy; <see cref="PilotPendingRequest.ReaskedAfterStandby"/>), is not flagged until it goes unanswered after that re-ask and
+/// the pilot asks once more. A departure holding for release cannot be cleared (AIM 5-2-7), so its takeoff request is never
+/// overdue while the hold stands. A taxi request whose wait never ends by itself, held in a circle of waits nothing breaks or
+/// with no route that can be put into words (<see cref="TaxiChooser"/> opens the anomaly, saying which), counts until it is
+/// answered, acknowledged or not.
 /// </summary>
 public sealed class UnansweredPilotRequestRule : IDecisionRule
 {
@@ -67,7 +68,7 @@ public sealed class UnansweredPilotRequestRule : IDecisionRule
     public static bool Answers(ControlRole role, PilotPendingRequestKind kind) =>
         kind switch
         {
-            PilotPendingRequestKind.Taxi or PilotPendingRequestKind.Pushback => role == ControlRole.Ground,
+            PilotPendingRequestKind.Taxi or PilotPendingRequestKind.Pushback or PilotPendingRequestKind.GiveWayStopped => role == ControlRole.Ground,
             PilotPendingRequestKind.Takeoff or PilotPendingRequestKind.Landing => role == ControlRole.Local,
             PilotPendingRequestKind.Approach or PilotPendingRequestKind.AirspaceEntry => role is ControlRole.Approach or ControlRole.Center,
             // No AI delivery or radar position answers a clearance or release request yet.

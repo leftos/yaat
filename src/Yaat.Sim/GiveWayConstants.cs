@@ -8,7 +8,7 @@ namespace Yaat.Sim;
 /// each other: while they share such a node (<see cref="GroundConflictDetector.GiveWayJunctionOf"/>), neither the
 /// safety timeout nor the stationary bypass releases the hold, which lasts until the target's tail has cleared the
 /// node; and while either aircraft drives no route, neither they nor the geometry release it. On those two kinds of hold,
-/// a target stopped for <see cref="TargetStationaryThresholdSeconds"/> draws the pilot's one "it appears stopped" call
+/// a target stopped for <see cref="TargetStationaryThresholdSeconds"/> draws the pilot's "it appears stopped" call
 /// instead (<see cref="FlightPhysics.IsHeldForStoppedTraffic"/>). They do not apply to a deferred GIVEWAY or a queued
 /// GiveWay block, which have no safety net: the shared node decides, then a target running head-on along the route,
 /// then the pure geometry.

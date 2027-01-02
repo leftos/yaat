@@ -529,7 +529,7 @@ public partial class AircraftGroundOps
 
     /// <summary>
     /// Whether the pilot has said, under the GIVEWAY now in <see cref="Hold"/>, that it holds for traffic that appears stopped
-    /// (<see cref="Pilot.PilotResponder.BuildHoldingForStoppedTraffic"/>): said once per GIVEWAY. It belongs to that directive, so a
+    /// (<see cref="Pilot.StoppedGiveWayRequest.Make"/>): said once while the traffic stands. It belongs to that directive, so a
     /// new GIVEWAY, a TAXI or anything else that replaces or clears <see cref="Hold"/> drops it; set it after <see cref="Hold"/>.
     /// </summary>
     public bool GiveWayStoppedTrafficReported

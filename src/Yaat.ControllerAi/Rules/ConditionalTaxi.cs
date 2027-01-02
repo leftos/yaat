@@ -49,5 +49,5 @@ internal static class ConditionalTaxi
     private static bool HasNothingToWaitFor(AircraftPicture traffic) =>
         traffic.HeldUpBy.All(held => held.Cause == HoldCause.InTrail) && (traffic.Told.Count == 0);
 
-    private static bool IsByARunway(AircraftPicture traffic) => traffic.UsingRunway || traffic.TailInsideRunway || traffic.StoppedOnRunwayExit;
+    internal static bool IsByARunway(AircraftPicture traffic) => traffic.UsingRunway || traffic.TailInsideRunway || traffic.StoppedOnRunwayExit;
 }

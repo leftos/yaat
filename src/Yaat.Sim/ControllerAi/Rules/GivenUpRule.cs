@@ -56,7 +56,11 @@ public sealed class GivenUpRule : IDecisionRule
         (aircraft.Phases?.CurrentPhase is AtParkingPhase) && !aircraft.DeferredDispatches.Exists(deferred => deferred.IsReactionDelay);
 
     private static PilotPendingRequest? MoveRequestOf(AircraftState aircraft) =>
-        aircraft.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi or PilotPendingRequestKind.Pushback } request
+        aircraft.PendingPilotRequest
+            is {
+                IsOpen: true,
+                Kind: PilotPendingRequestKind.Taxi or PilotPendingRequestKind.Pushback or PilotPendingRequestKind.GiveWayStopped
+            } request
             ? request
             : null;
 

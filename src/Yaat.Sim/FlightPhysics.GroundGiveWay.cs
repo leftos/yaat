@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim;
 
@@ -48,9 +49,15 @@ public static partial class FlightPhysics
     /// When either drives no route nothing shows the target has passed, and the hold lasts until it is gone or airborne or the
     /// controller releases it. When both routes exist but neither cross nor run head-on, the release is the bearing/heading
     /// geometry in <see cref="IsGiveWayMet"/>, with its safety nets (<see cref="JudgeGiveWay"/>). The traffic's speed never
-    /// releases it.
+    /// releases it. The pilot's request about stopped traffic then closes when the hold or the standstill it is about is over.
     /// </summary>
     internal static void UpdateGiveWayResume(AircraftState aircraft, Func<string, AircraftState?>? aircraftLookup, double deltaSeconds)
+    {
+        ReleaseGiveWayWhenMet(aircraft, aircraftLookup, deltaSeconds);
+        StoppedGiveWayRequest.CloseWhenMoot(aircraft, aircraftLookup);
+    }
+
+    private static void ReleaseGiveWayWhenMet(AircraftState aircraft, Func<string, AircraftState?>? aircraftLookup, double deltaSeconds)
     {
         if ((aircraft.Ground.Hold is not { Kind: HoldKind.GiveWay, YieldTarget: { } yieldTarget }) || !aircraft.IsOnGround)
         {

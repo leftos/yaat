@@ -213,16 +213,25 @@ internal static class PictureBuilder
     private static MapNode? NodeNearest(AirportGroundLayout layout, LatLon position) =>
         (layout.FindNearestNode(position) is { } node) ? new MapNode(node.Id, FieldFrame.Of(layout).Project(node.Position)) : null;
 
-    /// <summary>The aircraft's open taxi request; null for one answered and for any other kind, which no core rule reads.</summary>
+    /// <summary>The aircraft's open request; null for one answered and for any kind no core rule reads (<see cref="AskKindOf"/>).</summary>
     private static PilotAsk? AskOf(AircraftState aircraft) =>
-        (aircraft.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi } request)
-            ? new PilotAsk(request.TaxiIn ? AskKind.TaxiIn : AskKind.TaxiOut)
+        ((aircraft.PendingPilotRequest is { IsOpen: true } request) && (AskKindOf(request) is { } kind))
+            ? new PilotAsk(kind)
             {
                 Answered = request.ResponseState != PilotPendingRequestResponseState.None,
                 HeardAtSeconds = request.ControllerHeardAtSeconds,
                 FirstAskedAtSeconds = request.FirstRequestedAtSeconds,
             }
             : null;
+
+    private static AskKind? AskKindOf(PilotPendingRequest request) =>
+        request switch
+        {
+            { Kind: PilotPendingRequestKind.Taxi, TaxiIn: true } => AskKind.TaxiIn,
+            { Kind: PilotPendingRequestKind.Taxi } => AskKind.TaxiOut,
+            { Kind: PilotPendingRequestKind.GiveWayStopped } => AskKind.PastStoppedTraffic,
+            _ => null,
+        };
 
     private static List<HeldUp> HeldUpByOf(AircraftState aircraft)
     {

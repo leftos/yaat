@@ -138,6 +138,9 @@ public enum AskKind
 
     /// <summary>To taxi in to park.</summary>
     TaxiIn,
+
+    /// <summary>What to do, told to give way to an aircraft that has stopped.</summary>
+    PastStoppedTraffic,
 }
 
 /// <summary>A pilot's request that is still open, whether or not the controller has heard it.</summary>

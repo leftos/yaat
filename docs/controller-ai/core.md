@@ -12,6 +12,10 @@ The core asks the host for taxi routes through `IRouteSearch`, which `Host/Route
 
 The two rules that answer taxi requests (`Rules/AnswerTaxiOut` and `Rules/AnswerTaxiIn`, over `Rules/TaxiRequestRule`) find the goal, apply the reserved hold and call that answer.
 
+`Rules/AnswerStoppedGiveWay` (rule `answer-stopped-give-way`, run by `AnswerStoppedGiveWayRule`) answers a pilot who holds under any `GIVEWAY` on Ground's frequency and reports the traffic stopped.
+
+It gives `Instruction.Resume` when the stopped aircraft stands clear of what is left of his route, no route conflict or line waiting behind it is in the way, and neither of the two is by a runway. Else it gives an `Instruction.Standby`, once per asking, and judges again every `TaxiChoice.HeldRecheckSeconds`.
+
 While they serve a request they ask the host through `ITaxiAnswerHost`, which `Host/TaxiAnswerHost` answers: the runway in use, the stand, the rough route, the route search and how the asker could wait for an aircraft its route meets, each only when the answer needs it. `TaxiChooser` is the shell AI Ground runs those rules through: it sends what they decide in the words of `Host/InstructionWords`.
 
 The first choice is the router's route (`Host/TaxiFlow`). When that route drives a stretch against the one-way flow of a runway in use ([facility-ops-knowledge.md](../facility-ops-knowledge.md)), the same ends on the map are searched once more with the stretches' cost added. The router's route is kept when that search finds none, and when the route found would turn the aircraft about as it sets out and the router's would not (one on a stand is exempt: its tug turns it); a Debug line says which.
@@ -32,9 +36,9 @@ The host is `Yaat.Sim`: `ControllerAi/Host/` builds the picture, keeps the desk'
 
 The host answers each instruction number with an `InstructionReport`. A command that waits out the pilot's reaction delay is reported `Accepted`, then `Carried`, `Refused` or `Dropped` once the delay is over; a refusal then is counted against the retry limit like an immediate one.
 
-An AI position's bare `RES` is `Dropped` when it comes due and would end a `HOLD`, a `GIVEWAY` or a stop behind traffic that began meanwhile (`Host/DelayedRelease`). Nothing is shown, and the request goes on.
+An AI position's bare `RES` is `Dropped` when it comes due and would end a `HOLD`, a `GIVEWAY` or a stop behind traffic that began meanwhile (`Host/DelayedRelease`). Nothing is shown, and the request goes on. The `RES` to a pilot still holding under the `GIVEWAY` he reported stopped does release that hold; its words and readback name nothing past a hold that stands.
 
-A moved rule keeps its class in `Yaat.Sim` as a shell that builds the picture and calls the core, as `HandToDepartureRule`, `HandToLocalRule`, `TaxiRouteProgress`, `RunwayCrossingGate`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingRule`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `TaxiChooser`, `AiCoordinationBus`, the takeoff gate (`Gates/TakeoffGate`) and the landing gate (`Gates/LandingGate`) do.
+A moved rule keeps its class in `Yaat.Sim` as a shell that builds the picture and calls the core, as `HandToDepartureRule`, `HandToLocalRule`, `TaxiRouteProgress`, `RunwayCrossingGate`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingRule`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `AnswerStoppedGiveWayRule`, `TaxiChooser`, `AiCoordinationBus`, the takeoff gate (`Gates/TakeoffGate`) and the landing gate (`Gates/LandingGate`) do.
 
 So does `ReservedTaxiHold`, which keeps the rough route: the core holds a taxi request for a reservation (`Rules/ReservedHold`) and keeps the requests passed over (`Rules/TaxiDeferrals`), and `TaxiChooser` sends each standby.
 
@@ -88,12 +92,12 @@ InstructionReport.cs     # InstructionReport and ReportKind (Accepted, Carried, 
 Instruction.cs           # Instruction (Contact, Taxi with its TrafficCondition and TrafficConditionForm, Standby with the stand a push ahead leaves, Cross, Resume), Reason, IssuedInstruction
 Finding.cs               # Something wrong a controller sees, found again on every tick it lasts (CoordinationTimeout, StretchTimeout, EndlessTaxiWait); the host opens and closes the episode and words it
 Picture/TrafficPicture.cs  # The picture at one instant: now, the pilot's longest reaction time, aircraft, tower-cab positions, fields
-Picture/AircraftPicture.cs  # AircraftPicture (with its field, responsible position, place, driven route, assigned route number, position, facing, runway use, open taxi request (answered or not, when heard and first asked), nearest map node (looked up when first read), tail inside a runway and stopped on a runway exit), MapNode, PilotAsk and AskKind, AircraftKind, DepartureOut, HeldUp and HoldCause, PendingOrder and OrderKind
+Picture/AircraftPicture.cs  # AircraftPicture (with its field, responsible position, place, driven route, assigned route number, position, facing, runway use, open taxi or stopped-traffic request (answered or not, when heard and first asked), nearest map node (looked up when first read), tail inside a runway and stopped on a runway exit), MapNode, PilotAsk and AskKind, AircraftKind, DepartureOut, HeldUp and HoldCause, PendingOrder and OrderKind
 Picture/Place.cs         # Place and PlaceKind (what an aircraft is doing where it is), HoldBar and BarKind
 Picture/FieldRoute.cs    # RouteLeg, RouteBar and FieldRoute: a whole taxi route of an aircraft (each leg with its ends, length, shape and the corner a curve cuts), its bars beside the legs, how much is driven, when it starts, the straight distance left on the leg in progress and whether the start bar is still ahead
 Picture/TaxiGoal.cs       # Where a taxi goes: a runway end or a stand
 Picture/FieldPoint.cs     # FieldPoint (feet east and north in a field's flat frame) and FieldDirection (a unit vector there)
-Picture/FieldMath.cs      # Flat geometry by arithmetic and square roots alone: distances to a segment and a polyline, the nearest leg of a route, the dot product of two directions
+Picture/FieldMath.cs      # Flat geometry by arithmetic and square roots alone: distances to a segment and a polyline, the nearest leg of a route, what is left of a line from a point (LineFrom), the dot product of two directions
 Waits/WaitGraph.cs        # Who waits on whom, by aircraft id: the edges each rule records until it clears them; Reach follows them and the yields the host answers, breadth first in ordinal order
 Waits/Reservations.cs     # Reservation (the alley, or the radius round the stand, one held push keeps for a tick; CanHold, EntersAlley) and Reservations (in the order made; TakenBy gives the first that holds a taxi request, none for a tail inside a runway or an arrival stopped on its exit)
 Picture/FieldPicture.cs  # A field with an aircraft on its surface, and its tower by the name a pilot is told (null while nobody works it)
@@ -112,7 +116,7 @@ Picture/PictureCheck.cs  # Refuses a picture whose lists are unsorted or repeat 
 Routes/RouteAhead.cs     # The bar an aircraft stops at next: the next runway crossing, or the departure bar, with its distance along the route
 Coordination/CrossingAsk.cs  # One aircraft whose next stop is an uncleared crossing, as Ground weighs it
 Routes/RerouteBounds.cs   # How much worse than the shortest route a reroute may be: the cost bounds and the turn-about test
-Routes/RouteConflicts.cs  # TrafficFor (driven, issued-not-yet-driven and standing aircraft on the asker's field, not those using a runway), Find (HeadOn, Occupied: facing against the route, or pushed and facing any way; Junction; one per aircraft), HasAWiderOneHeldUpBefore, TaxiSeconds and IsPushed; RouteTraffic, RouteConflict, RouteConflictKind, IssuedRoute
+Routes/RouteConflicts.cs  # TrafficFor (driven, issued-not-yet-driven and standing aircraft on the asker's field, not those using a runway), Find (HeadOn, Occupied: facing against the route, or pushed and facing any way; Junction; one per aircraft), HasAWiderOneHeldUpBefore, MeetsAWiderOneHeldUpWith, StandsClearOf, TaxiSeconds and IsPushed; RouteTraffic, RouteConflict, RouteConflictKind, IssuedRoute
 Routes/TimedRoute.cs      # A route from where its aircraft is now, with the distance and time at each place it passes (NodePass), at the aircraft's taxi speed
 Coordination/CrossingRequest.cs  # One crossing one position has asked another for, per aircraft and bar, and its approval once given
 Coordination/CrossingLedger.cs  # The requests and approvals of one run: Request / Approve / WithdrawApproval / Use / KeepRequests / Prune / Clear; lists ordered by request time, aircraft, bar
@@ -155,6 +159,7 @@ Rules/HandToDeparture.cs  # Decides the transfer to departure: IFR non-helicopte
 Rules/TaxiRequestRule.cs  # What the two taxi rules share: a pass over the position's aircraft, then one request at its turn (think time, goal, reserved hold, answer) and the deferrals it keeps; TaxiTurn, TaxiServed, TaxiPlan
 Rules/AnswerTaxiOut.cs    # Ground rule: a departure that asks to taxi goes to the runway in use (7110.65 §3-7-2)
 Rules/AnswerTaxiIn.cs     # Ground rule: an arrival that asks to taxi in goes to the stand the host names; none leaves it for a person
+Rules/AnswerStoppedGiveWay.cs  # Ground rule: a pilot giving way to stopped traffic is told to go on or to stand by; StoppedGiveWayReply
 Rules/TaxiQuestion.cs    # What the answer to a taxi request is chosen from: the asker, its goal, the traffic, the host's route search, the taxis issued, the wait graph, whether a route enters a reserved alley and how the asker could wait for an aircraft it meets
 Rules/TaxiChoice.cs      # TaxiChoice (Issue, Standby, Reserved): Of chooses the first route, a reroute, the first route with a condition or a standby, and breaks a circle of waits; ForRequest reuses a standby until HeldRecheckSeconds are over; YieldsOf
 Rules/ConditionalTaxi.cs  # Of: the condition a taxi may carry when one aircraft is in the way (GiveWay or Behind, the host's form), or none; WordsOf

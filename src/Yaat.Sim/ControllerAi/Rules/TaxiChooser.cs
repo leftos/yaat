@@ -141,8 +141,7 @@ internal static class TaxiChooser
 
         if (reply.Finding is { } finding)
         {
-            // UnansweredPilotRequestRule keeps the episode open until the request is answered.
-            scope.Tick.Anomalies.Open(AiAnomalyKind.UnansweredPilotRequest, finding.PositionId, finding.AircraftId, scope.Now, finding.Detail);
+            OpenEndlessWait(scope, finding);
         }
 
         if (reply.Issued is not { } issued)
@@ -161,6 +160,13 @@ internal static class TaxiChooser
                     : new StretchHold(given.HoldShortPoints.Single(bar => bar.Reason == HoldShortReason.ExplicitHoldShort).NodeId, null);
         }
     }
+
+    /// <summary>
+    /// Opens the anomaly of a wait that never ends; <see cref="UnansweredPilotRequestRule"/> keeps the episode open until the request is
+    /// answered.
+    /// </summary>
+    internal static void OpenEndlessWait(AiRuleScope scope, Finding.EndlessTaxiWait finding) =>
+        scope.Tick.Anomalies.Open(AiAnomalyKind.UnansweredPilotRequest, finding.PositionId, finding.AircraftId, scope.Now, finding.Detail);
 
     /// <summary>What to remember of an issued taxi; null when it has nothing to drive, the aircraft already standing where it goes.</summary>
     private static IssuedTaxi? IssuedOf(TaxiRoute route, Instruction.Taxi taxi, AiRuleScope scope, TaxiAsk ask) =>
@@ -194,7 +200,7 @@ internal static class TaxiChooser
         (heldBy is null) ? null : scope.Reservations.MadeFrom(heldBy).Holder;
 
     /// <summary>What the crew hears of the standby, with the traffic as it is now.</summary>
-    private static SaidReason Said(AiRuleScope scope, TaxiAsk ask, TaxiChoice.Standby standby) =>
+    internal static SaidReason Said(AiRuleScope scope, TaxiAsk ask, TaxiChoice.Standby standby) =>
         standby.Cause switch
         {
             StandbyCause.TrafficOnRoute => TrafficSaid(scope, ask, standby),

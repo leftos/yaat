@@ -42,6 +42,11 @@ public enum PilotPendingRequestKind
     /// Pilot/Controller Glossary "HOW DO YOU HEAR ME?"), and then waits.
     /// </summary>
     InitialContact,
+
+    /// <summary>
+    /// A pilot holding under a GIVEWAY for traffic that has stopped asks ground for instructions (<see cref="StoppedGiveWayRequest"/>).
+    /// </summary>
+    GiveWayStopped,
 }
 
 /// <summary>

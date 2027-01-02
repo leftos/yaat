@@ -148,6 +148,40 @@ internal static class RouteConflicts
         (TimedRoute.OfTraffic(entry) is { } traffic) && (OpposingLegs(TimedRoute.OfCandidate(asker, candidate, 0), traffic).Count > 0);
 
     /// <summary>
+    /// Whether the other aircraft stands farther than the two wingtips need from every leg left of the asker's route, whichever way it
+    /// faces; false when its position is not known.
+    /// </summary>
+    public static bool StandsClearOf(AircraftPicture asker, FieldRoute route, AircraftPicture other) =>
+        (other.Position is { } position)
+        && Enumerable
+            .Range(route.LegsDriven, route.Legs.Count - route.LegsDriven)
+            .All(leg => FieldMath.DistanceToPolylineFt(position, ShapeLeft(asker, route.Legs, route.LegsDriven, leg)) > RoomFt(asker, other));
+
+    /// <summary>
+    /// Whether a wider aircraft than the named one is held up (<see cref="HasAWiderOneHeldUpBefore"/>) on the way to the first place of the
+    /// asker's route that the named one is still to enter; false when it enters none.
+    /// </summary>
+    public static bool MeetsAWiderOneHeldUpWith(AircraftPicture asker, FieldRoute route, string namedId, IReadOnlyList<RouteTraffic> traffic)
+    {
+        HashSet<int> entered =
+        [
+            .. traffic
+                .Where(entry => string.Equals(entry.Aircraft.Id, namedId, StringComparison.Ordinal))
+                .Select(entry => entry.Route)
+                .OfType<FieldRoute>()
+                .SelectMany(left => left.Legs.Skip(left.LegsDriven))
+                .Select(leg => leg.To),
+        ];
+        int? meeting = TimedRoute
+            .OfCandidate(asker, route, 0)
+            .NodePasses()
+            .Where(pass => entered.Contains(pass.Node))
+            .Select(pass => (int?)pass.Node)
+            .FirstOrDefault();
+        return (meeting is { } node) && HasAWiderOneHeldUpBefore(node, namedId, traffic);
+    }
+
+    /// <summary>
     /// Whether an aircraft wider than the named one, for which nothing says when it drives, comes to the place before it does, entering it
     /// from the same side. It cannot pass an asker that stopped clear of the named one's wings alone.
     /// </summary>
@@ -360,9 +394,12 @@ internal static class RouteConflicts
             return PushedOccupied(asker, other, position);
         }
 
-        int index = FieldMath.NearestLeg(position, asker.Legs);
-        IReadOnlyList<FieldPoint> shape = asker.Legs[index].Shape;
-        bool isInTheWay = (FieldMath.DistanceToPolylineFt(position, shape) < RoomFt(asker.Aircraft, other)) && FacesAgainst(other, shape);
+        (int index, double asideFt) = Enumerable
+            .Range(asker.First, asker.Legs.Count - asker.First)
+            .Select(leg => (Leg: leg, AsideFt: AsideOfWhatIsLeftFt(asker, position, leg)))
+            .MinBy(near => near.AsideFt);
+        // The way of the leg is the whole leg's: what is left of it may be a single point.
+        bool isInTheWay = (asideFt < RoomFt(asker.Aircraft, other)) && FacesAgainst(other, asker.Legs[index].Shape);
         return isInTheWay ? OccupiedAt(asker, other, index) : null;
     }
 
@@ -388,13 +425,32 @@ internal static class RouteConflicts
 
         int? nearest = Enumerable
             .Range(asker.First, asker.Legs.Count - asker.First)
-            .SkipWhile(leg => IsBehindStart(position, asker.Legs[leg].Shape))
-            .Select(leg => (Leg: leg, AsideFt: FieldMath.DistanceToPolylineFt(position, asker.Legs[leg].Shape)))
+            .SkipWhile(leg => IsBehindStart(position, ShapeLeft(asker.Aircraft, asker.Legs, asker.First, leg)))
+            .Select(leg => (Leg: leg, AsideFt: AsideOfWhatIsLeftFt(asker, position, leg)))
             .Where(near => near.AsideFt < roomFt)
             .OrderBy(near => near.AsideFt)
             .Select(near => (int?)near.Leg)
             .FirstOrDefault();
         return (nearest is { } index) ? OccupiedAt(asker, other, index) : null;
+    }
+
+    private static double AsideOfWhatIsLeftFt(TimedRoute asker, FieldPoint position, int leg) =>
+        FieldMath.DistanceToPolylineFt(position, ShapeLeft(asker.Aircraft, asker.Legs, asker.First, leg));
+
+    /// <summary>
+    /// What is left of one leg's line: from the asker's position on for the leg it is on (<paramref name="first"/>), the whole line for a
+    /// later one.
+    /// </summary>
+    private static IReadOnlyList<FieldPoint> ShapeLeft(AircraftPicture asker, IReadOnlyList<RouteLeg> legs, int first, int leg)
+    {
+        if (leg != first)
+        {
+            return legs[leg].Shape;
+        }
+
+        FieldPoint position =
+            asker.Position ?? throw new ArgumentException($"{asker.Id} has a route to check and no position; give it", nameof(asker));
+        return FieldMath.LineFrom(position, legs[leg].Shape);
     }
 
     /// <summary>How near the two come before a wingtip lacks its room: half of both spans and the buffer, feet.</summary>
