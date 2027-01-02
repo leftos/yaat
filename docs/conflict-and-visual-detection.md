@@ -574,22 +574,15 @@ This split is the central design point and the source of a footgun:
 
 - **Initial acquisition** (`TryAcquireAirport` / `TryAcquireAirportForRunway` / `TryAcquireTraffic`) runs the **full
   ordered ladder** of checks and is called with the live `BankAngle`.
-- **Maintained contact** (`TryMaintainAirportContact` / `TryMaintainTrafficContact`) runs **weather-only** — the Class A
-  floor (airport only), the obscuring BKN/OVC layer, and a **flight-visibility collapse**: when METAR visibility is
-  reported below the censored 10 SM maximum and the distance to the target exceeds `visibility × 0.869 × 1.25` nm
-  (`MaintainVisibilityToleranceFactor` — a stateless tracking credit that suppresses threshold chatter, since one tick
-  of boundary noise irreversibly cancels a follow), contact is genuinely lost per AIM §5-5-11.a.3's "at all times"
-  obligation (fog/haze is weather, not finding-geometry). It **deliberately skips the target-finding geometry**
-  (`BehindOwnship` / `AirportBehind`, `OppositeSideOfRunway`, `OccludedByBank`, the type-based traffic detection range, and the airport
-  horizon/conspicuity caps). The server calls the airport variant once `Approach.HasReportedFieldInSight` is true, and
-  the traffic variant once `Approach.HasReportedTrafficInSight` is true. Rationale: the airport reference point is a
-  single lat/lon proxy for a multi-acre polygon; at threshold crossing the ARP falls behind the nose, and a geometric
-  check would falsely report "lost sight of the field" while the runway is directly under the cockpit. Likewise a lead
-  that merely opens the gap is *increasing* separation — never the follower's cue to break off (AIM §5-5-12.a.2).
-  The airport visibility distance is measured to the **assigned runway threshold** when known (else the ARP): at a
-  sprawling field the ARP can sit beyond a collapsed visibility range while the landing runway is right off the nose.
-  The airport maintain threshold is the same `AirportVisibilityRangeNm` envelope the acquisition path uses, times the
-  ×1.25 credit — see "The visibility envelope" below.
+- **Maintained contact** (`TryMaintainAirportContact` / `TryMaintainTrafficContact`) runs **weather-only** — the Class A floor (airport only), the obscuring BKN/OVC layer, and a **flight-visibility collapse**.
+
+  When METAR visibility is reported below the censored 10 SM maximum and the distance to the target exceeds `visibility × 0.869 × 1.25` nm (`MaintainVisibilityToleranceFactor` — a stateless tracking credit that suppresses threshold chatter, since one tick of boundary noise irreversibly cancels a follow), contact is genuinely lost per AIM §5-5-11.a.3's "at all times" obligation (fog/haze is weather, not finding-geometry).
+
+  It **deliberately skips the target-finding geometry** (`BehindOwnship` / `AirportBehind`, `OppositeSideOfRunway`, `OccludedByBank`, the type-based traffic detection range, and the airport horizon/conspicuity caps). The server calls the airport variant once `Approach.HasReportedFieldInSight` is true, and the traffic variant once `Approach.HasReportedTrafficInSight` is true. `TrafficSidePassPhase`, `KEEP` and a repeated `RTIS` use the traffic variant too.
+
+  Rationale: the airport reference point is a single lat/lon proxy for a multi-acre polygon; at threshold crossing the ARP falls behind the nose, and a geometric check would falsely report "lost sight of the field" while the runway is directly under the cockpit. Likewise a lead that merely opens the gap is *increasing* separation — never the follower's cue to break off (AIM §5-5-12.a.2).
+
+  The airport visibility distance is measured to the **assigned runway threshold** when known (else the ARP): at a sprawling field the ARP can sit beyond a collapsed visibility range while the landing runway is right off the nose. The airport maintain threshold is the same `AirportVisibilityRangeNm` envelope the acquisition path uses, times the ×1.25 credit — see "The visibility envelope" below.
 
 ### Lost-visual-reference consequence — `VisualApproachHelper` (issue #343)
 
@@ -630,10 +623,7 @@ Supporting invariants:
 - **Any go-around off a visual voids the clearance** (`InstallGoAroundPhases`), covering the manual `GA` command and
   the spacing break-off, not just the lost-reference path.
 - **A lost reference goes around only with its reason on.** Close in (about 1,000 ft above the field or lower), losing the traffic with the field not in sight goes around under **Traffic spacing**, losing the field with the traffic not in sight under **Approach quality**, and both lost at once under either. With the reason off the pilot still makes the loss report (the lost-sight call and, for an IFR follower, the "visual separation terminated" warning, or the field-loss report) and keeps the approach; `AircraftApproachState.SuppressedVisualLoss` remembers the reason so it goes around once the reason is turned back on.
-- **Losing sight consumes the traffic report; a command-driven follow cancel does not.** `HandleTrafficContactLost`
-  and `VoidVisualApproach` clear `HasReportedTrafficInSight`; `ClearFollowState` deliberately leaves it alone — the
-  dispatcher's generic phase-clear runs before every phase-clearing command including `FOLLOW` itself, whose bare form
-  gates on the report, and a vectored-off follower still sees the traffic it called.
+- **Losing sight consumes the traffic report; a command-driven follow cancel does not.** `HandleTrafficContactLost`, `VoidVisualApproach` and `TrafficSidePassPhase` clear `HasReportedTrafficInSight`; `ClearFollowState` deliberately leaves it alone — the dispatcher's generic phase-clear runs before every phase-clearing command including `FOLLOW` itself, whose bare form gates on the report, and a vectored-off follower still sees the traffic it called.
 - **Every phase that can host a follow watches the lead.** `ApproachNavigationPhase` and `InterceptCoursePhase` now
   call `CheckLeadLifecycle` like the pattern phases and `FinalApproachPhase` do; all call sites bail out of the
   current tick when it fires, because a cancel can now replace or clear the phase list mid-tick.

@@ -395,6 +395,62 @@ public class ReportInSightTests
         Assert.IsType<TrafficAcquisitionObservation>(Assert.Single(ownship.PendingObservations));
     }
 
+    /// <summary>
+    /// Traffic reported before another one is still in sight: asked about again, the pilot says so at once, though he could not
+    /// pick it up now (it is behind him), and it is the traffic a bare command then means.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Rtis_EarlierReportedTraffic_AnswersInSight_AndIsTheLastReported(bool advisory)
+    {
+        AircraftState ownship = MakeAircraft(37.75, -122.221, heading: 0, altitude: 3000, destination: "KOAK", callsign: "OWN1");
+        AircraftState lead = MakeAircraft(37.70, -122.221, heading: 0, altitude: 3000, destination: "KOAK", callsign: "LEAD");
+        ownship.Approach.ReportTrafficInSight("LEAD");
+        ownship.Approach.ReportTrafficInSight("OTHER");
+        DispatchContext ctx = TestDispatch.Context(
+            Random.Shared,
+            findAircraft: cs => cs == "LEAD" ? lead : null,
+            listAircraft: () => [ownship, lead],
+            soloTrainingMode: advisory
+        );
+        ParsedCommand command = advisory
+            ? new ReportTrafficAdvisoryCommand(new TrafficAdvisoryDetails(6, 3, "N", "B738", 3000))
+            : new ReportTrafficInSightCommand("LEAD");
+
+        CommandResult result = CommandDispatcher.Dispatch(command, ownship, ctx);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("LEAD", ownship.Approach.LastReportedTrafficCallsign);
+        Assert.True(ownship.Approach.HasReportedInSight("OTHER"));
+        Assert.Empty(ownship.PendingObservations);
+        string said = advisory ? Assert.Single(ownship.PendingPilotTransmissions).Text : Assert.Single(ownship.PendingPilotReadbacks);
+        Assert.Equal(advisory ? "traffic in sight." : "traffic (LEAD) in sight.", said);
+    }
+
+    /// <summary>A report does not outlast the sight: asked again with the traffic hidden, the pilot looks for it.</summary>
+    [Theory]
+    [InlineData("OTHER", "LEAD")]
+    [InlineData("LEAD", "LEAD")]
+    [InlineData("LEAD", null)]
+    public void Rtis_ReportedTrafficNoLongerSeen_LooksForItAgain(string lastReported, string? asked)
+    {
+        AircraftState ownship = MakeAircraft(37.75, -122.221, heading: 0, altitude: 3000, destination: "KOAK", callsign: "OWN1");
+        AircraftState lead = MakeAircraft(37.70, -122.221, heading: 0, altitude: 3000, destination: "KOAK", callsign: "LEAD");
+        ownship.Approach.ReportTrafficInSight("LEAD");
+        ownship.Approach.ReportTrafficInSight(lastReported);
+        DispatchContext ctx = TestDispatch.Context(
+            Random.Shared,
+            weather: new WeatherProfile { Metars = ["KOAK 121853Z 00000KT 1SM BR 20/12 A2992"] },
+            findAircraft: cs => cs == "LEAD" ? lead : null
+        );
+
+        CommandResult result = CommandDispatcher.Dispatch(new ReportTrafficInSightCommand(asked), ownship, ctx);
+
+        Assert.StartsWith("Looking for traffic", result.Message, StringComparison.Ordinal);
+        Assert.IsType<TrafficAcquisitionObservation>(Assert.Single(ownship.PendingObservations));
+    }
+
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------

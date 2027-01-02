@@ -3,6 +3,7 @@ using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
+using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Commands;
@@ -27,9 +28,9 @@ internal static class TrafficSidePassHandler
     )
     {
         AircraftState? traffic = CommandDispatcher.NamesItself(aircraft, targetCallsign) ? null : findAircraft(targetCallsign);
-        if ((OwnRefusal(aircraft) ?? TrafficRefusal(traffic, targetCallsign)) is { } reason)
+        if ((OwnRefusal(aircraft) ?? TrafficRefusal(traffic, targetCallsign)) is { } refusal)
         {
-            return Unable(reason);
+            return Unable(aircraft, refusal);
         }
 
         InterruptedCourse course = (aircraft.Phases?.CurrentPhase as TrafficSidePassPhase)?.Interrupted ?? InterruptedCourse.Of(aircraft);
@@ -38,7 +39,7 @@ internal static class TrafficSidePassHandler
         SidePassVerdict verdict = TrafficSidePass.Judge(encounter, side, figures);
         if (verdict.Chosen is not { } chosen)
         {
-            return Unable(JudgeReason(verdict.Refusal, traffic!.Callsign, side));
+            return Unable(aircraft, JudgeReason(verdict.Refusal, traffic!.Callsign, side));
         }
 
         Install(
@@ -54,25 +55,36 @@ internal static class TrafficSidePassHandler
         return CommandDispatcher.Ok($"Keep {traffic.Callsign} off the {TrafficSidePassPhase.SideWord(side)} wing");
     }
 
-    private static CommandResult Unable(string reason) => new(false, $"Unable, {reason}");
+    /// <summary>
+    /// Why the pilot cannot: the instructor's text, which names the traffic by its callsign, and the pilot's own words, which never
+    /// do (docs/pilot-phraseology.md).
+    /// </summary>
+    private sealed record Refusal(string Reason, string Spoken)
+    {
+        /// <summary>A reason that names no traffic, in the same words for both.</summary>
+        public static Refusal Plain(string reason) => new(reason, reason);
+    }
 
-    private static string? OwnRefusal(AircraftState aircraft)
+    private static CommandResult Unable(AircraftState aircraft, Refusal refusal) =>
+        new(false, $"Unable, {refusal.Reason}") { PilotUnable = PilotResponder.BuildUnable(aircraft, refusal.Spoken) };
+
+    private static Refusal? OwnRefusal(AircraftState aircraft)
     {
         if (aircraft.IsOnGround)
         {
-            return "on the ground";
+            return Refusal.Plain("on the ground");
         }
 
         if (!aircraft.FlightPlan.IsVfr)
         {
-            return "IFR";
+            return Refusal.Plain("IFR");
         }
 
         // A pending approach: with its route put aside the aircraft would start it at once (FlightPhysics.UpdateNavigation).
         // A dispatch lifts a boundary hold off the phase it stands in front of, so the phase list does not show it; with no list
         // left, a command beside this one has ended that phase and the hold with it.
-        return (aircraft.Approach.PendingClearance is not null) ? "on an approach"
-            : ((aircraft.LiftedBoundaryHold is not null) && (aircraft.Phases is not null)) ? HoldingOutsideAirspace
+        return (aircraft.Approach.PendingClearance is not null) ? Refusal.Plain("on an approach")
+            : ((aircraft.LiftedBoundaryHold is not null) && (aircraft.Phases is not null)) ? Refusal.Plain(HoldingOutsideAirspace)
             : GivesWay(aircraft) ? null
             : PhaseReason(aircraft.Phases!.CurrentPhase!);
     }
@@ -89,8 +101,14 @@ internal static class TrafficSidePassHandler
     private static bool IsPastTheTurnGate(InitialClimbPhase climb, AircraftState aircraft) =>
         (climb.TurnGateAltitude is not { } gateFt) || climb.TurnGateReached(aircraft) || (climb.DepartureTurnMade && (aircraft.Altitude >= gateFt));
 
-    private static string PhaseReason(Phase phase) =>
-        DepartureOrArrivalReason(phase) ?? ManoeuvreReason(phase) ?? (TowerCabPhases.IsArrivalSide(phase) ? "in the pattern" : "on the ground");
+    private static Refusal PhaseReason(Phase phase) =>
+        (phase is VfrFollowPhase follow)
+            ? new Refusal($"following {follow.TargetCallsign}", "following the traffic")
+            : Refusal.Plain(
+                DepartureOrArrivalReason(phase)
+                    ?? ManoeuvreReason(phase)
+                    ?? (TowerCabPhases.IsArrivalSide(phase) ? "in the pattern" : "on the ground")
+            );
 
     private static string? DepartureOrArrivalReason(Phase phase) =>
         phase switch
@@ -106,7 +124,6 @@ internal static class TrafficSidePassHandler
     private static string? ManoeuvreReason(Phase phase) =>
         phase switch
         {
-            VfrFollowPhase follow => $"following {follow.TargetCallsign}",
             VfrHoldPhase or HoldingPatternPhase => "holding",
             AirspaceBoundaryHoldPhase => HoldingOutsideAirspace,
             MakeTurnPhase or STurnPhase => "in a turn",
@@ -114,32 +131,36 @@ internal static class TrafficSidePassHandler
             _ => null,
         };
 
-    private static string? TrafficRefusal(AircraftState? traffic, string callsign)
+    private static Refusal? TrafficRefusal(AircraftState? traffic, string callsign)
     {
         if (traffic is null)
         {
-            return $"no traffic {callsign}";
+            return new Refusal($"no traffic {callsign}", "negative contact");
         }
 
         if (traffic.IsOnGround)
         {
-            return $"{callsign} is on the ground";
+            return new Refusal($"{callsign} is on the ground", "the traffic is on the ground");
         }
 
         // Visual separation is not authorized behind a super (7110.65 §7-2-1).
         AircraftCategory category = AircraftCategorization.Categorize(traffic.AircraftType);
         bool isSuper = WakeTurbulenceData.WakeClassForType(traffic.AircraftType, category) == WakeTurbulenceData.WakeClass.Super;
-        return isSuper ? $"visual separation not authorized behind super {callsign}" : null;
+        const string Behind = "visual separation not authorized behind";
+        return isSuper ? new Refusal($"{Behind} super {callsign}", $"{Behind} a super") : null;
     }
 
-    private static string JudgeReason(SidePassRefusal? refusal, string callsign, WingSide side) =>
+    private static Refusal JudgeReason(SidePassRefusal? refusal, string callsign, WingSide side) =>
+        new(JudgeReasonNaming(refusal, callsign, side), JudgeReasonNaming(refusal, "the traffic", side));
+
+    private static string JudgeReasonNaming(SidePassRefusal? refusal, string traffic, WingSide side) =>
         refusal switch
         {
-            SidePassRefusal.HeadOnNoRoom => $"head-on with {callsign}, no room",
-            SidePassRefusal.OnlyByPassingAhead => $"only by passing close ahead of {callsign}",
+            SidePassRefusal.HeadOnNoRoom => $"head-on with {traffic}, no room",
+            SidePassRefusal.OnlyByPassingAhead => $"only by passing close ahead of {traffic}",
             SidePassRefusal.OtherSide =>
-                $"{callsign} stays off the {TrafficSidePassPhase.SideWord((side == WingSide.Left) ? WingSide.Right : WingSide.Left)} wing",
-            _ => $"{callsign} is too close",
+                $"{traffic} stays off the {TrafficSidePassPhase.SideWord((side == WingSide.Left) ? WingSide.Right : WingSide.Left)} wing",
+            _ => $"{traffic} is too close",
         };
 
     private static void Install(AircraftState aircraft, TrafficSidePassPhase pass)

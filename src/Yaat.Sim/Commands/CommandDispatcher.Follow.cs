@@ -64,7 +64,9 @@ public static partial class CommandDispatcher
 
     /// <summary>The refusal of a command about traffic the pilot has not reported in sight; null once it is reported.</summary>
     private static CommandResult? TrafficNotInSightRefusal(AircraftState aircraft) =>
-        aircraft.Approach.HasReportedTrafficInSight ? null : OperatorGuidanceRefusal("Traffic not in sight — issue RTIS first");
+        aircraft.Approach.HasReportedTrafficInSight ? null : NotInSightRefusal();
+
+    private static CommandResult NotInSightRefusal() => OperatorGuidanceRefusal("Traffic not in sight — issue RTIS first");
 
     /// <summary>
     /// The refusal of a command that names traffic the pilot has not reported, with other traffic reported: the report must be

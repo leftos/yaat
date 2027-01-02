@@ -129,7 +129,8 @@ public sealed class InterruptedCourse
 
     /// <summary>
     /// The heading the controller gave: an assigned one, or with no route the one of the takeoff clearance, which stands only
-    /// as the target heading, in the climb and after it, and after an earlier manoeuvre that went back to it.
+    /// as the target heading, in the climb and after it, and after an earlier manoeuvre that went back to it. So does the heading
+    /// held since a pass lost its traffic, while it is still the one flown.
     /// </summary>
     private static MagneticHeading? HeadingGiven(AircraftState aircraft)
     {
@@ -139,14 +140,18 @@ public sealed class InterruptedCourse
             return targets.AssignedMagneticHeading;
         }
 
-        bool flownFromClearance = aircraft.Phases?.Phases.Exists(StandsOnHeading) ?? false;
-        return (flownFromClearance && (targets.TargetTrueHeading is { } flown)) ? flown.ToMagnetic(aircraft.Declination) : null;
+        return (targets.TargetTrueHeading is { } flown) && (aircraft.Phases?.Phases.Exists(phase => StandsOnHeading(phase, flown)) ?? false)
+            ? flown.ToMagnetic(aircraft.Declination)
+            : null;
     }
 
-    private static bool StandsOnHeading(Phase phase) =>
-        phase
-            is InitialClimbPhase { Departure: FlyHeadingDeparture or RelativeTurnDeparture or RunwayHeadingDeparture }
-                or TrafficSidePassPhase { Interrupted.Heading: not null };
+    private static bool StandsOnHeading(Phase phase, TrueHeading flown) =>
+        phase switch
+        {
+            InitialClimbPhase climb => climb.Departure is FlyHeadingDeparture or RelativeTurnDeparture or RunwayHeadingDeparture,
+            TrafficSidePassPhase pass => (pass.Interrupted.Heading is not null) || (pass.HeldHeadingDeg == flown.Degrees),
+            _ => false,
+        };
 
     /// <summary>A direct to a passed fix is finished, and its speed reverts apply.</summary>
     private void PassSkippedFixes(AircraftState aircraft)

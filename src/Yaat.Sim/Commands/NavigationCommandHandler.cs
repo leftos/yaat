@@ -13,7 +13,7 @@ using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Commands;
 
-internal static class NavigationCommandHandler
+internal static partial class NavigationCommandHandler
 {
     private static readonly ILogger Log = SimLog.CreateLogger("NavigationCommandHandler");
 
@@ -4074,14 +4074,11 @@ internal static class NavigationCommandHandler
 
         // Fast path: the aircraft already has traffic in sight (tick processor confirmed an active
         // FOLLOW, or a prior RTIS/RTISF/FOLLOWF). A bare RTIS — or one naming the same traffic
-        // already reported — re-echoes the in-sight response without re-running visual acquisition
-        // (which could now geometrically soft-fail on the followed traffic). A different callsign is
-        // a new sighting: fall through to full validate + acquisition so a bogus callsign is
-        // rejected and a real one is actually acquired.
-        if (
-            aircraft.Approach.HasReportedTrafficInSight
-            && ((normalizedCallsign is null) || (normalizedCallsign == aircraft.Approach.LastReportedTrafficCallsign))
-        )
+        // last reported — re-echoes the in-sight response without re-running visual acquisition
+        // (which could now geometrically soft-fail on the followed traffic), unless cloud or
+        // visibility has hidden that traffic since. Any other callsign falls through to the lookup,
+        // so a bogus one is rejected and a new sighting is actually acquired.
+        if (StandsOnTheLastReport(aircraft, normalizedCallsign, ctx))
         {
             Pilot.PilotResponder.RouteRpoSayReadback(
                 aircraft,
@@ -4092,6 +4089,7 @@ internal static class NavigationCommandHandler
             return CommandDispatcher.Ok("Traffic in sight");
         }
 
+        normalizedCallsign ??= aircraft.Approach.HasReportedTrafficInSight ? aircraft.Approach.LastReportedTrafficCallsign : null;
         if (normalizedCallsign is null)
         {
             return new CommandResult(false, "Unable, no traffic specified");
@@ -4108,47 +4106,6 @@ internal static class NavigationCommandHandler
 
     private static string? NormalizeTrafficCallsign(string? callsign) =>
         string.IsNullOrWhiteSpace(callsign) ? null : callsign.Trim().ToUpperInvariant();
-
-    private static CommandResult DispatchReportTrafficInSightForTarget(
-        AircraftState aircraft,
-        string targetCallsign,
-        AircraftState target,
-        DispatchContext ctx
-    )
-    {
-        VisualAcquisitionResult result = VisualAcquisition.TryAcquireTraffic(aircraft, target, ctx.Weather);
-
-        if (result.Acquired)
-        {
-            aircraft.Approach.ReportTrafficInSight(targetCallsign);
-            Pilot.PilotResponder.RouteRpoSayReadback(
-                aircraft,
-                ctx.SoloTrainingMode,
-                ctx.RpoShowPilotSpeech,
-                Pilot.PilotResponder.BuildTrafficInSight(aircraft, targetCallsign)
-            );
-            // First-check acquisition supersedes any in-flight "looking" state.
-            aircraft.PendingObservations.RemoveAll(o => o is TrafficAcquisitionObservation);
-            return CommandDispatcher.Ok("Traffic in sight");
-        }
-
-        // Soft-fail: pilot acknowledges the request but can't see the traffic yet.
-        // Record the reason in a pilot readback and keep looking each tick via
-        // PilotObservationUpdater. A new RTIS (same or different callsign) replaces
-        // the prior observation — the latest request always wins.
-        string targetCallsignUpper = targetCallsign.ToUpperInvariant();
-        aircraft.PendingObservations.RemoveAll(o => o is TrafficAcquisitionObservation);
-        aircraft.PendingObservations.Add(
-            new TrafficAcquisitionObservation(targetCallsignUpper, ctx.ScenarioElapsedSeconds, ArmedAirborne: !aircraft.IsOnGround)
-        );
-        Pilot.PilotResponder.RouteRpoSayReadback(
-            aircraft,
-            ctx.SoloTrainingMode,
-            ctx.RpoShowPilotSpeech,
-            Pilot.PilotResponder.BuildTrafficNegativeContactLooking(aircraft, target.Callsign, result.Reason)
-        );
-        return CommandDispatcher.Ok($"Looking for traffic — {FormatTrafficFailureHint(result, target)}");
-    }
 
     internal static CommandResult DispatchReportTrafficAdvisory(ReportTrafficAdvisoryCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {

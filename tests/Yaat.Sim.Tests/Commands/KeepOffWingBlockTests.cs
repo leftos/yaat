@@ -160,6 +160,106 @@ public class KeepOffWingBlockTests
         Assert.Empty(own.Targets.NavigationRoute);
     }
 
+    /// <summary>A pass to the left under way, with <paramref name="text"/> given behind a condition that is then met.</summary>
+    private static (SimulationEngine Engine, AircraftState Own, Phase Pass) FiredDuringAPass(string text)
+    {
+        (SimulationEngine engine, AircraftState own) = Westbound();
+        Send(engine, "DCT OAK");
+        Send(engine, "KEEP L");
+        Phase pass = own.Phases!.CurrentPhase!;
+        Send(engine, $"LV 036 {text}");
+        Send(engine, "CM 040");
+        for (int s = 0; (s < 60) && (own.Altitude < 3600.0); s++)
+        {
+            engine.TickOneSecond();
+        }
+
+        Tick(engine, 2);
+        return (engine, own, pass);
+    }
+
+    [Theory]
+    [InlineData("FH 360")]
+    [InlineData("CM 045, FH 360")]
+    public void AHeadingFiredByACondition_EndsThePass_AndIsFlown(string text)
+    {
+        (SimulationEngine engine, AircraftState own, _) = FiredDuringAPass(text);
+
+        Assert.False(IsPassing(own), "the pass flies on over the heading");
+        Tick(engine, 60);
+        Assert.Empty(own.Targets.NavigationRoute);
+        Assert.InRange(own.MagneticHeading.AbsAngleTo(new MagneticHeading(360)), 0.0, 1.0);
+    }
+
+    [Fact]
+    public void ADirectFiredByACondition_EndsThePass_AndIsFlown()
+    {
+        (_, AircraftState own, _) = FiredDuringAPass("DCT FESIK");
+
+        Assert.False(IsPassing(own), "the pass flies on over the direct");
+        Assert.Equal(["FESIK"], own.Targets.NavigationRoute.Select(t => t.Name));
+    }
+
+    /// <summary>What was to follow the pass would take the place of the heading at once: it goes, and its altitude stays.</summary>
+    [Fact]
+    public void AHeadingFiredByACondition_DropsTheLateralCommandsQueuedBehindThePass()
+    {
+        (SimulationEngine engine, AircraftState own) = Westbound();
+        Send(engine, "KEEP L; DCT COLLI");
+        Send(engine, "LV 036 FH 360");
+        Send(engine, "CM 040");
+        List<string> warnings = [];
+        engine.WarningEmitted += (_, warning) => warnings.Add(warning);
+
+        for (int s = 0; (s < 60) && (own.Altitude < 3600.0); s++)
+        {
+            engine.TickOneSecond();
+        }
+
+        Tick(engine, 60);
+
+        Assert.False(IsPassing(own));
+        Assert.Empty(own.Targets.NavigationRoute);
+        Assert.InRange(own.MagneticHeading.AbsAngleTo(new MagneticHeading(360)), 0.0, 1.0);
+        Assert.Contains(warnings, w => w.EndsWith("(lost: DCT COLLI)", StringComparison.Ordinal));
+    }
+
+    /// <summary>The heading a DEPART queued for its fix goes too, when a fired heading ends the pass.</summary>
+    [Fact]
+    public void AHeadingFiredByACondition_DropsTheHeadingADepartQueued()
+    {
+        (SimulationEngine engine, AircraftState own) = Westbound();
+        Send(engine, "DCT OAK");
+        Send(engine, "DEPART OAK 270, KEEP L");
+        Send(engine, "LV 036 FH 360");
+        Send(engine, "CM 040");
+
+        for (int s = 0; (s < 60) && (own.Altitude < 3600.0); s++)
+        {
+            engine.TickOneSecond();
+        }
+
+        Tick(engine, 60);
+
+        Assert.False(IsPassing(own));
+        Assert.DoesNotContain(own.Queue.Blocks, b => !b.IsApplied);
+        Assert.InRange(own.MagneticHeading.AbsAngleTo(new MagneticHeading(360)), 0.0, 1.0);
+    }
+
+    /// <summary>A refusal leaves the pass under way: the traffic the FOLLOW names was never reported.</summary>
+    [Theory]
+    [InlineData("SQ 4321")]
+    [InlineData("CM 045")]
+    [InlineData("FOLLOW N9")]
+    public void FiredByACondition_LeavesThePass(string text)
+    {
+        (_, AircraftState own, Phase pass) = FiredDuringAPass(text);
+
+        Assert.Same(pass, own.Phases?.CurrentPhase);
+        Assert.Equal(PhaseStatus.Active, pass.Status);
+        Assert.DoesNotContain(own.Queue.Blocks, b => !b.IsApplied);
+    }
+
     /// <summary>
     /// On the way to FESIK the traffic passes behind, and can be kept off the right wing; on a heading of 270 it is met head-on.
     /// The refusal leaves the first pass, its route, the queue and the wait.

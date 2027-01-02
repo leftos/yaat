@@ -144,6 +144,7 @@ SimulationWorld.cs             # Thread-safe aircraft collection (SpeedCylinders
                                # Rng (snapshotted) + live-only ReactionDelayRng / ReleaseJitterRng (NOT snapshotted):
                                # command-run delay + REL spawn jitter sample off the dedicated RNGs and bake the value into
                                # the recording, so replay reproduces it without perturbing the shared Rng stream.
+CommandBlock.QueuedContext.cs  # Partial of CommandBlock: the DispatchContext its ApplyAction was built with (transient), for a block rebuilt from part of it
 CommandQueue.cs                # CommandBlock (trigger + closure + TrackedCommands), BlockTrigger; the per-aircraft transmission id (LastTransmissionId, CommandBlock.TransmissionId)
                                # CommandDimension flags (Lateral|Vertical|Speed) for dimension-aware queue clearing
                                # BlockTriggerType.AfterCycleTerminator + TriggerTerminatorObserved fire after the next option or go-around (OTG); a full-stop landing can never satisfy it, so FlightPhysics.DiscardMissedTriggerBlocks marks it TriggerMissed and drops it with a cancellation warning

@@ -1,13 +1,15 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Phases;
 
 /// <summary>
 /// A VFR aircraft keeps the named traffic off one wing: it flies an offset from its course (<see cref="TrafficSidePass"/>)
-/// until the traffic is behind that wing, then goes back on its way from where it is (<see cref="InterruptedCourse"/>).
-/// Lateral only: altitude, speed and their limits stand.
+/// until the traffic is behind that wing or has landed, says "clear of traffic" and goes back on its way from where it is
+/// (<see cref="InterruptedCourse"/>). Once the pilot loses sight of the traffic he says so and holds his heading until told
+/// otherwise, and the lateral commands queued behind the pass are dropped. Lateral only: altitude, speed and their limits stand.
 /// </summary>
 public sealed class TrafficSidePassPhase : Phase
 {
@@ -31,6 +33,9 @@ public sealed class TrafficSidePassPhase : Phase
         get => _offsetDeg;
         init => _offsetDeg = value;
     }
+
+    /// <summary>The true heading held since sight of the traffic was lost, degrees; null while it was not.</summary>
+    public double? HeldHeadingDeg { get; private set; }
 
     public override string Name => $"Keeping {TargetCallsign} off the {SideWord(Side)} wing";
 
@@ -57,11 +62,14 @@ public sealed class TrafficSidePassPhase : Phase
     {
         var figures = SidePassFigures.For(ctx.Category);
         Interrupted.Advance(ctx.Aircraft);
-        if ((ctx.AircraftLookup?.Invoke(TargetCallsign) is not { IsOnGround: false } traffic) || IsPast(ctx.Aircraft, traffic, figures))
+        if (ctx.AircraftLookup?.Invoke(TargetCallsign) is not { } traffic)
         {
-            Interrupted.Resume(ctx, figures.MaxOffsetDeg);
-            _courseKept = true;
-            Log.SidePassEnded(ctx.Aircraft.Callsign, TargetCallsign);
+            GoBack(ctx, figures);
+            return true;
+        }
+
+        if (EndsOver(ctx, traffic, figures))
+        {
             return true;
         }
 
@@ -75,6 +83,54 @@ public sealed class TrafficSidePassPhase : Phase
         Steer(ctx);
         return false;
     }
+
+    /// <summary>
+    /// Ends the pass when the traffic has landed, is out of sight or is past, and says which; false while it goes on. Sight comes
+    /// before past: a pilot who does not see the traffic cannot know that he is clear of it.
+    /// </summary>
+    private bool EndsOver(PhaseContext ctx, AircraftState traffic, SidePassFigures figures)
+    {
+        if (!traffic.IsOnGround && !VisualAcquisition.TryMaintainTrafficContact(ctx.Aircraft, traffic, ctx.Weather).Acquired)
+        {
+            HoldHeadingWithoutSight(ctx);
+            return true;
+        }
+
+        if (!traffic.IsOnGround && !IsPast(ctx.Aircraft, traffic, figures))
+        {
+            return false;
+        }
+
+        GoBack(ctx, figures);
+        Say(ctx, PilotResponder.BuildClearOfTraffic(ctx.Aircraft, TargetCallsign));
+        return true;
+    }
+
+    private void GoBack(PhaseContext ctx, SidePassFigures figures)
+    {
+        Interrupted.Resume(ctx, figures.MaxOffsetDeg);
+        _courseKept = true;
+        Log.SidePassEnded(ctx.Aircraft.Callsign, TargetCallsign);
+    }
+
+    /// <summary>
+    /// The heading flown now is held, and the course is given up (<see cref="OnEnd"/>), an assigned heading included: the way back
+    /// could lead to the traffic.
+    /// </summary>
+    private void HoldHeadingWithoutSight(PhaseContext ctx)
+    {
+        ctx.Aircraft.Approach.WithdrawTrafficReports();
+        ctx.Targets.TargetTrueHeading = ctx.Aircraft.TrueHeading;
+        ctx.Targets.PreferredTurnDirection = null;
+        ctx.Targets.AssignedMagneticHeading = null;
+        HeldHeadingDeg = ctx.Aircraft.TrueHeading.Degrees;
+        CommandDispatcher.DropQueuedLateralBlocks(ctx.Aircraft, keptTransmissionId: 0, $"lost sight of {TargetCallsign}");
+        Say(ctx, PilotResponder.BuildLostSightOfTraffic(ctx.Aircraft, TargetCallsign));
+        Log.SidePassSightLost(ctx.Aircraft.Callsign, TargetCallsign);
+    }
+
+    private static void Say(PhaseContext ctx, PilotSpeechText text) =>
+        PilotResponder.RouteByTunedPosition(ctx.Aircraft, PilotReportRouting.From(ctx), text);
 
     /// <summary>Another pass takes this one's place and <see cref="Interrupted"/> with it, so ending this one does not give it up.</summary>
     internal void HandOverCourse() => _courseKept = true;
@@ -148,6 +204,7 @@ public sealed class TrafficSidePassPhase : Phase
             HeadingDeg = Interrupted.Heading?.Degrees,
             TurnDirection = (int?)Interrupted.Turn,
             PassedFixes = Interrupted.PassedFixes,
+            HeldHeadingDeg = HeldHeadingDeg,
         };
 
     public static TrafficSidePassPhase FromSnapshot(TrafficSidePassPhaseDto dto)
@@ -172,6 +229,7 @@ public sealed class TrafficSidePassPhase : Phase
         };
         phase.RestoreRequirements(dto.Requirements);
         phase._secondsSinceJudged = dto.SecondsSinceJudged;
+        phase.HeldHeadingDeg = dto.HeldHeadingDeg;
         return phase;
     }
 }
@@ -186,4 +244,7 @@ internal static partial class TrafficSidePassPhaseLog
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "[SidePass] {Callsign}: done with {Traffic}, back on its way")]
     internal static partial void SidePassEnded(this ILogger logger, string callsign, string traffic);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[SidePass] {Callsign}: lost sight of {Traffic}, holds its heading")]
+    internal static partial void SidePassSightLost(this ILogger logger, string callsign, string traffic);
 }

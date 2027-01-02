@@ -14,8 +14,9 @@ public static partial class CommandDispatcher
     /// apply it and hold it until established);
     /// a tower verb goes through <see cref="TryApplyTowerCommand"/>, clearing the phase chain first when it asks to. Anything
     /// else is refused when the phase rejects it, with the text the live path gives (<see cref="FiredGateRefusal"/>), clears the
-    /// phase chain first when it is a direct that no longer keeps the cleared approach (<see cref="FiredDirectCancelsTheApproach"/>),
-    /// then is <see cref="ApplyCommand"/>; with no phase it is plainly <see cref="ApplyCommand"/>.
+    /// phase chain first when it is a direct that no longer keeps the cleared approach (<see cref="FiredDirectCancelsTheApproach"/>)
+    /// or a move that ends a pass or stands beside a <c>KEEP</c> (<see cref="ApplyUnclaimed"/>), then is <see cref="ApplyCommand"/>;
+    /// with no phase it is plainly <see cref="ApplyCommand"/>.
     /// </summary>
     private static CommandResult ApplyBlockCommand(ParsedCommand cmd, AircraftState ac, DispatchContext ctx, bool firedFromQueue, FiredBlock block)
     {
@@ -67,20 +68,25 @@ public static partial class CommandDispatcher
 
     /// <summary>
     /// A command no tower verb claimed: one the then-current phase rejects refuses the block (<see cref="FiredGateRefusal"/>); a
-    /// direct that no longer keeps the cleared approach, or a moving command beside a KEEP
-    /// (<see cref="FiredMoveClearsForKeep"/>), clears the phase chain first, with the block's own commands so a CFIX at a
-    /// reached hold's fix is seen (<see cref="ClearPhaseChainForBlock"/>), then the command applies.
+    /// direct that no longer keeps the cleared approach, a moving command beside a KEEP (<see cref="FiredMoveClearsForKeep"/>) or
+    /// during a pass (<see cref="FiredMoveEndsAPass"/>), clears the phase chain first, with the block's own commands so a CFIX at a
+    /// reached hold's fix is seen (<see cref="ClearPhaseChainForBlock"/>), then the command applies. A move that ended a pass also
+    /// drops what other transmissions had queued behind it (<see cref="DropLateralQueuedByOthers"/>).
     /// </summary>
     private static CommandResult ApplyUnclaimed(ParsedCommand cmd, AircraftState ac, Phase currentPhase, DispatchContext ctx, FiredBlock block)
     {
-        if (FiredGateRefusal(cmd, ac, currentPhase, block) is { } refusal)
+        if ((FiredGateRefusal(cmd, ac, currentPhase, block) ?? RefusedEndOfAPass(cmd, ac, currentPhase, ctx, block)) is { } refusal)
         {
             return refusal;
         }
 
         MissedHoldAfterDirect? missedHold = null;
         DispatchContext applyCtx = ctx;
-        if (FiredDirectCancelsTheApproach(cmd, ac, currentPhase, block) || FiredMoveClearsForKeep(cmd, currentPhase, block))
+        if (
+            FiredDirectCancelsTheApproach(cmd, ac, currentPhase, block)
+            || FiredMoveClearsForKeep(cmd, currentPhase, block)
+            || FiredMoveEndsAPass(cmd, currentPhase)
+        )
         {
             string cancelledBy = string.IsNullOrEmpty(block.InstructionText) ? CommandDescriber.DescribeNatural(cmd) : block.InstructionText;
             missedHold = MissedHoldAfterPreMapDirect(ac, block.Commands);
@@ -92,6 +98,7 @@ public static partial class CommandDispatcher
         if (result.Success)
         {
             InstallMissedHold(ac, missedHold);
+            DropLateralQueuedByOthers(cmd, ac, currentPhase);
         }
 
         return result;
@@ -179,8 +186,8 @@ public static partial class CommandDispatcher
     /// <see cref="ApproachDirectTo.KeepsApproach"/> holds). Only the block's phase-gate driver is judged, as
     /// <see cref="DispatchWithPhase"/> gates only that command, and a block that keeps the approach re-points the chain instead
     /// (<see cref="FiredBlock.Kept"/>). The same holds while flying the published missed approach, its go-around climb included
-    /// (<see cref="ApproachDirectTo.IsFlyingTheMissed"/>). A command that is not a direct off the approach chain or the missed
-    /// approach is not this defect and applies with the phase untouched, as it always has.
+    /// (<see cref="ApproachDirectTo.IsFlyingTheMissed"/>). False for any other command; a move during a pass clears the chain by
+    /// its own rule (<see cref="FiredMoveEndsAPass"/>).
     /// </summary>
     private static bool FiredDirectCancelsTheApproach(ParsedCommand cmd, AircraftState ac, Phase currentPhase, FiredBlock block)
     {
@@ -219,6 +226,7 @@ public static partial class CommandDispatcher
     internal static Func<AircraftState, bool, CommandResult> BuildApplyAction(List<ParsedCommand> commands, DispatchContext ctx, CommandBlock block)
     {
         // Capture the parsed commands; they'll be applied when the block activates
+        block.QueuedContext = ctx;
         var captured = commands.ToList();
         bool picksWhenFired = HoldsAlias(captured);
         return (ac, firedFromQueue) =>

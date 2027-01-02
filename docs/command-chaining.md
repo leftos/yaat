@@ -47,6 +47,8 @@ A heading or direct that replaces a running direct drops every unapplied block q
 
 A heading or direct that fires from its own condition before the typed fix does the same to the other transmissions' chains: `DCT FESIK; CM 100` running and `AT OAK DCTF SUNOL` firing before FESIK drops the CM with `queue cleared by AT OAK DCTF SUNOL (lost: CM 100)`, as a typed `DCTF SUNOL` does (`CommandQueue.DiscardFollowUpsSupersededBy`, `FlightPhysics.DiscardSupersededByFiring`).
 
+**A traffic side pass drops queued lateral commands** in two cases: the pilot loses sight of the traffic, or a heading, direct or route fired from a condition ends the pass. The lateral part of each block still queued goes and altitudes and speeds stay (`CommandDispatcher.DropQueuedLateralBlocks`); the fired move's own transmission is kept. A split block is rebuilt with the context it was queued with (`CommandBlock.QueuedContext`).
+
 A second part with no condition or `WAIT` is immediate for supersede, as it acts when the dispatch runs, but a flown-route alias in it (`&nav`) is picked when that part runs (`CommandDispatcher.PickFixes`). A `DEPART` from a fix such an alias still names always counts as flying the running leg and keeps it (`FliesRunningLegOn`).
 
 A later `CM`/`DM` does not touch the queue for crossings: it cancels the altitude of every ATC crossing an earlier transmission stamped on the route (`CFIX`; on the pending SID route or the live one), leaving the crossing speeds and their reverts to a later speed instruction. A crossing stamped in the maintain's own transmission stays, so `CFIX X 110, CM 150` keeps the crossing.

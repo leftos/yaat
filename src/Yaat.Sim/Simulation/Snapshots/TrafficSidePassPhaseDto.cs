@@ -23,4 +23,7 @@ public sealed class TrafficSidePassPhaseDto : PhaseDto
 
     /// <summary>How many fixes of <see cref="Route"/>, and the destination after them, the aircraft has passed.</summary>
     public required int PassedFixes { get; init; }
+
+    /// <summary>The true heading held since sight of the traffic was lost, degrees; null while it was not.</summary>
+    public double? HeldHeadingDeg { get; init; }
 }

@@ -1766,19 +1766,27 @@ For **IFR** visual approaches, use `CVA 28R FOLLOW AAL123` instead — a distinc
 
 #### Keeping traffic off a wing
 
-`KEEP L [callsign]` and `KEEP R [callsign]` (`LEFT` and `RIGHT` work too) tell a VFR aircraft outside the pattern to keep traffic off that wing. The pilot must have reported the traffic in sight (`RTIS`); without a callsign the command means the traffic last reported. The response is *"Keep N123AB off the left wing"* and the pilot reads back *"keep the traffic off our left wing"*.
+`KEEP L [callsign]` and `KEEP R [callsign]` (`LEFT` and `RIGHT` work too) tell a VFR aircraft outside the pattern to keep traffic off that wing. The pilot must have reported the traffic in sight (`RTIS`) and no cloud or visibility may hide it since; without a callsign the command means the traffic last reported. The response is *"Keep N123AB off the left wing"* and the pilot reads back *"keep the traffic off our left wing"*.
 
 By voice: "keep traffic off your left wing", "keep the traffic to your right", or "keep United 456 off your left wing".
 
 The aircraft turns off its way only as far as it needs to, then goes back to its next fix, its heading or its destination (with none of these, to the track it was on). Altitude and speed instructions do not end the manoeuvre; a later heading, direct or other instruction replaces it. A second `KEEP` replaces the first and keeps the first one's way back.
 
+A heading, direct or route fired from a condition (`LV 036 FH 270`) ends the pass in the same way and drops the headings, directs and routes queued behind the `KEEP`; if it is refused, the pass goes on.
+
+When the traffic is past, or has landed, the pilot says *"clear of traffic"* and goes back on its way. Nothing is said when the traffic is deleted or a command ends the pass.
+
+If the pilot loses sight of the traffic, it says *"lost sight of the traffic"* and holds its present heading. Its route, assigned heading and traffic reports are dropped, and so are headings, directs and routes queued behind the `KEEP` (*"queue cleared by lost sight of N123AB (lost: ...)"*); queued altitudes and speeds stay. A later `KEEP`, after a new `RTIS`, returns to the held heading while it is still flying it.
+
 A heading, a direct or a `CFIX` in the same step (`KEEP L, DCT OAK`, in either order) is where the aircraft goes afterwards. `KEEP` in the same step as `FOLLOW`, a hold or a pattern entry refuses the whole transmission.
 
-A refused `KEEP` changes nothing:
+A refused `KEEP` changes nothing. In solo training the pilot's spoken refusal says "the traffic" rather than the callsign.
+
+With no traffic in sight, other traffic reported, or the traffic now hidden, the solo pilot answers *"negative contact"* and stays on course, in place of the first two responses below.
 
 | When | Response |
 |---|---|
-| No traffic in sight | *"Traffic not in sight — issue RTIS first"* |
+| No traffic in sight, or the traffic since hidden by cloud or visibility | *"Traffic not in sight — issue RTIS first"* |
 | The named traffic is not one the pilot reported | *"Traffic in sight was reported for N111AA — issue RTIS N222BB first"* |
 | No callsign, and no traffic to default to | *"Unable, say traffic callsign"* |
 | The aircraft is on the ground, IFR, still on departure, in the pattern, on final, on an approach, going around, air taxiing, in a turn, holding, following, on a military route, or holding outside the airspace | *"Unable, …"* naming which |
@@ -2038,6 +2046,8 @@ Example: `RTIS 3 5 W B737 024` renders *"Traffic, 3 o'clock, 5 miles, westbound,
 - **Landmark / VFR reporting point** — `RTIS OVER <fix> <type>`, where `<fix>` is a navigation fix or VFR reporting point identifier (e.g. `VPCOL`). Example: `RTIS OVER VPCOL C172` renders *"Traffic, over Oakland Coliseum, a Cessna, report it in sight."* (7110.65 §2-1-21.b.1). A target within 2 NM of the reporting point resolves; the spoken friendly name comes from the fix's pronunciation data.
 
 All three forms can be spoken via the speech recognizer ("traffic off your nose and to the right, two miles, a Cessna"; "traffic on a two-mile right base for runway two-eight right, a Mooney"; "traffic over the Oakland Coliseum, a Cessna") — landmark names resolve to their fix identifier through the pronunciation pre-pass.
+
+`RTIS` for an aircraft the pilot reported earlier and still sees answers "traffic in sight" at once and makes it the traffic last reported (a bare `RTIS` asks about the last one). If cloud or visibility hides it now, the pilot looks for it again.
 
 `RTIS` and `RFIS` **fail soft**: if the pilot can't acquire the target on the first check, the command still succeeds, the pilot reports a diagnostic-free readback (e.g. *"Negative contact, LEAD, looking"* (the RPO terminal's line; the spoken and solo forms drop the traffic callsign), *"Negative contact, KOAK, on top, looking"*, *"in the turn, looking"*, *"the field is behind us, we'll look for it after the turn"*), and the pilot keeps re-checking acquisition each tick.
 

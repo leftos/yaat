@@ -318,9 +318,9 @@ A pattern entry or `CVA` can carry an at-or-above altitude floor (`PhaseList.Pat
 
 **Airspace hold** (`Phases/`, no subfolder) — `AirspaceBoundaryHoldPhase` is the solo-training VFR self-restriction outside Class B/C airspace: it orbits outside the boundary until the entry gate is satisfied, or levels off beneath the volume floor when the volume is overhead (see [airspace-database.md](airspace-database.md)). In free flight it is the whole hold; in front of a running phase it is the paired orbit above, and a pilot no orbit holds (below 400 ft AGL, or a phase that cannot be suspended) is capped beneath the shelf by `AircraftState.BravoCap`.
 
-**Traffic side pass** (`Phases/`, no subfolder) — `TrafficSidePassPhase` keeps named traffic off one wing of a VFR aircraft in free flight, then returns it to its `InterruptedCourse` and completes.
+**Traffic side pass** (`Phases/`, no subfolder) — `TrafficSidePassPhase` keeps named traffic off one wing of a VFR aircraft in free flight, then returns it to its `InterruptedCourse` and completes. It also completes when the pilot loses sight of the traffic, holding the present heading and dropping queued lateral commands.
 
-It allows speed and altitude instructions (the additive family plus `ForceAltitude`, `Expedite`, `NormalRate` and `CancelAltitudeRestriction`); any other command clears it and gives the interrupted course up, except a second `KEEP`, which takes the course over. See [approach-and-pattern-geometry.md](approach-and-pattern-geometry.md) (*Traffic side pass*).
+It allows speed and altitude instructions (the additive family plus `ForceAltitude`, `Expedite`, `NormalRate` and `CancelAltitudeRestriction`); any other command, typed or fired from a condition, clears it and gives the interrupted course up, except a second `KEEP`, which takes the course over. See [approach-and-pattern-geometry.md](approach-and-pattern-geometry.md) (*Traffic side pass*).
 
 **Military routes** (`Phases/`, no subfolder) — `MilitaryRoutePhase` flies an AP/1B training route or
 a refueling track: lateral guidance along the published points plus the altitude block, re-armed from
