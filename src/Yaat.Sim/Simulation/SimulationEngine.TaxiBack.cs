@@ -18,16 +18,18 @@ public sealed partial class SimulationEngine
     /// <summary>From this groundspeed on a rejected takeoff leaves the brakes too hot for a taxi straight back.</summary>
     private const double HotBrakesKts = 100;
 
+    /// <summary>From this groundspeed on a rejected takeoff leaves the brakes so hot that an RPO is warned at once.</summary>
+    internal const double HotBrakesWarningKts = 120;
+
     /// <summary>
     /// Takes every pilot with a rejected takeoff (<see cref="AircraftGroundOps.RejectedTakeoff"/>) at a simulated tower one step further, by
-    /// callsign: ordered off the runway he stands on, put on Ground's frequency once clear of it, or, with nobody on Ground, due for another
-    /// takeoff clearance once he taxis back. Reads only snapshotted state and records nothing, as <see cref="ProcessDueDepartures"/> does.
+    /// callsign: ordered off the runway he stands on, put on Ground's frequency once clear of it, or, with nobody on Ground, cleared across the
+    /// runways on his way back and due for another takeoff clearance at the end of it (<see cref="BringBackToTheBar"/>). Reads only snapshotted
+    /// state and records nothing, as <see cref="ProcessDueDepartures"/> does.
     /// </summary>
     private void ProcessTaxiBacks(List<AircraftState> traffic)
     {
-        List<AircraftState> gaveUp = traffic.FindAll(ac =>
-            (ac.Ground.RejectedTakeoff is not null) && Scenario!.PilotContacts.TowerIsSimulatedAt(PilotContactRoster.SurfaceAirportOf(ac))
-        );
+        List<AircraftState> gaveUp = traffic.FindAll(ac => IsBroughtBackByTheTower(ac, Scenario!));
         gaveUp.Sort((a, b) => string.CompareOrdinal(a.Callsign, b.Callsign));
         var pass = new TaxiBackPass(traffic, new Lazy<HashSet<int>>(() => [.. ComputeOccupiedHoldShortNodes()]), []);
         foreach (AircraftState ac in gaveUp)
@@ -64,10 +66,11 @@ public sealed partial class SimulationEngine
         else if (GroundAnswering(ac) is { } ground)
         {
             ChangeToGround(ac, layout, ground);
+            LeaveTheRestToGround(ac, layout);
         }
-        else if ((ac.Phases?.CurrentPhase is TaxiingPhase) && (ac.Ground.AssignedTaxiRoute is { } route))
+        else
         {
-            AwaitAnotherClearance(ac, layout, route);
+            BringBackToTheBar(ac, layout, pass.Traffic);
         }
     }
 
@@ -97,7 +100,7 @@ public sealed partial class SimulationEngine
         bool toGround = GroundAnswering(ac) is not null;
         string? reason = ReasonNotReady(ac.Ground.RejectedTakeoff!);
         TaxiBackPlan? plan = reason is null ? PlanPastStandingAircraft(pilot, pass) : null;
-        reason ??= ReasonAgainst(plan, toGround) ?? InTheWay(pilot, plan!, pass);
+        reason ??= plan is null ? "no way off and back" : InTheWay(pilot, plan, pass);
         if (reason is not null)
         {
             LogSimulatedTowerWait(ac.Callsign, reason);
@@ -146,28 +149,17 @@ public sealed partial class SimulationEngine
         return Scenario!.ElapsedSeconds - record.StoppedAtSeconds < TaxiBackReadySeconds ? "not ready to taxi yet" : null;
     }
 
-    /// <summary>Why the plan cannot be ordered; Ground, where it is worked, clears the crossings on the way back itself.</summary>
-    private static string? ReasonAgainst(TaxiBackPlan? plan, bool toGround)
-    {
-        if (plan is null)
-        {
-            return "no way off and back";
-        }
-
-        return !toGround && plan.Route.HoldShortPoints.Exists(bar => bar.Reason == HoldShortReason.RunwayCrossing)
-            ? "crossing on the way back"
-            : null;
-    }
-
     /// <summary>
-    /// Has him leave by the planned exit and, with nobody on Ground, taxi on by the planned route. It is no taxi clearance to his runway: one
-    /// given on the runway ends at the bar of the exit he leaves by, where he would be cleared for takeoff again.
+    /// Has him leave by the planned exit and, with nobody on Ground, taxi on by the planned route, the crossings on it settled by auto-cross as a
+    /// taxi clearance's are. It is no taxi clearance to his runway: one given on the runway ends at the bar of the exit he leaves by, where he
+    /// would be cleared for takeoff again.
     /// </summary>
     private void StartTheExit(PilotOnRunway pilot, TaxiBackPlan plan, bool toGround)
     {
         var phases = new PhaseList { AssignedRunway = pilot.Runway, RequestedExit = plan.Exit };
         if (!toGround)
         {
+            TaxiRouteAutoCross.Apply(plan.Route, Scenario!.AutoCrossRunwayMode, Scenario!.ActiveRunways.For(pilot.Layout.AirportId));
             phases.TaxiRoute = plan.Route;
             phases.StoredTaxiDestinationRunway = pilot.Runway.Designator;
         }
@@ -339,16 +331,11 @@ public sealed partial class SimulationEngine
         && !RunwayOccupancy.IsOnPavement(ac, runway);
 
     /// <summary>
-    /// Once he taxis back by <paramref name="route"/>, his rejected takeoff becomes a refused one, by which the simulated tower clears him at the
-    /// bar with what his clearance said; a departure that was released gets its release back.
+    /// Back at the beginning of his runway, his rejected takeoff becomes a refused one, by which the simulated tower clears him there with what his
+    /// clearance said; a departure that was released gets its release back.
     /// </summary>
-    private void AwaitAnotherClearance(AircraftState ac, AirportGroundLayout layout, TaxiRoute route)
+    private void AwaitAnotherClearance(AircraftState ac)
     {
-        if (!TaxiBackPlanner.LeadsBack(ac, layout, route))
-        {
-            return;
-        }
-
         RejectedTakeoffRecord record = ac.Ground.RejectedTakeoff!;
         ac.Ground.RefusedTakeoff = new RefusedTakeoff(Scenario!.ElapsedSeconds, record.Departure, record.AssignedAltitude);
         ac.Ground.RejectedTakeoff = null;

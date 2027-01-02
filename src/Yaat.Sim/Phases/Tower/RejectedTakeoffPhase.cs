@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Phases.Tower;
@@ -222,6 +223,10 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
         };
         // A frequency change approved before the takeoff has set it, and he is to be put on Ground's frequency once he is off the runway.
         ctx.Aircraft.Ground.ReleasedToGround = false;
+        if (!ctx.SoloTrainingMode && (peakKts >= SimulationEngine.HotBrakesWarningKts))
+        {
+            ctx.Aircraft.PendingWarnings.Add($"Takeoff rejected at {peakKts:F0} knots: brakes are hot");
+        }
     }
 
     /// <summary>

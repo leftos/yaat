@@ -269,6 +269,34 @@ public class RejectedTakeoffRecordTests
         Assert.False(request.TaxiIn);
     }
 
+    /// <summary>From 120 kt on the brakes are hot, which an RPO is told once; a solo room is told nothing.</summary>
+    [Theory]
+    [InlineData(120, false, "Takeoff rejected at 120 knots: brakes are hot")]
+    [InlineData(131.6, false, "Takeoff rejected at 132 knots: brakes are hot")]
+    [InlineData(119, false, null)]
+    [InlineData(120, true, null)]
+    public void GivenUpAtAHighSpeed_WarnsTheRpoOfHotBrakes(double peakKts, bool solo, string? warning)
+    {
+        if (Load() is not { } room)
+        {
+            return;
+        }
+
+        room.Engine.Scenario!.SoloTrainingMode = solo;
+        AircraftState pilot = RollsFromTheBar(room, 55);
+        GivesUp(room, pilot, byController: true);
+        Assert.True(room.TickUntil(() => (pilot.Phases?.CurrentPhase is RejectedTakeoffPhase) && (pilot.GroundSpeed < 40), 30), "never braked");
+        RestoreWithPeak(room, peakKts);
+        List<string> warnings = [];
+        room.Engine.WarningEmitted += (_, line) => warnings.Add(line);
+        pilot = room.Aircraft(Pilot);
+        StopsAndReturnsTheHighestSpeedSeen(room, pilot);
+        room.TickUntil(() => false, 5);
+
+        Assert.Equal(peakKts, pilot.Ground.RejectedTakeoff?.PeakGroundSpeedKts);
+        Assert.Equal(warning is null ? [] : [warning], warnings.Where(line => line.Contains("brakes", StringComparison.Ordinal)));
+    }
+
     private static SfoDepartureRoom? Load()
     {
         var room = SfoDepartureRoom.Load(null);
@@ -362,9 +390,17 @@ public class RejectedTakeoffRecordTests
         return Assert.IsType<RejectedTakeoffRecord>(room.Aircraft(Pilot).Ground.RejectedTakeoff);
     }
 
-    private static void Restore(SfoDepartureRoom room)
+    private static void Restore(SfoDepartureRoom room) => RestoreFrom(room, Captured(room));
+
+    /// <summary>Restores the room with the highest speed of the takeoff being given up set to <paramref name="peakKts"/>.</summary>
+    private static void RestoreWithPeak(SfoDepartureRoom room, double peakKts)
     {
-        string json = JsonSerializer.Serialize(room.Engine.CaptureSnapshot(), RecordingJsonOptions.Default);
-        room.Engine.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json, RecordingJsonOptions.Default)!);
+        var braking = (RejectedTakeoffPhaseDto)room.Aircraft(Pilot).Phases!.CurrentPhase!.ToSnapshot();
+        RestoreFrom(room, Captured(room).Replace(JsonSerializer.Serialize(braking.PeakGroundSpeedKts), JsonSerializer.Serialize(peakKts)));
     }
+
+    private static string Captured(SfoDepartureRoom room) => JsonSerializer.Serialize(room.Engine.CaptureSnapshot(), RecordingJsonOptions.Default);
+
+    private static void RestoreFrom(SfoDepartureRoom room, string json) =>
+        room.Engine.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json, RecordingJsonOptions.Default)!);
 }

@@ -357,9 +357,15 @@ A taxi, `LUAW`, takeoff clearance or `RES` ends it as it is carried out (`Comman
 
   With somebody on Ground (the student or AI Ground) he leaves by that exit, changes to Ground once off the runway and asks for taxi back: `San Francisco Ground, clear of runway 28R at N, request taxi back to runway 28R.` (`PilotResponder.BuildTaxiBackRequest`, a `Taxi` request with no parking). Ground taxis him, and a student on Ground transfers him to the tower again. A released departure gets its release back.
 
-  With nobody on Ground he taxis back by the planned route; once he is taxiing to the beginning of his runway the rejected takeoff becomes a `RefusedTakeoff`, so the tower clears him again at the bar with what his clearance said.
+  With nobody on Ground he taxis back by the planned route (`SimulationEngine.TaxiBack.Crossings.cs`). At each runway bar on it the tower clears him across once `RunwayCrossingGate` finds the runway clear: "[Sim tower] Cross runway {runway}". A crossing that auto-cross covers gets no line.
 
-  He waits where he stopped, as before, after a peak of 100 kt or more, with no way off and back, or when the way back crosses a runway and nobody is on Ground.
+  A departure from that runway waits from the moment he is released across it until he is off it. An `HS` on the way back does not end any of this.
+
+  Once he holds at his own departure bar the rejected takeoff becomes a `RefusedTakeoff`, so the tower clears him again there with what his clearance said, its delay counted from his arrival.
+
+  Until his record ends (**A roll given up leaves a record**, [phases.md](phases.md) "Rejected takeoff") he gets no automatic takeoff clearance.
+
+  He waits where he stopped, as before, after a peak of 100 kt or more or with no way off and back.
 - **The transfer** is `AircraftGroundOps.LeftStudentFrequencyAtSeconds`, stamped by `ContactCommandHandler` on the first `CT` or `MON` to a tower-type position, or `FCA`, given to an aircraft on the ground (scenario-scripted commands and a `CT` or `MON` to a ground position do not stamp it; a later transfer keeps the first stamp).
 - **The runway guard** waits while anyone else is departing, landing, on, crossing, on short final to or fouling the same physical runway at either end, or an arrival to it is inside the controller-AI crossing gate's final gate.
 

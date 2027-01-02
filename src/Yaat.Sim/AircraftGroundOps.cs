@@ -593,8 +593,9 @@ public partial class AircraftGroundOps
     public bool AwaitsWordAfterTakeBack { get; set; }
 
     /// <summary>
-    /// The takeoff last given up during its roll, by the pilot or by the controller's cancellation, set when the aircraft comes to rest; null once
-    /// it is cleared to line up or take off again, or has left the ground. A taxi clearance keeps it.
+    /// The takeoff last given up during its roll, by the pilot or by the controller's cancellation, set when the aircraft comes to rest. It ends
+    /// when the aircraft is cleared to line up or take off again, leaves the ground, reaches its own departure bar, is sent elsewhere or parks, or
+    /// calls Ground. A taxi clearance back to the same runway keeps it.
     /// </summary>
     public RejectedTakeoffRecord? RejectedTakeoff { get; set; }
 

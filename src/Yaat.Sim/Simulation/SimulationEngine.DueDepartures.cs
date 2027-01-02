@@ -24,7 +24,8 @@ public sealed partial class SimulationEngine
     /// Before them the pilots who gave up a takeoff during the roll are taken a step further on their way off the runway and back, which gives the
     /// simulated tower's taxi orders too (<see cref="ProcessTaxiBacks"/>).
     /// For a pilot who declined his clearance lined up, both delays count from the refusal (<see cref="DeclinedLinedUpAtSeconds"/>).
-    /// None is due whose clearance the controller took back, until he has a word for it (<see cref="AircraftGroundOps.AwaitsWordAfterTakeBack"/>).
+    /// None is due whose clearance the controller took back, until he has a word for it (<see cref="AircraftGroundOps.AwaitsWordAfterTakeBack"/>),
+    /// nor one on his way back from a takeoff he gave up (<see cref="IsBroughtBackByTheTower"/>).
     /// They are taken by the time of the release, the transfer or the refusal, then by callsign, and each is cleared when the runway is free
     /// (<see cref="SimulatedTowerRunwayGuard"/>), counting those cleared before it in the pass. One that has to wait keeps its release or its
     /// transfer, is asked about again next second, and does not stop the next. In an RPO room a released departure is released and nothing more,
@@ -44,6 +45,7 @@ public sealed partial class SimulationEngine
         ProcessTaxiBacks(traffic);
         List<AircraftState> due = traffic.FindAll(ac =>
             !ac.Ground.AwaitsWordAfterTakeBack
+            && !IsBroughtBackByTheTower(ac, scenario)
             && (IsDueAfterItsRelease(ac, scenario) || IsDueForSimulatedTowerTakeoff(ac, scenario) || IsDueToGoByItself(ac, scenario))
         );
         due.Sort(CompareByDueTime);
@@ -138,7 +140,8 @@ public sealed partial class SimulationEngine
 
         var takeoff = new TowerTakeoff(ac, runway, IntendedTakeoffOf(ac));
         AirportGroundLayout? layout = ac.Ground.Layout ?? ResolveGroundLayout(ac);
-        if (SimulatedTowerRunwayGuard.ReasonToWait(takeoff, traffic, layout, Scenario!.ElapsedSeconds) is { } reason)
+        string? reason = SentAcross(traffic, runway) ?? SimulatedTowerRunwayGuard.ReasonToWait(takeoff, traffic, layout, Scenario!.ElapsedSeconds);
+        if (reason is not null)
         {
             LogSimulatedTowerWait(ac.Callsign, reason);
             return;

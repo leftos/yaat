@@ -266,7 +266,9 @@ He also waits for every aircraft you cleared across the runway, or onto it, betw
 
 With AI Ground or nobody on Ground there is no line, and five minutes after he stopped a cleared aircraft that stands still no longer keeps him on the runway.
 
-With nobody on Ground, he taxis back by himself and is cleared again at the hold line. He waits where he stopped if he reached 100 kt or more, or if the way back crosses a runway and nobody is on Ground.
+With nobody on Ground, he taxis back by himself and is cleared again at the hold line. On the way the tower clears him across each runway once it is free (`[Sim tower] Cross runway {runway}`), except where auto-cross already covers the crossing.
+
+He waits where he stopped if he reached 100 kt or more or if there is no way off and back.
 
 Solo pilots make calls when the scenario and phase call for them. Common examples:
 

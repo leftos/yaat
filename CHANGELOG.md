@@ -4,6 +4,8 @@
 
 ### Added
 
+- In solo sessions with nobody on Ground, the simulated Tower clears a pilot who rejected a takeoff across each runway on the way back.
+- In RPO sessions, a takeoff rejected at 120 knots or more shows a warning that the brakes are hot.
 - CTO with a runway still to cross on the taxi route shows the RPO an amber line naming it; the clearance is taken as before.
 - In solo sessions, that CTO costs 6 points in the session report; wait until the aircraft is across.
 - A pilot told to go behind another aircraft names it in the read-back, such as "behind the Hawaiian heavy".

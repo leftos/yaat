@@ -53,11 +53,12 @@ public class SimulatedTowerTaxiBackTests
         Assert.True(pilot.GroundSpeed > 1, $"stopped at the exit: {pilot.GroundSpeed:F1} kt");
 
         AssertComesBackToTheBeginning(room, pilot, "30");
-        Assert.Null(pilot.Ground.RejectedTakeoff);
+        Assert.Equal(record, pilot.Ground.RejectedTakeoff);
         Assert.Equal(0, room.TimesSaid(Pilot, "clear of runway"));
         Assert.Empty(room.Cleared);
 
         Assert.True(room.TickUntil(() => room.Cleared.Count > 0, 60), $"never cleared again: {room.Heard(Pilot)}");
+        Assert.Null(pilot.Ground.RejectedTakeoff);
         Assert.Equal(1, room.TimesSaid(Pilot, clearedNote));
         AssertClearedAsBefore(pilot, record);
         Assert.True(room.TickUntil(() => !pilot.IsOnGround, 200), $"never took off: {pilot.Phases?.CurrentPhase?.Name}");
@@ -600,7 +601,7 @@ public class SimulatedTowerTaxiBackTests
         room.Engine.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json, RecordingJsonOptions.Default)!);
     }
 
-    private static GroundNode BarAt(SfoDepartureRoom room, string designator, string taxiway, ExitSide side)
+    internal static GroundNode BarAt(SfoDepartureRoom room, string designator, string taxiway, ExitSide side)
     {
         RunwayInfo runway = room.RunwayHere(designator);
         return room.Layout.Nodes.Values.Single(node =>
@@ -659,7 +660,7 @@ public class SimulatedTowerTaxiBackTests
         Assert.IsType<RunwayExitPhase>(pilot.Phases?.CurrentPhase);
     }
 
-    private static void AssertComesBackToTheBeginning(SfoDepartureRoom room, AircraftState pilot, string runway)
+    internal static void AssertComesBackToTheBeginning(SfoDepartureRoom room, AircraftState pilot, string runway)
     {
         Assert.True(room.TickUntil(() => pilot.Phases?.CurrentPhase is HoldingShortPhase, 900), $"never back: {pilot.Phases?.CurrentPhase?.Name}");
         HoldShortPoint bar = ((HoldingShortPhase)pilot.Phases!.CurrentPhase!).HoldShort;
@@ -667,7 +668,7 @@ public class SimulatedTowerTaxiBackTests
         Assert.InRange(GateTraffic.AlongFt(room.Layout.Nodes[bar.NodeId].Position, room.RunwayHere(runway)), 0, AtTheBeginningFt);
     }
 
-    private static void AssertClearedAsBefore(AircraftState pilot, RejectedTakeoffRecord record)
+    internal static void AssertClearedAsBefore(AircraftState pilot, RejectedTakeoffRecord record)
     {
         PhaseList phases = pilot.Phases!;
         Assert.Equal(record.Departure, phases.DepartureClearance?.Departure ?? phases.Phases.OfType<TakeoffPhase>().Single().Departure);

@@ -62,9 +62,13 @@ public static class TaxiBackPlanner
     /// </summary>
     internal static bool LeadsBack(AircraftState aircraft, AirportGroundLayout layout, TaxiRoute route) =>
         (RejectedRunway.Find(aircraft, layout) is { } own)
-        && (route.HoldShortPoints is [.., { Reason: HoldShortReason.DestinationRunway, TargetName: { } target } last])
+        && (DestinationBar(route) is { TargetName: { } target } bar)
         && RunwayIdentifier.Parse(target).Overlaps(own.Runway.Id)
-        && IsAtTheBeginning(own, last.NodeId);
+        && IsAtTheBeginning(own, bar.NodeId);
+
+    /// <summary>The bar of the runway the route takes the aircraft to, wherever it stands: a later hold short is appended after it.</summary>
+    internal static HoldShortPoint? DestinationBar(TaxiRoute route) =>
+        route.HoldShortPoints.FindLast(point => point.Reason == HoldShortReason.DestinationRunway);
 
     /// <summary>
     /// The first exit the runway exit's own search finds ahead, preferring <paramref name="side"/>, that leads back to the beginning; each one

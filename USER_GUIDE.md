@@ -294,6 +294,7 @@ Warning messages appear when the simulator detects potential issues:
   "Light" is a small aircraft that is not a jet, helicopters included. An aircraft coming toward the pilot is noticed at any distance. None of this reaches past half the airport's reported METAR visibility. Traffic you named in a traffic advisory, or the pilot reported in sight, is noticed however far off and whatever the visibility, and so are arrivals on final and opposite-direction traffic in the air for a pilot at the bar.
 
   A pilot also goes without a word when the departure ahead is already airborne and flying away, or when an aircraft turning off will be clear in time. The simulated and AI Tower still count every aircraft on the runway.
+- **Hot brakes after a rejected takeoff** (RPO rooms): a takeoff given up at a peak of 120 knots or more, by the pilot or by `CTOC`, warns "Takeoff rejected at {n} knots: brakes are hot".
 - **Takeoff roll with the runway not clear**: a warning when a departure begins its roll with another aircraft still on the runway, or without the same runway separation, whether or not the pilot notices it and whether or not automatic rejected takeoffs are on. It comes once for each takeoff clearance, and not when the pilot declines, for a helicopter or for live traffic. It reads "{callsign} begins its takeoff roll on runway {runway} with {other} " followed by:
   - "still on it: same runway separation is not met (7110.65 3-9-6)": a departure or arrival still on the ground.
   - "not far enough ahead: same runway separation is not met (7110.65 3-9-6)": a departure ahead that is already airborne.
@@ -2640,7 +2641,9 @@ The line comes again every two minutes, and at once if you clear someone ahead o
 
 With you or AI Ground on Ground, he leaves by the next usable exit, changes to Ground and asks for taxi back ("San Francisco Ground, clear of runway 28R at N, request taxi back to runway 28R."). When you are Ground, taxi him and send him to the tower again. With nobody on Ground, he taxis back by himself and is cleared again at the hold line.
 
-He waits where he stopped if he reached 100 kt or more, if there is no way off and back, or if the way back crosses a runway and nobody is on Ground. An RPO room has no such order.
+On the way the tower clears him across each runway once it is free (`[Sim tower] Cross runway {runway}`), except where auto-cross already covers the crossing.
+
+He waits where he stopped if he reached 100 kt or more or if there is no way off and back. An RPO room has no such order.
 
 #### Changing the active runways mid-session
 

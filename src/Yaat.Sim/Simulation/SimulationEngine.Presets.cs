@@ -286,8 +286,19 @@ public sealed partial class SimulationEngine
             return;
         }
 
+        CommandDispatcher.DispatchCompound(parsed.Value!, aircraft, SimulatedTowerDispatchContext(aircraft));
+        // The pilot's "ready for departure" call is answered even though the automated tower issued the
+        // clearance — without this the request stays open and the pilot re-announces it every 120 s from
+        // the air. No frequency-gate release / read-back / evaluator scoring: the student didn't speak.
+        PilotRequestTracker.ApplyControllerResponse(aircraft, parsed.Value!, Scenario!.ElapsedSeconds);
+        EmitTerminal("System", aircraft.Callsign, systemNote);
+    }
+
+    /// <summary>The context a clearance the automated tower gives <paramref name="aircraft"/> is dispatched under.</summary>
+    private DispatchContext SimulatedTowerDispatchContext(AircraftState aircraft)
+    {
         AirportGroundLayout? groundLayout = aircraft.Ground.Layout ?? ResolveGroundLayout(aircraft);
-        var ctx = new DispatchContext
+        return new DispatchContext
         {
             GroundLayout = groundLayout,
             Rng = World.Rng,
@@ -309,9 +320,9 @@ public sealed partial class SimulationEngine
             ScenarioElapsedSeconds = Scenario!.ElapsedSeconds,
             SessionStartUtc = Scenario!.SessionStartUtc,
             PreserveConditionals = false,
-            // The takeoff clearance is issued by the automated tower, not by the student (who only
-            // lifted the hold-for-release). It is not the student establishing two-way comms, so it
-            // must not mark initial contact — the departure still checks in after takeoff.
+            // The clearance is issued by the automated tower, not by the student (who at most lifted a
+            // hold-for-release). It is not the student establishing two-way comms, so it must not mark
+            // initial contact — the departure still checks in after takeoff.
             IsScenarioScripted = true,
             IsControllerAi = false,
             FacilityHint = Scenario?.StudentPosition?.FacilityId,
@@ -321,12 +332,6 @@ public sealed partial class SimulationEngine
             SpeechContextFor = ac => PilotSpeechContextFor(ac, ac.HasControllerAcknowledgedInitialContact),
             ScriptedArm = ScriptedArmFor(null),
         };
-        CommandDispatcher.DispatchCompound(parsed.Value!, aircraft, ctx);
-        // The pilot's "ready for departure" call is answered even though the automated tower issued the
-        // clearance — without this the request stays open and the pilot re-announces it every 120 s from
-        // the air. No frequency-gate release / read-back / evaluator scoring: the student didn't speak.
-        PilotRequestTracker.ApplyControllerResponse(aircraft, parsed.Value!, Scenario!.ElapsedSeconds);
-        EmitTerminal("System", aircraft.Callsign, systemNote);
     }
 
     /// <summary>
