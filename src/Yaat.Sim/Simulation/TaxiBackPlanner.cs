@@ -4,18 +4,22 @@ using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim.Simulation;
 
-/// <summary>The way off the runway and back to its beginning for a pilot who gave up his takeoff.</summary>
+/// <summary>The way off the runway, and from there back to its beginning or to a stand, for a pilot who gave up his takeoff.</summary>
 /// <param name="Exit">The exit ahead he leaves by, named by side and taxiway.</param>
 /// <param name="ExitPath">The nodes of that exit, from where it leaves the runway's centreline to its holding position.</param>
-/// <param name="Route">The taxi route from that exit's holding position to a bar at the beginning of his runway.</param>
+/// <param name="Route">
+/// The taxi route from that exit's holding position: to a bar at the beginning of his runway (<see cref="TaxiBackPlanner.Plan"/>) or to a
+/// stand, its destination parking (<see cref="TaxiBackPlanner.PlanToStand"/>).
+/// </param>
 public sealed record TaxiBackPlan(ExitPreference Exit, IReadOnlyList<GroundNode> ExitPath, TaxiRoute Route);
 
 /// <summary>
-/// Plans how a pilot who gave up his takeoff gets back to his departure bar: off by the first exit ahead he can use, never cleared again from
-/// where he stands.
+/// Plans how a pilot who gave up his takeoff gets back to his departure bar, or to a parking stand: off by the first exit ahead he can use,
+/// never cleared again from where he stands.
 /// </summary>
 public static class TaxiBackPlanner
 {
@@ -36,18 +40,44 @@ public static class TaxiBackPlanner
     /// (<see cref="PhaseList.AssignedRunway"/>, which the exit search runs from), or when no forward exit he fits leads back to the beginning
     /// without crossing or running along that runway.
     /// </returns>
-    public static TaxiBackPlan? Plan(AircraftState aircraft, AirportGroundLayout layout, IReadOnlySet<int> occupiedBars)
-    {
-        if (RejectedRunway.Find(aircraft, layout) is not { } own)
-        {
-            return null;
-        }
+    public static TaxiBackPlan? Plan(AircraftState aircraft, AirportGroundLayout layout, IReadOnlySet<int> occupiedBars) =>
+        RejectedRunway.Find(aircraft, layout) is { } own ? BestExit(own, occupiedBars, bar => RouteBack(own, bar)) : null;
 
+    /// <summary>
+    /// The plan that ends at a stand: off by the first forward exit he can take from whose bar the route to the nearest free stand
+    /// (<see cref="ArrivalParkingPicker.Nearest"/>) neither crosses his runway nor runs along it. It only reads, and the same state gives
+    /// the same plan.
+    /// </summary>
+    /// <param name="aircraft">The pilot, stopped on the runway after giving up his takeoff.</param>
+    /// <param name="layout">The ground layout of the airport he is on.</param>
+    /// <param name="occupiedBars">The holding positions other aircraft stand at.</param>
+    /// <param name="others">Every aircraft in the world; the pilot himself is skipped.</param>
+    /// <param name="sidecars">Supplies the airport's <c>nonGateParking</c> and <c>gaOperators</c>.</param>
+    /// <returns>
+    /// Null without a record of a rejected takeoff, without its runway in the layout, without an assigned runway on the aircraft's phases,
+    /// or when no forward exit he fits leads to a free stand that way.
+    /// </returns>
+    public static TaxiBackPlan? PlanToStand(
+        AircraftState aircraft,
+        AirportGroundLayout layout,
+        IReadOnlySet<int> occupiedBars,
+        IReadOnlyList<AircraftState> others,
+        AirportSidecarCatalog sidecars
+    ) =>
+        RejectedRunway.Find(aircraft, layout) is { } own
+            ? BestExit(own, occupiedBars, bar => RouteToStand(own, ArrivalParkingPicker.Nearest(aircraft, layout, bar, others, sidecars)))
+            : null;
+
+    /// <summary>
+    /// The better of the two sides' first exits from whose bar <paramref name="routeFrom"/> gives a route; null when neither has one.
+    /// </summary>
+    private static TaxiBackPlan? BestExit(RejectedRunway own, IReadOnlySet<int> occupiedBars, Func<GroundNode, TaxiRoute?> routeFrom)
+    {
         var passedBy = new HashSet<int>(occupiedBars);
         Candidate? best = null;
         foreach (ExitSide side in (ReadOnlySpan<ExitSide>)[ExitSide.Left, ExitSide.Right])
         {
-            if ((FirstUsableExit(own, side, passedBy) is { } candidate) && ((best is null) || candidate.IsBetterThan(best)))
+            if ((FirstUsableExit(own, side, passedBy, routeFrom) is { } candidate) && ((best is null) || candidate.IsBetterThan(best)))
             {
                 best = candidate;
             }
@@ -71,10 +101,10 @@ public static class TaxiBackPlanner
         route.HoldShortPoints.FindLast(point => point.Reason == HoldShortReason.DestinationRunway);
 
     /// <summary>
-    /// The first exit the runway exit's own search finds ahead, preferring <paramref name="side"/>, that leads back to the beginning; each one
-    /// that does not is added to <paramref name="passedBy"/> and the search asked again.
+    /// The first exit the runway exit's own search finds ahead, preferring <paramref name="side"/>, from whose bar
+    /// <paramref name="routeFrom"/> gives a route; each one that does not is added to <paramref name="passedBy"/> and the search asked again.
     /// </summary>
-    private static Candidate? FirstUsableExit(RejectedRunway own, ExitSide side, HashSet<int> passedBy)
+    private static Candidate? FirstUsableExit(RejectedRunway own, ExitSide side, HashSet<int> passedBy, Func<GroundNode, TaxiRoute?> routeFrom)
     {
         AircraftState aircraft = own.Aircraft;
         if (RunwayExitPhase.ExitAheadSearchFor(aircraft, own.Layout, own.Runway.TrueHeading, side) is not { } assigned)
@@ -97,7 +127,7 @@ public static class TaxiBackPlanner
                 break;
             }
 
-            if (CanTake(own, exit) && (RouteBack(own, exit.HoldShort) is { } route))
+            if (CanTake(own, exit) && (routeFrom(exit.HoldShort) is { } route))
             {
                 double aheadNm = GeoMath.AlongTrackDistanceNm(exit.Path[0].Position, aircraft.Position, own.Runway.TrueHeading);
                 var preference = new ExitPreference { Side = exit.Side, Taxiway = exit.Taxiway };
@@ -129,6 +159,10 @@ public static class TaxiBackPlanner
 
         return EndsAtTheBeginning(own, route, exitBar) && !TouchesOwnRunway(own, route) ? route : null;
     }
+
+    /// <summary>The route to the <paramref name="nearest"/> stand when it neither crosses his runway nor runs along it; else null.</summary>
+    private static TaxiRoute? RouteToStand(RejectedRunway own, NearestStand? nearest) =>
+        (nearest is { Route: var route }) && !TouchesOwnRunway(own, route) ? route : null;
 
     private static bool EndsAtTheBeginning(RejectedRunway own, TaxiRoute route, GroundNode start)
     {

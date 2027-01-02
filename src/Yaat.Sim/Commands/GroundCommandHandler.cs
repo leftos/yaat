@@ -5972,7 +5972,7 @@ public static partial class GroundCommandHandler
         }
     }
 
-    private static TaxiRoute SetDestination(TaxiRoute route, TaxiCommand taxi)
+    internal static TaxiRoute SetDestination(TaxiRoute route, TaxiCommand taxi)
     {
         // A clearance has exactly one destination: a spot named before a gate is a via in the path, not a second
         // destination (see ParseTaxiTokens). Both set would make the terminal phase — park or hold — ambiguous.

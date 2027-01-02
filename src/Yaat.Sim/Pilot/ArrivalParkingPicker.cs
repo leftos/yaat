@@ -25,7 +25,7 @@ namespace Yaat.Sim.Pilot;
 /// aircraft stands. The stand the flight plan's remarks name comes before all of this: <see cref="Pick(AircraftState, AirportGroundLayout?,
 /// IReadOnlyList{AircraftState}, int, AirportSidecarCatalog)"/> asks for it whenever it can be had, whatever the operator's pool holds.
 /// </summary>
-public static class ArrivalParkingPicker
+public static partial class ArrivalParkingPicker
 {
     private static readonly ILogger Log = SimLog.CreateLogger("ArrivalParkingPicker");
 
