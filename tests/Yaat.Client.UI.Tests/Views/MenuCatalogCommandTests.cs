@@ -29,10 +29,7 @@ using Yaat.Sim.Testing;
 
 namespace Yaat.Client.UI.Tests.Views;
 
-/// <summary>
-/// Clicks every catalog leaf and checks the command text it sends, so a moved or mistyped command shows up here
-/// rather than at the server. Input pickers are answered at once by the recording host.
-/// </summary>
+/// <summary>Clicks every catalog leaf and checks the command it sends; the recording host answers input pickers at once.</summary>
 public class MenuCatalogCommandTests
 {
     private const string Callsign = "N123AB";
@@ -60,6 +57,7 @@ public class MenuCatalogCommandTests
         (MenuIds.TrackAcceptHandoff, "", "ACCEPT"),
         (MenuIds.TrackCancelHandoff, "", "CANCEL"),
         (MenuIds.TrackAcknowledgePointout, "", "OK"),
+        (MenuIds.TrackHandoffToStudent, "", "HO"),
         (MenuIds.SquawkAssigned, "", "SQ"),
         (MenuIds.SquawkRandom, "", "RANDSQ"),
         (MenuIds.SquawkVfr, "", "SQVFR"),
@@ -256,7 +254,7 @@ public class MenuCatalogCommandTests
         return data;
     }
 
-    private static MenuContext Context() => Context(VfrCommandsForIfr.EnterFinalOnly);
+    private static MenuContext Context() => TestMenuContext.WithStudent(Context(VfrCommandsForIfr.EnterFinalOnly));
 
     /// <summary>A menu context under <paramref name="mode"/>, outside solo training, with no previous selection.</summary>
     private static MenuContext Context(VfrCommandsForIfr mode) => TestMenuContext.Create(Callsign, Initials, null, false, mode);

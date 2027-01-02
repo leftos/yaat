@@ -270,7 +270,8 @@ public class ScopePreviewFlyoutTests
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
                 ActiveTrackFacilityId: null,
-                PrimaryAirportId: null
+                PrimaryAirportId: null,
+                Student: null
             ),
         };
         host.HoldShortChoices.Add(
@@ -327,7 +328,8 @@ public class ScopePreviewFlyoutTests
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
                 ActiveTrackFacilityId: null,
-                PrimaryAirportId: null
+                PrimaryAirportId: null,
+                Student: null
             ),
         };
         host.GroundTraffic.AddRange(traffic);

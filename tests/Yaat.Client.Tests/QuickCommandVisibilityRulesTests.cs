@@ -42,7 +42,8 @@ public class QuickCommandVisibilityRulesTests
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
                 ActiveTrackFacilityId: null,
-                PrimaryAirportId: null
+                PrimaryAirportId: null,
+                Student: null
             )
         );
 
@@ -559,16 +560,17 @@ public class QuickCommandVisibilityRulesTests
         Assert.Equal([MenuIds.TrackAcceptHandoff, MenuIds.TrackCancelHandoff], TrackRows(HandingOff("2B", "2C"), acting2B));
         Assert.Equal([MenuIds.TrackAcceptHandoff], TrackRows(redirected, acting2B));
         Assert.Equal([MenuIds.TrackAcceptHandoff, MenuIds.TrackCancelHandoff], TrackRows(ownedRedirectedElsewhere, acting2B));
-        Assert.Equal([MenuIds.TrackAcceptHandoff], TrackRows(HandingOff("2C", "2D"), acting2B));
+        Assert.Equal([MenuIds.TrackAcceptHandoff, MenuIds.TrackCancelHandoff], TrackRows(HandingOff("2C", "2D"), acting2B));
         Assert.DoesNotContain(MenuIds.TrackAcceptHandoff, TrackRows(Tracked("2B"), acting2B));
     }
 
     [Fact]
-    public void CancelHandoff_ShowsOnlyForAHandoffFromTheActingPosition()
+    public void CancelHandoff_ShowsForAnyPendingHandoffButOneToTheActingPosition()
     {
         MenuContext acting2B = ActingContext("2B", "NCT_2B");
 
         Assert.Equal([MenuIds.TrackAcceptHandoff, MenuIds.TrackCancelHandoff], TrackRows(HandingOff("2B", "2C"), acting2B));
+        Assert.Equal([MenuIds.TrackAcceptHandoff, MenuIds.TrackCancelHandoff], TrackRows(HandingOff("2C", "2D"), acting2B));
         Assert.DoesNotContain(MenuIds.TrackCancelHandoff, TrackRows(HandingOff("2C", "2B"), acting2B));
         Assert.Empty(TrackRows(Tracked("2B"), acting2B));
     }
@@ -586,11 +588,11 @@ public class QuickCommandVisibilityRulesTests
     }
 
     [Fact]
-    public void ThirdPartyHandoff_ShowsAccept_AndThirdPartyPointout_ShowsNoRow()
+    public void ThirdPartyHandoff_ShowsAcceptAndCancel_AndThirdPartyPointout_ShowsNoRow()
     {
         MenuContext acting2B = ActingContext("2B", "NCT_2B");
 
-        Assert.Equal([MenuIds.TrackAcceptHandoff], TrackRows(HandingOff("2C", "2D"), acting2B));
+        Assert.Equal([MenuIds.TrackAcceptHandoff, MenuIds.TrackCancelHandoff], TrackRows(HandingOff("2C", "2D"), acting2B));
         Assert.Empty(TrackRows(PointingOut("2C", "2D"), acting2B));
     }
 

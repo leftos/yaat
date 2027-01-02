@@ -232,6 +232,7 @@ public static class MenuCategories
                 MenuIds.TrackAcceptHandoff,
                 MenuIds.TrackCancelHandoff,
                 MenuIds.TrackAcknowledgePointout,
+                MenuIds.TrackHandoffToStudent,
                 MenuIds.DataBlockScratchpad,
                 MenuIds.DataBlockScratchpadClear1,
                 MenuIds.DataBlockScratchpadClear2,

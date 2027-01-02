@@ -971,7 +971,7 @@ public partial class MainViewModel
     internal void ApplyScenarioBootstrap(ScenarioBootstrap bootstrap)
     {
         SaveOutgoingScopeStates();
-        ActiveStudentPositionKey = RadarSettingsKey.NormalizePosition(bootstrap.StudentPositionCallsign);
+        SetStudentPosition(bootstrap.StudentPositionCallsign);
         ActiveScenarioId = bootstrap.ScenarioId;
         ActiveScenarioName = bootstrap.ScenarioName;
         SessionStartUtc = bootstrap.SessionStartUtc;
@@ -1176,7 +1176,7 @@ public partial class MainViewModel
         // Every way out of a scenario reaches here (unload, leave room, disconnect, kick, failed rejoin): a value typed
         // into the flyout but not sent yet belonged to that scenario and must not reach the next one.
         _sessionSettingCommitter.DiscardAll("the scenario was cleared");
-        ActiveStudentPositionKey = null;
+        SetStudentPosition(null);
         ActiveScenarioId = null;
         ActiveScenarioName = null;
         ActiveScenarioPrimaryAirportId = null;

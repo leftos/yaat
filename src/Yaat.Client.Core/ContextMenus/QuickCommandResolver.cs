@@ -65,6 +65,7 @@ public static class QuickCommandResolver
         [MenuIds.SquawkIdent] = (ac, _) => AircraftCommandApplicability.ShowsIdentWhenUntracked(ac),
         [MenuIds.TrackCancelHandoff] = AircraftCommandApplicability.ShowsCancelHandoff,
         [MenuIds.TrackAcknowledgePointout] = AircraftCommandApplicability.ShowsAcknowledgePointout,
+        [MenuIds.TrackHandoffToStudent] = AircraftCommandApplicability.ShowsHandoffToStudent,
         [MenuIds.PatternEnterLeftDownwind] = (ac, _) => ShowsPatternEntry(ac),
         [MenuIds.PatternEnterRightDownwind] = (ac, _) => ShowsPatternEntry(ac),
         [MenuIds.PatternEnterLeftBase] = (ac, _) => ShowsPatternEntry(ac),

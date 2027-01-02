@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
+using Yaat.Client.ContextMenus;
 using Yaat.Client.Services;
 
 namespace Yaat.Client.ViewModels;
@@ -62,6 +63,45 @@ public partial class MainViewModel
     /// </summary>
     public int ScratchpadMaxLength { get; private set; }
 
+    /// <summary>The student position's callsign as the server sent it, which track owners and online controllers carry.</summary>
+    private string? _studentCallsign;
+
+    /// <summary>
+    /// The facility the student position's tracks are owned under, kept from the last time the server described it as the
+    /// acting position; null until then.
+    /// </summary>
+    private string? _studentTrackFacilityId;
+
+    /// <summary>Records the student position of the scenario, room or recording just loaded; null with none.</summary>
+    internal void SetStudentPosition(string? callsign)
+    {
+        if (!string.Equals(callsign, _studentCallsign, StringComparison.Ordinal))
+        {
+            _studentTrackFacilityId = null;
+        }
+
+        _studentCallsign = callsign;
+        ActiveStudentPositionKey = RadarSettingsKey.NormalizePosition(callsign);
+    }
+
+    /// <summary>
+    /// The student position as a menu offers a handoff to it; null without one. It is named by its online controller's TCP or
+    /// handoff code, else by the acting TCP while the client acts as it, else by its callsign.
+    /// </summary>
+    internal MenuStudent? MenuStudentPosition()
+    {
+        if (string.IsNullOrEmpty(_studentCallsign))
+        {
+            return null;
+        }
+
+        OnlineControllerDto? online = OnlineControllers.FirstOrDefault(c => string.Equals(c.Callsign, _studentCallsign, StringComparison.Ordinal));
+        bool actingAsStudent = string.Equals(ActingCallsign, _studentCallsign, StringComparison.Ordinal);
+        string?[] codes = [online?.Tcp, online?.HandoffCode, actingAsStudent ? ActiveTcp : null];
+        string code = codes.FirstOrDefault(c => !string.IsNullOrEmpty(c)) ?? _studentCallsign;
+        return new MenuStudent(_studentCallsign, _studentTrackFacilityId, code);
+    }
+
     /// <summary>
     /// Sets the active position, its TCP and the scratchpad length limit from the server's <paramref name="config"/> (bootstrap
     /// seed or <c>PositionDisplayChanged</c>); null clears them.
@@ -73,6 +113,11 @@ public partial class MainViewModel
         ActingTrackFacilityId = config?.ActivePosition?.TrackFacilityId;
         ScratchpadMaxLength = config?.ScratchpadMaxLength ?? 0;
         SetActiveTcpFromServer(config?.TcpCode);
+        if ((ActingCallsign is not null) && string.Equals(ActingCallsign, _studentCallsign, StringComparison.Ordinal))
+        {
+            _studentTrackFacilityId = ActingTrackFacilityId;
+        }
+
         OnPropertyChanged(nameof(ActivePosition));
         OnPropertyChanged(nameof(ActingCallsign));
         OnPropertyChanged(nameof(ActingTrackFacilityId));

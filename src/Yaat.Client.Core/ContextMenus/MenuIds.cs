@@ -45,6 +45,9 @@ public static class MenuIds
     /// <summary>Acknowledge a pointout (<c>OK</c>).</summary>
     public const string TrackAcknowledgePointout = "track.acknowledge-pointout";
 
+    /// <summary>Hand the track off to the student's position (bare <c>HO</c>).</summary>
+    public const string TrackHandoffToStudent = "track.handoff-to-student";
+
     /// <summary>Squawk a given code (<c>SQ</c>).</summary>
     public const string SquawkCode = "squawk.code";
 

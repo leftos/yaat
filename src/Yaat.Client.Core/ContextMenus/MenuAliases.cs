@@ -34,6 +34,7 @@ public static class MenuAliases
             [MenuIds.TrackCancelHandoff] = ["CANCEL"],
             [MenuIds.TrackPointOut] = ["PO"],
             [MenuIds.TrackAcknowledgePointout] = ["OK"],
+            [MenuIds.TrackHandoffToStudent] = ["HO"],
             [MenuIds.SquawkCode] = ["SQ", "RANDSQ", "SQVFR", "SQNORM", "SQSBY", "IDENT"],
             [MenuIds.SquawkAssigned] = ["SQ"],
             [MenuIds.SquawkRandom] = ["RANDSQ"],

@@ -89,11 +89,12 @@ public class QuickCommandDefaultsTests
         MenuIds.TrackAcceptHandoff,
         MenuIds.TrackCancelHandoff,
         MenuIds.TrackAcknowledgePointout,
+        MenuIds.TrackHandoffToStudent,
     ];
 
     /// <summary>
-    /// Accept handoff, Cancel handoff and Acknowledge pointout follow the squawk rows and Ident in every list that takes
-    /// commands, in that order; each shows only while its handoff or pointout concerns the acting position.
+    /// Accept handoff, Cancel handoff, Acknowledge pointout and Hand off to the student follow the squawk rows and Ident in
+    /// every list that takes commands, in that order; each shows only while the track's state calls for it.
     /// </summary>
     [Theory]
     [MemberData(nameof(CommandableSituations))]
@@ -103,8 +104,8 @@ public class QuickCommandDefaultsTests
         int anchor = Math.Max(ids.IndexOf(MenuIds.SquawkAssigned), ids.IndexOf(MenuIds.SquawkNormal));
         anchor = Math.Max(anchor, ids.IndexOf(MenuIds.SquawkIdent));
 
-        Assert.Equal(TrackCoordinationIds, ids.Skip(anchor + 1).Take(3));
-        Assert.All(QuickCommandDefaults.For(situation).Skip(anchor + 1).Take(3), entry => Assert.Null(((CatalogQuickCommandEntry)entry).FlightRules));
+        Assert.Equal(TrackCoordinationIds, ids.Skip(anchor + 1).Take(4));
+        Assert.All(QuickCommandDefaults.For(situation).Skip(anchor + 1).Take(4), entry => Assert.Null(((CatalogQuickCommandEntry)entry).FlightRules));
     }
 
     [Fact]
@@ -234,15 +235,15 @@ public class QuickCommandDefaultsTests
         Assert.Empty(missing);
     }
 
-    /// <summary>Every default quick command carries a glyph but Ident and Push back past…, the two text rows, listed below the strip.</summary>
+    /// <summary>Every default quick command carries a glyph but Ident, Push back past… and Hand off to the student, listed as text rows.</summary>
     [Theory]
     [MemberData(nameof(ClassifiedSituations))]
-    public void EveryDefaultQuickCommandButIdentAndPushBackPast_HasAGlyph(AircraftSituation situation)
+    public void EveryDefaultQuickCommandButTheTextRows_HasAGlyph(AircraftSituation situation)
     {
         List<string> glyphless = [.. Ids(situation).Where(id => !QuickCommandGlyphs.ById.ContainsKey(id))];
         Assert.True(
-            glyphless.All(id => id is MenuIds.SquawkIdent or MenuIds.GroundPushPast),
-            $"{situation} default quick commands with no glyph but Ident and Push back past…: {string.Join(", ", glyphless)}"
+            glyphless.All(id => id is MenuIds.SquawkIdent or MenuIds.GroundPushPast or MenuIds.TrackHandoffToStudent),
+            $"{situation} default quick commands with no glyph that are no text row: {string.Join(", ", glyphless)}"
         );
     }
 
@@ -299,10 +300,10 @@ public class QuickCommandDefaultsTests
     /// where nothing outranks it, after the runway-bound entries where they do.
     /// </summary>
     [Theory]
-    [InlineData(AircraftSituation.AtParking, 5)]
-    [InlineData(AircraftSituation.HoldingOnGround, 5)]
-    [InlineData(AircraftSituation.HoldingShort, 8)]
-    [InlineData(AircraftSituation.RolloutExit, 7)]
+    [InlineData(AircraftSituation.AtParking, 6)]
+    [InlineData(AircraftSituation.HoldingOnGround, 6)]
+    [InlineData(AircraftSituation.HoldingShort, 9)]
+    [InlineData(AircraftSituation.RolloutExit, 8)]
     public void AirTaxi_IsListedInTheFourGroundSituations(AircraftSituation situation, int index) =>
         Assert.Equal(index, Ids(situation).ToList().IndexOf(MenuIds.GroundAirTaxi));
 
@@ -435,7 +436,8 @@ public class QuickCommandDefaultsTests
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
                 ActiveTrackFacilityId: null,
-                PrimaryAirportId: null
+                PrimaryAirportId: null,
+                Student: null
             )
         );
         QuickCommandResolution resolution = QuickCommandResolver.Resolve(aircraft, context, _ => true);

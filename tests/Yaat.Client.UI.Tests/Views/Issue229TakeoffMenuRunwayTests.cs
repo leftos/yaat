@@ -35,7 +35,8 @@ public class Issue229TakeoffMenuRunwayTests
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
                 ActiveTrackFacilityId: null,
-                PrimaryAirportId: null
+                PrimaryAirportId: null,
+                Student: null
             ),
         };
 

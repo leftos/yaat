@@ -564,7 +564,6 @@ public class AircraftCommandApplicabilityTests
     }
 
     // --- Hold short, follow and give way ---
-
     /// <summary>A menu context for the <see cref="Ac"/> aircraft, with <paramref name="previousSelection"/> selected before it.</summary>
     private static MenuContext Context(AircraftModel? previousSelection) =>
         new(
@@ -581,7 +580,8 @@ public class AircraftCommandApplicabilityTests
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
                 ActiveTrackFacilityId: null,
-                PrimaryAirportId: null
+                PrimaryAirportId: null,
+                Student: null
             )
         );
 

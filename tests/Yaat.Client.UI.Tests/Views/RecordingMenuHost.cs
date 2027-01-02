@@ -313,7 +313,8 @@ internal sealed class RecordingMenuHost(string input) : IMenuHost
             ActiveTcp: null,
             ActivePositionCallsign: null,
             ActiveTrackFacilityId: null,
-            PrimaryAirportId: null
+            PrimaryAirportId: null,
+            Student: null
         );
 
     /// <summary>

@@ -5,7 +5,7 @@ using Yaat.Sim.Situation;
 namespace Yaat.Client.Services;
 
 /// <summary>
-/// The preferences version with its migration steps, and the v8 to v10 migrations: the quick commands a stored list gains, or
+/// The preferences version with its migration steps, and the v8 to v11 migrations: the quick commands a stored list gains, or
 /// loses, when its situation's default did.
 /// </summary>
 public sealed partial class UserPreferences
@@ -15,7 +15,7 @@ public sealed partial class UserPreferences
     /// migrated once when loaded and saved back at this version, so a migrated value the user changes afterwards is
     /// kept. A file written before the field existed (≤ 0.13.1) reads as 0.
     /// </summary>
-    internal const int CurrentPreferencesVersion = 10;
+    internal const int CurrentPreferencesVersion = 11;
 
     /// <summary>
     /// The migration steps in version order, each the version it brings the file to and its step, which takes the version the
@@ -33,6 +33,7 @@ public sealed partial class UserPreferences
             (8, from => LogMigratedToV8(from, InsertDrawRouteRows())),
             (9, from => LogMigratedToV9(from, InsertPushBackPastRow())),
             (10, from => LogMigratedToV10(from, ReplaceExpectApproachWithPatternEntries())),
+            (11, from => LogMigratedToV11(from, InsertHandoffToStudentRow())),
         ];
 
     /// <summary>
@@ -196,12 +197,51 @@ public sealed partial class UserPreferences
         );
         return entries;
     }
+
+    /// <summary>The rows Hand off to the student goes after, the last of them a stored list holds.</summary>
+    private static readonly string[] TrackRowAnchors = [MenuIds.TrackAcceptHandoff, MenuIds.TrackCancelHandoff, MenuIds.TrackAcknowledgePointout];
+
+    /// <summary>The rows it goes after in a list that holds none of <see cref="TrackRowAnchors"/>.</summary>
+    private static readonly string[] SquawkRowAnchors = [MenuIds.SquawkNormal, MenuIds.SquawkAssigned, MenuIds.SquawkIdent];
+
+    /// <summary>
+    /// Brings Hand off to the student to each stored list of a situation whose default carries it and that does not hold it
+    /// yet: after the list's last Track row, else after its last squawk or Ident row, else last. A list that then equals its
+    /// default stops being stored.
+    /// </summary>
+    /// <returns>How many stored lists gained the row.</returns>
+    private int InsertHandoffToStudentRow() => RewriteStoredLists(WithHandoffToStudentRow);
+
+    /// <summary>Logs at Information the v11 migration and how many stored lists gained the row.</summary>
+    private static void LogMigratedToV11(int fromVersion, int changed) => Log.PreferencesVV11HandoffToStudent(fromVersion, changed);
+
+    private static List<QuickCommandEntry> WithHandoffToStudentRow(AircraftSituation situation, IReadOnlyList<QuickCommandEntry> stored)
+    {
+        List<QuickCommandEntry> entries = [.. stored];
+        var row = new CatalogQuickCommandEntry(MenuIds.TrackHandoffToStudent, null);
+        if ((!QuickCommandDefaults.For(situation).Contains(row)) || (IndexOfCatalogEntry(entries, row.CatalogId) >= 0))
+        {
+            return entries;
+        }
+
+        int track = LastHeldIndex(entries, TrackRowAnchors);
+        int anchor = (track >= 0) ? track : LastHeldIndex(entries, SquawkRowAnchors);
+        entries.Insert((anchor >= 0) ? anchor + 1 : entries.Count, row);
+        return entries;
+    }
+
+    /// <summary>The index in <paramref name="entries"/> of the last entry naming one of <paramref name="catalogIds"/>; -1 with none.</summary>
+    private static int LastHeldIndex(List<QuickCommandEntry> entries, string[] catalogIds) =>
+        entries.FindLastIndex(entry => (entry is CatalogQuickCommandEntry catalog) && catalogIds.Contains(catalog.CatalogId));
 }
 
 internal static partial class UserPreferencesLog
 {
     [LoggerMessage(Level = LogLevel.Information, Message = "Preferences v{From} → v9: Push back past… quick command added to {Count} stored list(s)")]
     internal static partial void PreferencesVV9PushBackPastQuick(this ILogger logger, int from, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Preferences v{From} → v11: Hand off to the student added to {Count} stored list(s)")]
+    internal static partial void PreferencesVV11HandoffToStudent(this ILogger logger, int from, int count);
 
     [LoggerMessage(
         Level = LogLevel.Information,

@@ -5,6 +5,18 @@ using Yaat.Sim.Situation;
 
 namespace Yaat.Client.ContextMenus;
 
+/// <summary>The room's student position, which a menu offers a handoff to.</summary>
+/// <param name="Callsign">The position's callsign, as the server names it in track owners and online controllers.</param>
+/// <param name="TrackFacilityId">The facility its tracks are owned under; null while unknown, when only its callsign matches.</param>
+/// <param name="Code">
+/// The code that names it on the menu and that a sector match compares: its TCP or handoff code, else its callsign.
+/// </param>
+public sealed record MenuStudent(string Callsign, string? TrackFacilityId, string Code)
+{
+    /// <summary>The student's position, for <see cref="TrackCoordinationView.MatchesActing"/>.</summary>
+    public ActingPosition Position => new(Callsign, TrackFacilityId, Code);
+}
+
 /// <summary>
 /// The controller's session settings an aircraft menu reads, the same for every menu the session opens.
 /// </summary>
@@ -43,6 +55,7 @@ namespace Yaat.Client.ContextMenus;
 /// The loaded scenario's primary airport, FAA or ICAO as the scenario names it, where the pattern entries of an aircraft with no
 /// destination are for; null in a room without one.
 /// </param>
+/// <param name="Student">The room's student position; null in a room without one.</param>
 public sealed record MenuSession(
     string Initials,
     bool SoloTrainingMode,
@@ -55,7 +68,8 @@ public sealed record MenuSession(
     string? ActiveTcp,
     string? ActivePositionCallsign,
     string? ActiveTrackFacilityId,
-    string? PrimaryAirportId
+    string? PrimaryAirportId,
+    MenuStudent? Student
 )
 {
     /// <summary>The position the client acts as, for <see cref="TrackCoordinationView"/>; null when <see cref="ActiveTcp"/> is unknown.</summary>

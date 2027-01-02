@@ -29,7 +29,15 @@ internal static class TestMenuContext
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
                 ActiveTrackFacilityId: null,
-                PrimaryAirportId: null
+                PrimaryAirportId: null,
+                Student: null
             )
         );
+
+    /// <summary><paramref name="context"/> in a room whose student position is OAK_APP, 3Y.</summary>
+    public static MenuContext WithStudent(MenuContext context) =>
+        context with
+        {
+            Session = context.Session with { Student = new("OAK_APP", "NCT", "3Y") },
+        };
 }

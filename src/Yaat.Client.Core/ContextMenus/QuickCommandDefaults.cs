@@ -11,9 +11,11 @@ namespace Yaat.Client.ContextMenus;
 /// Squawk assigned code, and every ground one with Squawk normal before it: each shows only while the transponder needs it,
 /// and is then the first call. Every airborne list carries Ident right after Squawk assigned code, shown only while no
 /// position owns the track. Accept handoff, Cancel handoff and Acknowledge pointout follow those rows in each of those
-/// lists: each shows only while its handoff or pointout is to (Accept, Acknowledge) or from (Cancel) the position
-/// the client acts as. <c>UserPreferences</c> inserts the three into stored lists once, at preferences version 2, and
-/// Ident at version 5. Every list that carries Maintain altitude lists it IFR only with Altitude… (VFR only) right after
+/// lists: Accept shows while a handoff is pending, Cancel while one is pending to a position the client
+/// does not act as, and Acknowledge while a pointout is to it. Hand off to the student follows them, shown only while another
+/// position owns the track with no handoff pending. <c>UserPreferences</c> inserts the first three into stored lists once, at
+/// preferences version 2, Ident at version 5 and Hand off to the student at version 11.
+/// Every list that carries Maintain altitude lists it IFR only with Altitude… (VFR only) right after
 /// it, and the Pattern, Final and VFR arrival inbound lists carry Altitude… just before Land; preferences version 3 brings
 /// stored lists the same rows. The VFR flight following and VFR departure lists carry the Radar's Draw route… right after
 /// Draw heading…, which follows Fly heading; the VFR arrival inbound list carries both just before Altitude…. The Pattern
@@ -36,6 +38,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Entry(MenuIds.GroundAirTaxi),
                 Entry(MenuIds.GroundPushback),
                 Entry(MenuIds.GroundTaxiPreset),
@@ -50,6 +53,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Entry(MenuIds.GroundHoldPosition),
                 Entry(MenuIds.GroundPushRoute),
             ],
@@ -60,6 +64,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Entry(MenuIds.GroundAirTaxi),
                 Entry(MenuIds.GroundResumeTaxi),
                 Entry(MenuIds.GroundDrawTaxiRoute),
@@ -75,6 +80,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Entry(MenuIds.GroundHoldPosition),
                 Entry(MenuIds.GroundResumeTaxi),
                 Entry(MenuIds.GroundHoldShort),
@@ -96,6 +102,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Entry(MenuIds.TowerClearedForTakeoff),
                 Entry(MenuIds.TowerLineUpAndWait),
                 Entry(MenuIds.GroundCrossRunway),
@@ -111,6 +118,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Entry(MenuIds.TowerClearedForTakeoff),
                 Entry(MenuIds.TowerCancelTakeoff),
                 Entry(MenuIds.GroundDrawTaxiRoute),
@@ -122,6 +130,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Entry(MenuIds.HeadingFly),
                 Entry(MenuIds.HeadingDraw),
                 Ifr(MenuIds.AltitudeMaintain),
@@ -138,6 +147,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Entry(MenuIds.HeadingFly),
                 Entry(MenuIds.HeadingDraw),
                 Ifr(MenuIds.AltitudeMaintain),
@@ -156,6 +166,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Ifr(MenuIds.ProceduresDescendViaStar),
                 Ifr(MenuIds.AltitudeMaintain),
                 Vfr(MenuIds.AltitudeVfr),
@@ -175,6 +186,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Entry(MenuIds.ApproachReportTrafficInSight),
                 Entry(MenuIds.HeadingFly),
                 Entry(MenuIds.HeadingDraw),
@@ -196,6 +208,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Ifr(MenuIds.ApproachClearedExpected),
                 Entry(MenuIds.ApproachCleared),
                 Ifr(MenuIds.AltitudeMaintain),
@@ -215,6 +228,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Ifr(MenuIds.ApproachClearedExpected),
                 Ifr(MenuIds.ApproachCleared),
                 Ifr(MenuIds.ApproachReportFieldInSight),
@@ -236,6 +250,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Entry(MenuIds.TowerClearedToLand),
                 Entry(MenuIds.TowerClearedOption),
                 Entry(MenuIds.TowerTouchAndGo),
@@ -260,6 +275,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Entry(MenuIds.TowerClearedToLand),
                 Entry(MenuIds.TowerClearedOption),
                 Entry(MenuIds.TowerTouchAndGo),
@@ -282,6 +298,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Entry(MenuIds.TowerExitLeft),
                 Entry(MenuIds.TowerExitRight),
                 Entry(MenuIds.GroundAirTaxi),
@@ -295,6 +312,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Entry(MenuIds.HeadingFly),
                 Entry(MenuIds.HeadingDraw),
                 Ifr(MenuIds.AltitudeMaintain),
@@ -315,6 +333,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Entry(MenuIds.PatternEnterLeftDownwind),
                 Entry(MenuIds.PatternEnterRightDownwind),
                 Entry(MenuIds.PatternEnterLeftBase),
@@ -335,6 +354,7 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.TrackAcceptHandoff),
                 Entry(MenuIds.TrackCancelHandoff),
                 Entry(MenuIds.TrackAcknowledgePointout),
+                Entry(MenuIds.TrackHandoffToStudent),
                 Entry(MenuIds.HeadingFly),
                 Entry(MenuIds.HeadingDraw),
                 Entry(MenuIds.RouteDraw),

@@ -804,7 +804,8 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
             main.ActiveTcp,
             main.ActingCallsign,
             main.ActingTrackFacilityId,
-            main.ActiveScenarioPrimaryAirportId
+            main.ActiveScenarioPrimaryAirportId,
+            main.MenuStudentPosition()
         );
 
     /// <summary>

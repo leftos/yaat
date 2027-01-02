@@ -86,7 +86,7 @@ internal static class ScopeFieldMenus
 
     /// <summary>
     /// The handoff entry for the track by direction against the acting position: accept a handoff to it (IsHandoffToActing),
-    /// else cancel one from it (ShowsCancelHandoff), else initiate one on an owned track with none; with no acting position
+    /// else cancel one from it (IsHandoffFromActing), else initiate one on an owned track with none; with no acting position
     /// the click opens neither Accept nor Cancel.
     /// </summary>
     private static string? HandoffIdFor(AircraftModel aircraft, MenuContext context)
@@ -96,7 +96,7 @@ internal static class ScopeFieldMenus
             return MenuIds.TrackAcceptHandoff;
         }
 
-        if (AircraftCommandApplicability.ShowsCancelHandoff(aircraft, context))
+        if (AircraftCommandApplicability.IsHandoffFromActing(aircraft, context))
         {
             return MenuIds.TrackCancelHandoff;
         }

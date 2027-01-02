@@ -50,7 +50,8 @@ public class QuickCommandPatternEntryTests
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
                 ActiveTrackFacilityId: null,
-                PrimaryAirportId: primaryAirport
+                PrimaryAirportId: primaryAirport,
+                Student: null
             )
         );
 

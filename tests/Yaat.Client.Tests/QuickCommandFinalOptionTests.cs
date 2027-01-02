@@ -31,7 +31,8 @@ public class QuickCommandFinalOptionTests
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
                 ActiveTrackFacilityId: null,
-                PrimaryAirportId: null
+                PrimaryAirportId: null,
+                Student: null
             )
         );
 

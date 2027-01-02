@@ -75,12 +75,7 @@ public static partial class MenuCatalog
         Leaf(MenuIds.TrackTrack, "Initiate track", "TRACK", (ac, _) => AircraftCommandApplicability.IsUntracked(ac)),
         Leaf(MenuIds.TrackDrop, "Drop track", "DROP", (ac, _) => AircraftCommandApplicability.IsOwned(ac)),
         Leaf(MenuIds.TrackAcceptHandoff, "Accept handoff", "ACCEPT", (ac, _) => AircraftCommandApplicability.HasHandoffInProgress(ac)),
-        FlyoutEntry(
-            MenuIds.TrackInitiateHandoff,
-            "Initiate handoff…",
-            (ac, _) => AircraftCommandApplicability.IsOwned(ac),
-            (label, ac, context, host) => CoordinationFlyout.Build(label, CoordinationVerb.Handoff, ac, context, host)
-        ),
+        InitiateHandoffEntry,
         Leaf(MenuIds.TrackCancelHandoff, "Cancel handoff", "CANCEL", (ac, _) => AircraftCommandApplicability.HasHandoffInProgress(ac)),
         FlyoutEntry(
             MenuIds.TrackPointOut,
@@ -89,6 +84,7 @@ public static partial class MenuCatalog
             (label, ac, context, host) => CoordinationFlyout.Build(label, CoordinationVerb.PointOut, ac, context, host)
         ),
         Leaf(MenuIds.TrackAcknowledgePointout, "Acknowledge pointout", "OK", (ac, _) => AircraftCommandApplicability.HasPendingPointout(ac)),
+        HandoffToStudentEntry,
         HostLeaf(MenuIds.SquawkCode, "Squawk…", Always, SharedMenuGroups.SquawkFlyout),
         Leaf(MenuIds.SquawkAssigned, "Squawk assigned code", "SQ", (ac, _) => AircraftCommandApplicability.HasAssignedBeaconCode(ac)),
         Leaf(MenuIds.SquawkRandom, "Squawk random", "RANDSQ", Always),

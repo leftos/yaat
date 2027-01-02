@@ -304,7 +304,8 @@ public class GiveWayFlyoutTests
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
                 ActiveTrackFacilityId: null,
-                PrimaryAirportId: null
+                PrimaryAirportId: null,
+                Student: null
             ),
         };
         host.GroundTraffic.AddRange(traffic);

@@ -28,6 +28,9 @@ internal sealed record MenuFixture(string Name, AircraftModel Aircraft, Aircraft
 
     /// <summary>The loaded scenario's primary airport the menu is built under; none unless the fixture names it.</summary>
     public string? PrimaryAirportId { get; init; }
+
+    /// <summary>The room's student position the menu is built under, as the online controllers list it; none unless named.</summary>
+    public OnlineControllerDto? Student { get; init; }
 }
 
 /// <summary>
@@ -118,6 +121,7 @@ internal static class MenuGoldenFixtures
             .. LiveTrafficFixtures(layout),
             DelayedSpawn(),
             DelayedSpawnHeld(),
+            OwnedByAnotherPosition(),
         ];
 
     private static AirportGroundLayout ParseOakLayout()
@@ -500,6 +504,30 @@ internal static class MenuGoldenFixtures
         AircraftModel aircraft = VfrCessnaNoPhase("N311AB", AircraftSituation.VfrFlightFollowing, new LatLon(37.9500, -122.3500), 5500);
         aircraft.Destination = "";
         return new("vfr-flight-following-no-destination", aircraft, null) { PrimaryAirportId = "KOAK" };
+    }
+
+    /// <summary>An enroute arrival whose track NCT 2C owns, in a room whose student position is 3Y.</summary>
+    private static MenuFixture OwnedByAnotherPosition()
+    {
+        AircraftModel aircraft = AirborneJet("AAL701", "", AircraftSituation.IfrEnroute, new LatLon(37.9000, -122.4000), 11000);
+        aircraft.Owner = "NCT_2C";
+        aircraft.OwnerSectorCode = "2C";
+        aircraft.OwnerFacilityId = "NCT";
+        var student = new OnlineControllerDto(
+            "OAK_APP",
+            "Approach",
+            "120.900",
+            "NCT",
+            "NorCal TRACON",
+            "Tracon",
+            "3Y",
+            null,
+            "Student",
+            true,
+            true,
+            "3Y"
+        );
+        return new("owned-by-another-position", aircraft, null) { Student = student };
     }
 
     private static List<MenuFixture> LiveTrafficFixtures(AirportGroundLayout layout) =>

@@ -1007,7 +1007,7 @@ public partial class MainViewModel
         ApplyScenarioArtcc(result.ArtccId);
         ResetPilotVoiceWarningSession();
         SaveOutgoingScopeStates();
-        ActiveStudentPositionKey = RadarSettingsKey.NormalizePosition(result.StudentPositionCallsign);
+        SetStudentPosition(result.StudentPositionCallsign);
         ActiveScenarioId = result.ScenarioId;
         ActiveScenarioName = result.ScenarioName;
         SessionStartUtc = result.SessionStartUtc;
