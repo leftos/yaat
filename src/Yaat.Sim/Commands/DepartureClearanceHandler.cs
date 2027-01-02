@@ -503,8 +503,8 @@ internal static partial class DepartureClearanceHandler
 
     /// <summary>
     /// A takeoff or line-up clearance ends the pilot's refusal of the last one (<see cref="AircraftGroundOps.RefusedTakeoff"/>) and the record of
-    /// a takeoff given up (<see cref="AircraftGroundOps.RejectedTakeoff"/>); a takeoff clearance notes the transmission it was given in
-    /// (<see cref="AircraftGroundOps.TakeoffClearedInTransmission"/>).
+    /// a takeoff given up (<see cref="AircraftGroundOps.RejectedTakeoff"/>), and notes the transmission it was given in
+    /// (<see cref="AircraftGroundOps.TakeoffClearedInTransmission"/>, <see cref="AircraftGroundOps.LineUpClearedInTransmission"/>).
     /// </summary>
     private static void RecordClearance(AircraftState aircraft, CommandResult result, ClearanceType clearance, int givenIn)
     {
@@ -512,7 +512,9 @@ internal static partial class DepartureClearanceHandler
         {
             aircraft.Ground.RefusedTakeoff = null;
             aircraft.Ground.RejectedTakeoff = null;
-            aircraft.Ground.TakeoffClearedInTransmission = clearance == ClearanceType.ClearedForTakeoff ? givenIn : null;
+            bool isTakeoff = clearance == ClearanceType.ClearedForTakeoff;
+            aircraft.Ground.TakeoffClearedInTransmission = isTakeoff ? givenIn : null;
+            aircraft.Ground.LineUpClearedInTransmission = isTakeoff ? null : givenIn;
         }
     }
 
@@ -2918,233 +2920,6 @@ internal static partial class DepartureClearanceHandler
                 break;
             }
         }
-    }
-
-    /// <summary>
-    /// The answer to a <c>CTOC</c> given to a taxiing aircraft whose re-armed bar it can no longer stop short of: the first
-    /// uncleared bar ahead that the cancelled clearance had pre-cleared (<paramref name="reArmedNodeIds"/>), judged as the
-    /// dispatcher judges any bar armed under a moving aircraft (<see cref="TaxiingPhase.IsHoldShortUnmakeable"/>). An unmakeable
-    /// bar is flagged <see cref="HoldShortPoint.Unable"/> — the unable call, so the taxi brakes at the firm rate onto the stop it
-    /// can make and no held-beyond report follows — and the taxi is told to warn the instructor when it comes to rest past it
-    /// (<see cref="TaxiingPhase.MarkCancelledTakeoffUnable"/>). The pilot answers "takeoff clearance cancelled, unable to hold short
-    /// of runway two eight right, stopping". Null when the bar is makeable, or there is none to judge.
-    /// </summary>
-    private static CommandResult? UnableToStopForCancelledTakeoff(
-        AircraftState aircraft,
-        TaxiingPhase taxiing,
-        TaxiRoute? route,
-        IEnumerable<int>? reArmedNodeIds,
-        AirportGroundLayout? layout
-    )
-    {
-        if ((route is null) || (reArmedNodeIds is null) || (layout is null))
-        {
-            return null;
-        }
-
-        HoldShortPoint? bar = route
-            .Segments.Select((_, i) => (i >= route.CurrentSegmentIndex) ? route.HoldAtSegmentEnd(i) : null)
-            .FirstOrDefault(hs => (hs is { IsCleared: false, Latitude: not null, Longitude: not null }) && reArmedNodeIds.Contains(hs.NodeId));
-        double subTickSeconds = 1.0 / SimulationEngine.PhysicsSubTickRate;
-        if ((bar is null) || !TaxiingPhase.IsHoldShortUnmakeable(layout, route, aircraft, bar, subTickSeconds))
-        {
-            return null;
-        }
-
-        bar.Unable = true;
-        taxiing.MarkCancelledTakeoffUnable(layout, route, aircraft, bar, subTickSeconds);
-        string runway = aircraft.Phases?.AssignedRunway?.Designator ?? RunwayIdentifier.ToDisplayDesignator(bar.TargetName ?? "");
-        var speech = new PilotSpeechText(
-            $"Takeoff clearance cancelled, unable to hold short of runway {PhraseologyVerbalizer.CompactRunway(runway)}, stopping",
-            $"takeoff clearance cancelled, unable to hold short of runway {PhraseologyVerbalizer.SpellRunway(runway)}, stopping"
-        );
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.CTOCHoldShortOfReArmed(aircraft.Callsign, bar.TargetName, aircraft.GroundSpeed);
-        }
-        return new CommandResult(true, speech.Terminal) { PilotReadback = new HandlerReadback(CanonicalCommandType.CancelTakeoffClearance, speech) };
-    }
-
-    internal static CommandResult TryCancelTakeoff(AircraftState aircraft, Phase currentPhase, DispatchContext ctx)
-    {
-        if (currentPhase is LinedUpAndWaitingPhase luawCancel)
-        {
-            luawCancel.WithdrawTakeoffClearance();
-            aircraft.Targets.AssignedAltitude = null;
-            return CommandDispatcher.Ok($"Cancel takeoff clearance (hold in position{CommandDispatcher.RunwayLabel(aircraft)})");
-        }
-        if (currentPhase is LineUpPhase lineup)
-        {
-            return CancelTakeoffDuringLineUp(aircraft, lineup);
-        }
-        if ((currentPhase is TaxiingPhase taxiing) && (aircraft.Phases?.DepartureClearance is { Type: ClearanceType.ClearedForTakeoff } stored))
-        {
-            // CTO was issued mid-taxi and stored for the taxi phase to consume
-            // at the runway. The aircraft will reach the runway and hold short
-            // until a fresh clearance is issued.
-            RevertDepartureClearance(aircraft);
-            return UnableToStopForCancelledTakeoff(
-                    aircraft,
-                    taxiing,
-                    aircraft.Ground.AssignedTaxiRoute,
-                    stored.PreClearedHoldShortNodeIds,
-                    ctx.GroundLayout
-                ) ?? CommandDispatcher.Ok($"Cancel takeoff clearance (hold short{CommandDispatcher.RunwayLabel(aircraft)})");
-        }
-        if (currentPhase is TakeoffPhase rollingTakeoff && aircraft.IsOnGround)
-        {
-            // Abort takeoff during ground roll (7110.65 §3-9-11 — mid-roll only for safety).
-            // Past V1 (≈ Vr − 5 kts, compared in INDICATED — the on-ground IAS field carries
-            // groundspeed, so a headwind moves the gate) the aircraft is committed and the
-            // pilot answers "unable" — unless a blocking occupant ahead cannot be overflown, in
-            // which case continuing means a certain collision and the pilot rejects anyway
-            // (AIM 4-4-1.a; 14 CFR 91.3(a) — the pilot in command is the final authority).
-            AircraftCategory cat = AircraftCategorization.Categorize(aircraft.AircraftType);
-            AircraftState? blocked = null;
-            double blockedDistanceFt = double.MaxValue;
-            if (
-                RejectedTakeoff.IsAtOrPastV1(aircraft)
-                && !RejectedTakeoff.TryFindBlockedBeyondOverfly(aircraft, cat, ctx, out blocked, out blockedDistanceFt)
-            )
-            {
-                double v1 = AircraftPerformance.DecisionSpeed(aircraft.AircraftType, cat);
-                return new CommandResult(false, $"Unable — past V1 ({v1:F0} kts), continuing the takeoff");
-            }
-
-            RejectedTakeoffPhase? reject = RejectedTakeoff.Install(
-                CommandDispatcher.BuildMinimalContext(aircraft, ctx.ActiveRunways, ctx.GroundLayout),
-                rollingTakeoff.RollElapsedSeconds
-            );
-            if ((reject is not null) && (blocked is not null))
-            {
-                RejectedTakeoff.WarnIfCannotStopShort(aircraft, cat, blocked, blockedDistanceFt, reject);
-            }
-
-            return CommandDispatcher.Ok($"Abort takeoff, hold position{CommandDispatcher.RunwayLabel(aircraft)}");
-        }
-        if (currentPhase is TakeoffPhase)
-        {
-            return new CommandResult(false, "Aircraft is airborne — the takeoff clearance is complete");
-        }
-        if (currentPhase is HelicopterTakeoffPhase heloTakeoff)
-        {
-            return CancelHelicopterTakeoff(aircraft, heloTakeoff);
-        }
-        return new CommandResult(false, "No takeoff clearance to cancel");
-    }
-
-    /// <summary>
-    /// CTOC during a helicopter's vertical liftoff. No V1 gate — §3-9-11's mid-roll restriction
-    /// is written on "started takeoff roll", which a rotorcraft never does (Vr = 0), so it can
-    /// stop its departure anywhere: barely off the ground it sets back down and holds in
-    /// position; established in the climb it stops where it is and hovers (the <c>CTOPP</c>
-    /// present-position-hover shape) awaiting instructions. Either way the takeoff clearance is
-    /// spent. Stated simplification: a stationary OGE hover between ~50 and 400 ft sits in the
-    /// height-velocity avoid region a real single would not park in — a real crew would return
-    /// to the pad or hold with forward airspeed; the hover reuses the existing CTOPP machinery.
-    /// </summary>
-    private static CommandResult CancelHelicopterTakeoff(AircraftState aircraft, HelicopterTakeoffPhase heloTakeoff)
-    {
-        if (aircraft.Phases is null)
-        {
-            return new CommandResult(false, "No takeoff clearance to cancel");
-        }
-
-        heloTakeoff.SetAssignedDeparture(null);
-        aircraft.Targets.AssignedAltitude = null;
-        // No route to the room's active runways: this handler is not given the dispatch context.
-        PhaseContext heloCtx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
-
-        double fieldElevation =
-            aircraft.Phases.AssignedRunway?.ElevationFt ?? CommandDispatcher.ResolveFieldElevation(aircraft, aircraft.Ground.Layout);
-        double agl = aircraft.Altitude - fieldElevation;
-        const double SetDownAglFt = 50.0;
-        if (agl < SetDownAglFt)
-        {
-            // Barely lifted: set back down on the spot and hold.
-            aircraft.IsOnGround = true;
-            aircraft.Altitude = fieldElevation;
-            aircraft.IndicatedAirspeed = 0;
-            aircraft.Phases.ReplaceUpcoming([new HoldingInPositionPhase()]);
-            aircraft.Phases.AdvanceToNext(heloCtx);
-            FlightPhysics.NotifyPhaseAdvanced(aircraft);
-            return CommandDispatcher.Ok("Cancel takeoff clearance (setting down and holding position)");
-        }
-
-        // Established in the vertical climb: stop here and hover until the next instruction.
-        heloTakeoff.CompletionAgl = agl;
-        aircraft.Phases.ReplaceUpcoming([new VfrHoldPhase { OrbitDirection = null }]);
-        return CommandDispatcher.Ok("Cancel takeoff clearance (holding hover)");
-    }
-
-    /// <summary>
-    /// Cancel a takeoff clearance while the aircraft is in <see cref="LineUpPhase"/>.
-    /// Two phase-list shapes possible:
-    /// <list type="bullet">
-    ///   <item><b>Non-rolling</b> (heavy/super or non-rolling-eligible): the upcoming
-    ///         pending <see cref="LinedUpAndWaitingPhase"/> has its CTO requirement
-    ///         pre-satisfied. Cancel by un-satisfying it; the aircraft completes
-    ///         line-up and then holds.</item>
-    ///   <item><b>Rolling</b>: no LUAW phase exists between line-up and takeoff.
-    ///         Flip <see cref="LineUpPhase.RollingMode"/> to false (so the rollout
-    ///         brakes to a stop instead of cruising into TakeoffPhase) and insert
-    ///         a fresh unsatisfied <see cref="LinedUpAndWaitingPhase"/> ahead of
-    ///         the takeoff phase.</item>
-    /// </list>
-    /// </summary>
-    private static CommandResult CancelTakeoffDuringLineUp(AircraftState aircraft, LineUpPhase lineup)
-    {
-        List<Phase>? phases = aircraft.Phases?.Phases;
-        if (phases is null)
-        {
-            return new CommandResult(false, "No takeoff clearance to cancel");
-        }
-
-        int selfIdx = phases.IndexOf(lineup);
-        if (selfIdx < 0)
-        {
-            return new CommandResult(false, "No takeoff clearance to cancel");
-        }
-
-        // Look for an upcoming pending LUAW (non-rolling shape) before any takeoff phase.
-        for (int i = selfIdx + 1; i < phases.Count; i++)
-        {
-            Phase p = phases[i];
-            if (p is LinedUpAndWaitingPhase upcomingLuaw && p.Status == PhaseStatus.Pending)
-            {
-                upcomingLuaw.WithdrawTakeoffClearance();
-                aircraft.Targets.AssignedAltitude = null;
-                // 7110.65 §3-9-11 lets the controller cancel a takeoff clearance at
-                // any time. The aircraft stops where it is — it does not continue
-                // rolling onto the runway — and the upcoming LUAW (now unsatisfied)
-                // makes the aircraft hold if a fresh CTO later resumes the line-up.
-                // When a mid-line-up CTO upgraded the line-up to rolling, revert
-                // that upgrade: left in rolling mode with the navigator's floor up,
-                // a line-up later released by LUAW instead of a fresh CTO flows the
-                // graph route at the floor to the end of its rollout and hard-snaps
-                // to zero there instead of braking onto the centerline.
-                lineup.RollingMode = false;
-                lineup.ClearRollingSpeedFloor();
-                lineup.HoldPosition = true;
-                return CommandDispatcher.Ok($"Cancel takeoff clearance (hold in position{CommandDispatcher.RunwayLabel(aircraft)})");
-            }
-            if (p is TakeoffPhase or HelicopterTakeoffPhase)
-            {
-                // Rolling shape: no LUAW between line-up and takeoff. Demote
-                // line-up out of rolling mode and insert a fresh unsatisfied
-                // LUAW so the aircraft holds when the line-up brake completes.
-                lineup.RollingMode = false;
-                lineup.ClearRollingSpeedFloor();
-                phases.Insert(i, new LinedUpAndWaitingPhase());
-                aircraft.Targets.AssignedAltitude = null;
-                // Hold position immediately — stop where we are rather than
-                // completing the line-up onto the centerline (7110.65 §3-9-11).
-                lineup.HoldPosition = true;
-                return CommandDispatcher.Ok($"Cancel takeoff clearance (hold in position{CommandDispatcher.RunwayLabel(aircraft)})");
-            }
-        }
-
-        return new CommandResult(false, "No takeoff clearance to cancel");
     }
 
     /// <summary>

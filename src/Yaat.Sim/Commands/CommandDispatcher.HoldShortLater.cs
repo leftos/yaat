@@ -22,8 +22,14 @@ public static partial class CommandDispatcher
         DispatchContext ctx
     )
     {
+        (bool tookAClearance, bool cannotStop) = TakeBackForHoldShort(aircraft, hs.Target, groundLayout, ctx);
         CommandResult result = GroundCommandHandler.HoldShort(aircraft, hs, groundLayout, ctx.ActiveRunways);
         bool isForLater = TakeBackWhatIsForLater(aircraft, hs.Target, groundLayout, ctx);
+        if (cannotStop)
+        {
+            return GroundCommandHandler.HoldShortReadback(hs.Target, unable: true);
+        }
+
         if (result.Success)
         {
             return result;
@@ -35,7 +41,7 @@ public static partial class CommandDispatcher
             aircraft.PendingWarnings.Add($"HS {hs.Target.ToCanonical()} not applied: not on the route");
         }
 
-        return isForLater || taxiStands ? GroundCommandHandler.HoldShortReadback(hs.Target, unable: false) : result;
+        return tookAClearance || isForLater || taxiStands ? GroundCommandHandler.HoldShortReadback(hs.Target, unable: false) : result;
     }
 
     /// <summary>

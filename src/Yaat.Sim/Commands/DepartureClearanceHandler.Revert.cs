@@ -50,6 +50,7 @@ internal static partial class DepartureClearanceHandler
         aircraft.Targets.AssignedAltitude = null;
         aircraft.Ground.IsExpeditingLineup = false;
         aircraft.Ground.TakeoffClearedInTransmission = null;
+        aircraft.Ground.LineUpClearedInTransmission = null;
         aircraft.Ground.TakeoffClearedAtSeconds = null;
         if (aircraft.Phases is not { } phases)
         {

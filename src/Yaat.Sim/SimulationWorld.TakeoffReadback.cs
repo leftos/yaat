@@ -2,23 +2,31 @@ using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim;
 
-/// <summary>Withdrawing the read-backs of takeoff clearances their pilots have refused since.</summary>
+/// <summary>Withdrawing the read-backs of line-up and takeoff clearances that no longer stand.</summary>
 public sealed partial class SimulationWorld
 {
     /// <summary>
-    /// Drops the read-back of a takeoff clearance its pilot has refused since (<see cref="AircraftState.WithdrawnTakeoffReadback"/>), wherever it
-    /// still waits to be said.
+    /// Drops the read-backs of the clearances refused or taken back since (<see cref="AircraftState.WithdrawnTakeoffReadbacks"/>), wherever they
+    /// still wait to be said.
     /// </summary>
-    private void WithdrawRefusedTakeoffReadbacks()
+    internal void WithdrawTakeoffReadbacks()
     {
-        foreach (AircraftState ac in _aircraft.Where(ac => ac.WithdrawnTakeoffReadback is not null))
+        lock (_lock)
         {
-            int clearance = ac.WithdrawnTakeoffReadback!.Value;
-            ac.WithdrawnTakeoffReadback = null;
-            ac.PendingPilotTransmissions.RemoveAll(transmission => transmission.TakeoffClearanceTransmission == clearance);
-            foreach (FrequencyState frequency in _frequencies.Values)
+            foreach (AircraftState ac in _aircraft.Where(ac => ac.WithdrawnTakeoffReadbacks.Count > 0))
             {
-                frequency.WithdrawTakeoffReadbacks(ac.Callsign, clearance);
+                ac.PendingPilotTransmissions.RemoveAll(line =>
+                    (line.TakeoffClearanceTransmission is { } clearance) && ac.WithdrawnTakeoffReadbacks.Contains(clearance)
+                );
+                foreach (FrequencyState frequency in _frequencies.Values)
+                {
+                    foreach (int clearance in ac.WithdrawnTakeoffReadbacks)
+                    {
+                        frequency.WithdrawTakeoffReadbacks(ac.Callsign, clearance);
+                    }
+                }
+
+                ac.WithdrawnTakeoffReadbacks.Clear();
             }
         }
     }

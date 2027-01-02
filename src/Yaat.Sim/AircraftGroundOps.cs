@@ -604,6 +604,12 @@ public partial class AircraftGroundOps
     public int? TakeoffClearedInTransmission { get; set; }
 
     /// <summary>
+    /// The transmission the last line-up clearance given before lining up came in, which its read-back names too; null when none was given, once a
+    /// takeoff clearance follows it, or once it is given back.
+    /// </summary>
+    public int? LineUpClearedInTransmission { get; set; }
+
+    /// <summary>
     /// Scenario-elapsed seconds of the takeoff clearance in force, the latest one given; null when none was given, or once it is withdrawn.
     /// A rejected takeoff keeps it.
     /// </summary>
@@ -702,6 +708,7 @@ public partial class AircraftGroundOps
             RejectedTakeoff = RejectedTakeoff?.ToSnapshot(),
             RunwayEntryBarNodeId = RunwayEntryBarNodeId,
             TakeoffClearedInTransmission = TakeoffClearedInTransmission,
+            LineUpClearedInTransmission = LineUpClearedInTransmission,
             TakeoffClearedAtSeconds = TakeoffClearedAtSeconds,
             ClearanceObtainedAtSeconds = ClearanceObtainedAtSeconds,
             ReleaseWindowStartUtc = ReleaseWindowStartUtc,
@@ -773,6 +780,7 @@ public partial class AircraftGroundOps
             RejectedTakeoff = dto.RejectedTakeoff is { } rejectedTakeoff ? RejectedTakeoffRecord.FromSnapshot(rejectedTakeoff) : null,
             RunwayEntryBarNodeId = dto.RunwayEntryBarNodeId,
             TakeoffClearedInTransmission = dto.TakeoffClearedInTransmission,
+            LineUpClearedInTransmission = dto.LineUpClearedInTransmission,
             TakeoffClearedAtSeconds = dto.TakeoffClearedAtSeconds,
             ClearanceObtainedAtSeconds = dto.ClearanceObtainedAtSeconds,
             ReleaseWindowStartUtc = dto.ReleaseWindowStartUtc,

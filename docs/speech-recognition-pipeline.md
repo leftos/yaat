@@ -673,6 +673,7 @@ Speech/PilotVariantSet.cs      # PilotVariantSet (Quiet/Normal/Busy lists of Pil
 Speech/PhraseologyRules.cs     # Static catalog of all phraseology → canonical rules, organized by command category to mirror CommandRegistry
 Speech/PhraseologyRules.Contact.cs  # ContactRules ("contact" / "monitor" rows), their output finishers and TrailingCaptureLength
 Speech/PhraseologyRules.ContactGuards.cs  # What keeps "contact" / "monitor" from being a transfer (IsTransferAt) and how a spoken VHF frequency is read
+Speech/PhraseologyRules.CancelLineUp.cs  # CancelLineUpRules: "cancel line up and wait" → CTOC (SttOnly)
 Speech/PhraseologyRules.Traffic.cs  # PushApprovedFacingRules and IsTaxiwayInPath (a route word of a taxi said without "via")
 Speech/PhraseologyMapper.Clauses.cs  # Partial of PhraseologyMapper: the token walk (MatchTokens), the taxi that waits for traffic, JoinClauses
 Speech/PhraseologyCommandMapper.cs  # ISpeechCommandMapper adapter over the rule engine, which the speech pipeline takes

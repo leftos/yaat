@@ -1164,7 +1164,17 @@ Add a hold-short in the same clearance — `CROSS 28R HS 20` crosses 28R then ho
 
 **Taking a crossing back.** `HS 28R` takes back every clearance across 28R that the aircraft has not used: on its taxi route, at the bar it has not yet left, on the landing rollout, and one given for later (`WAIT`, `WAITD`, `BEHIND`, `AT …` or a queued step), whose pending instruction is rewritten with the hold short and keeps the rest.
 
-`HS 28R@E` takes back only the clearances at E. Once the aircraft has entered the runway it is refused. At the aircraft's own departure bar, cancel a takeoff clearance with `CTOC`.
+`HS 28R@E` takes back only the clearances at E. Once the aircraft has entered the runway it is refused. `HS` of the departure runway also ends a line-up or takeoff clearance that has not begun (below).
+
+**Taking a line-up or takeoff clearance back.** `CTOC` cancels every line-up and takeoff clearance the aircraft has not begun to use, wherever it waits: given during the taxi, released at the bar, during a crossing, behind `WAIT`, `WAITD`, `BEHIND` or a condition, held for release, or in the pilot's reaction delay.
+
+The answer names each one, such as "Cancel line up and wait (hold short, Runway 28R)" or "Cancel takeoff clearance (waiting: WAIT 30 CTO 28R)". Past V1 or airborne it is refused. By voice, "cancel line up and wait" does the same.
+
+`HS` of the departure runway ends both too, before the line-up has begun, with a warning such as `Cancelled by the hold short: CTO 28R`; when the aircraft can no longer stop, it answers `Unable to hold short of runway 28R, stopping`.
+
+`HOLD` ends a clearance released at the bar and not begun, and every `CTO`, `LUAW` and `RES` still waiting that you gave before it (`Cancelled by the hold: WAIT 30 CTO 28R`). A clearance given to an aircraft still taxiing stays, and `RES` goes on with it. A `LUAW` or `CTO` given after a `HOLD` ends the `HOLD`.
+
+In a line with several commands, only the clearance and what depends on it are cancelled.
 
 **Taxiing and crossing without delay.** Write `EXP` last on `TAXI`, `TAXIAUTO` or `CROSS` (`TAXI B B5 EXP`, `TAXIAUTO 28R EXP`, `CROSS 28L 28R EXP`, or a bare `CROSS EXP` for the next crossing) and the pilot taxis or crosses without delay: a ×1.3 speed cap and a brisker acceleration (1.5 kt/s instead of 1.0). A Super or Heavy gets no increase (7110.65 §3-7-3.a). The pilot reads it back as "taxi via F, without delay, hold short of 01L/19R at F" or "cross runway 28R without delay".
 
@@ -2618,7 +2628,7 @@ After a rejected takeoff below 100 kt, the simulated tower orders the pilot off 
 
 He is not ordered off while another aircraft is cleared across the runway, or onto it, between him and his exit. When you are Ground, the terminal then shows `[Sim tower] Cancel {callsign}'s crossing of runway {runway} at {taxiway}, traffic taxiing off the runway`, or `[Sim tower] Cancel {callsign}'s clearance onto runway {runway} at {taxiway}, traffic taxiing off the runway` for a line-up or takeoff clearance.
 
-The line comes again every two minutes, and at once if you clear someone ahead of him while he taxis off. Send `HS {runway}` to the crossing aircraft (`CTOC` for a takeoff clearance), or let it go first. With AI Ground or nobody on Ground there is no line, and five minutes after he stopped a cleared aircraft that stands still no longer keeps him there.
+The line comes again every two minutes, and at once if you clear someone ahead of him while he taxis off. Send `HS {runway}` to the crossing aircraft (`HS` or `CTOC` for a line-up or takeoff clearance), or let it go first. With AI Ground or nobody on Ground there is no line, and five minutes after he stopped a cleared aircraft that stands still no longer keeps him there.
 
 With you or AI Ground on Ground, he leaves by the next usable exit, changes to Ground and asks for taxi back ("San Francisco Ground, clear of runway 28R at N, request taxi back to runway 28R."). When you are Ground, taxi him and send him to the tower again. With nobody on Ground, he taxis back by himself and is cleared again at the hold line.
 

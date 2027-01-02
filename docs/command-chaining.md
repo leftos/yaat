@@ -282,6 +282,8 @@ the words cannot drift. `LV`, `ATFN`, `ONHS` and `OTG` never reach this case: ea
 
    A single-block fresh taxi or pushback clearance (`TAXI`, `TAXIAUTO`, `RTAXI`, `PUSH`, `PUSHM`, forced forms) given during a phase supersedes like a multi-block compound for ground work: it drops queued `Ground` blocks and cancels pending or expired `WAIT` / `GIVEWAY` deferrals carrying surface work, and the `lost:` warning names the cancelled deferrals. Deferrals with no ground axis stay. `HOLD`, `RES`, a lone `HS` / `CROSS`, `AIRTAXI`, `FOLLOWG` and a mid-push `PUSH FACE` / `PUSH TAIL` keep the chain.
 
+   `CTOC`, a runway `HS` and `HOLD` do cut line-up and takeoff clearances (`HOLD` a waiting `RES` too) out of queued blocks and deferrals, with what depends on them (`CommandDispatcher.TakeBackClearance.cs`).
+
    Note the word `None` means the same thing on both sides, no axis: an *incoming* `None` (a bare `WAIT`) supersedes nothing in `ClearConflictingBlocks`, and a *queued* `None` is superseded by nothing.
 4. **Split-block metadata loss** (#281): `SplitBlockNonConflicting` rebuilds a partially-superseded
    block; every `CommandBlock` field must be re-derived or copied. `SplitBlockPreservationTests`

@@ -38,7 +38,7 @@ public static partial class PhraseologyRules
         rules.AddRange(HeadingRules());
         rules.AddRange(AltitudeSpeedRules());
         rules.AddRange(NavigationRules());
-        rules.AddRange(TowerRules());
+        rules.AddRange([.. TowerRules(), .. CancelLineUpRules()]);
         rules.AddRange(ApproachRules());
         rules.AddRange(TrafficAdvisoryRules());
         rules.AddRange(PtacRules());

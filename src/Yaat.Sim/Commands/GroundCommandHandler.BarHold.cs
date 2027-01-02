@@ -11,12 +11,18 @@ namespace Yaat.Sim.Commands;
 public static partial class GroundCommandHandler
 {
     /// <summary>
-    /// <c>HOLD</c> (<see cref="TryHoldPosition"/>). Once it holds the aircraft, what still waits to apply and was given before it is
-    /// marked so (<see cref="MarkGivenBeforeHold"/>).
+    /// <c>HOLD</c> (<see cref="TryHoldPosition"/>). It takes back the line-up and takeoff clearances given before it that the aircraft has
+    /// not begun to use (<see cref="CommandDispatcher.TakeBackForHold"/>). Once it holds the aircraft, what still waits to apply and was given
+    /// before it is marked so (<see cref="MarkGivenBeforeHold"/>).
     /// </summary>
     internal static CommandResult HoldPosition(AircraftState aircraft, DispatchContext ctx)
     {
         CommandResult result = TryHoldPosition(aircraft, ctx.ActiveRunways);
+        if (result.Success)
+        {
+            CommandDispatcher.TakeBackForHold(aircraft, ctx);
+        }
+
         if (result.Success && (aircraft.Ground.Hold is { Kind: HoldKind.HoldPosition }))
         {
             MarkGivenBeforeHold(aircraft, ctx);
@@ -32,19 +38,25 @@ public static partial class GroundCommandHandler
     /// </summary>
     private static void MarkGivenBeforeHold(AircraftState aircraft, DispatchContext ctx)
     {
-        IEnumerable<DeferredDispatch> setAside = ctx
-            .DeferralsSetAside.SelectMany(pool => pool)
-            .Where(waiting => (waiting.GivenInTransmission ?? 0) < ctx.GivenTransmissionId);
-        foreach (DeferredDispatch waiting in aircraft.DeferredDispatches.Concat(setAside))
+        IEnumerable<DeferredDispatch> setAside = ctx.DeferralsSetAside.SelectMany(pool => pool);
+        foreach (DeferredDispatch waiting in aircraft.DeferredDispatches.Concat(setAside.Where(waiting => IsSetAsideBeforeHold(waiting, ctx))))
         {
             waiting.GivenBeforeHold = true;
         }
 
-        foreach (CommandBlock queued in aircraft.Queue.Blocks.Where(block => !block.IsApplied && (block.TransmissionId < ctx.TransmissionId)))
+        foreach (CommandBlock queued in aircraft.Queue.Blocks.Where(block => !block.IsApplied && IsQueuedBeforeHold(block, ctx)))
         {
             queued.GivenBeforeHold = true;
         }
     }
+
+    /// <summary>
+    /// Whether a deferral set aside while the <c>HOLD</c> fires was given before it; every other one of the aircraft was.
+    /// </summary>
+    internal static bool IsSetAsideBeforeHold(DeferredDispatch waiting, DispatchContext ctx) =>
+        (waiting.GivenInTransmission ?? 0) < ctx.GivenTransmissionId;
+
+    internal static bool IsQueuedBeforeHold(CommandBlock block, DispatchContext ctx) => block.TransmissionId < ctx.TransmissionId;
 
     /// <summary>The <c>HOLD</c> standing that was given after what <paramref name="ctx"/> dispatches; null when none was.</summary>
     internal static HoldDirective? HoldNewerThan(AircraftState aircraft, DispatchContext ctx) =>
@@ -53,7 +65,8 @@ public static partial class GroundCommandHandler
     /// <summary>
     /// A RES that releases a runway hold short clears a HOLD held at it, as <see cref="TryResumeTaxi"/> clears one for an immobile
     /// aircraft, and so does a CROSS newer than the HOLD (<see cref="TryCrossRunway"/>): without it the released crossing never
-    /// starts. Only a <see cref="HoldKind.HoldPosition"/> goes; a GIVEWAY carries across the release, and no directive is left alone.
+    /// starts. A line-up or takeoff clearance clears one wherever it is given, or the aircraft would obey it after the flight.
+    /// Only a <see cref="HoldKind.HoldPosition"/> goes; a GIVEWAY carries across the release, and no directive is left alone.
     /// </summary>
     internal static void ReleaseHoldPosition(AircraftState aircraft)
     {

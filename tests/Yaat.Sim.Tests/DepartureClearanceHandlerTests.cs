@@ -1449,7 +1449,7 @@ public class DepartureClearanceHandlerTests
     }
 
     [Fact]
-    public void TryCancelTakeoff_DuringTaxi_WithStoredLuaw_Rejects()
+    public void TryCancelTakeoff_DuringTaxi_WithStoredLuaw_CancelsIt()
     {
         RunwayInfo rwy33 = Runway33();
         RunwayInfo rwy28R = Runway28R();
@@ -1479,10 +1479,10 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryCancelTakeoff(ac, taxiing, TestDispatch.Context(Random.Shared));
 
-        Assert.False(result.Success);
-        Assert.Contains("No takeoff clearance to cancel", result.Message!);
-        Assert.NotNull(ac.Phases.DepartureClearance);
-        Assert.True(destHs.IsCleared, "LUAW remains in force; hold-short stays cleared");
+        Assert.True(result.Success, $"expected success, got: {result.Message}");
+        Assert.Equal("Cancel line up and wait (hold short, Runway 33)", result.Message);
+        Assert.Null(ac.Phases.DepartureClearance);
+        Assert.False(destHs.IsCleared, "destination hold-short should be reinstated after CTOC");
     }
 
     [Fact]

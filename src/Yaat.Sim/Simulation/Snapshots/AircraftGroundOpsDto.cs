@@ -333,6 +333,10 @@ public sealed class AircraftGroundOpsDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? TakeoffClearedInTransmission { get; init; }
 
+    /// <summary>The transmission the line-up clearance in force was given in, or null. Optional: earlier snapshots restore null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? LineUpClearedInTransmission { get; init; }
+
     /// <summary>Scenario-elapsed seconds of the takeoff clearance in force, or null. Optional: earlier snapshots restore null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? TakeoffClearedAtSeconds { get; init; }

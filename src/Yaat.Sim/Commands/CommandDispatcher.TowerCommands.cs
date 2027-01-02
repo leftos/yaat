@@ -364,18 +364,6 @@ public static partial class CommandDispatcher
         return (at < 0) ? message + referral : message.Insert(at + odpSuffix.Length, referral);
     }
 
-    private static CommandResult CancelTakeoffClearance(AircraftState aircraft, Phase currentPhase, DispatchContext ctx)
-    {
-        CommandResult result = DepartureClearanceHandler.TryCancelTakeoff(aircraft, currentPhase, ctx);
-        // A rejected takeoff has used its clearance, so its time stays; a cancel before the roll rejects nothing.
-        if (result.Success && (aircraft.Phases?.CurrentPhase is not RejectedTakeoffPhase))
-        {
-            aircraft.Ground.TakeoffClearedAtSeconds = null;
-        }
-
-        return result;
-    }
-
     private static CommandResult? TryApplyTowerCommandCore(
         ParsedCommand command,
         AircraftState aircraft,
@@ -432,6 +420,7 @@ public static partial class CommandDispatcher
                     // One fired from the queue holds the clock of the transmission that queued it, so it reads the present second instead.
                     double? firedAt = firedFromQueue ? aircraft.Queue.PresentSecond : null;
                     aircraft.Ground.TakeoffClearedAtSeconds = firedAt ?? ctx.ScenarioElapsedSeconds;
+                    GroundCommandHandler.ReleaseHoldPosition(aircraft);
                 }
 
                 // The pilot reads back the clearance as bound (CTO ODP31 080: climb and maintain 8,000), not as typed.
@@ -441,7 +430,7 @@ public static partial class CommandDispatcher
             case CancelTakeoffClearanceCommand:
                 // Cancelling the takeoff clearance moots any pending expedite intent.
                 aircraft.Ground.IsExpeditingLineup = false;
-                return CancelTakeoffClearance(aircraft, currentPhase, ctx);
+                return TakeBackForCancel(aircraft, currentPhase, ctx);
 
             case LineUpAndWaitCommand luawCmd:
             {
@@ -471,10 +460,7 @@ public static partial class CommandDispatcher
                 if (luawResult.Success)
                 {
                     aircraft.Ground.IsExpeditingLineup = luawCmd.WithoutDelay;
-                }
-
-                if (luawResult.Success)
-                {
+                    GroundCommandHandler.ReleaseHoldPosition(aircraft);
                     DepartureClearanceHandler.StoreSidInitialAltitude(aircraft, ctx, clearanceAltitude: null, isTakeoffClearance: false);
                 }
 

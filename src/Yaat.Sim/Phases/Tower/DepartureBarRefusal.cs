@@ -145,7 +145,11 @@ internal static class DepartureBarRefusal
         int? clearance = aircraft.Ground.TakeoffClearedInTransmission;
         aircraft.Phases!.ReplaceUpcoming([]);
         GiveTheClearanceBack(ctx, bar, other, refused);
-        aircraft.WithdrawnTakeoffReadback = clearance;
+        if (clearance is { } givenIn)
+        {
+            aircraft.WithdrawnTakeoffReadbacks.Add(givenIn);
+        }
+
         aircraft.Phases.ReplaceUpcoming(TaxiingPhase.PhasesBehindTheHold(ctx, bar));
         return true;
     }
@@ -306,15 +310,24 @@ internal static class DepartureBarRefusal
     internal static void Undo(PhaseContext ctx, RefusedTakeoff refused, RunwayInfo departure)
     {
         AircraftState aircraft = ctx.Aircraft;
-        if ((aircraft.Phases!.DepartureClearance is null) && DepartureClearanceHandler.IsCircuitDeparture(refused.Departure))
+        bool isForAnotherRunway = TakeDown(aircraft, refused.Departure, departure);
+        aircraft.Ground.RefusedTakeoff = isForAnotherRunway ? refused.ForAnotherRunway() : refused;
+        aircraft.Ground.ReleasedForDeparture = ctx.SoloTrainingMode && (aircraft.Ground.ReleasedAtSeconds > 0) && (TowerAnswering(ctx) is null);
+    }
+
+    /// <summary>
+    /// Takes a clearance for <paramref name="given"/> off the aircraft, with the circuit and the runway that came with it, and has it depart from
+    /// <paramref name="departure"/> again. Returns whether the clearance was for another runway.
+    /// </summary>
+    internal static bool TakeDown(AircraftState aircraft, DepartureInstruction given, RunwayInfo departure)
+    {
+        if ((aircraft.Phases!.DepartureClearance is null) && DepartureClearanceHandler.IsCircuitDeparture(given))
         {
-            TakeDownTheCircuit(aircraft, refused.Departure);
+            TakeDownTheCircuit(aircraft, given);
         }
 
         DepartureClearanceHandler.RevertDepartureClearance(aircraft);
-        bool isForAnotherRunway = RestoreDepartureRunway(aircraft, departure);
-        aircraft.Ground.RefusedTakeoff = isForAnotherRunway ? refused.ForAnotherRunway() : refused;
-        aircraft.Ground.ReleasedForDeparture = ctx.SoloTrainingMode && (aircraft.Ground.ReleasedAtSeconds > 0) && (TowerAnswering(ctx) is null);
+        return RestoreDepartureRunway(aircraft, departure);
     }
 
     /// <summary>

@@ -628,7 +628,7 @@ public class ClearedRunwayTakenBackTests
     }
 
     [Fact]
-    public void AClearanceForTheDepartureAtItsOwnBar_StaysWithHoldShort()
+    public void AClearanceForTheDepartureAtItsOwnBar_IsTakenBackByHoldShort()
     {
         if (Load("SFO", null) is not { } room)
         {
@@ -639,7 +639,7 @@ public class ClearedRunwayTakenBackTests
         room.Send(Other, "WAIT 90 CTO");
         Assert.NotEmpty(Entries(room));
         room.Engine.SendCommand(Other, "HS 28R");
-        Assert.NotEmpty(Entries(room));
+        Assert.Empty(Entries(room));
     }
 
     /// <summary>Its route never meets the runway, so holding short of it takes nothing from the taxi.</summary>
@@ -723,7 +723,7 @@ public class ClearedRunwayTakenBackTests
     }
 
     [Fact]
-    public void ALineUpClearanceAtADepartureBar_IsNotTakenBackByHoldShort()
+    public void ALineUpClearanceAtADepartureBar_IsTakenBackByHoldShort()
     {
         if (Load("SFO", null) is not { } room)
         {
@@ -732,8 +732,9 @@ public class ClearedRunwayTakenBackTests
 
         HoldsForDepartureAtE(room);
         room.Send(Other, "LUAW");
-        room.Engine.SendCommand(Other, "HS 28R");
         Assert.False(Assert.Single(Entries(room)).Crosses);
+        room.Send(Other, "HS 28R");
+        Assert.Empty(Entries(room));
     }
 
     private static AircraftState HoldsForDepartureAtE(SfoDepartureRoom room)

@@ -343,7 +343,7 @@ Then no tower-type call reaches the student (`ResolveFor` finds nobody for `TWR`
 
   He also waits for everyone cleared across his runway or onto it at a bar between him and that exit who has not entered yet (`ClearedRunwayEntry`), however far from the bar and whatever keeps it there. The tower coordinates the cancellation with a student on Ground: "[Sim tower] Cancel SWA300's crossing of runway 28R at E, traffic taxiing off the runway", or "[Sim tower] Cancel SWA300's clearance onto runway 28R at E, traffic taxiing off the runway" for one cleared to line up or take off.
 
-  The line comes when he is otherwise ready, again every 120 s (`CancelRepeatSeconds`) while the clearance stands, and at once for a clearance given ahead of him while he taxies off. The student's `HS 28R` takes a crossing's clearance back, one given for later behind `WAIT`, `WAITD`, `BEHIND`, `AT` or in a queued block included, and `CTOC` a takeoff clearance not yet used, and the order comes within the next second or two; no aircraft holds short by itself.
+  The line comes when he is otherwise ready, again every 120 s (`CancelRepeatSeconds`) while the clearance stands, and at once for a clearance given ahead of him while he taxies off. The student's `HS 28R` takes a crossing's clearance back, one given for later behind `WAIT`, `WAITD`, `BEHIND`, `AT` or in a queued block included, as `HS 28R` or `CTOC` does a line-up or takeoff clearance not yet begun, and the order comes within the next second or two; no aircraft holds short by itself.
 
   `HS 28R@E` takes back a crossing at E alone. A crossing that belongs to a taxi not carried out yet may be at any bar on the aircraft's side, and so may a `CROSS 28R` or `RES CROSS 28R` that waits beside such a taxi, whichever was given first. He goes on waiting for it at the others.
 
@@ -587,7 +587,9 @@ A refusal about YAAT's own command forms is never voiced: the RPO-only commands 
 
 `Phases/Tower/DepartureBarRefusal`: a pilot cleared for takeoff with traffic that blocks the runway or is coming toward it, and that it notices, says only "unable" and where the traffic is, and gives the clearance back (`DepartureClearanceHandler.RevertDepartureClearance`).
 
-The queued readback of that clearance alone is dropped: a readback carries the number of the transmission that gave its clearance (`PilotTransmission.TakeoffClearanceTransmission`), which the aircraft notes for the clearance it holds (`AircraftGroundOps.TakeoffClearedInTransmission`).
+The queued readback of that clearance alone is dropped: a readback carries the number of the transmission that gave its clearance (`PilotTransmission.TakeoffClearanceTransmission`), which the aircraft notes for the clearance it holds (`AircraftGroundOps.TakeoffClearedInTransmission`, `LineUpClearedInTransmission` for a line-up).
+
+A line-up or takeoff clearance taken back by `CTOC`, `HS` or `HOLD` drops its unsaid readback the same way (`AircraftState.WithdrawnTakeoffReadbacks`). A `CTOC` that cancels only line-up clearances short of the runway is read back "hold short of runway 28R, line up and wait cancelled".
 
 Two sets of traffic count, and the nearest noticed aircraft of either gives the words (`BarTraffic.PilotWords`) and the reason the tower and the log use (`BarTraffic.Reason`):
 

@@ -277,7 +277,9 @@ A change of runway names no takeoff or line-up clearance when no departure clear
 
 **A takeoff clearance cancelled inside the stopping distance** is a decided rule the code follows. A cleared aircraft crosses the hold bar rolling at up to ~12 kt, and a piston needs ~42 ft to stop from 10 kt at 2 kt/s, so a `CTOC` issued closer than that cannot make the hold-short. The rule: the aircraft brakes at the max-effort rate, and when it still overruns the bar it stops just past it and the instructor is warned that it entered the runway; it never crosses quietly. Governing paragraphs: 7110.65 §3-9-11 (cancellation) and §3-9-4.k (the hold instruction on any amendment to an aircraft holding short).
 
-`DepartureClearanceHandler.TryCancelTakeoff` re-arms the hold-shorts the stored `CTO` pre-cleared and judges the first one ahead with `TaxiingPhase.IsHoldShortUnmakeable`, as the dispatcher judges an `HS` armed under a moving aircraft. A bar it can stop for keeps the plain "Cancel takeoff clearance (hold short, Runway 28R)" response.
+`DepartureClearanceHandler.TryCancelTakeoff` takes a stored or not-yet-begun `CTO` or `LUAW` back (`TakeBackInHand`), re-arming the hold-shorts it pre-cleared, and `CannotStopForItsBar` judges the first one ahead with `TaxiingPhase.IsHoldShortUnmakeable`, as the dispatcher judges an `HS` armed under a moving aircraft.
+
+A bar it can stop for keeps the plain "Cancel takeoff clearance (hold short, Runway 28R)" response ("Cancel line up and wait …" for a `LUAW`). A runway `HS` that takes a clearance back uses the same test.
 
 An unmakeable bar is flagged `Unable`, the pilot answers "Takeoff clearance cancelled, unable to hold short of runway 28R, stopping", and the taxi brakes at the firm `ExpediteExitDecelRate` with no speed cap at the bar.
 

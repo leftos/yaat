@@ -48,8 +48,8 @@ public sealed record PilotTransmission(
     public bool IsRepeat { get; init; }
 
     /// <summary>
-    /// The transmission of the takeoff clearance this line reads back, so a refusal at the bar takes back this clearance's read-back and
-    /// no other. Null on every other line.
+    /// The transmission of the line-up or takeoff clearance this line reads back, so refusing or cancelling that clearance takes back its
+    /// read-back and no other. Null on every other line.
     /// </summary>
     public int? TakeoffClearanceTransmission { get; init; }
 

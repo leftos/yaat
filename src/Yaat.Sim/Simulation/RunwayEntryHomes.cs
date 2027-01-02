@@ -195,16 +195,10 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
 
     /// <summary>
     /// Whether a hold short of the runway takes something from <paramref name="given"/>, which waits for its condition: a clearance across it, or
-    /// onto it at a crossing bar, at <paramref name="onTaxiway"/> when that is given. A clearance of a departure at its own bar is cancelled as a
-    /// takeoff clearance is.
+    /// onto it, at <paramref name="onTaxiway"/> when that is given.
     /// </summary>
-    public bool IsTakenBack(GivenForLater given, string? onTaxiway)
-    {
-        bool atItsDepartureBar = _hold is null ? DepartureBarAhead() is not null : !CrossingRows.IsCrossingBar(_hold.HoldShort);
-        return !(atItsDepartureBar && ClearsOnto(given.Command))
-            && !IsHeldShort(given, onTaxiway)
-            && OnceCarriedOut(given).Any(entry => (onTaxiway is null) || IsAtABarOn(entry, onTaxiway));
-    }
+    public bool IsTakenBack(GivenForLater given, string? onTaxiway) =>
+        !IsHeldShort(given, onTaxiway) && OnceCarriedOut(given).Any(entry => (onTaxiway is null) || IsAtABarOn(entry, onTaxiway));
 
     /// <summary>
     /// Whether <paramref name="given"/> has the aircraft taxi, or clears a taxi of its transmission, or one that waits beside it, across the
@@ -643,14 +637,17 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
             ? GateTraffic.PointAlong(runway, alongFt)
             : aircraft.Position;
 
+    /// <summary>
+    /// Whether it has a line-up or takeoff clearance for the end of its way: stored, or, over a crossing that ends at the departure bar, turned into
+    /// the departure phases behind that crossing already.
+    /// </summary>
     private bool HasStoredDeparture() =>
-        (
-            aircraft.Phases is
-            {
-                CurrentPhase: TaxiingPhase or HoldingShortPhase or CrossingRunwayPhase,
-                DepartureClearance.Type: ClearanceType.ClearedForTakeoff or ClearanceType.LineUpAndWait
-            }
-        ) && IsAssigned();
+        (aircraft.Phases is { CurrentPhase: TaxiingPhase or HoldingShortPhase or CrossingRunwayPhase } phases)
+        && (
+            (phases.DepartureClearance is { Type: ClearanceType.ClearedForTakeoff or ClearanceType.LineUpAndWait })
+            || (!RunwayClearance.IsGoingOnFromTheBar(aircraft) && phases.Phases.Skip(phases.CurrentIndex + 1).Any(phase => phase is LineUpPhase))
+        )
+        && IsAssigned();
 
     private bool IsAssigned() => RunwaySpawnCall.RunwayOf(aircraft)?.Id.Overlaps(runway.Id) ?? false;
 

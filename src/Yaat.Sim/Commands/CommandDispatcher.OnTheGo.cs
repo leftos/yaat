@@ -417,6 +417,15 @@ public static partial class CommandDispatcher
             return kept;
         }
 
+        return WithoutIdleWaits(chain, kept);
+    }
+
+    /// <summary>
+    /// <paramref name="kept"/>, the indices of the commands each block of <paramref name="chain"/> keeps, with null for a block left with none and
+    /// for a WAIT with nothing left behind it. Read from the end. A block with no commands of its own stays.
+    /// </summary>
+    private static List<List<int>?> WithoutIdleWaits(List<List<ParsedCommand>> chain, List<List<int>?> kept)
+    {
         bool holdsBack = false;
         for (int i = chain.Count - 1; i >= 0; i--)
         {

@@ -1,4 +1,3 @@
-using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
@@ -12,8 +11,8 @@ public static partial class GroundCommandHandler
 {
     /// <summary>
     /// <c>HS</c> as the controller gives it: <see cref="TryHoldShort"/>, and for an aircraft that still holds at the bar named, cleared and not
-    /// yet moving, the clearance is taken back with all it queued, since the hold short is the most recent instruction. A line-up or takeoff
-    /// clearance goes with the runway it assigned, so that a later CROSS crosses.
+    /// yet moving, the crossing is taken back with all it queued, since the hold short is the most recent instruction. A line-up or takeoff
+    /// clearance has gone before (<see cref="CommandDispatcher.TakeBackForHoldShort"/>).
     /// </summary>
     internal static CommandResult HoldShort(
         AircraftState aircraft,
@@ -31,7 +30,6 @@ public static partial class GroundCommandHandler
         // Read first, since TryHoldShort takes back a clearance given at the bar but leaves what it queued.
         HoldingShortPhase? hold = HoldAtTheBarNamed(aircraft, hs.Target, layout);
         bool wasReleased = (hold is not null) && HoldIsCleared(hold);
-        bool wasDeparting = RunwayClearance.IsGoingOnFromTheBar(aircraft);
         CommandResult result = TryHoldShort(aircraft, hs, groundLayout, activeRunways);
         if (result.Success)
         {
@@ -45,12 +43,6 @@ public static partial class GroundCommandHandler
 
         if (wasReleased && (FollowOf(aircraft) is null) && !HasEndedFollow(aircraft))
         {
-            if (wasDeparting)
-            {
-                DepartureClearanceHandler.RevertDepartureClearance(aircraft);
-                AssignTheRunwayTaxiedTo(aircraft);
-            }
-
             QueueTheTaxiAgain(aircraft, hold, layout, activeRunways);
         }
 
@@ -166,6 +158,21 @@ public static partial class GroundCommandHandler
         );
     }
 
+    /// <summary>
+    /// Has an aircraft whose line-up or takeoff clearance at a crossing bar is taken back hold there as on its taxi, without the runway the
+    /// clearance assigned, so that a later CROSS crosses.
+    /// </summary>
+    internal static void TaxiOnFromTheCrossingBar(
+        AircraftState aircraft,
+        HoldingShortPhase hold,
+        AirportGroundLayout? layout,
+        ActiveRunways activeRunways
+    )
+    {
+        AssignTheRunwayTaxiedTo(aircraft);
+        QueueTheTaxiAgain(aircraft, hold, layout, activeRunways);
+    }
+
     /// <summary>The departure runway its taxi clearance gave it: the one its route ends at, none when the route ends at no runway.</summary>
     private static void AssignTheRunwayTaxiedTo(AircraftState aircraft)
     {
@@ -189,7 +196,7 @@ public static partial class GroundCommandHandler
         }
     }
 
-    private static bool IsBarNamed(HoldShortPoint bar, HoldShortTarget target, AirportGroundLayout? layout) =>
+    internal static bool IsBarNamed(HoldShortPoint bar, HoldShortTarget target, AirportGroundLayout? layout) =>
         HoldShortAnnotator.TargetMatches(bar.TargetName, target.MatchKey)
         && (
             (target.OnTaxiway is null)

@@ -5,7 +5,7 @@ using Yaat.Sim.Speech;
 
 namespace Yaat.Sim.Tests.Speech;
 
-public class PhraseologyMapperTests
+public partial class PhraseologyMapperTests
 {
     public PhraseologyMapperTests()
     {

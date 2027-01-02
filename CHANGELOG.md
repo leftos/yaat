@@ -37,6 +37,10 @@
 
 ### Fixed
 
+- CTOC takes back every unused line-up or takeoff clearance, also one waiting behind WAIT, a condition or a hold for release, and names it.
+- HS of the departure runway and HOLD cancel a line-up or takeoff clearance not yet begun, where the pilot used to read back and go anyway.
+- HOLD cancels a CTO, LUAW or RES still waiting behind WAIT or a condition.
+- Saying "cancel line up and wait" takes the clearance back; it was heard as line up and wait.
 - "Exit at" in Exit left and Exit right no longer lists exits too short to hold an aircraft clear of the runway.
 - Push and taxi route previews use the airport's real runways, so the stops they draw match where the aircraft stops.
 - CROSS of the runway an aircraft is held at ends a HOLD given there, and the aircraft crosses at once instead of reading it back and staying.
