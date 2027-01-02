@@ -147,7 +147,7 @@ Spans starting at offset 0-2, or ending at the last token (readbacks end with th
 
 Each is scored against every form of every room aircraft; best per aircraft, a leading span before any other; leading candidates only, when any lead; top K = 5, ordered by weighted score, then span length, then room order.
 
-Any candidate not at token 0 is refused after a traffic lead-in, skipping an article (follow, following, behind, traffic, to, for, from, with, is, after, sight, turbulence, mile, miles, oclock, report), because the aircraft it names is traffic.
+Any candidate not at token 0 is refused after a traffic lead-in, skipping an article (follow, following, behind, keep, traffic, to, for, from, with, is, after, sight, turbulence, mile, miles, oclock, report), because the aircraft it names is traffic.
 
 When nothing leads, a trailing span reaching the last token directly after that/the traffic, traffic/it/him/her/them in sight, or negative contact is the speaker's identification and is not refused, unless follow, following, behind, number, caution, wake, turbulence, your, report, from, is, was, thats, its, theres, be or thatll stands in the 3 tokens before the pattern (has and you also block in sight: "has you in sight").
 
@@ -161,7 +161,7 @@ A prefixed form with no Word tokens scores 0 unless its first token is heard exa
 
 After the winner, each `correction`, `break` or `and` in the remainder, in order, starts a callsign scan at the next token, under the callsign-stage rules; the first with an outcome decides. After `correction`: a Resolved hit switches the addressee and the entity stage reruns over the tokens after it; a SayAgain hit gives SayAgain with that guess; no hit but an unknown word and digits gives SayAgain with the first aircraft as guess; anything else changes nothing.
 
-A prefixless hit counts only when the separator directly follows the winner's span, so a corrected value never takes the address. A correction directly after a traffic span amends the traffic, not the addressee. With follow, following, behind or traffic between the winner and `correction`, a hit gives SayAgain with the first aircraft as guess. After `break` or `and`: a hit at the say-again floor gives SayAgain with the first aircraft as `BestGuess`.
+A prefixless hit counts only when the separator directly follows the winner's span, so a corrected value never takes the address. A correction directly after a traffic span amends the traffic, not the addressee. With follow, following, behind, traffic or wing between the winner and `correction`, a hit gives SayAgain with the first aircraft as guess. After `break` or `and`: a hit at the say-again floor gives SayAgain with the first aircraft as `BestGuess`.
 
 **Bare forms** (a runway, taxiway or gate form that does not start with its noun: runway, taxiway, gate, parking, spot; spoken input only). A bare runway needs one of land, takeoff, cross, crossing, short, of, taxi, for, exit, wait, depart, departure directly before it.
 

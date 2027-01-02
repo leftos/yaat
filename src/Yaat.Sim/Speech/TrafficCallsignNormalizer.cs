@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 namespace Yaat.Sim.Speech;
 
 /// <summary>
-/// Collapses a spoken traffic callsign that follows a traffic cue ("follow", "behind", "give way to")
+/// Collapses a spoken traffic callsign that follows a traffic cue ("follow", "behind", "give way to", "keep")
 /// into a single ICAO token, so the single-token <c>{callsign}</c> slot of the matching
 /// <see cref="PhraseologyRules"/> sees the whole telephony: "follow american 2231 on ground" becomes
 /// "follow AAL2231 on ground". Runs in <see cref="PhraseologyMapper.MapWithTrace"/> after the addressed
@@ -31,6 +31,8 @@ public static class TrafficCallsignNormalizer
         ["follow"],
         ["behind", "the"],
         ["behind"],
+        ["keep", "the"],
+        ["keep"],
     ];
 
     /// <summary>

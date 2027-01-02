@@ -40,7 +40,7 @@ public static partial class PhraseologyRules
         rules.AddRange(NavigationRules());
         rules.AddRange(TowerRules());
         rules.AddRange(ApproachRules());
-        rules.AddRange(TrafficAdvisoryRules());
+        rules.AddRange([.. TrafficAdvisoryRules(), .. KeepOffWingRules()]);
         rules.AddRange(PtacRules());
         rules.AddRange(PatternRules());
         rules.AddRange(HoldRules());

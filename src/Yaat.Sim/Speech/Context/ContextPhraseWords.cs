@@ -57,6 +57,7 @@ internal static class ContextPhraseWords
             "follow",
             "following",
             "behind",
+            "keep",
             "traffic",
             "to",
             "for",
@@ -76,7 +77,7 @@ internal static class ContextPhraseWords
     public static IReadOnlySet<string> Articles { get; } = Set("the", "a", "an");
 
     /// <summary>Words between an addressee and a correction that describe traffic, so the correction may amend the description.</summary>
-    public static IReadOnlySet<string> TrafficDescriptionWords { get; } = Set("follow", "following", "behind", "traffic");
+    public static IReadOnlySet<string> TrafficDescriptionWords { get; } = Set("follow", "following", "behind", "traffic", "wing");
 
     /// <summary>Words that introduce a value, so the digits after them, or after the word that follows them, name no aircraft.</summary>
     public static IReadOnlySet<string> CorrectionValueWords { get; } = Set("contact", "altimeter", "wind", "frequency");

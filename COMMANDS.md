@@ -1768,6 +1768,8 @@ For **IFR** visual approaches, use `CVA 28R FOLLOW AAL123` instead — a distinc
 
 `KEEP L [callsign]` and `KEEP R [callsign]` (`LEFT` and `RIGHT` work too) tell a VFR aircraft outside the pattern to keep traffic off that wing. The pilot must have reported the traffic in sight (`RTIS`); without a callsign the command means the traffic last reported. The response is *"Keep N123AB off the left wing"* and the pilot reads back *"keep the traffic off our left wing"*.
 
+By voice: "keep traffic off your left wing", "keep the traffic to your right", or "keep United 456 off your left wing".
+
 The aircraft turns off its way only as far as it needs to, then goes back to its next fix, its heading or its destination (with none of these, to the track it was on). Altitude and speed instructions do not end the manoeuvre; a later heading, direct or other instruction replaces it. A second `KEEP` replaces the first and keeps the first one's way back.
 
 A heading, a direct or a `CFIX` in the same step (`KEEP L, DCT OAK`, in either order) is where the aircraft goes afterwards. `KEEP` in the same step as `FOLLOW`, a hold or a pattern entry refuses the whole transmission.

@@ -5,7 +5,7 @@
 ### Added
 
 - The quick commands offer Cleared for takeoff and Line up and wait to an aircraft still taxiing to its runway, at any distance.
-- `KEEP L` and `KEEP R`, with or without a callsign, have a VFR aircraft keep traffic in sight off that wing, then go back to its route.
+- `KEEP L` and `KEEP R`, typed or spoken, have a VFR aircraft keep traffic in sight off that wing, then go back to its route.
 - Every taxi route shown on the ground view marks its planned stops in orange and its approved runway crossings in green.
 - A stored LUAW or CTO shows as a tag at the departure runway on the aircraft's taxi route.
 - "Hand off to 3Y" in an aircraft's quick commands gives the student a track another position owns, in one click.

@@ -7,9 +7,7 @@ namespace Yaat.Sim.Tests.Speech.Context;
 public class ContextDecoderTests
 {
     private const string KizerTranscript = "southwest twenty four ninety five abeam kizer";
-
     private const string Swa = "southwest twenty four ninety five ";
-
     private static readonly IReadOnlyDictionary<string, string> Overrides = new Dictionary<string, string> { ["PCM"] = "PAC VALLEY" };
 
     private static readonly string[] MainRoom = ["SWA2495", "N8298L", "PCM772", "QXE2101", "FDX568"];
@@ -856,6 +854,7 @@ public class ContextDecoderTests
     [InlineData("cleared to land runway three zero number two after fedex five sixty eight")]
     [InlineData("caution wake turbulence the fedex five sixty eight heavy")]
     [InlineData("follow the fedex five sixty eight")]
+    [InlineData("keep fedex five sixty eight off your left wing")]
     public void Traffic_NotAddressee(string transcript) =>
         Assert.NotEqual(DecodeState.Resolved, DecodeSpoken(transcript, Room(WithBase(), Airport)).State);
 
@@ -988,9 +987,10 @@ public class ContextDecoderTests
     [InlineData(Swa + "follow the seven thirty seven correction fedex five sixty eight")]
     [InlineData(Swa + "number two behind a cessna correction fedex five sixty eight")]
     [InlineData(Swa + "follow fedex five sixty seven correction fedex five sixty eight")]
+    [InlineData(Swa + "keep fedex five sixty eight off your left wing correction american twenty two thirty one")]
     public void TrafficDescription_BeforeCorrection_SaysAgain(string transcript)
     {
-        DecodeResult result = DecodeSpoken(transcript, Room(WithBase(), Airport));
+        DecodeResult result = DecodeSpoken(transcript, Room(WithBase("AAL2231"), Airport));
 
         Assert.Equal(DecodeState.SayAgain, result.State);
         Assert.Null(result.Callsign);

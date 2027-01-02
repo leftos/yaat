@@ -156,7 +156,7 @@ The recognizer is rasr-parakeet through sherpa-onnx (`SherpaClientSttEngine` ove
   tokens *cannot* follow a variadic in the same rule — `TryMatchPattern`
   throws at match time if you wire one by mistake. Minimum variadic
   consumption is 1 token.
-- `src/Yaat.Sim/Speech/PhraseologyMapper.cs` — `Map(transcript, context)` normalizes numbers, strips fillers, extracts the callsign via `CallsignParser` (whose trailing parse never takes a traffic callsign after a follow / behind / give-way cue as the addressed aircraft), and collapses a spoken traffic callsign after such a cue into one ICAO token via `TrafficCallsignNormalizer` (kept only when that callsign is on frequency).
+- `src/Yaat.Sim/Speech/PhraseologyMapper.cs` — `Map(transcript, context)` normalizes numbers, strips fillers, extracts the callsign via `CallsignParser` (whose trailing parse never takes a traffic callsign after a follow / behind / give-way / keep cue as the addressed aircraft), and collapses a spoken traffic callsign after such a cue into one ICAO token via `TrafficCallsignNormalizer` (kept only when that callsign is on frequency).
 
   It then extracts a condition prefix (`AT {fix}`, `when level at {alt}` → `LV {alt}`), repairs misheard and split phrases via `SpokenPhraseRepair`, collapses NATO phonetic runs via `NatoLetterNormalizer` (see below), then does a greedy left-to-right longest-match against `PhraseologyRules.All`.
 
@@ -673,7 +673,7 @@ Speech/PilotVariantSet.cs      # PilotVariantSet (Quiet/Normal/Busy lists of Pil
 Speech/PhraseologyRules.cs     # Static catalog of all phraseology → canonical rules, organized by command category to mirror CommandRegistry
 Speech/PhraseologyRules.Contact.cs  # ContactRules ("contact" / "monitor" rows), their output finishers and TrailingCaptureLength
 Speech/PhraseologyRules.ContactGuards.cs  # What keeps "contact" / "monitor" from being a transfer (IsTransferAt) and how a spoken VHF frequency is read
-Speech/PhraseologyRules.Traffic.cs  # PushApprovedFacingRules and IsTaxiwayInPath (a route word of a taxi said without "via")
+Speech/PhraseologyRules.Traffic.cs  # PushApprovedFacingRules, KeepOffWingRules ("keep traffic off your left wing" → KEEP L) and IsTaxiwayInPath (a route word of a taxi said without "via")
 Speech/PhraseologyMapper.Clauses.cs  # Partial of PhraseologyMapper: the token walk (MatchTokens), the taxi that waits for traffic, JoinClauses
 Speech/PhraseologyCommandMapper.cs  # ISpeechCommandMapper adapter over the rule engine, which the speech pipeline takes
 Speech/ISpeechCommandMapper.cs # Interface + MapContext record (active callsigns, programmed fixes, custom-fix patterns) the rule mapper takes
@@ -687,7 +687,7 @@ Speech/AircraftTypeNames.cs    # Static ICAO type designator → spoken manufact
 Speech/ScenarioCallsignExtractor.cs # Pulls custom telephony designators from scenario flight-plan remarks
 # The NATO letter ↔ word map these classes read is NatoPhoneticAlphabet in src/Yaat.Phraseology/ (docs/pilot-phraseology.md, File map)
 Speech/NatoLetterNormalizer.cs # Collapses runs of NATO words ("tango uniform whiskey") into single taxiway tokens; topology-aware via the airport taxiway set
-Speech/TrafficCallsignNormalizer.cs # Collapses a spoken traffic callsign after "follow" / "behind" / "give way to" into one ICAO token (kept only when on frequency), before the NATO collapse; IsPrecededByCue keeps CallsignParser's trailing parse off that tail
+Speech/TrafficCallsignNormalizer.cs # Collapses a spoken traffic callsign after "follow" / "behind" / "give way to" / "keep" into one ICAO token (kept only when on frequency), before the NATO collapse; IsPrecededByCue keeps CallsignParser's trailing parse off that tail
 Speech/NatoNearMissResolver.cs # Levenshtein-1 rewrite of recognizer NATO mishears; runs after custom-fix collapse and before callsign extraction
 Speech/PhoneticFixMatcher.cs   # Fuzzy-match transcribed tokens against known fix names (recognizers write fixes phonetically — this restores the canonical id)
 Speech/CustomFixSpeechPattern.cs # Multi-token spoken pattern → custom-fix canonical alias (e.g. "runway 30 numbers" → OAK30NUM); built at NavigationDatabase load
