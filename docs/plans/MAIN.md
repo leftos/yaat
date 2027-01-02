@@ -4,6 +4,7 @@
 
 ## Do first
 
+- [ ] YAAT-4858 Flaky test: the second automation client in turn gets a reset connection on Linux (TwoClients_CanConnectInTurn) · release vNext — Urgent · No project
 - [/] YAAT-4444 Controller AI decides from a plain picture of the traffic, filled by one adapter (border for a shared library) · ships when ready — High · Controller AI (feat/controller-ai)
 
 ## Controller AI (feat/controller-ai)
@@ -39,8 +40,11 @@
     - [ ] YAAT-4432 AI Ground says "behind" and "give way" in taxi instructions for one moving aircraft · ships when ready
       - [ ] YAAT-4804 AI Ground: a GIVEWAY waits for a second crossing of the two routes too, however far on · ships when ready
       - [ ] YAAT-4825 AI Ground answers a pilot whose give-way traffic has stopped · ships when ready
+        - [ ] YAAT-4850 AI Ground sends a pilot another way round when the give-way traffic has stopped on the route · ships when ready
     - [ ] YAAT-4433 AI Ground re-judges a wait that never ends, and tells the cut-off aircraft to give way · ships when ready
     - [ ] YAAT-4434 AI Ground says "behind" in a pushback approval when one taxier is passing · ships when ready
+    - [ ] YAAT-4856 AI Ground does not see an aircraft standing across the route in a junction · ships when ready
+    - [ ] YAAT-4857 Stopped give-way traffic: the arrival loses its stand, a late RES frees a borrowed stretch, long waits go unreported · ships when ready
   - [ ] YAAT-4223 AI Ground: non-movement-area phraseology and the runway-crossing coordination protocol · ships when ready
   - [ ] YAAT-4245 AI Local keeps a departure on frequency while a conflict alert involves it · ships when ready
   - [ ] YAAT-4250 Add rudimentary AI Approach and AI Center brains: vector RV-SID departures to the first fix, climb to cruise after handoff, space arrivals before the Local handoff · ships when ready
@@ -95,6 +99,12 @@
   - [ ] YAAT-4517 A departure cleared behind another on the same runway either rolls after it at once or rejects and stays on the runway for ever
     - [ ] YAAT-4617 The simulated Tower taxis a departure off the runway after a rejected takeoff and brings it back to the bar
       - [ ] YAAT-4648 After a rejected takeoff: runway crossings on the way back, the wait for the brakes at a stand, and the 120 kt case · ships when ready
+        - [ ] YAAT-4841 A released departure that rejects its takeoff goes back to held · ships when ready
+        - [ ] YAAT-4844 A takeoff rejected at 100 to 119 kt: parking spot, 15 minutes for the brakes, then the call for taxi (Ground staffed) · ships when ready
+        - [ ] YAAT-4845 A takeoff rejected at 100 kt or more with nobody on Ground: the Tower taxis him to a stand, and back below 120 kt · ships when ready
+        - [ ] YAAT-4846 A rejected departure off the runway with no route is still taxied back, and the wait says why · ships when ready
+        - [ ] YAAT-4848 A rejected departure turns back along the runway when no exit ahead is usable · ships when ready
+        - [ ] YAAT-4854 The simulated Tower crosses a returning pilot just ahead of a departure that holds a takeoff clearance · ships when ready
       - [ ] YAAT-4697 A pilot taxiing off after a rejected takeoff checks the runways he crosses on the way to his exit
       - [ ] YAAT-4723 A student who works only Ground cannot give LUAW or CTO while the Tower is simulated · ships when ready
       - [ ] YAAT-4724 The simulated Tower takes back its own line-up or takeoff clearance when it has to · ships when ready
@@ -118,6 +128,10 @@
 - [ ] YAAT-4475 A heading of 360 is shown and read back as 000
 - [ ] YAAT-4816 The menu offers Cancel takeoff clearance for a line-up clearance at the bar and for a waiting CTO or LUAW · ships when ready
 - [ ] YAAT-4836 The Class B warning follows the predicted path: heading changes, routes, departure and pattern turns · release vNext
+  - [ ] YAAT-4838 The Class B altitude cap, the clearance expiry and the first climb follow the predicted path · release vNext
+  - [ ] YAAT-4839 A vector into Class B is judged on its turn: the implicit clearance, the remain-outside advisory and the end of an orbit · release vNext
+  - [ ] YAAT-4849 RPO Class B warning: free flight too, 10 seconds before the entry, and a setting to turn it off · release vNext
+- [ ] YAAT-4855 A solo VFR pilot above a Class B who is told to descend goes down through it uncleared
 
 ## Taxi append
 
@@ -404,7 +418,7 @@
 - [ ] YAAT-4712 BEHIND {traffic} CROSS {runway} drops the crossing without saying so
 - [ ] YAAT-4713 LUAW or CTO at a crossing bar is read back with the assigned runway, not the one cleared
 - [ ] YAAT-4832 RTAXI keeps a stored CTO or LUAW, but the aircraft still holds short at the new route's departure bar
-- [ ] YAAT-4837 TAXI D J HS 28R assigns runway 10L, so a CTO at that bar clears for 10L
+- [ ] YAAT-4837 TAXI D J HS 28R assigns runway 10L, so a CTO at that bar clears for 10L · release vNext
 
 ## Server: CRC, ERAM, vEDST and rooms
 
@@ -555,7 +569,7 @@
   - [ ] YAAT-2425 MNA re-plans the downwind descent to the unled base trigger under the Ramp turn model
 - [ ] YAAT-4621 A touch-and-go or stop-and-go flares and touches down before it counts as on the ground
 
-### 2 Refinements and rulings (9/31 done)
+### 2 Refinements and rulings (11/32 done)
 - [ ] YAAT-1642 Plan each compressed-pattern turn with its own tailwind component, not the full wind speed
 - [ ] YAAT-1750 Turn crosswind no earlier than half a mile past the departure end (AIM 4-3-2.c.1)
 - [ ] YAAT-1794 Refuse a ground MLT/MRT during a full-stop landing rollout
@@ -574,9 +588,8 @@
 - [ ] YAAT-3821 Pattern direction change: clear altitudes only on a real runway change, carry the CVA altitude into FOLLOW, split the oversized handlers
 - [ ] YAAT-4287 S-turns on downwind or base skip the rest of that leg instead of resuming it
 - [ ] YAAT-4802 VFR: keep traffic off your left or right wing, then resume to the next fix or destination · release vNext
-  - [ ] YAAT-4821 KEEP L and KEEP R: traffic in sight, lost and passed, and what the pilot says · release vNext
-  - [ ] YAAT-4822 KEEP L and KEEP R by voice · release vNext
   - [ ] YAAT-4823 KEEP L and KEEP R in the aircraft menu · release vNext
+  - [ ] YAAT-4852 KEEP L and KEEP R near a Class B: an uncleared solo pilot holds outside, then goes on with the pass · release vNext
 - [ ] YAAT-4289 After a 360 on upwind or crosswind the resumed leg repeats the turn call and does not rejoin the centerline (sub-issue of YAAT-4362)
 
 ### 3 Hygiene and tests (6/15 done)
@@ -1487,13 +1500,13 @@
 - [ ] YAAT-1228 Fill missing airline telephonies (JSX Big Stripe) from JO 7340.2 ch. 3
 - [ ] YAAT-1581 Run airport-keyed auto-track scratchpad rules after the handoff plan is filed
 
-### 3 Hygiene and tests (5/11 done)
+### 3 Hygiene and tests (6/12 done)
 - [ ] YAAT-2363 Bring ArrivalRouteResolver.AppendStarRunwayTransition under complexity 8
 - [ ] YAAT-1999 Split ApplyAutoTrackConditions under the 100-line limit
 - [ ] YAAT-4273 Sweep every vNAS training scenario headless with no AI and name each load or spawn failure · ships when ready
   - [ ] YAAT-4669 Scenario sweep: the full pass over every ARTCC, the first committed report, and an issue per real defect class · ships when ready
   - [ ] YAAT-4670 Scenario sweep: the sweep command, its parallel and resumable runs, the committed report and a pilot run on ZOA · ships when ready
-    - [ ] YAAT-4787 Scenario sweep: the sweep command with parallel, resumable runs, and the pilot run on ZOA · ships when ready
+    - [ ] YAAT-4853 Scenario sweep: three vNAS failures still reach the tables or the resume · ships when ready
 
 ### No milestone
 - [ ] YAAT-3838 Check whether a scenario initialization trigger other than ARWY or a squawk command should run (ADD does nothing today)
@@ -2202,6 +2215,7 @@
 
 - [ ] YAAT-4817 FOLLOW is refused for a lead at the filed destination once the follower's departure climb is over
 - [ ] YAAT-4818 After a rewind a WAIT behind another command counts down again and the first command is given twice
+- [ ] YAAT-4851 A failed NavData download is saved as done, so the old cycle stays until the next one
 
 ## Design files
 
