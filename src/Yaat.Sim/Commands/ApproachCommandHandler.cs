@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
@@ -1309,8 +1310,7 @@ public static class ApproachCommandHandler
             }
             if (cmd.FollowCallsign is not null)
             {
-                aircraft.Approach.HasReportedTrafficInSight = true;
-                aircraft.Approach.LastReportedTrafficCallsign = cmd.FollowCallsign.ToUpperInvariant();
+                aircraft.Approach.ReportTrafficInSight(cmd.FollowCallsign);
             }
             else
             {
@@ -1460,11 +1460,11 @@ public static class ApproachCommandHandler
         // as generic approach state, so restore the basis the gate consumed. The report only carries when this clearance
         // actually follows someone. The field-in-sight report survives ClearExistingPhases itself: an approach clearance
         // does not put the field out of sight.
-        bool hadTrafficReport = aircraft.Approach.HasReportedTrafficInSight;
+        bool keepsReports = (cmd.FollowCallsign is not null) && aircraft.Approach.HasReportedTrafficInSight;
+        ImmutableSortedSet<string>? reportedTraffic = keepsReports ? aircraft.Approach.ReportedTraffic : null;
 
-        // Clear existing phases
         ClearExistingPhases(aircraft);
-        aircraft.Approach.HasReportedTrafficInSight = (cmd.FollowCallsign is not null) && hadTrafficReport;
+        aircraft.Approach.RestoreTrafficReports(reportedTraffic);
 
         var clearance = new ApproachClearance
         {
@@ -3831,7 +3831,7 @@ public static class ApproachCommandHandler
         aircraft.ExpectedApproachAdvisedAtSeconds = null;
         aircraft.Procedure.SetDestinationRunway(null, fromStar: false);
         aircraft.Approach.HasReportedFieldInSight = false;
-        aircraft.Approach.HasReportedTrafficInSight = false;
+        aircraft.Approach.WithdrawTrafficReports();
         aircraft.Approach.SuppressedVisualLoss = Phases.Tower.AutoGoAroundReasons.None;
         aircraft.PendingObservations.RemoveAll(o => o is TrafficAcquisitionObservation);
 
@@ -4650,7 +4650,7 @@ public static class ApproachCommandHandler
 
         // Clear the traffic-in-sight and follow state, not the field-in-sight report: an approach clearance does not put
         // the field out of sight (a destination change does, in ClearArrivalProcedureState).
-        aircraft.Approach.HasReportedTrafficInSight = false;
+        aircraft.Approach.WithdrawTrafficReports();
         Phases.AirborneFollowHelper.ClearFollowState(aircraft);
         aircraft.PendingObservations.RemoveAll(o => o is TrafficAcquisitionObservation);
     }

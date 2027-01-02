@@ -4,6 +4,7 @@
 
 ### Added
 
+- `KEEP L` and `KEEP R`, with or without a callsign, have a VFR aircraft keep traffic in sight off that wing, then go back to its route.
 - Every taxi route shown on the ground view marks its planned stops in orange and its approved runway crossings in green.
 - A stored LUAW or CTO shows as a tag at the departure runway on the aircraft's taxi route.
 - "Hand off to 3Y" in an aircraft's quick commands gives the student a track another position owns, in one click.
@@ -16,6 +17,7 @@
 
 ### Fixed
 
+- `FOLLOW` with a callsign is refused for traffic the pilot never reported in sight; any traffic he did report can be named, not only the last.
 - A VFR aircraft in flight following with no destination gets pattern entries for your primary airport in its quick commands, and no longer Expect approach.
 - Picking a pattern entry for a VFR aircraft with no destination also sets the airport (`APT KOAK, ERD 28R`).
 - A pattern entry given with `APT`, and `FOLLOW` behind an aircraft in the pattern, go to the airport meant, not the departure or filed one.

@@ -320,7 +320,7 @@ A pattern entry or `CVA` can carry an at-or-above altitude floor (`PhaseList.Pat
 
 **Traffic side pass** (`Phases/`, no subfolder) — `TrafficSidePassPhase` keeps named traffic off one wing of a VFR aircraft in free flight, then returns it to its `InterruptedCourse` and completes.
 
-It allows speed and altitude instructions (the additive family plus `ForceAltitude`, `Expedite`, `NormalRate` and `CancelAltitudeRestriction`); any other command clears it and gives the interrupted course up. See [approach-and-pattern-geometry.md](approach-and-pattern-geometry.md) (*Traffic side pass*).
+It allows speed and altitude instructions (the additive family plus `ForceAltitude`, `Expedite`, `NormalRate` and `CancelAltitudeRestriction`); any other command clears it and gives the interrupted course up, except a second `KEEP`, which takes the course over. See [approach-and-pattern-geometry.md](approach-and-pattern-geometry.md) (*Traffic side pass*).
 
 **Military routes** (`Phases/`, no subfolder) — `MilitaryRoutePhase` flies an AP/1B training route or
 a refueling track: lateral guidance along the published points plus the altitude block, re-armed from

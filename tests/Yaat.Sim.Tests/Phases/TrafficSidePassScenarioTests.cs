@@ -61,6 +61,51 @@ public class TrafficSidePassScenarioTests(ITestOutputHelper output)
         return closest;
     }
 
+    /// <summary>Flies until the manoeuvre ends: the closest approach, and how long it took.</summary>
+    private static ((double Nm, double Bearing, double Above) Closest, int Seconds) FlyThePass(
+        SimulationEngine engine,
+        AircraftState own,
+        Action eachSecond
+    )
+    {
+        (double Nm, double Bearing, double Above) closest = (double.MaxValue, 0.0, 0.0);
+        int second = 0;
+        for (; (second < 600) && (own.Phases?.CurrentPhase is TrafficSidePassPhase); second++)
+        {
+            engine.TickOneSecond();
+            eachSecond();
+            AircraftState arrival = engine.FindAircraft(Arrival)!;
+            if (Distance(engine) < closest.Nm)
+            {
+                double bearing = GeoMath.SignedBearingDifference(own.TrueTrack.Degrees, GeoMath.BearingTo(own.Position, arrival.Position));
+                closest = (Distance(engine), bearing, own.Altitude - arrival.Altitude);
+            }
+        }
+
+        return (closest, second);
+    }
+
+    /// <summary>The typed command, with the arrival reported in sight, flies the pass the handler flies.</summary>
+    [Fact]
+    public void TypedCommand_FliesTheSamePass()
+    {
+        SimulationEngine byHandler = Load();
+        TickUntilWithin(byHandler, 4.5);
+        AircraftState own = byHandler.FindAircraft(Own)!;
+        Assert.True(TrafficSidePassHandler.TryKeepOffWing(own, Arrival, WingSide.Right, byHandler.FindAircraft).Success);
+
+        SimulationEngine typed = Load();
+        TickUntilWithin(typed, 4.5);
+        AircraftState ownTyped = typed.FindAircraft(Own)!;
+        Assert.True(typed.SendCommand(Own, $"RTISF {Arrival}").Success);
+        CommandResult result = typed.SendCommand(Own, $"KEEP R {Arrival}");
+
+        Assert.Equal((true, $"Keep {Arrival} off the right wing"), (result.Success, result.Message));
+        ((double Nm, double Bearing, double Above) closest, int seconds) = FlyThePass(typed, ownTyped, () => { });
+        output.WriteLine($"closest {closest.Nm:F2} NM at {closest.Bearing:F0} degrees, over after {seconds} s");
+        Assert.Equal(FlyThePass(byHandler, own, () => { }), (closest, seconds));
+    }
+
     [Theory]
     [InlineData(6.0)]
     [InlineData(4.5)]
@@ -75,19 +120,11 @@ public class TrafficSidePassScenarioTests(ITestOutputHelper output)
         CommandResult result = TrafficSidePassHandler.TryKeepOffWing(own, Arrival, WingSide.Right, engine.FindAircraft);
 
         Assert.True(result.Success, result.Message);
-        (double Nm, double Bearing, double Above) closest = (double.MaxValue, 0.0, 0.0);
-        int second = 0;
-        for (; (second < 600) && (own.Phases?.CurrentPhase is TrafficSidePassPhase); second++)
-        {
-            engine.TickOneSecond();
-            Assert.Equal(altitude, (own.Targets.AssignedAltitude, own.Targets.TargetAltitude));
-            AircraftState arrival = engine.FindAircraft(Arrival)!;
-            if (Distance(engine) < closest.Nm)
-            {
-                double bearing = GeoMath.SignedBearingDifference(own.TrueTrack.Degrees, GeoMath.BearingTo(own.Position, arrival.Position));
-                closest = (Distance(engine), bearing, own.Altitude - arrival.Altitude);
-            }
-        }
+        ((double Nm, double Bearing, double Above) closest, int second) = FlyThePass(
+            engine,
+            own,
+            () => Assert.Equal(altitude, (own.Targets.AssignedAltitude, own.Targets.TargetAltitude))
+        );
 
         double without = MissWithoutIt(givenAtNm);
         output.WriteLine(

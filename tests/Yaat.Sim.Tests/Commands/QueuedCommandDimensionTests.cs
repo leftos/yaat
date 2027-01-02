@@ -1108,9 +1108,8 @@ public class QueuedCommandDimensionTests
     /// <summary>
     /// The fired dimension of every command type, captured from the pre-registry <c>GetCommandDimension</c>
     /// ladder before the table refactor and frozen here as literals: the characterization test the move into
-    /// <see cref="CommandDefinition.FiredDimension"/> must leave unedited. The rows are never computed from
-    /// <c>GetCommandDimension</c>. CTO, CTOPP and CrossFix are absent because what they seize depends on the
-    /// clearance text they carry; their own theories above pin that.
+    /// <see cref="CommandDefinition.FiredDimension"/> must leave unedited, never computed from <c>GetCommandDimension</c>.
+    /// CTO, CTOPP and CrossFix are absent: what they seize depends on the clearance text, as their own theories above pin.
     /// </summary>
     public static TheoryData<string, CommandDimension> FiredDimensionRows =>
         new()
@@ -1244,6 +1243,7 @@ public class QueuedCommandDimensionTests
             { "JoinRadialInboundCommand", CommandDimension.Lateral },
             { "JoinRadialOutboundCommand", CommandDimension.Lateral },
             { "JoinStarCommand", CommandDimension.Lateral },
+            { "KeepTrafficOffWingCommand", CommandDimension.Lateral },
             { "LandAndHoldShortCommand", CommandDimension.All },
             { "LandCommand", CommandDimension.All },
             { "LeaderDirectionCommand", CommandDimension.None },

@@ -115,6 +115,7 @@
         { "verb": "CVAF", "aliases": ["visualf"], "description": "Forced cleared visual approach (CVAF [runway] [airport] [floor]; a bare or airport-only form is for an untowered field) — bypasses RFIS/RTIS prerequisites and weather minimums (RPO-only)" },
         { "verb": "FOLLOW", "aliases": ["fol"], "description": "Follow traffic (airborne)" },
         { "verb": "FOLLOWF", "aliases": ["folf"], "description": "Forced follow — bypasses RTIS prerequisite (RPO-only)" },
+        { "verb": "KEEP L / KEEP R", "aliases": [], "description": "Keep traffic in sight off a wing [callsign], then resume (VFR, outside the pattern; LEFT/RIGHT work too)" },
         { "verb": "RFIS", "aliases": [], "description": "Report field: RFIS clock miles (bare shorthand RPO-only)", "global": true },
         { "verb": "RTIS", "aliases": [], "description": "Report traffic: clock (RTIS 3 5 W B737 [alt]), relative (RTIS NR 2 C172), pattern (RTIS BASE R 2 28R M20P), landmark (RTIS OVER VPCOL C172)", "global": true },
         { "verb": "REPORT", "aliases": [], "description": "Deferred position report: REPORT BASE/FINAL/XW/DW/MIDFIELD (each lap), REPORT 5 FINAL, REPORT fix, REPORT REACHING/LEAVING altitude; cancel REPORT OFF [leg|n FINAL|fix]" },

@@ -132,6 +132,7 @@ public class ClassifyCommandCompletenessTests(ITestOutputHelper output)
         "JoinApproachCommand",
         "JoinApproachStraightInCommand",
         "JoinFinalApproachCourseCommand",
+        "KeepTrafficOffWingCommand",
         "LandAndHoldShortCommand",
         "LandCommand",
         "LeaderDirectionCommand",

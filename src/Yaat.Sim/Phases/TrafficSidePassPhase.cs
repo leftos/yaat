@@ -17,7 +17,7 @@ public sealed class TrafficSidePassPhase : Phase
 
     private int _offsetDeg;
     private double _secondsSinceJudged;
-    private bool _resumed;
+    private bool _courseKept;
 
     public required string TargetCallsign { get; init; }
     public required WingSide Side { get; init; }
@@ -60,7 +60,7 @@ public sealed class TrafficSidePassPhase : Phase
         if ((ctx.AircraftLookup?.Invoke(TargetCallsign) is not { IsOnGround: false } traffic) || IsPast(ctx.Aircraft, traffic, figures))
         {
             Interrupted.Resume(ctx, figures.MaxOffsetDeg);
-            _resumed = true;
+            _courseKept = true;
             Log.SidePassEnded(ctx.Aircraft.Callsign, TargetCallsign);
             return true;
         }
@@ -76,9 +76,12 @@ public sealed class TrafficSidePassPhase : Phase
         return false;
     }
 
+    /// <summary>Another pass takes this one's place and <see cref="Interrupted"/> with it, so ending this one does not give it up.</summary>
+    internal void HandOverCourse() => _courseKept = true;
+
     public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
     {
-        if (!_resumed)
+        if (!_courseKept)
         {
             Interrupted.Abandon(ctx.Aircraft);
         }
@@ -86,16 +89,16 @@ public sealed class TrafficSidePassPhase : Phase
 
     /// <summary>Altitude and speed instructions stand beside the manoeuvre; any other instruction replaces it for good.</summary>
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd) =>
-        (
-            IsAdditiveAirborneAdjustment(cmd)
-            || cmd
-                is CanonicalCommandType.ForceAltitude
-                    or CanonicalCommandType.Expedite
-                    or CanonicalCommandType.NormalRate
-                    or CanonicalCommandType.CancelAltitudeRestriction
-        )
-            ? CommandAcceptance.Allowed
-            : CommandAcceptance.ClearsPhase;
+        StandsBeside(cmd) ? CommandAcceptance.Allowed : CommandAcceptance.ClearsPhase;
+
+    /// <summary>Whether <paramref name="cmd"/> leaves a pass under way as it is.</summary>
+    internal static bool StandsBeside(CanonicalCommandType cmd) =>
+        IsAdditiveAirborneAdjustment(cmd)
+        || cmd
+            is CanonicalCommandType.ForceAltitude
+                or CanonicalCommandType.Expedite
+                or CanonicalCommandType.NormalRate
+                or CanonicalCommandType.CancelAltitudeRestriction;
 
     private bool IsPast(AircraftState aircraft, AircraftState traffic, SidePassFigures figures) =>
         TrafficSidePass.IsPast(EncounterOf(aircraft, Interrupted, traffic), Side, figures, _offsetDeg);

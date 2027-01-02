@@ -25,12 +25,12 @@ public static partial class CommandDispatcher
         string? target = ResolveFollowTarget(aircraft, follow);
         if (string.IsNullOrEmpty(target))
         {
-            return new CommandResult(false, "Unable, say traffic callsign");
+            return new CommandResult(false, SayTrafficCallsign);
         }
 
-        if (NamesItself(aircraft, target))
+        if (FollowTargetRefusal(aircraft, follow, target) is { } targetRefusal)
         {
-            return new CommandResult(false, "Aircraft cannot follow itself");
+            return targetRefusal;
         }
 
         AircraftState? leadAircraft = ctx.FindAircraft?.Invoke(target);
@@ -46,6 +46,9 @@ public static partial class CommandDispatcher
         return result;
     }
 
+    /// <summary>The refusal of a command that names no traffic, with none reported before.</summary>
+    private const string SayTrafficCallsign = "Unable, say traffic callsign";
+
     /// <summary>True when a traffic callsign names <paramref name="aircraft"/> itself, ignoring case.</summary>
     internal static bool NamesItself(AircraftState aircraft, string? callsign) =>
         string.Equals(callsign, aircraft.Callsign, StringComparison.OrdinalIgnoreCase);
@@ -57,9 +60,28 @@ public static partial class CommandDispatcher
     /// The refusal, or null when the command may proceed.
     /// </summary>
     private static CommandResult? FollowGateRefusal(AircraftState aircraft, FollowCommand follow, DispatchContext ctx) =>
-        follow.Force ? ForcedFollowRefusal(ctx)
-        : aircraft.Approach.HasReportedTrafficInSight ? null
-        : OperatorGuidanceRefusal("Traffic not in sight — issue RTIS first");
+        follow.Force ? ForcedFollowRefusal(ctx) : TrafficNotInSightRefusal(aircraft);
+
+    /// <summary>The refusal of a command about traffic the pilot has not reported in sight; null once it is reported.</summary>
+    private static CommandResult? TrafficNotInSightRefusal(AircraftState aircraft) =>
+        aircraft.Approach.HasReportedTrafficInSight ? null : OperatorGuidanceRefusal("Traffic not in sight — issue RTIS first");
+
+    /// <summary>
+    /// The refusal of a command that names traffic the pilot has not reported, with other traffic reported: the report must be
+    /// about this one. Null once it is reported, and for a report that names none.
+    /// </summary>
+    private static CommandResult? OtherTrafficReportedRefusal(AircraftState aircraft, string target) =>
+        aircraft.Approach.HasReportedInSight(target)
+            ? null
+            : OperatorGuidanceRefusal(
+                $"Traffic in sight was reported for {aircraft.Approach.LastReportedTrafficCallsign} — issue RTIS {target} first"
+            );
+
+    /// <summary>The refusal of a FOLLOW over the traffic it takes: the aircraft itself, or, unless forced, one not reported in sight.</summary>
+    private static CommandResult? FollowTargetRefusal(AircraftState aircraft, FollowCommand follow, string target) =>
+        NamesItself(aircraft, target) ? new CommandResult(false, "Aircraft cannot follow itself")
+        : follow.Force ? null
+        : OtherTrafficReportedRefusal(aircraft, target);
 
     /// <summary>
     /// Forced FOLLOW (FOLLOWF): the RPO folds the RTISF into the follow clearance so traffic-in-sight need not be
@@ -90,16 +112,16 @@ public static partial class CommandDispatcher
     /// </summary>
     private static void MarkForcedFollowInSight(AircraftState aircraft, FollowCommand follow)
     {
-        aircraft.Approach.HasReportedTrafficInSight = true;
         if (!string.IsNullOrWhiteSpace(follow.TargetCallsign))
         {
-            aircraft.Approach.LastReportedTrafficCallsign = follow.TargetCallsign.ToUpperInvariant();
+            aircraft.Approach.ReportTrafficInSight(follow.TargetCallsign);
             return;
         }
 
-        if (PendingTrafficCallsign(aircraft) is { } pending)
+        string? pending = PendingTrafficCallsign(aircraft);
+        aircraft.Approach.ReportTrafficInSight(pending);
+        if (pending is not null)
         {
-            aircraft.Approach.LastReportedTrafficCallsign = pending;
             aircraft.PendingObservations.RemoveAll(o => o is TrafficAcquisitionObservation);
         }
     }

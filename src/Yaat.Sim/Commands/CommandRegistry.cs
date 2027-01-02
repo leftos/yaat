@@ -7,8 +7,7 @@ public static class CommandRegistry
     public static IReadOnlyDictionary<CanonicalCommandType, CommandDefinition> All { get; } = Build();
 
     /// <summary>
-    /// Reverse lookup: alias (uppercased) → CanonicalCommandType.
-    /// Used by CommandParser as a fallback when the switch doesn't handle a verb.
+    /// Reverse lookup, alias (uppercased) → CanonicalCommandType: CommandParser's fallback for a verb its switch doesn't handle.
     /// </summary>
     public static IReadOnlyDictionary<string, CanonicalCommandType> AliasToCanonicType { get; } = BuildAliasToCanonicType();
 
@@ -2914,6 +2913,7 @@ public static class CommandRegistry
                     O("Target", [R("callsign", "traffic callsign")], "Follow specific traffic without RTIS first (RPO-only)"),
                 ]
             ),
+            KeepOffWingGrammar.Definition,
             Cmd(
                 ReportFieldInSight,
                 "Report Field In Sight",

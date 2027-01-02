@@ -556,6 +556,7 @@ The restriction covers only codes YAAT chooses on its own. `SQ {code}` still mak
 | Expect approach | `EAPP I28R` / `EAPP VIS28R` | `EXPECT` | `VIS28R` expects a visual approach to runway 28R |
 | Follow traffic | `FOLLOW UAL456` / `FOLLOW` | `FOL` | Needs `RTIS` first. Callsign optional — bare `FOLLOW` defaults to last in-sight traffic. Keeps the follower's approach, same-runway landing clearance, or go-around/closed-traffic climb; refused when the traffic is not ahead, departing, going around, on the ground, inbound elsewhere, landing another runway, or a super ([refusals](#follow-refusals)) |
 | Follow traffic (forced) | `FOLLOWF UAL456` / `FOLLOWF` | `FOLF` | RPO-only; folds `RTISF` in, no prior `RTIS` needed, otherwise exactly `FOLLOW` (same refusals). Bare form follows a pending/last-called `RTIS` traffic |
+| Keep traffic off a wing | `KEEP L N123AB` / `KEEP R` | — | VFR, outside the pattern, with the traffic reported in sight. `LEFT`/`RIGHT` work too; without a callsign, the traffic last reported ([details](#keeping-traffic-off-a-wing)) |
 | Visual approach | `CVA 28R` / `CVA OAK` | `VISUAL` | Requires field-in-sight first (`RFIS`). `CVA <airport>` without a runway only at an untowered field |
 | Visual approach (forced) | `CVAF 28R` | `VISUALF` | RPO-only; folds `RFISF` (and `RTISF` when following) in |
 | Report field | `RFIS 11 18` | `RFIS` (RPO shorthand) | Descriptive form required in solo training |
@@ -641,7 +642,7 @@ set you can give an IFR aircraft without cancelling IFR first:
 The cardinal form of `FH` (`FH E`, read back "proceeding eastbound") is part of the VFR-only set: an IFR aircraft is refused with `FH E is VFR only; use FH 090` unless this setting is All VFR commands.
 
 The setting covers the pattern-entry and pattern-maneuver commands above, `TG` / `SG` / `LA` / `COPT`,
-the VFR holds (`HPP*` / `HFIX*`), `FOLLOW`, the `CM A`/`CM B` altitude restrictions, and the
+the VFR holds (`HPP*` / `HFIX*`), `FOLLOW`, `KEEP`, the `CM A`/`CM B` altitude restrictions, and the
 pattern-relative `CTO` modifiers (`MRC`/`MLC`, `MRD`/`MLD`, `MR{N}`/`ML{N}`, `MLT`, `MRT`).
 
 Most of that set is legitimate for an IFR aircraft: 7110.65 §7-4-1.a.1 explicitly directs an IFR
@@ -1749,7 +1750,7 @@ A free follower that can no longer keep spacing behind traffic on base or final 
 
 When the traffic disappears while the follower is already lined up on the final, it keeps flying the final at any distance instead of entering the downwind.
 
-The callsign argument is **optional**. A bare `FOLLOW` defaults to the most recently reported in-sight traffic (the last callsign acquired via a successful traffic-in-sight command). An explicit callsign always overrides the stored value.
+The callsign argument is **optional**. A bare `FOLLOW` defaults to the most recently reported in-sight traffic (the last callsign acquired via a successful traffic-in-sight command). An explicit callsign overrides it, and for plain `FOLLOW` must be traffic the pilot has reported in sight; any traffic it has reported counts, not only the last.
 
 If no RTIS has succeeded yet, bare `FOLLOW` returns *"Unable, say traffic callsign"* without side effects. The forced bare **`FOLLOWF`** is the exception — it also resolves a still-*pending* `RTIS` target (traffic called but not yet acquired), not only a successfully acquired one.
 
@@ -1762,6 +1763,26 @@ When the lead *lands*, the follower is sequenced onto its runway's final (straig
 Any subsequent vector command (`FH`, `CM`, `SPD`, etc.) clears the follow phase and returns control to the controller's direct targets. To retarget, just issue another `FOLLOW` with a different callsign — the existing phase updates in place. A repeated `FOLLOW` of the traffic already being followed changes nothing: the follower keeps its current maneuver.
 
 For **IFR** visual approaches, use `CVA 28R FOLLOW AAL123` instead — a distinct clearance that requires the pilot to have reported the traffic in sight first (or the one-shot `CVAF`).
+
+#### Keeping traffic off a wing
+
+`KEEP L [callsign]` and `KEEP R [callsign]` (`LEFT` and `RIGHT` work too) tell a VFR aircraft outside the pattern to keep traffic off that wing. The pilot must have reported the traffic in sight (`RTIS`); without a callsign the command means the traffic last reported. The response is *"Keep N123AB off the left wing"* and the pilot reads back *"keep the traffic off our left wing"*.
+
+The aircraft turns off its way only as far as it needs to, then goes back to its next fix, its heading or its destination (with none of these, to the track it was on). Altitude and speed instructions do not end the manoeuvre; a later heading, direct or other instruction replaces it. A second `KEEP` replaces the first and keeps the first one's way back.
+
+A heading, a direct or a `CFIX` in the same step (`KEEP L, DCT OAK`, in either order) is where the aircraft goes afterwards. `KEEP` in the same step as `FOLLOW`, a hold or a pattern entry refuses the whole transmission.
+
+A refused `KEEP` changes nothing:
+
+| When | Response |
+|---|---|
+| No traffic in sight | *"Traffic not in sight — issue RTIS first"* |
+| The named traffic is not one the pilot reported | *"Traffic in sight was reported for N111AA — issue RTIS N222BB first"* |
+| No callsign, and no traffic to default to | *"Unable, say traffic callsign"* |
+| The aircraft is on the ground, IFR, still on departure, in the pattern, on final, on an approach, going around, air taxiing, in a turn, holding, following, on a military route, or holding outside the airspace | *"Unable, …"* naming which |
+| The traffic is gone, on the ground, or a super | *"Unable, …"* naming which |
+| The side cannot be kept: the traffic stays off the other wing as it is, is head-on with no room, is too close, or could be kept there only by passing close ahead of it | *"Unable, …"* naming which |
+| No side, or a word other than `L`, `R`, `LEFT`, `RIGHT` | *"KEEP needs L or R, then an optional callsign"* |
 
 #### FOLLOW refusals
 
@@ -1776,6 +1797,7 @@ A command that cancels a published missed approach (its fixes or its hold), a VF
 | The follower is on the ground (use `FOLLOWG`) | *"FOLLOW requires the aircraft to be airborne"*, or the ground phase's own rejection |
 | The follower is landing, or on a touch-and-go or stop-and-go | The phase's own rejection, e.g. *"aircraft is committed to landing on stabilized approach / flare; only GA, EL/ER/EXIT, or DEL apply"* |
 | No traffic in sight (`FOLLOW` only) | *"Traffic not in sight — issue RTIS first"* |
+| The named traffic is not one the pilot reported, though it reported other traffic (`FOLLOW` only) | *"Traffic in sight was reported for {last reported} — issue RTIS {T} first"* |
 | Bare form with no traffic to default to (no last in-sight traffic; for `FOLLOWF`, no pending `RTIS` either) | *"Unable, say traffic callsign"* |
 | `FOLLOWF` in solo training | *"FOLLOWF is RPO-only; use RTIS/RTISF in solo training"* |
 | The traffic is a super (7110.65 §7-2-1) | *"Unable, visual separation not authorized behind super {T}"* |

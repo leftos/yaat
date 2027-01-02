@@ -31,6 +31,20 @@ public class CallsignArgumentResolverTests
         Assert.Equal("FOLLOW AAL1234", result.Text);
     }
 
+    /// <summary>The side is never a callsign, also with an aircraft called, or containing, "L".</summary>
+    [Theory]
+    [InlineData("KEEP L 807", "KEEP L FDX3807")]
+    [InlineData("keep right 807", "keep right FDX3807")]
+    [InlineData("KEEP L", "KEEP L")]
+    [InlineData("KEEP L L", "KEEP L L")]
+    public void Keep_OnlyTheSecondArgumentIsACallsign(string input, string expected)
+    {
+        CallsignArgumentResolver.Result result = CallsignArgumentResolver.TryRewrite(input, Scheme, Aircraft("FDX3807", "L", "DAL12"));
+
+        Assert.Null(result.Error);
+        Assert.Equal(expected, result.Text);
+    }
+
     [Fact]
     public void Followg_UniqueSubstring_Rewrites()
     {

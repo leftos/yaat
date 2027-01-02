@@ -619,11 +619,7 @@ public sealed partial class SimulationEngine
                         VisualAcquisitionResult acquireTrafficResult = VisualAcquisition.TryAcquireTraffic(ac, target, weather);
                         if (acquireTrafficResult.Acquired)
                         {
-                            ac.Approach.HasReportedTrafficInSight = true;
-                            // Stamp the identity with the report — the CVA FOLLOW gate verifies
-                            // the report names the traffic being followed, and a bare FOLLOW
-                            // defaults to the last-reported callsign.
-                            ac.Approach.LastReportedTrafficCallsign = followCs.ToUpperInvariant();
+                            ac.Approach.ReportTrafficInSight(followCs);
                             PilotResponder.RouteRpoTransmission(
                                 ac,
                                 scenario.SoloTrainingMode,
@@ -653,7 +649,7 @@ public sealed partial class SimulationEngine
                         VisualAcquisitionResult maintainTrafficResult = VisualAcquisition.TryMaintainTrafficContact(ac, target, weather);
                         if (!maintainTrafficResult.Acquired)
                         {
-                            ac.Approach.HasReportedTrafficInSight = false;
+                            ac.Approach.WithdrawTrafficReports();
                             _logger.TrafficLossLostSightOfAt(ac.Callsign, followCs, scenario.ElapsedSeconds, maintainTrafficResult.Reason);
                             // Consequence (transmission, follow handback, or end-of-visual when
                             // nothing else is in sight) is owned by VisualApproachHelper — the

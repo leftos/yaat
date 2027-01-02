@@ -395,6 +395,7 @@ public static class RecordedCommandClassifier
                 or JoinRadialInboundCommand
                 or JoinRadialOutboundCommand
                 or JoinStarCommand
+                or KeepTrafficOffWingCommand
                 or LandAndHoldShortCommand
                 or LandCommand
                 or LeftTurnCommand

@@ -67,8 +67,9 @@ public static partial class CommandDispatcher
 
     /// <summary>
     /// A command no tower verb claimed: one the then-current phase rejects refuses the block (<see cref="FiredGateRefusal"/>); a
-    /// direct that no longer keeps the cleared approach clears the phase chain first, with the block's own commands so a CFIX at
-    /// a reached hold's fix is seen (<see cref="ClearPhaseChainForBlock"/>), then the command applies.
+    /// direct that no longer keeps the cleared approach, or a moving command beside a KEEP
+    /// (<see cref="FiredMoveClearsForKeep"/>), clears the phase chain first, with the block's own commands so a CFIX at a
+    /// reached hold's fix is seen (<see cref="ClearPhaseChainForBlock"/>), then the command applies.
     /// </summary>
     private static CommandResult ApplyUnclaimed(ParsedCommand cmd, AircraftState ac, Phase currentPhase, DispatchContext ctx, FiredBlock block)
     {
@@ -79,7 +80,7 @@ public static partial class CommandDispatcher
 
         MissedHoldAfterDirect? missedHold = null;
         DispatchContext applyCtx = ctx;
-        if (FiredDirectCancelsTheApproach(cmd, ac, currentPhase, block))
+        if (FiredDirectCancelsTheApproach(cmd, ac, currentPhase, block) || FiredMoveClearsForKeep(cmd, currentPhase, block))
         {
             string cancelledBy = string.IsNullOrEmpty(block.InstructionText) ? CommandDescriber.DescribeNatural(cmd) : block.InstructionText;
             missedHold = MissedHoldAfterPreMapDirect(ac, block.Commands);

@@ -101,8 +101,7 @@ public static class PilotObservationUpdater
         VisualAcquisitionResult result = VisualAcquisition.TryAcquireTraffic(aircraft, target, weather);
         if (result.Acquired)
         {
-            aircraft.Approach.HasReportedTrafficInSight = true;
-            aircraft.Approach.LastReportedTrafficCallsign = obs.TargetCallsign.ToUpperInvariant();
+            aircraft.Approach.ReportTrafficInSight(obs.TargetCallsign);
             LogTrafficAcquired(aircraft, obs, result);
             Pilot.PilotResponder.RouteRpoSayReadback(
                 aircraft,

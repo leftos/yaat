@@ -51,6 +51,14 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
     /// <summary>The departure turn gate altitude (MSL) computed at the phase's start; null with no runway.</summary>
     public double? TurnGateAltitude => _turnGateAltitude;
 
+    /// <summary>
+    /// The aircraft has been turned off the departure: the turn it asked for was deferred and then applied, or a vector or direct
+    /// took its place. False for a departure with no turn that is still flown as cleared.
+    /// </summary>
+    public bool DepartureTurnMade => _vectoredOffDeparture || (_deferredTurnApplied && DepartureRequiresTurn());
+
+    private bool _vectoredOffDeparture;
+
     public override string Name => "InitialClimb";
 
     /// <inheritdoc/>
@@ -82,6 +90,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
             RunwayHeadingDeg = _runwayHeading.Degrees,
             VfrTurnAltitude = _turnGateAltitude ?? 0.0,
             VfrTurnApplied = _deferredTurnApplied,
+            VectoredOffDeparture = _vectoredOffDeparture ? true : null,
             RvSidActive = _rvSidActive,
             RvSidHandoffElapsed = _rvSidHandoffElapsed,
             RvSidDeferHeadingUntilMinAlt = RvSidDeferHeadingUntilMinAlt,
@@ -124,6 +133,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
         phase._runwayDerLon = dto.RunwayDerLon;
         phase._runwayHeading = TrueHeading.FromSnapshot(dto.RunwayHeadingDeg);
         phase._deferredTurnApplied = dto.VfrTurnApplied;
+        phase._vectoredOffDeparture = dto.VectoredOffDeparture == true;
         phase._rvSidActive = dto.RvSidActive;
         phase._rvSidHandoffElapsed = dto.RvSidHandoffElapsed;
         phase._proceduralDeparture = dto.ProceduralDeparture;
@@ -591,6 +601,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
             List<NavigationTarget>? abandoned = PendingRoute;
             _rvSidActive = false;
             _deferredTurnApplied = true;
+            _vectoredOffDeparture = true;
             // A vector cancels the obstacle departure, and its speed limit with it.
             _odpSpeedCeiling.Cancel(ctx);
             ApplyAbandonedReverts(ctx, abandoned);

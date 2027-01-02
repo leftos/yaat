@@ -16,7 +16,7 @@ The instructor types `UA H180 AT FIX1`. By the end of the tick, `ControlTargets.
 
   A leading token that is a known command verb (e.g. `CM`) is never treated as a partial callsign — only an exact callsign match overrides it — so `CM 020` is a climb/maintain for the selected aircraft even when live callsigns like `CMD2` contain the substring.
 - Optional `**` override prefix bypasses assignment-ownership checks.
-- `CallsignArgumentResolver.TryRewrite` rewrites partial callsigns inside arguments (e.g. `FOLLOW UA` → `FOLLOW UAL123`).
+- `CallsignArgumentResolver.TryRewrite` rewrites partial callsigns inside arguments (e.g. `FOLLOW UA` → `FOLLOW UAL123`, and the traffic argument of `KEEP`).
 - Client-side gates run on the canonical text before it is sent: the VFR command gate (`VfrCommandGate`), and the mirrors of the router's two chain refusals, `CompoundPolicy.FindNonCompoundableInChain` and `CompoundPolicy.FindTakeoffPairedWithImmediateTurn` (the same predicates the server uses, so the verdicts cannot drift).
 - Sends via SignalR: `SendCommand(callsign, command, initials)` — three strings, JSON-serialized.
 
@@ -170,6 +170,8 @@ A lone typed `ASSUME` is answered first (`LiveTrafficAssumer.Assume`). Then a li
 Two things are refused ahead of that gate: a flight-plan edit or a lone global squawk (`CompoundPolicy.IsScriptedArmCommand`, never dispatched to an aircraft at all; `{command} runs from a typed line or a preset, not as an aircraft command`; a squawk in a chain is refused with the chain wording where `DispatchContext.ScriptedArm` is null) and a chain carrying a verb `CompoundPolicy.FindRefusedInChain` names, such as `ASSUME`/`UNASSUME` (the router's wording). The shadow itself still refuses four cases (`ASSUME {callsign} first — live traffic is not controllable`): a compound whose every command is a `SAY*` query (a read-only question must not take control as a side effect), a scenario-scripted dispatch (`ctx.IsScenarioScripted`: taking a real aircraft is the RPO's decision, never a preset's or an AI controller's), a shadow on the ground, and a compound of nothing but `WAIT` / `WAITD` gates and room-wide squawks, which instructs no aircraft (see [live-traffic.md](live-traffic.md)).
 
 It then checks for a leading `WAIT`/`WAITD`/`BEHIND` and short-circuits to a **deferred dispatch** (see [Deferred dispatch](#deferred-dispatch--wait-behind-and-the-command-run-delay)); otherwise the big moves:
+
+**Handler-judged commands.** `KEEP` skips every phase gate (`CommandDispatcher.IsPhaseJudgedByHandler`): its handler judges the phase and clears it only once it accepts, so a refusal leaves the phase as it is and gives the pilot's reason. See [the phase gate](command-handlers.md#the-phase-gate).
 
 1. **Transparent-block peel.** A `;`-sequenced compound led by an all-transparent block (`SQ; SQNORM; PUSH; …`) peels the head block off, applies it immediately via `ApplyTransparentCompound`, and re-dispatches the remainder fresh — so the phase gate is driven by the first block that actually contains a phase-interactive command, not by a lone squawk that a restrictive phase (AtParkingPhase) would reject (issue #407). Inside a `,` block only a leading `APT` is peeled the same way (`APT OAK, ELB 28L 4, CLAND`), because the entry behind it resolves its runway at the airport the flight plan names when it runs.
 
@@ -473,7 +475,7 @@ Commands/DispatchOrigin.cs          # DispatchOrigin (Human | ControllerAi) + Ai
                                     # Bundled at SimulationEngine/RoomEngine call sites; threaded through all internal helpers
 Commands/AirwayBracketing.cs        # Static Find / FindOnAirway / AheadFix: the airway segment a JAWY from a position and heading brackets, read by NavigationCommandHandler and by the client's Join airway flyout
 Commands/VfrCommandPolicy.cs        # VfrCommandsForIfr enum (None/EnterFinalOnly/All) + classification of VFR-only commands
-                                    # (RequiresVfr pattern set, IsVfrOnlyDeparture CTO modifiers, FOLLOW, CM A/B). The dispatcher
+                                    # (RequiresVfr pattern set, IsVfrOnlyDeparture CTO modifiers, FOLLOW, KEEP, CM A/B). The dispatcher
                                     # does NOT gate on flight rules — the desktop client enforces this against the setting (issue #317)
 Commands/CommandDescriber.cs        # Static: DescribeCommand, DescribeNatural (the queue and history text, in the readback's words), DescribeInstruction (the same in imperative form, for refusal text), classification helpers
                                     # GetDimension, GetCommandDimension, GetCompoundDimensions for queue clearing; strip family

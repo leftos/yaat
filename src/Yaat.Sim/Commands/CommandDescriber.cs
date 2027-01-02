@@ -124,6 +124,7 @@ public static class CommandDescriber
             CrossRunwayCommand => CanonicalCommandType.CrossRunway,
             HoldShortCommand => CanonicalCommandType.HoldShort,
             FollowCommand cmd => cmd.Force ? CanonicalCommandType.FollowForce : CanonicalCommandType.Follow,
+            KeepTrafficOffWingCommand => CanonicalCommandType.KeepTrafficOffWing,
             FollowGroundCommand => CanonicalCommandType.FollowGround,
             GiveWayCommand => CanonicalCommandType.GiveWay,
             ExitLeftCommand => CanonicalCommandType.ExitLeft,
@@ -517,18 +518,15 @@ public static class CommandDescriber
     }
 
     /// <summary>
-    /// True for a command whose handler installs a phase that does not complete on its own under
-    /// controller-issued use — HoldingPatternCommand → HoldingPatternPhase (HOLDP always sets
-    /// MaxCircuits = null; the self-completing MaxCircuits=1 HILPT is installed by CAPP/JAPP, not
-    /// this command), the HPP*/HFIX* family → VfrHoldPhase, FollowCommand → VfrFollowPhase (exits
-    /// only on lead-landed/lead-lost — warning conservatively is fine). Untriggered blocks chained
-    /// behind one of these stall until the hold/follow ends, so dispatch warns
-    /// (<c>CommandDispatcher.WarnIndefiniteHoldChain</c>). Deliberately NOT listed:
-    /// FollowGroundCommand — FollowingPhase self-completes on both exits (runway hold-short, lead
-    /// departed) into an IsIdleAwaitingCommands phase where chained blocks fire, so
-    /// "FOLLOWG X; CROSS 28R" is a working idiom, not a stall; and ClearedToConductRefuelingCommand —
-    /// only its anchor case never completes, and anchor-vs-track needs a military-route lookup
-    /// unavailable here (a false positive would mis-warn; a false negative only skips a courtesy).
+    /// True for a command whose handler installs a phase that does not complete on its own under controller-issued use —
+    /// HoldingPatternCommand → HoldingPatternPhase (HOLDP always sets MaxCircuits = null; the self-completing MaxCircuits=1
+    /// HILPT is installed by CAPP/JAPP, not this command), the HPP*/HFIX* family → VfrHoldPhase, FollowCommand → VfrFollowPhase
+    /// (exits only on lead-landed/lead-lost — warning conservatively is fine). Untriggered blocks chained behind one of these
+    /// stall until the hold/follow ends, so dispatch warns (<c>CommandDispatcher.WarnIndefiniteHoldChain</c>). Deliberately NOT
+    /// listed: FollowGroundCommand — FollowingPhase self-completes on both exits (runway hold-short, lead departed) into an
+    /// IsIdleAwaitingCommands phase where chained blocks fire, so "FOLLOWG X; CROSS 28R" is a working idiom, not a stall; and
+    /// ClearedToConductRefuelingCommand — only its anchor case never completes, and anchor-vs-track needs a military-route
+    /// lookup unavailable here (a false positive would mis-warn; a false negative only skips a courtesy).
     /// </summary>
     internal static bool InstallsIndefiniteHoldPhase(ParsedCommand command) =>
         command
@@ -793,6 +791,7 @@ public static class CommandDescriber
             CrossRunwayCommand cross => FormatCrossCanonical(cross),
             HoldShortCommand hs => $"HS {hs.Target}",
             FollowCommand follow => $"{(follow.Force ? "FOLLOWF" : "FOLLOW")} {follow.TargetCallsign}",
+            KeepTrafficOffWingCommand keep => keep.DescribeCanonical(),
             FollowGroundCommand follow => $"FOLLOWG {follow.TargetCallsign}",
             GiveWayCommand gw => $"GIVEWAY {gw.TargetCallsign}",
             ExitLeftCommand el => (el.Taxiway is not null ? $"EL {el.Taxiway}" : "EL") + (el.Expedite ? " EXP" : ""),
@@ -1340,6 +1339,7 @@ public static class CommandDescriber
             CrossRunwayCommand cross => FormatCrossNatural(cross),
             HoldShortCommand hs => $"Hold short of {HoldShortTargetNatural(hs.Target)}",
             FollowCommand follow => $"Follow {follow.TargetCallsign}",
+            KeepTrafficOffWingCommand keep => keep.DescribeNatural(),
             FollowGroundCommand follow => $"Follow {follow.TargetCallsign} (ground)",
             GiveWayCommand gw => $"Behind the traffic ({gw.TargetCallsign})",
             ExitLeftCommand el => (el.Taxiway is not null ? $"Exit left {el.Taxiway}" : "Exit left") + (el.Expedite ? WithoutDelaySuffix : ""),

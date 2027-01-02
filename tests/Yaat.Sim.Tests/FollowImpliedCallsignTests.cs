@@ -186,10 +186,11 @@ public sealed class FollowImpliedCallsignTests : IDisposable
         AircraftState ownship = MakeVfrOwnship();
         DispatchContext ctx = TestDispatch.Context(Random.Shared);
 
+        CommandDispatcher.Dispatch(new ReportTrafficInSightForcedCommand("OTHER"), ownship, ctx);
         CommandDispatcher.Dispatch(new ReportTrafficInSightForcedCommand("LEAD"), ownship, ctx);
         Assert.Equal("LEAD", ownship.Approach.LastReportedTrafficCallsign);
 
-        // Explicit callsign wins even when a different one is stored.
+        // Explicit callsign wins over the last one reported.
         CommandResult follow = CommandDispatcher.Dispatch(new FollowCommand("OTHER", false), ownship, ctx);
 
         Assert.True(follow.Success);

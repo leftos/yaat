@@ -48,6 +48,7 @@ YAAT (Yet Another ATC Trainer) is an instructor/[RPO](#glossary) desktop client 
   - [Airport Editor](#airport-editor)
 - [Solo Training](#solo-training)
 - [Commands](#commands)
+  - [Keeping Traffic off a Wing](#keeping-traffic-off-a-wing)
   - [Compound Commands](#compound-commands)
   - [Helicopter operations](#helicopter-operations)
 - [Simulation Controls](#simulation-controls)
@@ -1854,7 +1855,7 @@ Before a scenario or ARTCC is loaded the Radar has no video maps to offer; it ta
 
   A **Traffic** box (`Filter or type a callsign`) shows the command Enter sends, and the list below it, `Airborne · nearest first`, holds the 8 nearest airborne aircraft within 10 NM. Typing a callsign or type searches every airborne aircraft at any distance.
 
-  Each row shows the callsign, type, pattern leg, a note (`in sight`, `not in sight`, `following`), then clock position, miles, relative altitude and direction of flight as seen from the aircraft you are commanding. Picking a row sends `RTIS {callsign}` or `FOLLOW {callsign}`. Follow lists the traffic the aircraft reported in sight on top and greys the rest (tooltip `Traffic not in sight — issue RTIS first`) until Force is on, when a row sends `FOLLOWF {callsign}`.
+  Each row shows the callsign, type, pattern leg, a note (`in sight`, `not in sight`, `following`), then clock position, miles, relative altitude and direction of flight as seen from the aircraft you are commanding. Picking a row sends `RTIS {callsign}` or `FOLLOW {callsign}`. Follow lists the traffic the aircraft last reported in sight on top and greys the rest (tooltip `Traffic not in sight — issue RTIS first`) until Force is on, when a row sends `FOLLOWF {callsign}`.
 
   The list refreshes each second and holds its order while the pointer is inside it; an aircraft that departs reads `gone`, and newcomers join the bottom with a blue left edge. Pointing at or focusing a row rings that aircraft on the radar, draws a bearing line labelled with the clock position and miles, and highlights its data block.
 
@@ -3430,6 +3431,12 @@ By voice, say "contact" or "monitor" with the facility ("contact ground"), its n
 
 Filed routes and procedure legs follow the same rule and skip a name that does not resolve; an obstacle departure that names a missing fix is refused. The typed `WARP` command, `ADD ... @`, radar markers, `.rbl` and ERAM/CRC location fields still take the bare id. See [Fix Arguments](COMMANDS.md#fix-arguments).
 
+### Keeping Traffic off a Wing
+
+`KEEP L` or `KEEP R`, with an optional callsign (`KEEP L N123AB`), tells a VFR pilot outside the pattern to keep traffic off the left or right wing. The pilot must have reported that traffic in sight first; without a callsign it is the traffic last reported. The aircraft turns as far as it needs to, then goes back to its next fix, heading or destination.
+
+To send it somewhere else afterwards, add the heading or direct to the same step: `KEEP L, DCT OAK`. A refusal (for example *"Unable, still on departure"*) changes nothing. The [Command Reference](COMMANDS.md#keeping-traffic-off-a-wing) lists them all.
+
 ### Compound Commands
 
 Compound commands let you issue a whole clearance in one line, the way you would say it on frequency: *"climb and maintain five thousand, then fly heading two-two-zero"* becomes `CM 050; FH 220`. YAAT works through the line step by step — each step starts when the previous one is done, or when its own trigger condition is met.
@@ -4758,7 +4765,7 @@ The room has one auto cleared-to-land switch, one auto arrival spacing switch an
   Giving `CROSS 19R` earlier works too: on the rollout it steers the exit toward that runway's side, and during the exit it clears the crossing in advance, so the aircraft pulls up and crosses without stopping at the near bar (with this setting off it still pulls up to that runway, never past it uncleared). With an `HS` set on the exit, `CROSS` also works for any runway on the exit path up to the held one.
 
   After the exit, `CROSS 19R` is accepted when the first runway hold line ahead on the exit taxiway is 19R's, however far: the aircraft taxis to it, crosses and holds past the far side. A bare `CROSS` crosses whichever runway's line is first ahead.
-- **VFR commands for IFR aircraft** — Most arrivals at a busy field are visuals, and moving one to the parallel runway shouldn't take three commands. This chooses how much of the VFR-only set (pattern entry and maneuvers, touch-and-go, stop-and-go, low approach, cleared for the option, VFR holds, `FOLLOW`, `CM A`/`CM B`, and the pattern `CTO` modifiers) an IFR aircraft can receive without a `CIFR` first:
+- **VFR commands for IFR aircraft** — Most arrivals at a busy field are visuals, and moving one to the parallel runway shouldn't take three commands. This chooses how much of the VFR-only set (pattern entry and maneuvers, touch-and-go, stop-and-go, low approach, cleared for the option, VFR holds, `FOLLOW`, `KEEP`, `CM A`/`CM B`, and the pattern `CTO` modifiers) an IFR aircraft can receive without a `CIFR` first:
   - **None: issue CIFR first** — the strict behavior: cancel IFR before any of them.
   - **Enter final (EF) only** *(default)* — `EF` works on an IFR aircraft, so `EF 28L` moves a visual arrival to the parallel in one command. Everything else still needs `CIFR`.
   - **All VFR commands** — the whole set works on an IFR aircraft.

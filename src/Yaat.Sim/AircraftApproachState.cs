@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation.Snapshots;
@@ -40,6 +41,57 @@ public class AircraftApproachState
     /// called-but-not-yet-acquired target can be followed without re-typing it.
     /// </summary>
     public string? LastReportedTrafficCallsign { get; set; }
+
+    /// <summary>
+    /// Every traffic the pilot has reported in sight, upper case, <see cref="LastReportedTrafficCallsign"/> among them: a second
+    /// report does not take back the first. Empty while <see cref="HasReportedTrafficInSight"/> is false. Snapshot-serialized.
+    /// </summary>
+    public ImmutableSortedSet<string> ReportedTraffic { get; private set; } = NoTraffic;
+
+    private static readonly ImmutableSortedSet<string> NoTraffic = ImmutableSortedSet.Create<string>(StringComparer.Ordinal);
+
+    /// <summary>Records the pilot's report of <paramref name="callsign"/> in sight; with none named, of the last one reported.</summary>
+    public void ReportTrafficInSight(string? callsign)
+    {
+        HasReportedTrafficInSight = true;
+        if (!string.IsNullOrWhiteSpace(callsign))
+        {
+            LastReportedTrafficCallsign = callsign.ToUpperInvariant();
+        }
+
+        if (LastReportedTrafficCallsign is { } last)
+        {
+            ReportedTraffic = ReportedTraffic.Add(last);
+        }
+    }
+
+    /// <summary>
+    /// Takes back every traffic report. <see cref="LastReportedTrafficCallsign"/> stays, for a bare command after the next report.
+    /// </summary>
+    public void WithdrawTrafficReports()
+    {
+        HasReportedTrafficInSight = false;
+        ReportedTraffic = NoTraffic;
+    }
+
+    /// <summary>Puts back the reports a cleared approach took with it; null withdraws them.</summary>
+    public void RestoreTrafficReports(ImmutableSortedSet<string>? reported)
+    {
+        HasReportedTrafficInSight = reported is not null;
+        ReportedTraffic = reported ?? NoTraffic;
+    }
+
+    /// <summary>
+    /// Whether the pilot has <paramref name="callsign"/> reported in sight. A report with no callsign kept beside it cannot be
+    /// checked and counts for any traffic.
+    /// </summary>
+    public bool HasReportedInSight(string callsign) =>
+        HasReportedTrafficInSight
+        && (
+            (ReportedTraffic.IsEmpty && (LastReportedTrafficCallsign is null))
+            || ReportedTraffic.Contains(callsign.ToUpperInvariant())
+            || string.Equals(LastReportedTrafficCallsign, callsign, StringComparison.OrdinalIgnoreCase)
+        );
 
     public string? FollowingCallsign { get; set; }
 
@@ -212,6 +264,7 @@ public class AircraftApproachState
             HasReportedTrafficInSight = HasReportedTrafficInSight,
             SuppressedVisualLoss = SuppressedVisualLoss,
             LastReportedTrafficCallsign = LastReportedTrafficCallsign,
+            ReportedTraffic = ReportedTraffic.IsEmpty ? null : [.. ReportedTraffic],
             FollowingCallsign = FollowingCallsign,
             FinalApproachFasReachGateNm = FinalApproachFasReachGateNm,
             AutoSpacingReleased = AutoSpacingReleased,
@@ -243,6 +296,7 @@ public class AircraftApproachState
             HasReportedTrafficInSight = dto.HasReportedTrafficInSight,
             SuppressedVisualLoss = dto.SuppressedVisualLoss,
             LastReportedTrafficCallsign = dto.LastReportedTrafficCallsign,
+            ReportedTraffic = ReportedTrafficOf(dto),
             FollowingCallsign = dto.FollowingCallsign,
             FinalApproachFasReachGateNm = dto.FinalApproachFasReachGateNm,
             AutoSpacingReleased = dto.AutoSpacingReleased,
@@ -264,4 +318,10 @@ public class AircraftApproachState
             ReportLeavingNearSideSeen = dto.ReportLeavingNearSideSeen,
             ReportLastSampleAltitudeFt = dto.ReportLastSampleAltitudeFt,
         };
+
+    /// <summary>The traffic a snapshot says was reported; one with the last report alone remembers that one.</summary>
+    private static ImmutableSortedSet<string> ReportedTrafficOf(AircraftApproachStateDto dto) =>
+        (dto.ReportedTraffic is { } reported) ? NoTraffic.Union(reported)
+        : (dto.HasReportedTrafficInSight && (dto.LastReportedTrafficCallsign is { } last)) ? NoTraffic.Add(last)
+        : NoTraffic;
 }

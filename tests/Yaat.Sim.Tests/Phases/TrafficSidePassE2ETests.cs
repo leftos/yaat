@@ -20,8 +20,8 @@ namespace Yaat.Sim.Tests.Phases;
 /// </summary>
 public class TrafficSidePassE2ETests(ITestOutputHelper output)
 {
-    private const string Own = "N172YT";
-    private const string Traffic = "N436MS";
+    internal const string Own = "N172YT";
+    internal const string Traffic = "N436MS";
     private const double AltitudeFt = 3500.0;
     private const double Ias = 110.0;
     private const double ToFixNm = 10.0;
@@ -37,7 +37,7 @@ public class TrafficSidePassE2ETests(ITestOutputHelper output)
 
     private static TrueHeading Course() => new(GeoMath.BearingTo(Fix("OAK"), Fix("FESIK")));
 
-    private static SimulationEngine Engine(double? windFromDeg)
+    internal static SimulationEngine Engine(double? windFromDeg)
     {
         TestVnasData.EnsureInitialized();
         var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped())
@@ -73,7 +73,7 @@ public class TrafficSidePassE2ETests(ITestOutputHelper output)
         return (engine, own);
     }
 
-    private static (SimulationEngine Engine, AircraftState Own) ConvergingOnRoute(bool fromTheRight, double? windFromDeg)
+    internal static (SimulationEngine Engine, AircraftState Own) ConvergingOnRoute(bool fromTheRight, double? windFromDeg)
     {
         (SimulationEngine engine, AircraftState own) = Converging(fromTheRight, windFromDeg, ToFixNm);
         own.Targets.NavigationRoute.AddRange([Target("FESIK"), Target("COLLI")]);
@@ -83,7 +83,7 @@ public class TrafficSidePassE2ETests(ITestOutputHelper output)
     private static CommandResult Keep(SimulationEngine engine, AircraftState own, WingSide side) =>
         TrafficSidePassHandler.TryKeepOffWing(own, Traffic, side, engine.FindAircraft);
 
-    private static bool IsPassing(AircraftState aircraft) => aircraft.Phases?.CurrentPhase is TrafficSidePassPhase;
+    internal static bool IsPassing(AircraftState aircraft) => aircraft.Phases?.CurrentPhase is TrafficSidePassPhase;
 
     /// <summary>Flies until the manoeuvre ends; the closest approach over it, with the side the traffic was on there.</summary>
     private (double Nm, WingSide Side) FlyThePass(SimulationEngine engine, AircraftState own, Action<AircraftState> eachSecond)
@@ -421,7 +421,7 @@ public class TrafficSidePassE2ETests(ITestOutputHelper output)
         [typeof(MilitaryRoutePhase)] = "on a military route",
         [typeof(MakeTurnPhase)] = "in a turn",
         [typeof(STurnPhase)] = "in a turn",
-        [typeof(TrafficSidePassPhase)] = "already keeping  off the left wing",
+        [typeof(TrafficSidePassPhase)] = null,
         [typeof(VfrFollowPhase)] = "following N9",
         [typeof(UpwindPhase)] = "in the pattern",
         [typeof(CrosswindPhase)] = "in the pattern",
@@ -463,7 +463,7 @@ public class TrafficSidePassE2ETests(ITestOutputHelper output)
         Assert.Empty(mismatches);
     }
 
-    private static void StartClimbOut(AircraftState aircraft, DepartureInstruction departure, int altitudeFt)
+    internal static void StartClimbOut(AircraftState aircraft, DepartureInstruction departure, int altitudeFt)
     {
         aircraft.Phases = new PhaseList { AssignedRunway = Oak("28R") };
         aircraft.Phases.Add(
@@ -477,7 +477,7 @@ public class TrafficSidePassE2ETests(ITestOutputHelper output)
         aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty));
     }
 
-    private static void PutIn(AircraftState aircraft, Phase phase)
+    internal static void PutIn(AircraftState aircraft, Phase phase)
     {
         aircraft.Phases = new PhaseList();
         aircraft.Phases.Add(phase);

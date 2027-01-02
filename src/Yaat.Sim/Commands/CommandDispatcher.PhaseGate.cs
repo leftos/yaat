@@ -291,11 +291,15 @@ public static partial class CommandDispatcher
     /// phase-transparent command (pure status-flag setters such as RFIS/RTIS and their forced variants, with no
     /// navigation/altitude/speed effect, which must never clear a phase; they route through normal dispatch), a sim-control
     /// bypass (the destructive WARP/WARPG teleports, whose handlers clear the phases and route themselves and whose All
-    /// dimension supersedes the queue and pending WAITs: there is nothing for the gate to protect), or a bare WAIT keeping
-    /// the phase (<see cref="IsBareWaitKeepingThePhase"/>).
+    /// dimension supersedes the queue and pending WAITs: there is nothing for the gate to protect), a command whose handler
+    /// judges the phase (<see cref="IsPhaseJudgedByHandler"/>), or a bare WAIT keeping the phase
+    /// (<see cref="IsBareWaitKeepingThePhase"/>).
     /// </summary>
     private static bool BypassesPhaseGate(ParsedCommand firstCmd, AircraftState aircraft, Phase currentPhase, CanonicalCommandType cmdType) =>
-        IsPhaseTransparentCommand(cmdType) || IsSimControlBypass(cmdType) || IsBareWaitKeepingThePhase(firstCmd, aircraft, currentPhase, cmdType);
+        IsPhaseTransparentCommand(cmdType)
+        || IsSimControlBypass(cmdType)
+        || IsPhaseJudgedByHandler(firstCmd)
+        || IsBareWaitKeepingThePhase(firstCmd, aircraft, currentPhase, cmdType);
 
     /// <summary>
     /// The phase gate's verdict on a driver no tower handler claims: a rejection fails the transmission; a command that clears
@@ -723,8 +727,8 @@ public static partial class CommandDispatcher
     /// A non-transparent sibling of a parallel block, decided the way a lone command is decided in
     /// <see cref="DispatchWithPhase"/>: an unsupported verb is refused, a command that never reaches the phase gate
     /// (<see cref="ReachesPhaseGate"/> — the phase-transparent RFIS/RTIS/REPORT/SafetyAlert/WakeAdvisory/NODEL family and
-    /// the sim-control WARP/WARPG bypass) applies without it, a tower handler claims the sibling when it has an arm for
-    /// it, and the phase gate otherwise.
+    /// the sim-control WARP/WARPG bypass) or whose handler judges the phase applies without it, a tower handler claims the
+    /// sibling when it has an arm for it, and the phase gate otherwise.
     /// </summary>
     private static CommandResult? ApplyNonTransparentSibling(
         ParsedCommand sibling,
@@ -739,7 +743,7 @@ public static partial class CommandDispatcher
             return new CommandResult(false, $"Command not yet supported: {unsupported.RawText}");
         }
 
-        if (!ReachesPhaseGate(sibling))
+        if (IsPhaseJudgedByHandler(sibling) || !ReachesPhaseGate(sibling))
         {
             return ApplyCommand(sibling, aircraft, ctx);
         }
@@ -811,14 +815,14 @@ public static partial class CommandDispatcher
     /// <summary>
     /// The refusal of a later command of a parallel block that the then-current phase rejects at its gate: the whole
     /// transmission is refused, "unable {command}: {reason}". Null when the command never reaches the phase gate
-    /// (<see cref="ReachesPhaseGate"/>), and when the phase accepts it or would be cleared by it (a sibling that clears the
-    /// phase keeps its own handling, except beside a CTOPP: <see cref="IsJustInstalledLiftoff"/>). The one judge for every
+    /// (<see cref="ReachesPhaseGate"/>) or is judged by its handler, and when the phase accepts it or would be cleared by it (a
+    /// sibling that clears the phase keeps its own handling, except beside a CTOPP: <see cref="IsJustInstalledLiftoff"/>). The one judge for every
     /// site: a typed block's dry run (<see cref="DryRunApplyCommand"/>), a tower driver's siblings
     /// (<see cref="JudgeSiblingAtPhaseGate"/>) and a fired block (<see cref="ApplyUnclaimed"/>).
     /// </summary>
     private static CommandResult? SiblingGateRefusal(ParsedCommand cmd, Phase phase)
     {
-        if (!ReachesPhaseGate(cmd))
+        if (IsPhaseJudgedByHandler(cmd) || !ReachesPhaseGate(cmd))
         {
             return null;
         }

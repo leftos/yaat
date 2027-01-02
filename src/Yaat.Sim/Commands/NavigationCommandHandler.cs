@@ -4120,8 +4120,7 @@ internal static class NavigationCommandHandler
 
         if (result.Acquired)
         {
-            aircraft.Approach.HasReportedTrafficInSight = true;
-            aircraft.Approach.LastReportedTrafficCallsign = targetCallsign.ToUpperInvariant();
+            aircraft.Approach.ReportTrafficInSight(targetCallsign);
             Pilot.PilotResponder.RouteRpoSayReadback(
                 aircraft,
                 ctx.SoloTrainingMode,
@@ -4407,19 +4406,18 @@ internal static class NavigationCommandHandler
             return new CommandResult(false, "Aircraft cannot report itself as traffic");
         }
 
-        aircraft.Approach.HasReportedTrafficInSight = true;
-        if (!string.IsNullOrWhiteSpace(targetCallsign))
-        {
-            aircraft.Approach.LastReportedTrafficCallsign = targetCallsign.ToUpperInvariant();
-        }
-        else if (aircraft.PendingObservations.OfType<TrafficAcquisitionObservation>().FirstOrDefault() is { } pending)
+        string? pending = string.IsNullOrWhiteSpace(targetCallsign)
+            ? aircraft.PendingObservations.OfType<TrafficAcquisitionObservation>().FirstOrDefault()?.TargetCallsign
+            : null;
+        aircraft.Approach.ReportTrafficInSight(pending ?? targetCallsign);
+        if (pending is not null)
         {
             // Bare RTISF folds in a still-pending RTIS target (same rationale as bare FOLLOWF):
             // the target callsign lives only in PendingObservations until acquisition succeeds.
             // RTISF supersedes that look-for-traffic, so consume and clear the observation.
-            aircraft.Approach.LastReportedTrafficCallsign = pending.TargetCallsign.ToUpperInvariant();
             aircraft.PendingObservations.RemoveAll(o => o is TrafficAcquisitionObservation);
         }
+
         Pilot.PilotResponder.RouteRpoSayReadback(
             aircraft,
             ctx.SoloTrainingMode,

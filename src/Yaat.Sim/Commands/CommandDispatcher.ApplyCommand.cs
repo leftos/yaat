@@ -549,6 +549,8 @@ public static partial class CommandDispatcher
 
             case FollowCommand follow:
                 return TryAirborneFollow(aircraft, follow, ctx);
+            case KeepTrafficOffWingCommand keep:
+                return TryKeepTrafficOffWing(aircraft, keep, ctx);
 
             // --- Flight plan ---
             // Scenario presets and conditional forms (`AT 5000 APT KOAK`) reach this switch via the

@@ -191,6 +191,10 @@ These `AircraftProcedureDto` fields carry the via clearances and the speed memor
 
 `FollowClimbOutGateDto` carries an OFL/OFR offset the departure-leg hold keeps flying in five optional fields, `LateralOffsetTargetNm`, `LateralOffsetDirection` (a `TurnDirection` value), `LateralOffsetAcquired`, `LateralOffsetReferenceLat` and `LateralOffsetReferenceLon`, written only when the gate carries an offset (absent on older snapshots, which restore with none; no schema bump).
 
+`AircraftApproachStateDto.ReportedTraffic` (a sorted list of callsigns: every traffic reported in sight) is additive, not written while empty, with no schema bump: a snapshot without it restores the last reported traffic alone.
+
+`InitialClimbPhaseDto.VectoredOffDeparture` (a vector or direct took the climb off its departure) is additive with no schema bump: a snapshot without it reads false, so `KEEP` waits for the departure end as before.
+
 `HoldShortPointDto.EndsNoDestinationRoute` (bool, written only when true, absent on older snapshots; no schema bump) carries `HoldShortPoint.EndsNoDestinationRoute`, the flag on the hold that ends a clearance with no destination short of its last taxiway, so a restored aircraft still refuses `RES`/`CROSS` there.
 
 `HoldShortPointDto.AwaitsTaxiClearance` (bool, written only when true, absent on older snapshots; no schema bump) marks the bars of an arrival's pull-up to a parallel runway, so auto-cross still passes them over after a restore.
@@ -831,6 +835,7 @@ PhaseSnapshotDto.cs            # Polymorphic PhaseDto with [JsonDerivedType] for
                                # FollowingPhaseDto: FollowRoute (TaxiRouteDto) + MergeSegmentIndex + LeadEdgeIntoMerge (TaxiSegmentDto), GivingWay, Unjoinable, ExitingRunways, LeadWaitVerdicts + LeadWaitSecond, LeadDepartureBarNodeId + LeadDepartureRunwayEnd + LeadSeenDeparting, ControllerHoldShorts,
                                # ClearingRoute + ClearingBarNodeId + ClearingAttemptedRunways, Navigator (null with neither route); additive, no schema bump
                                # RunwayInfoDto, ApproachClearanceDto, DepartureClearanceDto, PatternWaypointsDto, etc.
+InitialClimbPhaseDto.cs        # VectoredOffDeparture of the initial climb (a part of the record in PhaseSnapshotDto.cs)
 TrafficSidePassPhaseDto.cs     # A traffic side pass under way, with the interrupted course it goes back to
 HoldingShortPhaseDto.AutoCross.cs # Partial of HoldingShortPhaseDto: SaidNoWayAcross
 LandingPhaseDto.LevelHold.cs   # Partial of LandingPhaseDto: the level hold over the runway

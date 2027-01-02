@@ -1030,6 +1030,7 @@ public static class CommandParser
             HoldShort => GroundCommandParser.ParseHoldShort(arg),
             Follow => ParseFollowAirborne(arg, force: false),
             FollowForce => ParseFollowAirborne(arg, force: true),
+            KeepTrafficOffWing => KeepOffWingGrammar.Parse(arg),
             FollowGround => GroundCommandParser.ParseFollowGround(arg),
             GiveWay => GroundCommandParser.ParseGiveWay(arg),
             TaxiAll => GroundCommandParser.ParseTaxiAll(arg),
@@ -2255,18 +2256,8 @@ public static class CommandParser
     {
         // Callsign is optional: bare FOLLOW defaults to the most recently
         // reported-in-sight traffic. The dispatcher handles the null case.
-        if (arg is null)
-        {
-            return PR.Ok(new FollowCommand(null, force));
-        }
-
-        string callsign = arg.Trim();
-        if (callsign.Length == 0)
-        {
-            return PR.Ok(new FollowCommand(null, force));
-        }
-
-        return PR.Ok(new FollowCommand(callsign.ToUpperInvariant(), force));
+        string? callsign = string.IsNullOrWhiteSpace(arg) ? null : arg.Trim().ToUpperInvariant();
+        return PR.Ok(new FollowCommand(callsign, force));
     }
 
     private static PR ParseWaitSeconds(string? arg)

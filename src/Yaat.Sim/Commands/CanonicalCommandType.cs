@@ -232,6 +232,7 @@ public enum CanonicalCommandType
     ClearedVisualApproachForce,
     Follow,
     FollowForce,
+    KeepTrafficOffWing,
     ReportFieldInSight,
     ReportFieldInSightForced,
     ReportTrafficInSight,

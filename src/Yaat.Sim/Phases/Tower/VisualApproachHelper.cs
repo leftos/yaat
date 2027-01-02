@@ -61,7 +61,7 @@ internal static class VisualApproachHelper
         // The pilot just reported losing sight — the in-sight report is consumed with
         // the loss, unlike a command-driven follow cancel (where the pilot still sees
         // the traffic). LastReportedTrafficCallsign survives for a later bare FOLLOW.
-        follower.Approach.HasReportedTrafficInSight = false;
+        follower.Approach.WithdrawTrafficReports();
 
         if (!IsOnVisualApproach(follower))
         {
@@ -278,7 +278,7 @@ internal static class VisualApproachHelper
         }
 
         aircraft.Approach.HasReportedFieldInSight = false;
-        aircraft.Approach.HasReportedTrafficInSight = false;
+        aircraft.Approach.WithdrawTrafficReports();
         aircraft.Approach.SuppressedVisualLoss = AutoGoAroundReasons.None;
         AirborneFollowHelper.ClearFollowState(aircraft);
         aircraft.PendingObservations.RemoveAll(o => o is FieldAcquisitionObservation or TrafficAcquisitionObservation);

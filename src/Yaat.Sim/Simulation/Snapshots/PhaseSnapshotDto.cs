@@ -1858,7 +1858,7 @@ public sealed class RejectedTakeoffPhaseDto : PhaseDto
     public double RollElapsedSeconds { get; init; }
 }
 
-public sealed class InitialClimbPhaseDto : PhaseDto
+public sealed partial class InitialClimbPhaseDto : PhaseDto
 {
     public DepartureInstructionDto? Departure { get; init; }
     public int? AssignedAltitude { get; init; }

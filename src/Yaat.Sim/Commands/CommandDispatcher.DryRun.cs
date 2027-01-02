@@ -43,6 +43,10 @@ public static partial class CommandDispatcher
         AircraftState clone = CloneForDryRun(aircraft, ctx);
         DispatchContext dryCtx = DryRunContext(ctx);
         ParsedBlock firstBlock = compound.Blocks[0];
+        if (clearsPhaseChain && KeepsBesideAMove(firstBlock.Commands))
+        {
+            dryCtx = ClearCopyForKeep(clone, firstBlock.Commands, dryCtx);
+        }
 
         // Model the real dispatch path's pre-application queue clear on the clone so a block whose
         // application reads the queue (a pattern modifier scanning for a queued entry) is validated
@@ -59,7 +63,7 @@ public static partial class CommandDispatcher
 
         // The real path clears the phase chain for a first block the phase gate lets clear it, before anything applies, so
         // the block's later commands meet no phase gate there; the clone keeps its chain (the driver is validated against it
-        // as before) and judges no later command at the gate.
+        // as before), except beside a KEEP, and judges no later command at the gate.
         return DryRunFirstBlock(firstBlock, clone, dryCtx, judgeLaterAtGate: !clearsPhaseChain);
     }
 

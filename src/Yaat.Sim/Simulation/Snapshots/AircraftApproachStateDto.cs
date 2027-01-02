@@ -17,6 +17,14 @@ public sealed class AircraftApproachStateDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public AutoGoAroundReasons SuppressedVisualLoss { get; init; }
     public string? LastReportedTrafficCallsign { get; init; }
+
+    /// <summary>
+    /// Every traffic reported in sight, sorted. Written only when there is any; a snapshot without it remembers
+    /// <see cref="LastReportedTrafficCallsign"/> alone.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? ReportedTraffic { get; init; }
+
     public string? FollowingCallsign { get; init; }
 
     /// <summary>

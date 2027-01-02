@@ -7,7 +7,7 @@ namespace Yaat.Client.Services;
 /// Rewrites partial callsign arguments inside command input text before it is sent
 /// to the server. Mirrors the first-word partial callsign matching that MainViewModel
 /// already performs on the leading callsign prefix — but applies to callsign tokens
-/// at argument positions inside FOLLOW, FOLLOWG, RTIS, RTISF, and the CVA
+/// at argument positions inside FOLLOW, FOLLOWG, KEEP, RTIS, RTISF, and the CVA
 /// <c>FOLLOW &lt;cs&gt;</c> modifier.
 ///
 /// Why this lives in the client: keeps the server strict (<c>SimulationEngine.FindAircraft</c>
@@ -26,6 +26,7 @@ internal static class CallsignArgumentResolver
     [
         CanonicalCommandType.Follow,
         CanonicalCommandType.FollowGround,
+        CanonicalCommandType.KeepTrafficOffWing,
         CanonicalCommandType.ReportTrafficInSight,
         CanonicalCommandType.ReportTrafficInSightForced,
     ];

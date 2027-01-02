@@ -1391,7 +1391,9 @@ stabilized approach / go-around logic. AIM §4-3-5; 7110.65 §5-7-1.b.4 (no mane
 
 ## Traffic side pass — `TrafficSidePass` + `TrafficSidePassPhase`
 
-A VFR aircraft in free flight keeps named traffic off one wing, then goes back on its way. `TrafficSidePass` (`Phases/TrafficSidePass.cs`) is the pure judge, `TrafficSidePassPhase` flies its answer, `InterruptedCourse` holds what the aircraft goes back to, and `Commands/TrafficSidePassHandler.TryKeepOffWing` accepts or refuses. No command reaches the handler, and that the pilot has the traffic in sight is its caller's check. The manoeuvre is lateral only: altitude, speed and their limits stand.
+A VFR aircraft in free flight keeps named traffic off one wing, then goes back on its way. `TrafficSidePass` (`Phases/TrafficSidePass.cs`) is the pure judge, `TrafficSidePassPhase` flies its answer, `InterruptedCourse` holds what the aircraft goes back to, and `Commands/TrafficSidePassHandler.TryKeepOffWing` accepts or refuses.
+
+The command is `KEEP` (`CommandDispatcher.TryKeepTrafficOffWing`), which checks that the pilot has reported that traffic in sight before it calls the handler. The manoeuvre is lateral only: altitude, speed and their limits stand.
 
 **Judging the side and the miss.** The judge takes both aircraft to hold their ground track and speed. It tries offsets from the way back in 5° steps up to the category's largest turn, smallest first and, of a pair, the turn away from the traffic first. The side is the one the traffic is on at the closest approach, so crossing behind the traffic is a way to get it there.
 
@@ -1421,10 +1423,10 @@ The turn is counted in: the aircraft flies on along its present track for half t
 
 A fix counts as passed when it is abeam along its leg or within `FlightPhysics.NavArrivalNm`, and a passed fix stays passed. A skipped fix is recorded as sequenced and its speed reverts apply. An unfinished turn to a heading keeps its direction unless the manoeuvre took the aircraft past the heading. When another instruction replaces the phase, the course is given up and the speeds its crossings replaced come back (`Abandon`).
 
-**Who may be told, and the order of the reasons.** `TryKeepOffWing` accepts an aircraft with no phase under way, or in `InitialClimbPhase` with no departure route still to load and not below its turn gate. A refusal changes nothing and answers "Unable, {reason}", the first that applies:
+**Who may be told, and the order of the reasons.** `TryKeepOffWing` accepts an aircraft with no phase under way, in `InitialClimbPhase` with no departure route still to load and past its turn gate (`IsPastTheTurnGate`), or in another pass, which the new one replaces while keeping its `InterruptedCourse`. A refusal changes nothing and answers "Unable, {reason}", the first that applies:
 
-1. the aircraft's own: on the ground, IFR, an approach clearance pending ("on an approach");
-2. its current phase: on departure, on final, on an approach, going around, air taxiing, already keeping traffic off a wing, following, holding, holding outside the airspace, in a turn, on a military route, else "in the pattern" or "on the ground";
+1. the aircraft's own: on the ground, IFR, an approach clearance pending ("on an approach"), a lifted boundary hold ("holding outside the airspace");
+2. its current phase: on departure, on final, on an approach, going around, air taxiing, following, holding, holding outside the airspace, in a turn, on a military route, else "in the pattern" or "on the ground";
 3. the traffic: no such traffic (its own callsign included), on the ground, or a super, behind which visual separation is not authorized (7110.65 §7-2-1);
 4. the judge (`SidePassRefusal`): the course as it is passes the traffic clear on the other side; head-on with no room; the side is to be had only by passing close ahead; too close.
 

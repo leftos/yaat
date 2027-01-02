@@ -57,8 +57,8 @@ public static class RelativeTraffic
 
     /// <summary>
     /// True when the selected aircraft may follow the right-clicked one in the air: it is airborne and has reported
-    /// that callsign as traffic in sight. Stricter than the sim's FOLLOW gate in <c>CommandDispatcher.TryAirborneFollow</c>,
-    /// which checks only the traffic-in-sight flag.
+    /// that callsign as the last traffic in sight. Stricter than the sim's FOLLOW gate in
+    /// <c>CommandDispatcher.TryAirborneFollow</c>, which takes every traffic reported in sight and not lost since.
     /// </summary>
     public static bool ShouldOfferFollow(IMenuAircraft selected, string rightClickedCallsign) =>
         (!selected.IsOnGround)

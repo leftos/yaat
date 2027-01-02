@@ -140,6 +140,8 @@ Blocks chained after it then fire by the normal rules. A taxi `CROSS`'s trigger 
 
 A `CROSS` that releases a hold with no ground layout (the aircraft's and the dispatch context's both absent) is refused `No ground layout available`, so a block chained behind it never gets an `AfterRunwayCrossing` trigger to wait on.
 
+**A `KEEP` beside a lateral command.** In one block, `RewriteTypedBlocks` (`OrderKeepOffWing`) moves the heading, direct or `CFIX` ahead of the `KEEP`, whichever was typed first, so the aircraft goes there after the pass; a `FOLLOW`, hold or pattern entry there leaves `KEEP` a phase it refuses, which refuses the whole transmission ([command-handlers.md](command-handlers.md#the-phase-gate)).
+
 **A `CROSS` before a `CTO`/`LUAW` in one transmission.** Held short of a *taxiway*, `CROSS 28R; CTO 28L` and the one-block `CROSS 28R, CTO 28L` (7110.65 3-9-10.e) are the same thing: the CROSS installs nothing (`DispatchContext.CrossFeedsFollowingClearance`) and the clearance's implicit taxi crosses its runways (`CommandBlock.CrossingsClearedInTransmission`); a crossing that taxi cannot make refuses the whole transmission up front.
 
 Held short of a *runway*, `CommandDispatcher.NormalizeCrossThenClearanceAtCrossingHold` splits the one-block form into the `;` form first, so the clearance waits behind the crossing like any chained block.

@@ -189,10 +189,13 @@ A fresh unconditional transmission supersedes queued work only on the axes it ta
 3. **Phase-transparent command** → return `null`. `IsPhaseTransparentCommand` (`CommandDispatcher.PhaseGate.cs`) is a **narrow** dispatcher-local
    list — RFIS/RTIS and their forced variants, `Report`, `SafetyAlert`, `WakeAdvisory`, and `CancelAutoDelete` (NODEL). These are pure status setters that must
    never clear a phase; routing them through normal dispatch lets `NavigationCommandHandler` apply them without disturbing the phase.
+3b. **Handler-judged command** → return `null`. `IsPhaseJudgedByHandler` (`CommandDispatcher.KeepOffWing.cs`) is `KEEP`, whose handler judges the phase itself and clears it only once it accepts, so a refusal is the pilot's reason, never a gate's text. Siblings and fired blocks skip the gate for it the same way.
+
+   In a block with a command that moves the aircraft elsewhere, `OrderKeepOffWing` puts that command first and `KEEP` last, so the heading, direct or crossing (`MovesTheAircraft`) drives the gate and the pass is judged from there (`ClearCopyForKeep` for the dry run, `FiredMoveClearsForKeep` when the block fires).
 4. **Sim-control bypass** → return `null`. `IsSimControlBypass` is just `Warp` / `WarpGround` — destructive teleports that wipe
    phase/queue/route *inside the handler*, so the gate has nothing to protect.
 
-   The idle-queue acceptance pre-check (`FlightPhysics.IdlePhaseAcceptsBlock`) skips exactly what steps 2-4 skip (`ReachesPhaseGate` false) and reads `FollowForce` as `Follow` through `PhaseGateType`, so a queued `WARP` never waits on an idle phase that rejects it. It holds a block only when a command is rejected and none clears the phase: a rejected command ahead of the clearing one is refused whole at the fire, not waited on.
+   The idle-queue acceptance pre-check (`FlightPhysics.IdlePhaseAcceptsBlock`) skips what steps 2, 3 and 4 skip (`ReachesPhaseGate` false) and reads `FollowForce` as `Follow` through `PhaseGateType`, so a queued `WARP` never waits on an idle phase that rejects it. It holds a block only when a command is rejected and none clears the phase: a rejected command ahead of the clearing one is refused whole at the fire, not waited on.
 5. **Tower command** → `TryApplyTowerCommand` on the driver. If it returns non-null, the result is used and every **sibling** command in the same block is then applied via `ApplyParallelSibling` — transparent siblings through `ApplyCommand`, the rest through `ApplyNonTransparentSibling`.
 
    That decides a sibling the way a lone command is decided: `UnsupportedCommand` refuses the compound; a command that never reaches the gate (`ReachesPhaseGate` false: the phase-transparent family and `Warp` / `WarpGround`) applies via `ApplyCommand`; a tower handler with an arm for it claims it through `TryApplyTowerCommand`; otherwise `JudgeSiblingAtPhaseGate` asks the active phase's `CanAcceptCommand`.
@@ -325,7 +328,7 @@ client enforces before a command reaches the wire. What lives in Yaat.Sim is the
   closed traffic (`MLT`/`MRT`). Given to an IFR departure they abandon its SID or filed route with no
   amended clearance. Everything else — bare `CTO`, an assigned heading, `CTO RH`, present-position
   hover, `OC`, and `DCT`/`TLDCT`/`TRDCT` — is a routine IFR clearance and is never gated.
-- `IsVfrOnly(command)` — the union: the above plus `FOLLOW` and `CM A`/`CM B`.
+- `IsVfrOnly(command)` — the union: the above plus `FOLLOW`, `KEEP` and `CM A`/`CM B`.
 - `AllowsForIfr(command, mode)` — whether an IFR aircraft may receive it under a given mode.
 
 Client side, two independent surfaces consume that:
@@ -682,6 +685,9 @@ Commands/CommandDispatcher.TaxiFold.cs  # Folds a chained "; CROSS rwy" behind a
 Commands/CommandDispatcher.Follow.cs  # TryAirborneFollow: same-runway pattern-leg FOLLOW = in-place retarget; lead established toward a runway = pattern-aware install on the follower's own side (#352), except a follower already in the final-approach corridor (CanJoinLeadFinalDirectly) keeps the direct VfrFollowPhase in-trail join; the refusals and the sequencing geometry
 Commands/CommandDispatcher.FollowPursuit.cs  # A follower routed to a runwayless lead (TryRouteRunwaylessLead), resequenced after a missed approach or go-around (MissedGoAroundResequence), the join direction (ChooseFollowJoinDirection), InstallVfrFollowPhase
 Commands/CommandDispatcher.FollowFold.cs  # The crossings and runway hold shorts chained right behind a FOLLOWG that the follow takes as it starts (TakeChained, TakeBehindFollow, TakeQueuedBehindFollow)
+Commands/CommandDispatcher.KeepOffWing.cs  # KEEP: the traffic gate, the handler-judged phase rule and the order beside a lateral command
+Commands/KeepOffWingGrammar.cs        # KEEP's registry row and parser (KeepTrafficOffWingCommand is the parsed record)
+Commands/TrafficSidePassHandler.cs    # Accepts or refuses a side pass and installs TrafficSidePassPhase
 Commands/CommandDispatcher.Resolvers.cs  # Airport, runway, field-elevation and taxiway-intersection resolution, BuildMinimalContext
 Commands/AltitudeDirection.cs       # Whether a CM/DM assignment climbs, descends or is already level against the aircraft's actual altitude (Descends, IsLevelAt, MaintainVerb): the one verb the RSP and the pilot readback both use
 Commands/FlightCommandHandler.cs    # Heading, altitude, speed, squawk, direct-to, warp, wait/say commands; a constrained direct-to's plain speed revert carries the Mach mark (ConstrainedDirectSpeedFromMach)

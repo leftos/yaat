@@ -966,6 +966,7 @@ public static partial class PilotResponder
                 armedHold.RunwayEndFacing(aircraft, activeRunways)
             ),
             FollowGroundCommand follow => BuildFollowGroundClause(follow),
+            KeepTrafficOffWingCommand keep => BuildKeepOffWingClause(keep),
             GiveWayCommand giveWay => BuildGiveWayClause(giveWay),
             HoldPositionCommand when HeldOnRunwayEnd(aircraft, activeRunways) is { } runway => BuildHoldingPositionOnRunwayClause(runway),
             ClearedApproachCommand
@@ -974,9 +975,8 @@ public static partial class PilotResponder
             or JoinApproachStraightInCommand
             or PositionTurnAltitudeClearanceCommand => BuildApproachClause(cmd, aircraft)
                 ?? VerbalizeDual(cmd, aircraft.Callsign, speechContext, trace),
-            // PA's altitude is read back only by its own handler readback (FlightCommandHandler.ApplyMaintainPresentAltitude),
-            // which exists only when the PA applied; anywhere else (refused or queued) no altitude is stated, so a refused PA
-            // never reads back an altitude assigned by something else.
+            // PA's altitude is read back only by its handler's readback (FlightCommandHandler.ApplyMaintainPresentAltitude), made
+            // when the PA applied; a refused or queued PA states none, so it never reads back one assigned by something else.
             MaintainPresentAltitudeCommand => Lit("maintain present altitude"),
             // A wake turbulence advisory is acknowledged, not echoed (AIM 4-4-1): "roger" and the callsign. A wake caution inside
             // a takeoff or landing clearance is a flag on that command and never reaches this arm.

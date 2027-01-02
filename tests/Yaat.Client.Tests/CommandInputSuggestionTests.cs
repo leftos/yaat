@@ -62,6 +62,20 @@ public sealed class CommandInputSuggestionTests : IDisposable
         Assert.Contains(controller.Suggestions, s => s.Text == "UAL900");
     }
 
+    /// <summary>The side first, each once, then the callsigns.</summary>
+    [Theory]
+    [InlineData("KEEP ", "L,R")]
+    [InlineData("KEEP L ", "AAL1234,SWA456")]
+    [InlineData("KEEP r ", "AAL1234,SWA456")]
+    public void Keep_OffersTheSideThenTheCallsigns(string text, string expected)
+    {
+        CommandInputController controller = Controller();
+
+        controller.UpdateSuggestions(text, text.Length, [Ac("AAL1234"), Ac("SWA456")], Scheme);
+
+        Assert.Equal(expected.Split(','), controller.Suggestions.Select(s => s.Text));
+    }
+
     [Fact]
     public void Follow_PartialArg_FiltersBySubstring()
     {
