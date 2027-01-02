@@ -17,7 +17,6 @@ using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Sim;
-using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Situation;
@@ -127,22 +126,7 @@ public class QuickCommandStripTests
         using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
         // Preset taxi route opens its designed flyout of two-line route rows (PresetTaxiRouteFlyoutTests covers the rest);
         // a row's command still closes the flyout and the menu.
-        var host = new RecordingMenuHost("")
-        {
-            Session = new(
-                "AB",
-                false,
-                VfrCommandsForIfr.None,
-                _ => [new CatalogQuickCommandEntry(MenuIds.GroundTaxiPreset, null)],
-                SoloAdvisoryPrefill.TrueValues,
-                false,
-                CommandScheme.Default(),
-                ShowQuickCommandIcons: true,
-                ActiveTcp: null,
-                ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
-            ),
-        };
+        var host = new RecordingMenuHost("") { Session = RecordingMenuHost.SessionListing("AB", MenuIds.GroundTaxiPreset) };
         host.PresetTaxiChoices.Add(RecordingMenuHost.PresetRow("TERMINAL to 30", "TAXI T U W RWY 30"));
         AircraftModel ac = Fixture("taxiing");
         ContextMenu menu = OpenInWindow(Build(ac, host));
@@ -243,19 +227,7 @@ public class QuickCommandStripTests
     ) =>
         new("")
         {
-            Session = new(
-                "AB",
-                false,
-                VfrCommandsForIfr.None,
-                _ => [new CatalogQuickCommandEntry(MenuIds.GroundTaxiToRunway, null)],
-                SoloAdvisoryPrefill.TrueValues,
-                false,
-                CommandScheme.Default(),
-                ShowQuickCommandIcons: true,
-                ActiveTcp: null,
-                ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
-            ),
+            Session = RecordingMenuHost.SessionListing("AB", MenuIds.GroundTaxiToRunway),
             TaxiToRunway = new TaxiToRunwayMenu(new TaxiToRunwayEndList(ends, search)),
         };
 

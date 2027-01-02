@@ -37,17 +37,29 @@ public static class PatternRunwayChoices
 
     private static readonly ILogger Log = AppLog.CreateLogger("PatternRunwayChoices");
 
-    /// <summary>The airport a pattern entry offers runways at: the aircraft's destination, else its departure airport; null without either.</summary>
-    public static string? AirportOf(IMenuAircraft? aircraft)
+    /// <summary>
+    /// The airport a pattern entry offers runways at: the aircraft's destination, else <paramref name="primaryAirportId"/>, else
+    /// its departure airport; null without any of them.
+    /// </summary>
+    /// <param name="aircraft">The aircraft the menu commands; null gives null.</param>
+    /// <param name="primaryAirportId">The room's primary airport (<see cref="MenuSession.PrimaryAirportId"/>); null without one.</param>
+    public static string? AirportOf(IMenuAircraft? aircraft, string? primaryAirportId)
     {
         if (aircraft is null)
         {
             return null;
         }
 
-        string airport = !string.IsNullOrEmpty(aircraft.Destination) ? aircraft.Destination : aircraft.Departure;
-        return !string.IsNullOrEmpty(airport) ? airport : null;
+        string?[] inOrder = [aircraft.Destination, primaryAirportId, aircraft.Departure];
+        return inOrder.FirstOrDefault(airport => !string.IsNullOrEmpty(airport));
     }
+
+    /// <summary>
+    /// The runway <paramref name="aircraft"/> is assigned at its pattern entries' airport; empty for none. An aircraft with no
+    /// destination and no phase still shows the runway it departed, which says nothing about the airport it is going to.
+    /// </summary>
+    public static string AssignedRunwayOf(IMenuAircraft aircraft) =>
+        string.IsNullOrEmpty(aircraft.Destination) && string.IsNullOrEmpty(aircraft.CurrentPhase) ? "" : aircraft.AssignedRunway;
 
     /// <summary>
     /// Every runway end at <paramref name="airport"/>, the ends in <paramref name="activeArrivalEnds"/> first and the rest
@@ -101,17 +113,18 @@ public static class PatternRunwayChoices
 
     /// <summary>
     /// The glyph the strip shows for <paramref name="entryId"/> on <paramref name="aircraft"/>'s menu: for a pattern entry
-    /// with a runway assigned that resolves at the aircraft's airport (<see cref="AirportOf"/>), that runway's rotated glyph;
+    /// with a runway assigned that resolves at the entry's airport (<see cref="AirportOf"/>), that runway's rotated glyph;
     /// otherwise <paramref name="glyph"/>, the entry's own.
     /// </summary>
-    public static QuickCommandGlyph StripGlyph(string entryId, QuickCommandGlyph glyph, IMenuAircraft aircraft)
+    public static QuickCommandGlyph StripGlyph(string entryId, QuickCommandGlyph glyph, IMenuAircraft aircraft, string? primaryAirportId)
     {
-        if (!PatternEntryIds.Contains(entryId) || (aircraft.AssignedRunway.Length == 0) || (AirportOf(aircraft) is not { } airport))
+        string assigned = AssignedRunwayOf(aircraft);
+        if (!PatternEntryIds.Contains(entryId) || (assigned.Length == 0) || (AirportOf(aircraft, primaryAirportId) is not { } airport))
         {
             return glyph;
         }
 
-        return (End(airport, aircraft.AssignedRunway) is { } end) ? Glyph(entryId, end) : glyph;
+        return (End(airport, assigned) is { } end) ? Glyph(entryId, end) : glyph;
     }
 
     /// <summary>

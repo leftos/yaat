@@ -389,6 +389,7 @@ public sealed partial class SimulationEngine
             IsControllerAi = d.IsControllerAi,
             ActingAs = d.ActingAs,
             GivenBeforeHold = d.GivenBeforeHold,
+            DestinationNamed = d.DestinationNamed,
             ReportPledges = d.ReportPledges,
             ScriptedArm = ScriptedArmFor(d.ActingAs),
             FacilityHint = HintOf(d, Scenario?.StudentPosition?.FacilityId),

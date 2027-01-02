@@ -574,6 +574,7 @@ public partial class CommandBlock
             CrossFeedsFollowingClearance = CrossFeedsFollowingClearance,
             RunwaysCrossedInTransmission = RunwaysCrossedInTransmission is { } crossed ? [.. crossed] : null,
             GivenBeforeHold = GivenBeforeHold,
+            DestinationNamed = DestinationNamed,
         };
 
     public static CommandBlock FromSnapshot(CommandBlockDto dto) =>
@@ -616,6 +617,7 @@ public partial class CommandBlock
             CrossFeedsFollowingClearance = dto.CrossFeedsFollowingClearance,
             RunwaysCrossedInTransmission = dto.RunwaysCrossedInTransmission is { Count: > 0 } crossed ? [.. crossed] : null,
             GivenBeforeHold = dto.GivenBeforeHold,
+            DestinationNamed = dto.DestinationNamed,
             // ApplyAction is NOT restored here (no DispatchContext): SimulationEngine.RehydrateRestoredQueueBlocks rebuilds it and
             // ParsedCommands before the queue can fire, and ProcessTriggeredTrackBlocks re-dispatches track commands.
         };
@@ -1088,7 +1090,7 @@ internal ref struct TransmissionSet
 /// Ticks independently of the phase system; when expired, the payload dispatches
 /// fresh through <see cref="Commands.CommandDispatcher.DispatchCompound"/>.
 /// </summary>
-public sealed class DeferredDispatch
+public sealed partial class DeferredDispatch
 {
     public double RemainingSeconds { get; set; }
     public double RemainingDistanceNm { get; set; }
@@ -1172,12 +1174,6 @@ public sealed class DeferredDispatch
     /// </summary>
     public ClosedPilotRequest? ClosedRequest { get; set; }
 
-    /// <summary>
-    /// Set by a <c>HOLD</c> given after this (<see cref="Commands.DispatchContext.GivenBeforeHold"/>) and never taken back: whatever HOLD
-    /// stands when it fires is later still. Snapshot-serialized.
-    /// </summary>
-    public bool GivenBeforeHold { get; set; }
-
     public DeferredDispatch(double seconds, Commands.CompoundCommand payload)
     {
         RemainingSeconds = seconds;
@@ -1215,6 +1211,7 @@ public sealed class DeferredDispatch
             ActingAs = ActingAs?.ToSnapshot(),
             ClosedRequest = ClosedRequest?.ToSnapshot(),
             GivenBeforeHold = GivenBeforeHold,
+            DestinationNamed = DestinationNamed,
         };
 
     public static DeferredDispatch? FromSnapshot(DeferredDispatchDto dto, string? aircraftRoute, Commands.FixResolutionContext ctx)
@@ -1250,7 +1247,7 @@ public sealed class DeferredDispatch
         // BEHIND whose target has since been deleted is rejected and its clearance discarded. Reaction delays store
         // the whole command as their payload and carry no gate, so they are left intact.
         CompoundCommand payload = parseResult.Value!;
-        if (!dto.IsReactionDelay && Commands.CommandDispatcher.StripDeferralGateBlocks(payload) is { } payloadBlocks)
+        if (!dto.IsReactionDelay && Commands.CommandDispatcher.RestoredPayloadBlocks(payload, dto.DestinationNamed) is { } payloadBlocks)
         {
             // Mirror the dispatch path's SourceText handling: the give-way payload carries the original text, the
             // WAIT payload does not.
@@ -1268,6 +1265,7 @@ public sealed class DeferredDispatch
                 FacilityHint = dto.FacilityHint,
                 ActingAs = actingAs,
                 GivenBeforeHold = dto.GivenBeforeHold,
+                DestinationNamed = dto.DestinationNamed,
             };
         }
 
@@ -1281,6 +1279,7 @@ public sealed class DeferredDispatch
                 FacilityHint = dto.FacilityHint,
                 ActingAs = actingAs,
                 GivenBeforeHold = dto.GivenBeforeHold,
+                DestinationNamed = dto.DestinationNamed,
             };
         }
 
@@ -1296,6 +1295,7 @@ public sealed class DeferredDispatch
             OvertakenBy = [.. (dto.OvertakenBy ?? []).Select(Commands.Overtake.FromSnapshot)],
             ActingAs = actingAs,
             GivenBeforeHold = dto.GivenBeforeHold,
+            DestinationNamed = dto.DestinationNamed,
             ClosedRequest = (dto.ClosedRequest is { } closed) ? ClosedPilotRequest.FromSnapshot(closed) : null,
         };
     }

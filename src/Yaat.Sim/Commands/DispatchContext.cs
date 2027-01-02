@@ -200,6 +200,14 @@ public sealed record DispatchContext
     public int TransmissionId { get; internal init; }
 
     /// <summary>
+    /// Whether an <c>APT</c> earlier in the transmission gave the aircraft its destination: a pattern entry behind it
+    /// (<c>APT KOAK, ERD 28R</c>) is at the destination the aircraft has when the entry applies, though it still climbs out of the
+    /// runway it departed elsewhere. Carried across a wait by <see cref="CommandBlock.DestinationNamed"/> and
+    /// <see cref="DeferredDispatch.DestinationNamed"/>.
+    /// </summary>
+    public bool DestinationNamed { get; internal init; }
+
+    /// <summary>
     /// The runways a <c>CROSS</c> (runways named, no hold short) cleared earlier in the transmission than the command being
     /// applied, or null when none did. It has two sources: a CROSS earlier in the same
     /// block (set per command as the block applies) or in an earlier block (set when the block is built and carried on it,

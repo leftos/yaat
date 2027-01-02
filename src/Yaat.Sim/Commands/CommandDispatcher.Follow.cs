@@ -784,6 +784,7 @@ public static partial class CommandDispatcher
         PatternDirection joinDirection = ChooseFollowJoinDirection(aircraft, establishedLead.Phases.TrafficDirection, leadRunway);
         CommandResult entryResult = EnterPatternForFollow(
             aircraft,
+            leadRunway,
             new EnterPatternRequest
             {
                 RequestedDirection = joinDirection,

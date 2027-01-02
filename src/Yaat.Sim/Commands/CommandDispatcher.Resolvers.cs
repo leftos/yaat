@@ -137,6 +137,13 @@ public static partial class CommandDispatcher
         : aircraft.FlightPlan.Destination is { Length: > 0 } dest ? dest
         : null;
 
+    /// <summary>
+    /// The airport a pattern entry's runway is at because the transmission named it (<see cref="DispatchContext.DestinationNamed"/>): the
+    /// destination the aircraft has now, a later <c>APT</c>'s included. Null when none was named.
+    /// </summary>
+    private static string? NamedAirport(AircraftState aircraft, DispatchContext ctx) =>
+        (ctx.DestinationNamed && (aircraft.FlightPlan.Destination is { Length: > 0 } destination)) ? destination : null;
+
     internal static string RunwayLabel(AircraftState aircraft) => RunwayLabel(aircraft.Phases?.AssignedRunway);
 
     /// <summary>The <c>, Runway 28L</c> suffix a readback carries for <paramref name="runway"/>; empty for none.</summary>

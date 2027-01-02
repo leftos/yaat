@@ -825,13 +825,15 @@ public static partial class CommandDispatcher
 
     /// <summary>
     /// The context the rest of a compound runs in after <paramref name="head"/> applied: when the head changed an airborne
-    /// aircraft's destination, the ground layout <see cref="ChangeDestination"/> switched it to; otherwise unchanged.
+    /// aircraft's destination, marked as named and on the ground layout <see cref="ChangeDestination"/> switched it to; otherwise
+    /// unchanged.
     /// </summary>
     private static DispatchContext AfterDestinationChange(ParsedBlock head, AircraftState aircraft, DispatchContext ctx) =>
-        (!aircraft.IsOnGround && head.Commands.Any(cmd => cmd is ChangeDestinationCommand) && (aircraft.Ground.Layout is { } layout))
+        (!aircraft.IsOnGround && head.Commands.Any(cmd => cmd is ChangeDestinationCommand))
             ? ctx with
             {
-                GroundLayout = layout,
+                DestinationNamed = true,
+                GroundLayout = aircraft.Ground.Layout ?? ctx.GroundLayout,
             }
             : ctx;
 

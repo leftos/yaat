@@ -58,6 +58,7 @@ public sealed class SplitBlockPreservationTests : IDisposable
         ["CrossFeedsFollowingClearance"] = "CreateBlock",
         ["RunwaysCrossedInTransmission"] = "CreateBlock",
         ["GivenBeforeHold"] = "CreateBlock",
+        ["DestinationNamed"] = "CreateBlock",
         ["FacilityHint"] = "CreateBlock",
         // Runtime state explicitly copied by SplitBlockNonConflicting:
         ["WaitRemainingSeconds"] = "copied",
@@ -135,6 +136,7 @@ public sealed class SplitBlockPreservationTests : IDisposable
         original.FollowsFinishedDirect = true;
         original.RunwaysCrossedInTransmission = ["28R"];
         original.GivenBeforeHold = true;
+        original.DestinationNamed = true;
 
         // A fresh immediate vertical supersede conflicts with the CM half only, so the block is split.
         ParseResult<CompoundCommand> supersede = CommandParser.ParseCompound("CM 080");
@@ -170,6 +172,7 @@ public sealed class SplitBlockPreservationTests : IDisposable
         Assert.True(survivor.FollowsFinishedDirect);
         Assert.Equal("28R", Assert.Single(survivor.RunwaysCrossedInTransmission ?? []));
         Assert.True(survivor.GivenBeforeHold);
+        Assert.True(survivor.DestinationNamed);
         Assert.False(survivor.IsApplied);
     }
 

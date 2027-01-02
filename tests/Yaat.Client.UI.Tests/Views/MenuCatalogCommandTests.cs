@@ -4418,7 +4418,7 @@ public class MenuCatalogCommandTests
     }
 
     /// <summary>
-    /// Without a destination the entry lists the departure runways; with a runway assigned it is the same flyout, not a leaf
+    /// With no destination or primary airport the entry lists the departure runways; with a runway assigned it is the same flyout, not a leaf
     /// beside an "(other)" flyout (ruling 2: one entry per verb, its flyout holding every choice).
     /// </summary>
     [AvaloniaFact]
@@ -4432,11 +4432,11 @@ public class MenuCatalogCommandTests
         var withDefault = new FakeMenuAircraft { Departure = ApproachAirport, AssignedRunway = "30" };
 
         MenuItem? list = MenuCatalog.Get(MenuIds.PatternEnterRightBase).Build(noDefault, Context(), host);
-        Click(PatternRunwayRow(list, "Enter right base", runways, "28R"));
+        Click(PatternRunwayRow(list, "Enter right base at KOAK", runways, "28R"));
         MenuItem? assigned = MenuCatalog.Get(MenuIds.PatternEnterRightBase).Build(withDefault, Context(), host);
-        Click(PatternRunwayRow(assigned, "Enter right base", runways, "28R"));
+        Click(PatternRunwayRow(assigned, "Enter right base at KOAK", runways, "28R"));
 
-        Assert.Equal([(Callsign, "ERB 28R", Initials), (Callsign, "ERB 28R", Initials)], host.Sent);
+        Assert.Equal([(Callsign, "APT KOAK, ERB 28R", Initials), (Callsign, "APT KOAK, ERB 28R", Initials)], host.Sent);
     }
 
     [AvaloniaFact]

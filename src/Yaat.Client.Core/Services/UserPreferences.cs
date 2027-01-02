@@ -142,13 +142,6 @@ public sealed partial class UserPreferences
     private const int ScenarioBackupsKeptMax = LocalScenarioStore.MaxBackupsKept;
 
     /// <summary>
-    /// Version of the preferences file this build writes. It gates one-time preference migrations: a file below it is
-    /// migrated once when loaded and saved back at this version, so a migrated value the user changes afterwards is
-    /// kept. A file written before the field existed (≤ 0.13.1) reads as 0.
-    /// </summary>
-    internal const int CurrentPreferencesVersion = 9;
-
-    /// <summary>
     /// The <see cref="SavedPrefs.ScopeProfileByPositionType"/> key of rooms with no student position type: a scenario without one, or a
     /// callsign suffix <see cref="Yaat.Sim.AtcPositionTypeClassifier"/> does not classify. No real type can be "*".
     /// </summary>
@@ -271,7 +264,9 @@ public sealed partial class UserPreferences
     /// every EuroScope profile pick becomes the STARS profile with the EuroScope datablock setting
     /// (<see cref="MigrateEuroScopeProfile"/>). v7 → v8: every stored quick-command list of a VFR situation gains the Draw heading
     /// and Draw route rows its default gained (<see cref="InsertDrawRouteRows"/>). v8 → v9: every stored quick-command list of Holding on the ground,
-    /// Taxiing and Holding short gains Push back past… (<see cref="InsertPushBackPastRow"/>).
+    /// Taxiing and Holding short gains Push back past… (<see cref="InsertPushBackPastRow"/>). v9 → v10: a stored VFR flight following
+    /// list loses Expect approach, the first row a step removes, and gains the pattern entries
+    /// (<see cref="ReplaceExpectApproachWithPatternEntries"/>).
     /// </summary>
     private void MigratePreferences()
     {
@@ -302,23 +297,6 @@ public sealed partial class UserPreferences
             Log.CouldNotSaveMigratedPreferencesTo(ex, _filePath);
         }
     }
-
-    /// <summary>
-    /// The migration steps in version order, each the version it brings the file to and its step, which takes the version the
-    /// file was at for its log line. <see cref="MigratePreferences"/> runs every step above the file's version.
-    /// </summary>
-    private (int Version, Action<int> Step)[] MigrationSteps() =>
-        [
-            (1, MigrateToV1),
-            (2, from => LogMigratedToV2(from, InsertTrackCoordinationRows())),
-            (3, from => LogMigratedToV3(from, InsertVfrAltitudeRows())),
-            (4, MigrateToV4),
-            (5, from => LogMigratedToV5(from, InsertIdentRow())),
-            (6, from => LogMigratedToV6(from, MigrateEuroScopeMode())),
-            (7, from => LogMigratedToV7(from, MigrateEuroScopeProfile())),
-            (8, from => LogMigratedToV8(from, InsertDrawRouteRows())),
-            (9, from => LogMigratedToV9(from, InsertPushBackPastRow())),
-        ];
 
     /// <summary>The v1 step: auto arrival spacing on an occupied runway (TWR) reset to off.</summary>
     private void MigrateToV1(int fromVersion)
@@ -588,7 +566,7 @@ public sealed partial class UserPreferences
     /// Replaces each stored list but Live traffic's with what <paramref name="rewrite"/> makes of it, dropping a list that then
     /// equals its default, as <see cref="SetQuickCommandList"/> does.
     /// </summary>
-    /// <returns>How many stored lists gained an entry.</returns>
+    /// <returns>How many stored lists changed.</returns>
     private int RewriteStoredLists(Func<AircraftSituation, IReadOnlyList<QuickCommandEntry>, List<QuickCommandEntry>> rewrite)
     {
         int changed = 0;
@@ -596,7 +574,7 @@ public sealed partial class UserPreferences
         {
             IReadOnlyList<QuickCommandEntry> stored = _quickCommandLists[situation];
             List<QuickCommandEntry> entries = rewrite(situation, stored);
-            changed += (entries.Count > stored.Count) ? 1 : 0;
+            changed += entries.SequenceEqual(stored) ? 0 : 1;
             if (QuickCommandDefaults.IsDefault(situation, entries))
             {
                 _quickCommandLists.Remove(situation);

@@ -72,6 +72,7 @@ public static partial class CommandDispatcher
                 FacilityHint = ctx.FacilityHint,
                 ActingAs = ctx.ActingAs,
                 GivenBeforeHold = ctx.GivenBeforeHold,
+                DestinationNamed = ctx.DestinationNamed,
             };
             timerDesc = $"{waitCmd.Seconds}s";
         }
@@ -85,6 +86,7 @@ public static partial class CommandDispatcher
                 FacilityHint = ctx.FacilityHint,
                 ActingAs = ctx.ActingAs,
                 GivenBeforeHold = ctx.GivenBeforeHold,
+                DestinationNamed = ctx.DestinationNamed,
             };
             timerDesc = $"{waitDistCmd.DistanceNm}nm";
         }
@@ -165,6 +167,20 @@ public static partial class CommandDispatcher
     }
 
     /// <summary>
+    /// <see cref="StripDeferralGateBlocks"/> for a deferral restored from its source text. When <paramref name="destinationNamed"/>, the
+    /// blocks ahead of the gate applied at issue (<c>APT KOAK; WAIT 60 ERD 28R</c>) and stay out of the payload: applied again, the
+    /// <c>APT</c> would undo a destination given since.
+    /// </summary>
+    internal static List<ParsedBlock>? RestoredPayloadBlocks(CompoundCommand compound, bool destinationNamed) =>
+        StripDeferralGateBlocks(
+            destinationNamed ? new CompoundCommand([.. compound.Blocks.SkipWhile(block => !HoldsDeferralGate(block))]) : compound
+        );
+
+    private static bool HoldsDeferralGate(ParsedBlock block) =>
+        (block.Condition is GiveWayCondition)
+        || ((block.Condition is null) && block.Commands.Exists(command => command is WaitCommand or WaitDistanceCommand));
+
+    /// <summary>
     /// Whether <see cref="TryDeferLeadingWait"/> defers <paramref name="compound"/>: an unconditioned first block holding a
     /// <c>WAIT</c>/<c>WAITD</c> with something left to run once it is stripped (a bare WAIT is queued instead).
     /// </summary>
@@ -211,6 +227,7 @@ public static partial class CommandDispatcher
                 FacilityHint = ctx.FacilityHint,
                 ActingAs = ctx.ActingAs,
                 GivenBeforeHold = ctx.GivenBeforeHold,
+                DestinationNamed = ctx.DestinationNamed,
             }
         );
         return new CommandResult(true, $"After {gw.TargetCallsign} passes: {payloadDesc}");

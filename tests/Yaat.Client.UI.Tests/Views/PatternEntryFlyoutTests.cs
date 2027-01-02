@@ -18,7 +18,8 @@ using Yaat.Sim.Testing;
 namespace Yaat.Client.UI.Tests.Views;
 
 /// <summary>
-/// The pattern entries' runway flyout: one row per runway end at the destination (else the departure airport), the room's
+/// The pattern entries' runway flyout: one row per runway end at the destination (else the room's primary airport, else the
+/// departure airport, each then named in the header and sent as the destination with <c>APT</c>), the room's
 /// arrival and both-way active ends first, a separator, then the rest; within each group the ends the type can land on
 /// first and the short ones last, dimmed with a "short" note and still clickable. Each row's glyph is the entry's
 /// lands-west glyph rotated by the end's true course less 270°, and Make straight-in's is mirrored onto the right-traffic
@@ -296,6 +297,117 @@ public class PatternEntryFlyoutTests
         && (focused.GetSelfAndVisualAncestors().OfType<MenuItem>().FirstOrDefault()?.Header is MenuGlyphRow row)
             ? row.Label
             : "none";
+
+    private static MenuContext ContextAt(string? primaryAirport)
+    {
+        MenuContext context = Context();
+        return context with { Session = context.Session with { PrimaryAirportId = primaryAirport } };
+    }
+
+    /// <summary>A C172 with no destination and no phase that departed <paramref name="departure"/>, "" for none.</summary>
+    private static AircraftModel NoDestination(string departure, string assignedRunway)
+    {
+        AircraftModel aircraft = Arrival("C172", assignedRunway);
+        aircraft.Destination = "";
+        aircraft.Departure = departure;
+        return aircraft;
+    }
+
+    /// <summary>A C172 with no destination holding VFR, assigned <paramref name="assignedRunway"/>.</summary>
+    private static AircraftModel HoldingWithRunway(string assignedRunway)
+    {
+        AircraftModel aircraft = NoDestination("", assignedRunway);
+        aircraft.CurrentPhase = "HoldingPattern";
+        return aircraft;
+    }
+
+    /// <summary>
+    /// With no destination the rows are the primary airport's, also for an aircraft that departed another field, and the
+    /// header and the command sent name it.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("KHWD")]
+    public void NoDestination_OffersThePrimaryAirportsRunways_AndSendsItAsTheDestination(string departure)
+    {
+        TestVnasData.EnsureInitialized();
+        RecordingMenuHost host = Host();
+
+        MenuItem flyout = MenuCatalog.Get(MenuIds.PatternEnterRightDownwind).Build(NoDestination(departure, ""), ContextAt(Oak), host)!;
+
+        Assert.Equal(["Runway 10L", "Runway 10R", "Runway 12", "Runway 15", "Runway 28L", "Runway 28R", "Runway 30", "Runway 33"], Outline(flyout));
+        Assert.EndsWith(Oak, flyout.Header as string, StringComparison.Ordinal);
+        Assert.Equal("APT KOAK, ERD 28R", Row(flyout, "28R").Command);
+        RowItem(flyout, "28R").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Equal([(Callsign, "APT KOAK, ERD 28R", Initials)], host.Sent);
+    }
+
+    /// <summary>A destination wins over the primary airport, and neither the header nor the command names it.</summary>
+    [AvaloniaFact]
+    public void WithADestination_ThePrimaryAirportIsNotUsed()
+    {
+        TestVnasData.EnsureInitialized();
+        RecordingMenuHost host = Host();
+
+        MenuItem flyout = MenuCatalog.Get(MenuIds.PatternEnterRightDownwind).Build(Arrival("C172", ""), ContextAt("KSFO"), host)!;
+        RowItem(flyout, "28R").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+
+        Assert.DoesNotContain(Oak, flyout.Header as string, StringComparison.Ordinal);
+        Assert.Equal([(Callsign, "ERD 28R", Initials)], host.Sent);
+    }
+
+    /// <summary>At an airport without runway data the entry is the assigned runway's leaf, which names the airport too.</summary>
+    [AvaloniaFact]
+    public void NoDestination_AssignedRunwayLeaf_SendsThePrimaryAirportToo()
+    {
+        TestVnasData.EnsureInitialized();
+        RecordingMenuHost host = Host();
+
+        MenuItem leaf = MenuCatalog.Get(MenuIds.PatternEnterFinal).Build(HoldingWithRunway("09L"), ContextAt("ZZZZ"), host)!;
+        leaf.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+
+        Assert.Empty(leaf.Items);
+        Assert.Equal([(Callsign, "APT ZZZZ, EF 09L", Initials)], host.Sent);
+    }
+
+    /// <summary>With no destination the strip's glyph is turned to the assigned runway at the primary airport.</summary>
+    [AvaloniaFact]
+    public void StripGlyph_NoDestination_IsTheAssignedRunwaysAtThePrimaryAirport()
+    {
+        TestVnasData.EnsureInitialized();
+        QuickCommandEntry[] entries = [new CatalogQuickCommandEntry(MenuIds.PatternEnterLeftDownwind, null)];
+
+        QuickCommandResolution resolution = QuickCommandResolver.Resolve(entries, HoldingWithRunway("28R"), ContextAt(Oak), _ => true);
+
+        Assert.Equal(TrueCourse("28R") - 270, Assert.Single(resolution.Strip).Glyph.RotationDegrees, 6);
+    }
+
+    /// <summary>
+    /// An aircraft that has finished its departure still shows the runway it took off from, here KHWD 28R: the strip keeps the
+    /// entry's own glyph, the flyout at KOAK opens on no row, and without runway data there is no row for it.
+    /// </summary>
+    [AvaloniaFact]
+    public void NoDestination_TheRunwayLeftFromTheDeparture_IsNotTakenAsAssigned()
+    {
+        TestVnasData.EnsureInitialized();
+        AircraftModel departed = NoDestination("KHWD", "28R");
+        QuickCommandEntry[] entries = [new CatalogQuickCommandEntry(MenuIds.PatternEnterLeftDownwind, null)];
+
+        QuickCommandResolution resolution = QuickCommandResolver.Resolve(entries, departed, ContextAt(Oak), _ => true);
+        MenuItem noRunwayData = MenuCatalog.Get(MenuIds.PatternEnterFinal).Build(departed, ContextAt("ZZZZ"), Host())!;
+        MenuItem flyout = MenuCatalog.Get(MenuIds.PatternEnterLeftDownwind).Build(departed, ContextAt(Oak), Host())!;
+        var window = new Window { Width = 600, Height = 900 };
+        window.Show();
+        var menu = new ContextMenu { Items = { flyout } };
+        menu.Open(window);
+        Dispatcher.UIThread.RunJobs();
+        flyout.IsSubMenuOpen = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(QuickCommandGlyphs.For(MenuIds.PatternEnterLeftDownwind), Assert.Single(resolution.Strip).Glyph);
+        Assert.False(noRunwayData.IsEnabled);
+        Assert.NotEqual("Runway 28R", FocusedRow(window));
+    }
 
     [AvaloniaFact]
     public void DepartureOnlyActiveRunway_IsGroupedWithTheInactive()

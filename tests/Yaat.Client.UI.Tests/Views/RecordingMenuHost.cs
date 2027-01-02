@@ -312,8 +312,20 @@ internal sealed class RecordingMenuHost(string input) : IMenuHost
             ShowQuickCommandIcons: true,
             ActiveTcp: null,
             ActivePositionCallsign: null,
-            ActiveTrackFacilityId: null
+            ActiveTrackFacilityId: null,
+            PrimaryAirportId: null
         );
+
+    /// <summary>
+    /// The default session with every situation's quick commands listing <paramref name="catalogIds"/>, each under its catalog
+    /// flight rules.
+    /// </summary>
+    public static MenuSession SessionListing(string initials, params string[] catalogIds) =>
+        new RecordingMenuHost("").Session with
+        {
+            Initials = initials,
+            QuickCommandLists = _ => [.. catalogIds.Select(id => new CatalogQuickCommandEntry(id, null))],
+        };
 
     /// <summary>The callsign lists the RPO items were asked for, in order; the host answers none.</summary>
     public List<IReadOnlyList<string>> RpoRequests { get; } = [];

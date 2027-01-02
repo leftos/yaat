@@ -38,7 +38,7 @@ Reviewed by `aviation-sim-expert` against 7110.65 / AIM (2026-09-28). Order is m
 | 7 | Departing | Takeoff (airborne), InitialClimb, DepartureProcedure | Fly heading ▸, Maintain ▸, Climb via SID (IFR, SID assigned), Direct to…, Speed ▸ |
 | 8a | IFR enroute / climbing | airborne IFR, no special phase, not inbound | Fly heading ▸, Maintain ▸, Direct to…, Speed ▸, Hold ▸, Cross fix |
 | 8b | IFR arrival | airborne IFR inbound to destination, not on an approach | Descend via STAR (IFR), Maintain ▸, Speed ▸, Fly heading ▸, Direct to…, Expect approach…, Hold ▸ |
-| 8c | VFR flight following | airborne VFR, not in or near the pattern | Report traffic in sight, Fly heading ▸, Maintain ▸, Direct to…, Expect approach… |
+| 8c | VFR flight following | airborne VFR, not in or near the pattern | Report traffic in sight, Fly heading ▸, Maintain ▸, Direct to…, Enter left / right downwind, Enter left / right base, Make straight-in (these five only with no destination) |
 | 9 | Approach | ApproachNavigation, InterceptCourse, ProcedureTurn | Cleared approach ▸ (hidden once cleared), Maintain ▸, Speed ▸ (hidden inside FAF / 5 NM), Report field in sight, Cleared visual ▸ (IFR, after field in sight), Cleared to land |
 | 10 | Holding | HoldingPattern, VfrHold | Exit hold, Cleared approach ▸, Direct to…, Maintain ▸, Expect further clearance time |
 | 11 | Pattern | pattern phases | Cleared to land, Option / Touch-and-go (after CTL for IFR), Follow… / sequence, Extend, Make short approach, 360 L/R, Turn base, Go around |

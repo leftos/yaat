@@ -65,6 +65,11 @@ public static class QuickCommandResolver
         [MenuIds.SquawkIdent] = (ac, _) => AircraftCommandApplicability.ShowsIdentWhenUntracked(ac),
         [MenuIds.TrackCancelHandoff] = AircraftCommandApplicability.ShowsCancelHandoff,
         [MenuIds.TrackAcknowledgePointout] = AircraftCommandApplicability.ShowsAcknowledgePointout,
+        [MenuIds.PatternEnterLeftDownwind] = (ac, _) => ShowsPatternEntry(ac),
+        [MenuIds.PatternEnterRightDownwind] = (ac, _) => ShowsPatternEntry(ac),
+        [MenuIds.PatternEnterLeftBase] = (ac, _) => ShowsPatternEntry(ac),
+        [MenuIds.PatternEnterRightBase] = (ac, _) => ShowsPatternEntry(ac),
+        [MenuIds.PatternEnterFinal] = (ac, _) => ShowsPatternEntry(ac),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>
@@ -137,9 +142,13 @@ public static class QuickCommandResolver
         }
 
         QuickCommandResolution split = QuickCommandGlyphs.Split(shown);
+        string? primary = context.Session.PrimaryAirportId;
         return split with
         {
-            Strip = [.. split.Strip.Select(item => item with { Glyph = PatternRunwayChoices.StripGlyph(item.Entry.Id, item.Glyph, aircraft) })],
+            Strip =
+            [
+                .. split.Strip.Select(item => item with { Glyph = PatternRunwayChoices.StripGlyph(item.Entry.Id, item.Glyph, aircraft, primary) }),
+            ],
         };
     }
 
@@ -189,6 +198,13 @@ public static class QuickCommandResolver
 
         return item;
     }
+
+    /// <summary>
+    /// Whether a pattern entry is a quick command: always but in VFR flight following, where it is only while the aircraft has no
+    /// destination, since one bound for a field it is not inbound to yet is not about to enter a pattern.
+    /// </summary>
+    private static bool ShowsPatternEntry(IMenuAircraft aircraft) =>
+        (aircraft.Situation != AircraftSituation.VfrFlightFollowing) || string.IsNullOrEmpty(aircraft.Destination);
 
     private static bool WidensLegEntry(IMenuAircraft aircraft, MenuContext context, bool takenInClimbOut) =>
         AircraftCommandApplicability.WidensPatternLegEntry(aircraft, context.VfrCommandsForIfr, takenInClimbOut);

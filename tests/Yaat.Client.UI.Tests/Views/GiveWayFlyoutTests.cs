@@ -303,7 +303,8 @@ public class GiveWayFlyoutTests
                 ShowQuickCommandIcons: true,
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
+                ActiveTrackFacilityId: null,
+                PrimaryAirportId: null
             ),
         };
         host.GroundTraffic.AddRange(traffic);

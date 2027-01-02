@@ -53,6 +53,9 @@ internal sealed record EnterPatternRequest
     /// <summary>The runway designator the entry is for; null keeps the aircraft's assigned runway.</summary>
     public required string? RunwayId { get; init; }
 
+    /// <summary>The airport <see cref="RunwayId"/> is at, when the command or the followed lead says; null for the aircraft's own.</summary>
+    public string? RunwayAirport { get; init; }
+
     /// <summary>How far along final (nm) the entry starts; null for the entry's own default.</summary>
     public required double? FinalDistanceNm { get; init; }
 
@@ -89,11 +92,14 @@ internal static class PatternCommandHandler
 
     private static readonly ILogger Log = SimLog.CreateLogger("PatternCommandHandler");
 
-    // Falls back through assigned runway → filed destination → spawn-time airport
-    // context. The last fallback covers VFR cold-call aircraft that have neither
-    // a flight plan filed nor a runway assignment yet.
+    // The assigned runway (not the one a finished departure leaves behind) → filed destination → the aircraft's airport, for
+    // VFR cold-call aircraft with neither a flight plan nor a runway yet.
     internal static string ResolveAirportContext(AircraftState aircraft) =>
-        ResolveAirportContext(aircraft.Phases?.AssignedRunway, aircraft.FlightPlan.Destination, aircraft.AirportId);
+        ResolveAirportContext(
+            (aircraft.Phases is { IsFinishedDeparture: true }) ? null : aircraft.Phases?.AssignedRunway,
+            aircraft.FlightPlan.Destination,
+            aircraft.AirportId
+        );
 
     /// <summary>
     /// <see cref="ResolveAirportContext(AircraftState)"/> from its three inputs, for a reader that tracks its own
@@ -102,17 +108,8 @@ internal static class PatternCommandHandler
     internal static string ResolveAirportContext(RunwayInfo? assignedRunway, string? destination, string airportId)
     {
         string? assigned = assignedRunway?.AirportId;
-        if (!string.IsNullOrEmpty(assigned))
-        {
-            return assigned;
-        }
-
-        if (!string.IsNullOrEmpty(destination))
-        {
-            return destination;
-        }
-
-        return airportId;
+        string? bound = !string.IsNullOrEmpty(assigned) ? assigned : destination;
+        return !string.IsNullOrEmpty(bound) ? bound : airportId;
     }
 
     internal static CommandResult TryEnterPattern(AircraftState aircraft, EnterPatternRequest request)
@@ -144,7 +141,7 @@ internal static class PatternCommandHandler
         // Resolve the runway into a local only. The assignment, with the destination runway and STAR transition that follow
         // it, is written by CommitEntryRunway once every reject below has passed, so a refused entry leaves the aircraft
         // exactly as it was.
-        if (!TryResolveEntryRunway(aircraft, request.RunwayId, out RunwayInfo? runway, out CommandResult? unresolved))
+        if (!TryResolveEntryRunway(aircraft, request, out RunwayInfo? runway, out CommandResult? unresolved))
         {
             return unresolved;
         }
@@ -1091,7 +1088,7 @@ internal static class PatternCommandHandler
         }
 
         RunwayInfo? namedRunway = null;
-        if ((runwayId is not null) && !TryResolvePatternRunway(aircraft, runwayId, out namedRunway, out CommandResult? unresolved))
+        if ((runwayId is not null) && !TryResolvePatternRunway(aircraft, runwayId, null, out namedRunway, out CommandResult? unresolved))
         {
             return unresolved;
         }
@@ -1239,19 +1236,20 @@ internal static class PatternCommandHandler
     private static string DirectionWord(PatternDirection direction) => direction == PatternDirection.Left ? "left" : "right";
 
     /// <summary>
-    /// Resolves a pattern runway named on MLT/MRT at the aircraft's airport: true with <paramref name="runway"/> set, false with
-    /// <paramref name="refusal"/> set when there is no airport context or no such runway.
+    /// Resolves a named pattern runway at <paramref name="airport"/>, else at the aircraft's airport: true with <paramref name="runway"/>
+    /// set, false with <paramref name="refusal"/> set when there is no airport context or no such runway.
     /// </summary>
     private static bool TryResolvePatternRunway(
         AircraftState aircraft,
         string runwayId,
+        string? airport,
         [NotNullWhen(true)] out RunwayInfo? runway,
         [NotNullWhen(false)] out CommandResult? refusal
     )
     {
         runway = null;
         refusal = null;
-        string airportId = ResolveAirportContext(aircraft);
+        string airportId = airport ?? ResolveAirportContext(aircraft);
         if (string.IsNullOrEmpty(airportId))
         {
             refusal = new CommandResult(false, "No airport context to resolve runway");
@@ -1269,19 +1267,19 @@ internal static class PatternCommandHandler
     }
 
     /// <summary>
-    /// The runway a pattern entry flies: the one <paramref name="runwayId"/> names, else the aircraft's assigned runway.
+    /// The runway a pattern entry flies: the one <paramref name="request"/> names, else the aircraft's assigned runway.
     /// Resolves only; nothing on the aircraft changes (see <see cref="CommitEntryRunway"/>).
     /// </summary>
     private static bool TryResolveEntryRunway(
         AircraftState aircraft,
-        string? runwayId,
+        EnterPatternRequest request,
         [NotNullWhen(true)] out RunwayInfo? runway,
         [NotNullWhen(false)] out CommandResult? refusal
     )
     {
-        if (runwayId is not null)
+        if (request.RunwayId is { } runwayId)
         {
-            return TryResolvePatternRunway(aircraft, runwayId, out runway, out refusal);
+            return TryResolvePatternRunway(aircraft, runwayId, request.RunwayAirport, out runway, out refusal);
         }
 
         runway = aircraft.Phases?.AssignedRunway;
@@ -1359,7 +1357,7 @@ internal static class PatternCommandHandler
         // Resolve runway from argument if provided
         if (runwayId is not null)
         {
-            if (!TryResolvePatternRunway(aircraft, runwayId, out RunwayInfo? resolved, out CommandResult? unresolved))
+            if (!TryResolvePatternRunway(aircraft, runwayId, null, out RunwayInfo? resolved, out CommandResult? unresolved))
             {
                 return unresolved;
             }

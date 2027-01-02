@@ -434,7 +434,8 @@ public class QuickCommandDefaultsTests
                 ShowQuickCommandIcons: true,
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
+                ActiveTrackFacilityId: null,
+                PrimaryAirportId: null
             )
         );
         QuickCommandResolution resolution = QuickCommandResolver.Resolve(aircraft, context, _ => true);

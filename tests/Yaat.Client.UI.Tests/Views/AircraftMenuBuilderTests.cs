@@ -132,7 +132,8 @@ public class AircraftMenuBuilderTests
                 ShowQuickCommandIcons: true,
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
+                ActiveTrackFacilityId: null,
+                PrimaryAirportId: null
             ),
         };
 
@@ -170,7 +171,8 @@ public class AircraftMenuBuilderTests
                 ShowQuickCommandIcons: false,
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
+                ActiveTrackFacilityId: null,
+                PrimaryAirportId: null
             ),
         };
 
@@ -223,7 +225,8 @@ public class AircraftMenuBuilderTests
                 showIcons,
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
+                ActiveTrackFacilityId: null,
+                PrimaryAirportId: null
             ),
         };
 
@@ -779,7 +782,8 @@ public class AircraftMenuBuilderTests
                 ShowQuickCommandIcons: true,
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
+                ActiveTrackFacilityId: null,
+                PrimaryAirportId: null
             ),
         };
 }

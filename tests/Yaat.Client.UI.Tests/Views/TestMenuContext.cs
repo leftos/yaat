@@ -28,7 +28,8 @@ internal static class TestMenuContext
                 ShowQuickCommandIcons: true,
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
+                ActiveTrackFacilityId: null,
+                PrimaryAirportId: null
             )
         );
 }

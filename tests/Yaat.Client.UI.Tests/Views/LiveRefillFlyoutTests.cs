@@ -13,9 +13,7 @@ using Avalonia.VisualTree;
 using Xunit;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
-using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Helpers;
-using Yaat.Sim.Commands;
 using Yaat.Sim.Situation;
 
 namespace Yaat.Client.UI.Tests.Views;
@@ -845,22 +843,7 @@ public class LiveRefillFlyoutTests
 
     private static RecordingMenuHost HostWith(IEnumerable<MenuGroundTrafficRow> traffic)
     {
-        var host = new RecordingMenuHost("")
-        {
-            Session = new(
-                Initials,
-                false,
-                VfrCommandsForIfr.None,
-                _ => [new CatalogQuickCommandEntry(MenuIds.GroundGiveWay, null), new CatalogQuickCommandEntry(MenuIds.GroundFollow, null)],
-                SoloAdvisoryPrefill.TrueValues,
-                false,
-                CommandScheme.Default(),
-                ShowQuickCommandIcons: true,
-                ActiveTcp: null,
-                ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
-            ),
-        };
+        var host = new RecordingMenuHost("") { Session = RecordingMenuHost.SessionListing(Initials, MenuIds.GroundGiveWay, MenuIds.GroundFollow) };
         host.GroundTraffic.AddRange(traffic);
         return host;
     }

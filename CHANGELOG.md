@@ -12,6 +12,9 @@
 
 ### Fixed
 
+- A VFR aircraft in flight following with no destination gets pattern entries for your primary airport in its quick commands, and no longer Expect approach.
+- Picking a pattern entry for a VFR aircraft with no destination also sets the airport (`APT KOAK, ERD 28R`).
+- A pattern entry given with `APT`, and `FOLLOW` behind an aircraft in the pattern, go to the airport meant, not the departure or filed one.
 - "Exit at" in Exit left and Exit right no longer lists exits too short to hold an aircraft clear of the runway.
 - Push and taxi route previews use the airport's real runways, so the stops they draw match where the aircraft stops.
 - CROSS of the runway an aircraft is held at ends a HOLD given there, and the aircraft crosses at once instead of reading it back and staying.

@@ -25,6 +25,9 @@ internal sealed record MenuFixture(string Name, AircraftModel Aircraft, Aircraft
 {
     /// <summary>The controller's "Show quick command icons" setting the menu is built under; on unless the fixture turns it off.</summary>
     public bool ShowQuickCommandIcons { get; init; } = true;
+
+    /// <summary>The loaded scenario's primary airport the menu is built under; none unless the fixture names it.</summary>
+    public string? PrimaryAirportId { get; init; }
 }
 
 /// <summary>
@@ -429,6 +432,7 @@ internal static class MenuGoldenFixtures
                 null
             ),
             new("vfr-flight-following", VfrCessnaNoPhase("N302AB", AircraftSituation.VfrFlightFollowing, new LatLon(37.9500, -122.3500), 5500), null),
+            VfrFlightFollowingNoDestination(),
             new("vfr-arrival-inbound", VfrCessnaNoPhase("N303AB", AircraftSituation.VfrArrivalInbound, new LatLon(37.9000, -122.2500), 3500), null),
             new("vfr-departing", AirborneCessna("N304AB", "PatternExit", AircraftSituation.VfrDeparting, new LatLon(37.7400, -122.2500), 1500), null),
             new("approach-vfr", AirborneCessna("N305AB", "ApproachNav", AircraftSituation.Approach, new LatLon(37.6500, -122.1000), 2500), null),
@@ -489,6 +493,14 @@ internal static class MenuGoldenFixtures
             Departure = "KSTS",
             Destination = "KOAK",
         };
+
+    /// <summary>A C172 in flight following out of KSTS with no destination, in a room whose primary airport is KOAK.</summary>
+    private static MenuFixture VfrFlightFollowingNoDestination()
+    {
+        AircraftModel aircraft = VfrCessnaNoPhase("N311AB", AircraftSituation.VfrFlightFollowing, new LatLon(37.9500, -122.3500), 5500);
+        aircraft.Destination = "";
+        return new("vfr-flight-following-no-destination", aircraft, null) { PrimaryAirportId = "KOAK" };
+    }
 
     private static List<MenuFixture> LiveTrafficFixtures(AirportGroundLayout layout) =>
         [

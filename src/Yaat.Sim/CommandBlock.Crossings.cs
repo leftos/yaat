@@ -14,4 +14,11 @@ public partial class CommandBlock
     /// of a deferral so marked is queued; never taken back. Serialized; an older snapshot restores it false.
     /// </summary>
     public bool GivenBeforeHold { get; internal set; }
+
+    /// <summary>
+    /// Whether an <c>APT</c> ahead of this block in its transmission gave the destination
+    /// (<see cref="Commands.DispatchContext.DestinationNamed"/>), so a pattern entry here is at the destination the aircraft has when
+    /// it applies. Serialized; an older snapshot restores it false.
+    /// </summary>
+    public bool DestinationNamed { get; internal set; }
 }

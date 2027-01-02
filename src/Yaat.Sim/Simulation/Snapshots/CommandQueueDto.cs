@@ -144,6 +144,11 @@ public sealed class CommandBlockDto
     // (omitted) in older snapshots.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool GivenBeforeHold { get; init; }
+
+    // Whether an APT ahead of this block in that transmission gave the destination, so a pattern entry here is at it. Additive, no
+    // schema bump: false (omitted) in older snapshots.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DestinationNamed { get; init; }
 }
 
 public sealed class TrackedCommandDto
@@ -276,6 +281,13 @@ public sealed class DeferredDispatchDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool GivenBeforeHold { get; init; }
+
+    /// <summary>
+    /// Whether an APT applied ahead of the gate gave the destination (<see cref="DeferredDispatch.DestinationNamed"/>). Additive, no
+    /// schema bump: false (omitted) when none did and in older snapshots.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DestinationNamed { get; init; }
 }
 
 /// <summary>

@@ -321,6 +321,27 @@ public sealed class QuickCommandSimAcceptanceTests
     [MemberData(nameof(PatternEntryVerbs))]
     public void PatternEntry_HoldingOutsideClassBravo_IsAccepted(string verb) => AssertPatternEntryInBoundaryHold(AirspaceHoldMode.Orbit, verb);
 
+    /// <summary>
+    /// What a pattern entry sends for a VFR aircraft with no destination: <c>APT</c> names the airport in front of it, so the
+    /// runway resolves there though the aircraft departed another field, and the airport becomes its destination.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PatternEntryVerbs))]
+    public void PatternEntry_WithTheAirportInFront_NoDestination_EntersThePatternAndSetsTheDestination(string verb)
+    {
+        AircraftState aircraft = AirborneNearOak(new VfrHoldPhase());
+        aircraft.Phases = null;
+        aircraft.AirportId = "HWD";
+        aircraft.FlightPlan.Departure = "KHWD";
+        aircraft.FlightPlan.Destination = "";
+
+        AssertAccepted(Dispatch(aircraft, $"APT KOAK, {verb} 28R"), $"APT KOAK, {verb} 28R with no destination");
+
+        Assert.Equal("KOAK", aircraft.FlightPlan.Destination);
+        Assert.Equal("28R", aircraft.Phases?.AssignedRunway?.Designator);
+        Assert.Contains(aircraft.Phases!.Phases, phase => phase is FinalApproachPhase);
+    }
+
     [Theory]
     [MemberData(nameof(PatternEntryVerbs))]
     public void PatternEntry_InTheArAnchor_IsAccepted(string verb)

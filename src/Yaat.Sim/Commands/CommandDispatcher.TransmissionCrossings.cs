@@ -68,6 +68,7 @@ public static partial class CommandDispatcher
             CrossFeedsFollowingClearance = block.CrossFeedsFollowingClearance,
             RunwaysCrossedInTransmission = block.RunwaysCrossedInTransmission,
             GivenBeforeHold = block.GivenBeforeHold,
+            DestinationNamed = block.DestinationNamed,
             FacilityHint = block.FacilityHint,
         };
 

@@ -465,7 +465,7 @@ Right-click an aircraft on the [Radar](#radar-1), the [Ground view](#ground-view
 | Departing | Fly heading, Draw heading…, Maintain altitude (IFR), Altitude… (VFR), Climb via SID (IFR), Direct to…, Assign speed, Land (helicopter) |
 | IFR enroute | Fly heading, Draw heading…, Maintain altitude (IFR), Altitude… (VFR), Direct to…, Assign speed, Hold at fix…, Cleared {approach} (IFR), Cross fix, Land (helicopter) |
 | IFR arrival | Descend via STAR (IFR), Maintain altitude (IFR), Altitude… (VFR), Assign speed, Fly heading, Draw heading…, Direct to…, Expect approach, Cleared {approach} (IFR), Hold at fix…, Land (helicopter) |
-| VFR flight following | Report traffic in sight…, Fly heading, Draw heading…, Draw route…, Maintain altitude (IFR), Altitude… (VFR), Direct to…, Expect approach, Land (helicopter) |
+| VFR flight following | Report traffic in sight…, Fly heading, Draw heading…, Draw route…, Maintain altitude (IFR), Altitude… (VFR), Direct to…, Enter left / right downwind, Enter left / right base, Make straight-in (these five with no destination only), Land (helicopter) |
 | Approach | Cleared {approach} (IFR), Cleared approach, Maintain altitude (IFR), Altitude… (VFR), Assign speed, Report field in sight…, Cleared visual (IFR), Cleared to land, Land (helicopter) |
 | Holding | Cleared {approach} (IFR), Cleared approach (IFR), Report field in sight… (IFR), Cleared visual (IFR), Direct to…, Maintain altitude (IFR), Altitude… (VFR); for VFR, Enter left / right downwind, Enter left / right base, Make straight-in; Land (helicopter) |
 | Pattern | Cleared to land, Cleared for the option, Touch and go, Stop and go, Low approach, Follow traffic…, Extend pattern leg, Make short approach, Make left / right 360, Turn base, Go around, Draw heading… (VFR), Draw route… (VFR), Altitude… (VFR), Land (helicopter) |
@@ -504,6 +504,9 @@ An aircraft YAAT cannot place in a situation shows no quick commands; use All co
 
 - **A VFR arrival keeps its arrival list while turned away.** Once it is a VFR arrival (inside 20 NM and heading for the field), a flight that is not a local one keeps the VFR arrival list out to about 22.5 NM whatever its heading, so vectoring it away from the field to set up a pattern entry does not change its menu. One with a pattern entry queued (`ERB`, `ELD`, …) keeps it at any distance and heading, except a local flight just after liftoff.
 
+- **Pattern entries in VFR flight following** show only while the aircraft has no destination. With one, they are under All commands › Pattern until the aircraft is a VFR arrival.
+
+  A customised VFR flight following list is changed once when you upgrade: Expect approach goes (a row you gave its own flight rules stays), and the five pattern entries are added after Direct to… (else before Land, else last) unless the list already has one of them.
 - **Squawk normal** shows only on the ground with the transponder in standby or off. **Squawk assigned code** shows only while the aircraft is squawking Mode C a code other than its assigned one, which is not an emergency code (`7400`, `7500`, `7600`, `7700`, `7777`), has an assigned code (a VFR aircraft on 1200 with none is never offered it, in the Squawk submenu either), and has not been told `SQVFR`.
 - **Push back past…** shows for an aircraft that is not a helicopter, is off its stand and stands on a taxiway: taxiing, holding in position, holding short of a taxiway or spot, or holding after a pushback. While it rolls the row is grayed, "hold the aircraft first". It has no icon, so it is a text row; see **Push a taxiing aircraft back** under [Ground view](#ground-view-1).
 
@@ -617,6 +620,8 @@ An aircraft YAAT cannot place in a situation shows no quick commands; use All co
 - **Assign speed** and **Reduce to final approach speed** hide inside the final approach fix.
 - **Give way to…** needs a taxi route (on the landing rollout or the runway exit, one a `TAXI` stored behind the exit is enough); **Climb via SID** and **Descend via STAR** need an assigned or filed procedure.
 - **Enter left / right downwind, Enter left / right base and Make straight-in** always open a runway flyout, from the menu and from the strip; with a runway assigned, its row has the focus when the flyout opens. Each row is the runway with an arrow turned to point the way an aircraft lands on it, then the command it sends (`ELD 28R`). Runways in use for arrivals come first, then a separator and the rest; in each group the runways the aircraft's type can land on come before the short ones.
+
+  The runways are those of the aircraft's destination. Without one they are the scenario's primary airport's (else the departure airport's): the entry then names the airport (`Enter right downwind at KOAK`) and each row sends it too (`APT KOAK, ERD 28R`), which makes it the aircraft's destination.
 
   A runway is short for the type when its landing distance available is under 1.15 times the type's landing distance. Such a row reads "Runway 28R · short" and is dimmed, but you can still click it. The icon on the strip turns to the aircraft's assigned runway the same way.
 

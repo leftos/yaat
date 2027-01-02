@@ -459,7 +459,8 @@ public class FieldAdvisoryFlyoutTests
                 ShowQuickCommandIcons: true,
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
+                ActiveTrackFacilityId: null,
+                PrimaryAirportId: null
             )
         );
 
@@ -477,7 +478,8 @@ public class FieldAdvisoryFlyoutTests
                 ShowQuickCommandIcons: true,
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
+                ActiveTrackFacilityId: null,
+                PrimaryAirportId: null
             )
         );
 

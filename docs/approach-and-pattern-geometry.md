@@ -1084,7 +1084,7 @@ maneuvers as necessary and advises ATC — it does not fly an *unrequested* turn
 
 When the follower is *not* already on a pattern leg for the lead's runway (no phase at all, a non-pattern phase, or a cross-runway pattern) and the lead is **established toward a known runway** (`IsEstablishedTowardRunway`: entry / crossing / teardrop / pattern leg / final / landing / touch-and-go with `AssignedRunway` set), FOLLOW is treated as a runway-sequencing instruction.
 
-The dispatcher builds the follower a downwind entry to the **lead's** runway (the `TryEnterPattern` machinery, present-position join included) and lets the `DownwindPhase`/`AirborneFollowHelper` holds do the spacing.
+The dispatcher builds the follower a downwind entry to the **lead's** runway (the `TryEnterPattern` machinery, present-position join included) and lets the `DownwindPhase`/`AirborneFollowHelper` holds do the spacing. `CommandDispatcher.EnterPatternForFollow` names the runway and its airport on the request, so the follower's filed destination never picks the field.
 
 Free pursuit cannot express "continue the downwind, extend, turn base behind" — `ComputeFreePursuitHeading` immediately parallels the lead's track, which from a downwind-shaped geometry is a ~180° about-face onto a parallel offset track (the #352 report).
 

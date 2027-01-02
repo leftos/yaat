@@ -433,7 +433,8 @@ public class AirborneTrafficFlyoutTests
                 ShowQuickCommandIcons: true,
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
+                ActiveTrackFacilityId: null,
+                PrimaryAirportId: null
             ),
         };
         host.AirborneTraffic.AddRange(traffic);

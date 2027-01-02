@@ -361,6 +361,7 @@ public static partial class CommandDispatcher
             TransmissionId = block.TransmissionId,
             RunwaysCrossedInTransmission = block.RunwaysCrossedInTransmission,
             GivenBeforeHold = block.GivenBeforeHold,
+            DestinationNamed = block.DestinationNamed,
         };
         var outcome = new CapturedBlockOutcome();
         IReadOnlyList<ParsedCommand>? keptBlock = ApproachDirectTo.KeepsApproach(ac, captured) ? captured : null;

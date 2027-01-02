@@ -581,8 +581,6 @@ public static partial class CommandDispatcher
             tracked.Add(new TrackedCommand { Type = CommandDescriber.ClassifyCommand(cmd) });
         }
 
-        CommandDimension dimensions = AggregateDimensions(parsedCommands);
-
         // Sum all leading waits — `AT A WAIT 5 WAIT 10 <cmd>` merges two WaitCommands into one block.
         double waitSeconds = parsedCommands.OfType<WaitCommand>().Sum(w => w.Seconds);
         double waitDistanceNm = parsedCommands.OfType<WaitDistanceCommand>().Sum(w => w.DistanceNm);
@@ -596,7 +594,7 @@ public static partial class CommandDispatcher
             Trigger = trigger,
             ParsedCommands = [.. parsedCommands],
             Commands = tracked,
-            Dimensions = dimensions,
+            Dimensions = AggregateDimensions(parsedCommands),
             Description = description,
             NaturalDescription = naturalDescription,
             DescriptionPrefix = labels.DescriptionPrefix,
@@ -615,6 +613,7 @@ public static partial class CommandDispatcher
             CrossFeedsFollowingClearance = ctx.CrossFeedsFollowingClearance,
             RunwaysCrossedInTransmission = ctx.RunwaysCrossedInTransmission,
             GivenBeforeHold = ctx.GivenBeforeHold,
+            DestinationNamed = ctx.DestinationNamed,
         };
         block.ApplyAction = BuildApplyAction(applyCommands, ctx, block);
         return block;

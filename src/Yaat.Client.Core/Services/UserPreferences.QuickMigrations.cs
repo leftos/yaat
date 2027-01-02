@@ -4,9 +4,37 @@ using Yaat.Sim.Situation;
 
 namespace Yaat.Client.Services;
 
-/// <summary>The v8 and v9 migrations: the quick commands a stored list gains when its situation's default gained them.</summary>
+/// <summary>
+/// The preferences version with its migration steps, and the v8 to v10 migrations: the quick commands a stored list gains, or
+/// loses, when its situation's default did.
+/// </summary>
 public sealed partial class UserPreferences
 {
+    /// <summary>
+    /// Version of the preferences file this build writes. It gates one-time preference migrations: a file below it is
+    /// migrated once when loaded and saved back at this version, so a migrated value the user changes afterwards is
+    /// kept. A file written before the field existed (≤ 0.13.1) reads as 0.
+    /// </summary>
+    internal const int CurrentPreferencesVersion = 10;
+
+    /// <summary>
+    /// The migration steps in version order, each the version it brings the file to and its step, which takes the version the
+    /// file was at for its log line. <see cref="MigratePreferences"/> runs every step above the file's version.
+    /// </summary>
+    private (int Version, Action<int> Step)[] MigrationSteps() =>
+        [
+            (1, MigrateToV1),
+            (2, from => LogMigratedToV2(from, InsertTrackCoordinationRows())),
+            (3, from => LogMigratedToV3(from, InsertVfrAltitudeRows())),
+            (4, MigrateToV4),
+            (5, from => LogMigratedToV5(from, InsertIdentRow())),
+            (6, from => LogMigratedToV6(from, MigrateEuroScopeMode())),
+            (7, from => LogMigratedToV7(from, MigrateEuroScopeProfile())),
+            (8, from => LogMigratedToV8(from, InsertDrawRouteRows())),
+            (9, from => LogMigratedToV9(from, InsertPushBackPastRow())),
+            (10, from => LogMigratedToV10(from, ReplaceExpectApproachWithPatternEntries())),
+        ];
+
     /// <summary>
     /// The rows the v8 migration brings each VFR situation's stored list, in list order: the rows its default gained with the
     /// Radar's Draw route.
@@ -37,6 +65,16 @@ public sealed partial class UserPreferences
         AircraftSituation.HoldingOnGround,
         AircraftSituation.Taxiing,
         AircraftSituation.HoldingShort,
+    ];
+
+    /// <summary>The pattern entries the v10 migration brings a stored VFR flight following list, in list order.</summary>
+    private static readonly string[] PatternEntryRows =
+    [
+        MenuIds.PatternEnterLeftDownwind,
+        MenuIds.PatternEnterRightDownwind,
+        MenuIds.PatternEnterLeftBase,
+        MenuIds.PatternEnterRightBase,
+        MenuIds.PatternEnterFinal,
     ];
 
     /// <summary>
@@ -122,10 +160,52 @@ public sealed partial class UserPreferences
         entries.Insert((lastTaxi >= 0) ? lastTaxi + 1 : entries.Count, new CatalogQuickCommandEntry(MenuIds.GroundPushPast, null));
         return entries;
     }
+
+    /// <summary>
+    /// Takes Expect approach out of a stored VFR flight following list, in the form the default wrote it (no flight rules; a row
+    /// the user set flight rules on is their own and stays), and brings the list the five pattern entries after Direct to…, else
+    /// before Land, else last, unless it holds one of them already. A list that then equals its default stops being stored.
+    /// </summary>
+    /// <returns>How many stored lists changed.</returns>
+    private int ReplaceExpectApproachWithPatternEntries() => RewriteStoredLists(WithPatternEntriesForExpectApproach);
+
+    /// <summary>Logs at Information the v10 migration and how many stored lists changed.</summary>
+    private static void LogMigratedToV10(int fromVersion, int changed) => Log.PreferencesVV10PatternEntries(fromVersion, changed);
+
+    private static List<QuickCommandEntry> WithPatternEntriesForExpectApproach(AircraftSituation situation, IReadOnlyList<QuickCommandEntry> stored)
+    {
+        List<QuickCommandEntry> entries = [.. stored];
+        if (situation != AircraftSituation.VfrFlightFollowing)
+        {
+            return entries;
+        }
+
+        var expectApproach = new CatalogQuickCommandEntry(MenuIds.ApproachExpect, null);
+        entries.RemoveAll(entry => entry == expectApproach);
+        if (FirstHeldIndex(entries, PatternEntryRows) >= 0)
+        {
+            return entries;
+        }
+
+        int directTo = IndexOfCatalogEntry(entries, MenuIds.NavigationDirectTo);
+        int land = IndexOfCatalogEntry(entries, MenuIds.GroundLandHelicopter);
+        int withoutDirectTo = (land >= 0) ? land : entries.Count;
+        entries.InsertRange(
+            (directTo >= 0) ? directTo + 1 : withoutDirectTo,
+            PatternEntryRows.Select(id => new CatalogQuickCommandEntry(id, DefaultFlightRules(situation, id)))
+        );
+        return entries;
+    }
 }
 
 internal static partial class UserPreferencesLog
 {
     [LoggerMessage(Level = LogLevel.Information, Message = "Preferences v{From} → v9: Push back past… quick command added to {Count} stored list(s)")]
     internal static partial void PreferencesVV9PushBackPastQuick(this ILogger logger, int from, int count);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Preferences v{From} → v10: pattern entries in place of Expect approach in {Count} stored VFR flight following list(s)"
+    )]
+    internal static partial void PreferencesVV10PatternEntries(this ILogger logger, int from, int count);
 }

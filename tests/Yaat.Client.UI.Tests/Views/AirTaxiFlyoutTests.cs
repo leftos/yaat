@@ -732,7 +732,8 @@ public class AirTaxiFlyoutTests
                 ShowQuickCommandIcons: true,
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
+                ActiveTrackFacilityId: null,
+                PrimaryAirportId: null
             ),
             AirTaxi = menu,
         };

@@ -217,7 +217,8 @@ public class HoldShortLadderFlyoutTests
                 ShowQuickCommandIcons: true,
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
+                ActiveTrackFacilityId: null,
+                PrimaryAirportId: null
             ),
             HoldShortRouteLine = RouteLine,
             HoldShortMeLine = MeLine,

@@ -696,6 +696,6 @@ public class UserPreferencesRadarMigrationTests
         Assert.Equal((null, null), (prefs.GetScopeProfileOverride("GND"), prefs.GetScopeDatablockOverride("GND")));
         JsonObject written = WrittenFile();
         Assert.Equal("euroscope", written["scopeDatablockByPositionType"]!["APP"]!.GetValue<string>());
-        Assert.Equal(9, written["preferencesVersion"]!.GetValue<int>());
+        Assert.Equal(10, written["preferencesVersion"]!.GetValue<int>());
     }
 }

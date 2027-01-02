@@ -175,22 +175,7 @@ public class TaxiToRunwayFlyoutTests
     [AvaloniaFact]
     public void NoRunwayEndAtAll_NoTabs_PanelSaysNoRunwayEntryFound()
     {
-        var host = new RecordingMenuHost("")
-        {
-            Session = new(
-                Initials,
-                false,
-                VfrCommandsForIfr.None,
-                _ => [new CatalogQuickCommandEntry(MenuIds.GroundTaxiToRunway, null)],
-                SoloAdvisoryPrefill.TrueValues,
-                false,
-                CommandScheme.Default(),
-                ShowQuickCommandIcons: true,
-                ActiveTcp: null,
-                ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
-            ),
-        };
+        var host = new RecordingMenuHost("") { Session = RecordingMenuHost.SessionListing(Initials, MenuIds.GroundTaxiToRunway) };
 
         TaxiToRunwayPanel panel = Panel(OpenStripFlyout(host));
 
@@ -227,19 +212,7 @@ public class TaxiToRunwayFlyoutTests
         );
         var host = new RecordingMenuHost("")
         {
-            Session = new(
-                Initials,
-                false,
-                VfrCommandsForIfr.None,
-                _ => [new CatalogQuickCommandEntry(MenuIds.GroundTaxiToRunway, null)],
-                SoloAdvisoryPrefill.TrueValues,
-                false,
-                CommandScheme.Default(),
-                ShowQuickCommandIcons: true,
-                ActiveTcp: null,
-                ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
-            ),
+            Session = RecordingMenuHost.SessionListing(Initials, MenuIds.GroundTaxiToRunway),
             TaxiToRunway = new TaxiToRunwayMenu(ends),
         };
 
@@ -919,19 +892,7 @@ public class TaxiToRunwayFlyoutTests
     ) =>
         new("")
         {
-            Session = new(
-                Initials,
-                false,
-                VfrCommandsForIfr.None,
-                _ => [new CatalogQuickCommandEntry(MenuIds.GroundTaxiToRunway, null)],
-                SoloAdvisoryPrefill.TrueValues,
-                false,
-                CommandScheme.Default(),
-                ShowQuickCommandIcons: true,
-                ActiveTcp: null,
-                ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
-            ),
+            Session = RecordingMenuHost.SessionListing(Initials, MenuIds.GroundTaxiToRunway),
             TaxiToRunway = new TaxiToRunwayMenu(new TaxiToRunwayEndList(ends, search)),
         };
 

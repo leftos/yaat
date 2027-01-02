@@ -580,7 +580,8 @@ public class AircraftCommandApplicabilityTests
                 ShowQuickCommandIcons: true,
                 ActiveTcp: null,
                 ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
+                ActiveTrackFacilityId: null,
+                PrimaryAirportId: null
             )
         );
 
@@ -1037,28 +1038,10 @@ public class AircraftCommandApplicabilityTests
         MenuIds.TrackAcknowledgePointout,
     ];
 
-    private static MenuContext TrackMenuContext() =>
-        new(
-            new MenuClick("TST123", null, null, []),
-            new MenuSession(
-                "XX",
-                false,
-                VfrCommandsForIfr.None,
-                QuickCommandDefaults.For,
-                SoloAdvisoryPrefill.TrueValues,
-                false,
-                CommandScheme.Default(),
-                ShowQuickCommandIcons: true,
-                ActiveTcp: null,
-                ActivePositionCallsign: null,
-                ActiveTrackFacilityId: null
-            )
-        );
-
     /// <summary>The Track entries the catalog offers for <paramref name="ac"/>, in <see cref="TrackIds"/> order.</summary>
     private static string[] ShownTrackIds(AircraftModel? ac)
     {
-        MenuContext context = TrackMenuContext();
+        MenuContext context = Context(null);
         return [.. TrackIds.Where(id => MenuCatalog.Get(id).IsApplicable(ac, context))];
     }
 

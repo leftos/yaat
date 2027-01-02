@@ -312,6 +312,7 @@ public class MenuGoldenTests
             }
 
             main.Preferences.SetShowQuickCommandIcons(fixture.ShowQuickCommandIcons);
+            main.ActiveScenarioPrimaryAirportId = fixture.PrimaryAirportId;
             ContextMenu menu = view switch
             {
                 MenuView.Scope => MenuHostHarness.BuildScopeMenu(main, fixture.Aircraft, fixture.Selected),

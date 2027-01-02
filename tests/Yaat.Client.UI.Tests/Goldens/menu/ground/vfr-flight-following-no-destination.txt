@@ -1,0 +1,205 @@
+# ground vfr-flight-following-no-destination
+N311AB · C172 [disabled]
+5,500 ft · 110 kt [disabled]
+---
+QUICK COMMANDS [disabled]
+strip row 1: Pilot reports: approach.report-traffic-in-sight | Vectors: heading.fly heading.draw route.draw altitude.vfr navigation.direct-to
+strip row 2: Pattern: pattern.enter-left-downwind pattern.enter-right-downwind pattern.enter-left-base pattern.enter-right-base pattern.enter-final
+Ident alias:IDENT
+---
+COMMANDS [disabled]
+Command…
+Note…
+All commands
+  Vectors
+    HEADING [disabled]
+    Present heading alias:FPH
+    Fly heading alias:FH
+      heading flyout
+    Draw heading…
+    Turn left alias:TL
+      heading flyout
+    Turn right alias:TR
+      heading flyout
+    Turn left (degrees) alias:RELL
+      heading flyout
+    Turn right (degrees) alias:RELR
+      heading flyout
+    ALTITUDE [disabled]
+    Maintain altitude alias:CM / DM
+      maintain altitude flyout
+    SPEED [disabled]
+    Assign speed alias:SPD …
+      speed flyout
+    Speed… alias:SPD …
+      speed flyout
+    Resume normal speed alias:RNS
+    Reduce to final approach speed - 62 kt alias:RFAS
+    ROUTE [disabled]
+    Direct to… alias:DCT
+      direct to flyout
+    Cross fix… alias:CFIX
+      cross fix flyout
+    Depart fix… alias:DEPART
+      depart fix flyout
+    Join airway… alias:JAWY
+      join airway flyout
+    Join radial outbound… alias:JRADO
+      join radial flyout
+    Join radial inbound… alias:JRADI
+      join radial flyout
+    Climb via SID alias:CVIA
+  Approach
+    Cleared approach alias:CAPP …
+      approach flyout, built when it opens
+    Join approach alias:JAPP
+      approach flyout, built when it opens
+    Cleared straight-in alias:CAPPSI
+      approach flyout, built when it opens
+    Join straight-in alias:JAPPSI
+      approach flyout, built when it opens
+    Cleared approach (force) alias:CAPPF
+      approach flyout, built when it opens
+    Join approach (force) alias:JAPPF
+      approach flyout, built when it opens
+    Join final approach course alias:JFAC
+      approach flyout, built when it opens
+    Expect approach alias:EAPP
+      approach flyout, built when it opens
+    ---
+    Join STAR · no destination [disabled]
+    Descend via STAR alias:DVIA
+    PTAC… alias:PTAC / PTACF
+      ptac flyout
+    ---
+    Hold present position (left) alias:HPPL
+    Hold present position (right) alias:HPPR
+    Left 360s at fix… alias:HFIXL
+      360s at fix flyout
+    Right 360s at fix… alias:HFIXR
+      360s at fix flyout
+  Pattern
+    Enter left downwind at KOAK alias:ELD
+      Runway 10L — APT KOAK, ELD 10L
+      Runway 10R — APT KOAK, ELD 10R
+      Runway 12 — APT KOAK, ELD 12
+      Runway 15 — APT KOAK, ELD 15
+      Runway 28L — APT KOAK, ELD 28L
+      Runway 28R — APT KOAK, ELD 28R
+      Runway 30 — APT KOAK, ELD 30
+      Runway 33 — APT KOAK, ELD 33
+    Enter right downwind at KOAK alias:ERD
+      Runway 10L — APT KOAK, ERD 10L
+      Runway 10R — APT KOAK, ERD 10R
+      Runway 12 — APT KOAK, ERD 12
+      Runway 15 — APT KOAK, ERD 15
+      Runway 28L — APT KOAK, ERD 28L
+      Runway 28R — APT KOAK, ERD 28R
+      Runway 30 — APT KOAK, ERD 30
+      Runway 33 — APT KOAK, ERD 33
+    Enter left base at KOAK alias:ELB
+      Runway 10L — APT KOAK, ELB 10L
+      Runway 10R — APT KOAK, ELB 10R
+      Runway 12 — APT KOAK, ELB 12
+      Runway 15 — APT KOAK, ELB 15
+      Runway 28L — APT KOAK, ELB 28L
+      Runway 28R — APT KOAK, ELB 28R
+      Runway 30 — APT KOAK, ELB 30
+      Runway 33 — APT KOAK, ELB 33
+    Enter right base at KOAK alias:ERB
+      Runway 10L — APT KOAK, ERB 10L
+      Runway 10R — APT KOAK, ERB 10R
+      Runway 12 — APT KOAK, ERB 12
+      Runway 15 — APT KOAK, ERB 15
+      Runway 28L — APT KOAK, ERB 28L
+      Runway 28R — APT KOAK, ERB 28R
+      Runway 30 — APT KOAK, ERB 30
+      Runway 33 — APT KOAK, ERB 33
+    Make straight-in at KOAK alias:EF
+      Runway 10L — APT KOAK, EF 10L
+      Runway 10R — APT KOAK, EF 10R
+      Runway 12 — APT KOAK, EF 12
+      Runway 15 — APT KOAK, EF 15
+      Runway 28L — APT KOAK, EF 28L
+      Runway 28R — APT KOAK, EF 28R
+      Runway 30 — APT KOAK, EF 30
+      Runway 33 — APT KOAK, EF 33
+    ---
+    Make left closed traffic alias:MLT
+    Make right closed traffic alias:MRT
+    Follow traffic… · no other aircraft airborne [disabled]
+  Pilot reports
+    Report field in sight… · no destination field [disabled]
+    Report traffic in sight… · no other aircraft airborne [disabled]
+    ---
+    Report when… alias:REPORT
+      Report when… · N311AB [disabled]
+      Passing a fix — ···
+      Reaching an altitude — ···
+      Leaving an altitude — ···
+      Reporting points · nearest first [disabled]
+      VPGGF · 4.3 nm · 142° — REPORT VPGGF
+      VPBCL · 6.0 nm · 163° — REPORT VPBCL
+      VPBCK · 8.6 nm · 218° — REPORT VPBCK
+      VPSSR · 8.8 nm · 267° — REPORT VPSSR
+      VPCQZ · 8.9 nm · 029° — REPORT VPCQZ
+      BAYBRIDGE · 9.2 nm · 175° — REPORT BAYBRIDGE
+    ---
+    Ask pilot to say…
+      Altitude
+      Heading
+      Speed
+      Mach
+      Position
+      Expected approach
+      ---
+      Custom — SAY ···
+  Track and coordination
+    TRACK [disabled]
+    Initiate track alias:TRACK
+    DATA BLOCK [disabled]
+    Scratchpad… alias:SP1 / SP2
+      Scratchpad — SP ···
+    Temporary altitude… alias:TEMPALT
+      temporary altitude flyout
+    Cruise… alias:CRUISE
+      cruise flyout
+    Annotate alias:ANNOTATE
+    SQUAWK [disabled]
+    Squawk
+      Code — SQ ···
+      ---
+      Squawk random
+      Squawk VFR
+      Squawk normal
+      Squawk standby
+      ---
+      Ident
+    COORDINATION [disabled]
+    Release alias:RD
+    Hold alias:RDH
+    Recall alias:RDR
+    Acknowledge release alias:RDACK
+    ---
+    Edit flight plan
+  ---
+  Warp… alias:WARP
+    Warp · N311AB · now 157° · 5,500 ft · 110 kt [disabled]
+    Fix or FRD — ···
+    Heading (magnetic) — —
+    Altitude (hundreds, feet or FL) — —
+    Speed (knots IAS) — —
+    ---
+    Enter in any box sends — can't send
+  ---
+  Display
+    Taxi route
+      Always show
+      Always hide
+      Follow “Show all” setting [checked]
+    Hide datablock
+    Measure from N311AB
+Favorite commands
+  (no items) [disabled]
+---
+Delete alias:DEL

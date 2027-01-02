@@ -39,6 +39,10 @@ namespace Yaat.Client.ContextMenus;
 /// The facility the acting position's tracks are owned under (<c>ActivePositionDto.TrackFacilityId</c>: the parent TRACON for
 /// a tower cab), kept across a dropdown pick; null while unknown.
 /// </param>
+/// <param name="PrimaryAirportId">
+/// The loaded scenario's primary airport, FAA or ICAO as the scenario names it, where the pattern entries of an aircraft with no
+/// destination are for; null in a room without one.
+/// </param>
 public sealed record MenuSession(
     string Initials,
     bool SoloTrainingMode,
@@ -50,7 +54,8 @@ public sealed record MenuSession(
     bool ShowQuickCommandIcons,
     string? ActiveTcp,
     string? ActivePositionCallsign,
-    string? ActiveTrackFacilityId
+    string? ActiveTrackFacilityId,
+    string? PrimaryAirportId
 )
 {
     /// <summary>The position the client acts as, for <see cref="TrackCoordinationView"/>; null when <see cref="ActiveTcp"/> is unknown.</summary>

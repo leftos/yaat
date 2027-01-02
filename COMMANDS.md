@@ -223,6 +223,10 @@ A queued or conditional block is judged the same way when it fires: every comman
 
 **`APT` at the front of a `,` block applies first.** `APT OAK, ELB 28L 4, CLAND` moves the flight plan before the pattern entry resolves its runway, so the entry finds 28L at OAK. The destination change stays applied even if the manoeuvre is then refused, and the response says so (`Destination changed to KOAK; but Runway 35L not found at OAK`). Every other command in a `,` block keeps its place.
 
+**Which airport a pattern entry flies at.** An `APT` leading an airborne aircraft's transmission sends the entry to the airport named, even while it is still climbing out of another field, and a `WAIT` between the two changes nothing (`APT KOAK; WAIT 5 ERD 28R`). A later `APT` moves such an entry that is still waiting (queued, or behind `WAIT`, `WAITD` or `BEHIND`) to the new airport.
+
+Without `APT`, an aircraft that has finished its departure finds the runway at its destination, else at its own airport; after a go-around it stays at the field the approach was flown at.
+
 On an airborne aircraft `APT` also switches its ground layout to the new airport's, so the commands after it resolve names there (`APT OAK, LAND @HELI1` from a helicopter bound for KSFO lands at KOAK's HELI1); on the ground nothing moves. `APT` also sets the airport the pilot flies direct to when its route runs out (a scope or Flight Plan Editor destination change does not), and turns an aircraft already flying direct to the old one, or holding over it, toward the new airport.
 
 An aircraft low over the field its current layout covers (within 0.3 nm of that layout, at or below 500 ft above the field) keeps that layout and only its destination changes. Scenario presets and triggered blocks (`LV 5 APT OAK, LAND @HELI1`) behave the same as typed commands.
@@ -1668,6 +1672,8 @@ Once `HasReportedTrafficInSight` is set, `FOLLOW` works from any airborne state 
 
   The same in-trail leg-hold applies on the **upwind and crosswind** legs: rather than turning ahead of the traffic it is following, the follower extends its current leg to stay behind it. A follower **never turns on its own to break the hold** — past a 4 nm extension it reports "extending … unable to turn" and keeps flying the leg until you turn it or re-sequence it.
 - **Pattern join** (follower is *not* in the lead's pattern — hand-flown on headings/direct, on some other phase, or flying a pattern to a different runway — and the lead is established toward a runway: entering or flying its pattern, on final, or landing): the follower joins the **lead's runway pattern from where it is**, on the runway's **established circuit side** (the lead's own traffic direction, or the runway's natural side — 28R with 28L present flies right traffic).
+
+  The entry is at the lead's runway's airport, so a departure still working that field joins there whatever its filed destination.
 
   An aircraft already alongside that downwind joins it directly rather than backtracking to an entry point; one on the wrong side crosses midfield at pattern altitude first (the standard AIM 4-3-3 wrong-side entry).
 

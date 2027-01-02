@@ -20,7 +20,8 @@ namespace Yaat.Client.ContextMenus;
 /// and Final lists carry the same two rows VFR only (IFR aircraft in either do not get them by default), also just before
 /// Altitude…; no IFR list carries Draw route…. Preferences version 8 brings stored VFR lists the rows their defaults gained.
 /// The Holding on ground, Taxiing and Holding short lists carry Push back past… after their taxi entries; preferences version
-/// 9 brings it to stored ones.
+/// 9 brings it to stored ones. The VFR flight following list carries the five pattern entries, which show only while the
+/// aircraft has no destination; preferences version 10 brings them to a stored one in place of Expect approach.
 /// </summary>
 public static class QuickCommandDefaults
 {
@@ -181,7 +182,11 @@ public static class QuickCommandDefaults
                 Ifr(MenuIds.AltitudeMaintain),
                 Vfr(MenuIds.AltitudeVfr),
                 Entry(MenuIds.NavigationDirectTo),
-                Entry(MenuIds.ApproachExpect),
+                Entry(MenuIds.PatternEnterLeftDownwind),
+                Entry(MenuIds.PatternEnterRightDownwind),
+                Entry(MenuIds.PatternEnterLeftBase),
+                Entry(MenuIds.PatternEnterRightBase),
+                Entry(MenuIds.PatternEnterFinal),
                 Entry(MenuIds.GroundLandHelicopter),
             ],
             [AircraftSituation.Approach] =

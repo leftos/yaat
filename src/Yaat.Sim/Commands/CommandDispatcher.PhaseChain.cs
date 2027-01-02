@@ -382,12 +382,14 @@ public static partial class CommandDispatcher
     /// <see cref="PatternCommandHandler.TryEnterPattern"/> for a FOLLOW re-sequence onto another runway's pattern: when the
     /// entry voids the standing landing clearance (its runway is no longer the cleared one), the RPO is told with
     /// <see cref="FollowVoidedClearanceWarning"/>, as the approach path does. An entry that keeps the clearance warns nothing.
+    /// The entry is for <paramref name="runway"/> at its own airport, wherever the follower departed from or is filed to.
     /// </summary>
-    private static CommandResult EnterPatternForFollow(AircraftState aircraft, EnterPatternRequest request)
+    private static CommandResult EnterPatternForFollow(AircraftState aircraft, RunwayInfo runway, EnterPatternRequest request)
     {
         string? clearedRunway = (aircraft.Phases?.LandingClearance is not null) ? aircraft.Phases.ClearedRunwayId : null;
         string clearedSummary = ClearedChainSummary(aircraft);
-        CommandResult result = PatternCommandHandler.TryEnterPattern(aircraft, request);
+        EnterPatternRequest onRunway = request with { RunwayId = runway.Designator, RunwayAirport = runway.AirportId };
+        CommandResult result = PatternCommandHandler.TryEnterPattern(aircraft, onRunway);
         if (
             result.Success
             && (clearedRunway is not null)

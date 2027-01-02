@@ -803,7 +803,8 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
             main.Preferences.ShowQuickCommandIcons,
             main.ActiveTcp,
             main.ActingCallsign,
-            main.ActingTrackFacilityId
+            main.ActingTrackFacilityId,
+            main.ActiveScenarioPrimaryAirportId
         );
 
     /// <summary>

@@ -326,6 +326,7 @@ public static partial class CommandDispatcher
                 FacilityHint = pending.FacilityHint,
                 ActingAs = pending.ActingAs,
                 GivenBeforeHold = pending.GivenBeforeHold,
+                DestinationNamed = pending.DestinationNamed,
             };
             // A part with nothing to name is left out in silence here: the live aircraft is warned of it when the command fires.
             CompoundCommand payload = PickFixes(CutOvertaken(pending).Payload, clone).Compound;

@@ -12,7 +12,8 @@ namespace Yaat.Client.Tests;
 /// pointout are inserted once into every stored list but Live traffic's, after Squawk assigned code (else Squawk normal,
 /// else first), and never twice; Altitude… follows at version 3; Ident follows the squawk rows in an airborne list at
 /// version 5; at version 6 the retired EuroScope-mode preference becomes the EuroScope profile of each position type
-/// without a hand pick; at version 9 the ground lists gain Push back past….
+/// without a hand pick; at version 9 the ground lists gain Push back past…; at version 10 a VFR flight following list trades
+/// Expect approach for the five pattern entries.
 /// Tests share the per-process preferences.json as <see cref="QuickCommandStorageTests"/> does,
 /// writing a file at a version below the current one, and each test resets every stored list when it ends.
 /// </summary>
@@ -285,7 +286,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
         var prefs = new UserPreferences();
 
         Assert.Equal(
-            [HeadingFly, DrawHeading, DrawRoute, Catalog(MenuIds.NavigationDirectTo)],
+            [HeadingFly, DrawHeading, DrawRoute, Catalog(MenuIds.NavigationDirectTo), .. PatternEntries],
             prefs.GetQuickCommandList(AircraftSituation.VfrFlightFollowing)
         );
         Assert.Equal(
@@ -297,13 +298,13 @@ public sealed class QuickCommandMigrationTests : IDisposable
             prefs.GetQuickCommandList(AircraftSituation.Pattern)
         );
         Assert.Equal([HeadingFly, DrawHeading], prefs.GetQuickCommandList(AircraftSituation.IfrEnroute));
-        Assert.Equal(9, UserPreferences.CurrentPreferencesVersion);
-        Assert.Equal(9, StoredVersion());
+        Assert.Equal(10, UserPreferences.CurrentPreferencesVersion);
+        Assert.Equal(10, StoredVersion());
     }
 
     /// <summary>
     /// A VFR list that already holds Draw route… gains no second one: flight following, whose default gained only Draw route,
-    /// gains nothing; Final gains Draw heading, VFR only, just before it; a stored Pattern list gains both VFR only rows.
+    /// gains only version 10's pattern entries; Final gains Draw heading, VFR only, just before it; a stored Pattern list gains both VFR only rows.
     /// </summary>
     [Fact]
     public void V7StoredListAlreadyHoldingDrawRoute_GainsNoSecond()
@@ -321,7 +322,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
 
         var prefs = new UserPreferences();
 
-        Assert.Equal([HeadingFly, DrawRoute], prefs.GetQuickCommandList(AircraftSituation.VfrFlightFollowing));
+        Assert.Equal([HeadingFly, DrawRoute, .. PatternEntries], prefs.GetQuickCommandList(AircraftSituation.VfrFlightFollowing));
         Assert.Equal([DrawHeadingVfr, DrawRoute, VfrAltitude], prefs.GetQuickCommandList(AircraftSituation.Final));
         Assert.Equal([DrawHeadingVfr, DrawRouteVfr, VfrAltitude], prefs.GetQuickCommandList(AircraftSituation.Pattern));
     }
@@ -334,7 +335,10 @@ public sealed class QuickCommandMigrationTests : IDisposable
 
         var prefs = new UserPreferences();
 
-        Assert.Equal([HeadingFly, DrawRoute, Catalog(MenuIds.NavigationDirectTo)], prefs.GetQuickCommandList(AircraftSituation.VfrFlightFollowing));
+        Assert.Equal(
+            [HeadingFly, DrawRoute, Catalog(MenuIds.NavigationDirectTo), .. PatternEntries],
+            prefs.GetQuickCommandList(AircraftSituation.VfrFlightFollowing)
+        );
     }
 
     // --- v8 → v9: Push back past… in the ground lists ---------------------------------------------
@@ -372,7 +376,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
             );
             Assert.Equal([Catalog(MenuIds.TowerLineUpAndWait), PushBackPast], prefs.GetQuickCommandList(AircraftSituation.HoldingShort));
             Assert.Equal([Catalog(MenuIds.GroundDrawTaxiRoute)], prefs.GetQuickCommandList(AircraftSituation.LinedUp));
-            Assert.Equal(9, StoredVersion());
+            Assert.Equal(10, StoredVersion());
         }
     }
 
@@ -417,7 +421,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
             );
             JsonObject saved = JsonNode.Parse(File.ReadAllText(PreferencesPath))!.AsObject();
             Assert.False(saved.ContainsKey("euroScopeMode"));
-            Assert.Equal(9, StoredVersion());
+            Assert.Equal(10, StoredVersion());
             Assert.Equal(UserPreferences.CurrentPreferencesVersion, StoredVersion());
         }
         finally
@@ -464,7 +468,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
 
             Assert.All(ScopeProfileTypes, type => Assert.Null(prefs.GetScopeProfileOverride(type)));
             Assert.False(JsonNode.Parse(File.ReadAllText(PreferencesPath))!.AsObject().ContainsKey("euroScopeMode"));
-            Assert.Equal(9, StoredVersion());
+            Assert.Equal(10, StoredVersion());
         }
         finally
         {
@@ -605,6 +609,103 @@ public sealed class QuickCommandMigrationTests : IDisposable
             prefs.ClearScopeProfileOverride(type);
             prefs.ClearScopeDatablockOverride(type);
         }
+    }
+
+    // --- v9 → v10: the pattern entries in place of Expect approach in VFR flight following -----------
+
+    private static readonly QuickCommandEntry[] PatternEntries =
+    [
+        Catalog(MenuIds.PatternEnterLeftDownwind),
+        Catalog(MenuIds.PatternEnterRightDownwind),
+        Catalog(MenuIds.PatternEnterLeftBase),
+        Catalog(MenuIds.PatternEnterRightBase),
+        Catalog(MenuIds.PatternEnterFinal),
+    ];
+
+    /// <summary>
+    /// A stored VFR flight following list loses Expect approach and gains the five pattern entries after Direct to…, as the
+    /// default has them; an IFR arrival list keeps its Expect approach. A second load changes nothing.
+    /// </summary>
+    [Fact]
+    public void V9StoredFlightFollowing_TradesExpectApproachForThePatternEntries()
+    {
+        InjectLists(
+            9,
+            $$"""
+            {
+              "VfrFlightFollowing": [
+                {{Json(MenuIds.ApproachExpect)}}, {{Json(MenuIds.NavigationDirectTo)}}, {{Json(MenuIds.GroundLandHelicopter)}}
+              ],
+              "IfrArrival": [ {{Json(MenuIds.ApproachExpect)}}, {{Json(MenuIds.HeadingFly)}} ]
+            }
+            """
+        );
+        QuickCommandEntry[] expected = [Catalog(MenuIds.NavigationDirectTo), .. PatternEntries, Catalog(MenuIds.GroundLandHelicopter)];
+
+        Assert.Equal(expected, new UserPreferences().GetQuickCommandList(AircraftSituation.VfrFlightFollowing));
+        var reloaded = new UserPreferences();
+        Assert.Equal(expected, reloaded.GetQuickCommandList(AircraftSituation.VfrFlightFollowing));
+        Assert.Equal([Catalog(MenuIds.ApproachExpect), HeadingFly], reloaded.GetQuickCommandList(AircraftSituation.IfrArrival));
+        Assert.Equal(10, StoredVersion());
+    }
+
+    /// <summary>With no Direct to… the pattern entries go before Land, which closes the list; with neither, last.</summary>
+    [Fact]
+    public void V9StoredFlightFollowingWithoutDirectTo_GainsThePatternEntriesBeforeLand_ElseLast()
+    {
+        InjectLists(9, $$"""{ "VfrFlightFollowing": [ {{Json(MenuIds.HeadingFly)}}, {{Json(MenuIds.GroundLandHelicopter)}} ] }""");
+        Assert.Equal(
+            [HeadingFly, .. PatternEntries, Catalog(MenuIds.GroundLandHelicopter)],
+            new UserPreferences().GetQuickCommandList(AircraftSituation.VfrFlightFollowing)
+        );
+
+        InjectLists(9, $$"""{ "VfrFlightFollowing": [ {{Json(MenuIds.HeadingFly)}} ] }""");
+        Assert.Equal([HeadingFly, .. PatternEntries], new UserPreferences().GetQuickCommandList(AircraftSituation.VfrFlightFollowing));
+    }
+
+    /// <summary>An Expect approach the user set flight rules on is their own row: it stays, beside the pattern entries.</summary>
+    [Fact]
+    public void V9StoredExpectApproachWithFlightRules_Stays()
+    {
+        string own = $$"""{ "kind": "catalog", "catalogId": "{{MenuIds.ApproachExpect}}", "flightRules": "VfrOnly" }""";
+        InjectLists(9, $$"""{ "VfrFlightFollowing": [ {{Json(MenuIds.NavigationDirectTo)}}, {{own}} ] }""");
+
+        Assert.Equal(
+            [Catalog(MenuIds.NavigationDirectTo), .. PatternEntries, new CatalogQuickCommandEntry(MenuIds.ApproachExpect, MenuFlightRules.VfrOnly)],
+            new UserPreferences().GetQuickCommandList(AircraftSituation.VfrFlightFollowing)
+        );
+    }
+
+    /// <summary>A list whose user already picked a pattern entry gains no other; it still loses Expect approach.</summary>
+    [Fact]
+    public void V9StoredListHoldingAPatternEntry_OnlyLosesExpectApproach()
+    {
+        InjectLists(
+            9,
+            $$"""
+            {
+              "VfrFlightFollowing": [
+                {{Json(MenuIds.PatternEnterFinal)}}, {{Json(MenuIds.NavigationDirectTo)}}, {{Json(MenuIds.ApproachExpect)}}
+              ]
+            }
+            """
+        );
+
+        Assert.Equal(
+            [Catalog(MenuIds.PatternEnterFinal), Catalog(MenuIds.NavigationDirectTo)],
+            new UserPreferences().GetQuickCommandList(AircraftSituation.VfrFlightFollowing)
+        );
+    }
+
+    [Fact]
+    public void V10StoredFlightFollowing_IsUntouched()
+    {
+        InjectLists(10, $$"""{ "VfrFlightFollowing": [ {{Json(MenuIds.NavigationDirectTo)}}, {{Json(MenuIds.ApproachExpect)}} ] }""");
+
+        Assert.Equal(
+            [Catalog(MenuIds.NavigationDirectTo), Catalog(MenuIds.ApproachExpect)],
+            new UserPreferences().GetQuickCommandList(AircraftSituation.VfrFlightFollowing)
+        );
     }
 
     private static CatalogQuickCommandEntry Catalog(string id) => new(id, null);
