@@ -1,6 +1,10 @@
 # Test projects
 
-Read [`docs/test-harness.md`](../docs/test-harness.md) before writing or debugging any Yaat.Sim test; the root `CLAUDE.md` Testing rules (TDD, real navdata, timeouts, the MTP runner CLI) still apply here. These are the gotchas specific to the test projects:
+Read [`docs/test-harness.md`](../docs/test-harness.md) before writing or debugging any Yaat.Sim test; the root `CLAUDE.md` Testing rules (TDD, real navdata, timeouts, the MTP runner CLI) still apply here.
+
+Then read the rules for a good and a fast test: [`docs/TESTING_CONVENTIONS.md`](../docs/TESTING_CONVENTIONS.md) (any language) and "Tests" in [`docs/DOTNET_CONVENTIONS.md`](../docs/DOTNET_CONVENTIONS.md) (xunit, Avalonia, the runner).
+
+These are the gotchas specific to the test projects:
 
 - **Test access**: Making `internal` members `public` for tests is fine. No reflection or `InternalsVisibleTo` hacks.
 - **Check a push stall by re-flying its plan**: running a plan's moves through `TugKinematics.Simulate` at `TugKinematics.GridStepFt` flies the same grid the runtime does, a cheap way to see where and why a push stalls without ticking the engine.

@@ -1,0 +1,85 @@
+{
+  "rules": {
+    "cap-workers-across-layers": {
+      "repo": "f4a5ced75d153813",
+      "user": "b5053811e417bdf4"
+    },
+    "coverage-finds-gaps": {
+      "repo": "d04c471098b4f3d7",
+      "user": "d04c471098b4f3d7"
+    },
+    "cpu-time-on-shared-machines": {
+      "repo": "1e66ccb776482664",
+      "user": "303c2db7b0c951cf"
+    },
+    "expected-from-spec": {
+      "repo": "aa24694bc458233a",
+      "user": "bf20922a24cfed87"
+    },
+    "fake-before-mock": {
+      "repo": "5c3aa29ab0937264",
+      "user": "6e7708b89275b042"
+    },
+    "flakes-by-cause": {
+      "repo": "a5cc30761d57e27a",
+      "user": "690f7832d5d23e83"
+    },
+    "freeze-failing-test": {
+      "repo": "b2056534b4cd92ac",
+      "user": "3088d7406def7583"
+    },
+    "fresh-longest-first-table": {
+      "repo": "2e9edc3f37c47fc2",
+      "user": "890e4bacec48b763"
+    },
+    "hang-guard-per-run": {
+      "repo": "bbf8a014d6c763fd",
+      "user": "b0671ad0d02d8300"
+    },
+    "know-what-selection-misses": {
+      "repo": "e06fe65e06f80c73",
+      "user": "9c7765a90e348e2e"
+    },
+    "mutate-the-diff": {
+      "repo": "b41ea06481dec8eb",
+      "user": "b41ea06481dec8eb"
+    },
+    "no-build-output-back": {
+      "repo": "0227dbb5dac0e591",
+      "user": "7e5c86ead3d20707"
+    },
+    "profile-test-stand-ins": {
+      "repo": "0fdc3a9d6c6fe34a",
+      "user": "2cd3bae09a6f5361"
+    },
+    "real-program-not-launcher": {
+      "repo": "74e27e1992424b92",
+      "user": "74e27e1992424b92"
+    },
+    "seams-for-chance": {
+      "repo": "252fbd784fa7559d",
+      "user": "8725ec6754f7610e"
+    },
+    "shared-template-own-copy": {
+      "repo": "d14607b5d8268b35",
+      "user": "145d9bf328459266"
+    },
+    "small-properties-keep-case": {
+      "repo": "3dfc6d1bef8d2732",
+      "user": "2f053e133936e95a"
+    },
+    "snapshots-for-machines": {
+      "repo": "4132bb931ba52b11",
+      "user": "0a42a89225cc0f25"
+    },
+    "stop-at-first-proof": {
+      "repo": "24d64becfe6e9be3",
+      "user": "3996807cd90a9555"
+    },
+    "strengthen-before-adding": {
+      "repo": "bc526d8f5f8fda1b",
+      "user": "90891846177d8ce8"
+    }
+  },
+  "user_revision": 4
+}

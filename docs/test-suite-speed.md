@@ -1,6 +1,6 @@
 # Test suite speed
 
-> Reference: the present figures, what limits them, what was tried and did not help, and the TUnit verdict (do not migrate). Nothing under "Open leads" is scheduled. Profiling itself is the `dotnet-test-suite-profiling` skill.
+> Reference: the present figures, what limits them, what was tried and did not help, and the TUnit verdict (do not migrate). Nothing under "Open leads" is scheduled. Profiling itself is the `dotnet-test-suite-profiling` skill. The rules these figures taught, and those of other projects, are in [TESTING_CONVENTIONS.md](TESTING_CONVENTIONS.md), "Speed", and [DOTNET_CONVENTIONS.md](DOTNET_CONVENTIONS.md), "Tests".
 
 **Gate ceilings come from routed runs.** Gated `dotnet test` runs route to a builder, so the full-suite ceilings are measured there: three routed `--slot heavy` runs of `dotnet test <solution> -c Release` per repo after one warm-up, ceiling about 3x the median load-adjusted seconds. The ceilings are 660 s for yaat and 400 s for yaat-server.
 

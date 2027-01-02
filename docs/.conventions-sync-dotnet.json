@@ -1,0 +1,69 @@
+{
+  "rules": {
+    "assembly-fixture-read-only": {
+      "repo": "b33c520ef98e037a",
+      "user": "d479de32743b9058"
+    },
+    "avalonia-headless-on-3x": {
+      "repo": "7a3ea8de5089064c",
+      "user": "4d9b309e949d3cb5"
+    },
+    "cap-dotnet-test-threads": {
+      "repo": "e35c9bc65e55b118",
+      "user": "dececf83148f058e"
+    },
+    "collector-per-test-project": {
+      "repo": "182312d86ca51fff",
+      "user": "41e9ada2dfd755fe"
+    },
+    "filtered-run-has-floor": {
+      "repo": "77fbf21af45b7f46",
+      "user": "4a5440085311cc70"
+    },
+    "gate-csharp-format": {
+      "repo": "15042eec9bc87734",
+      "user": "bc2be4d65a0f3468"
+    },
+    "grid-cells-in-blocks": {
+      "repo": "fa6b8c6de4d4a86c",
+      "user": "fa6b8c6de4d4a86c"
+    },
+    "hand-over-what-is-built": {
+      "repo": "1ccbe7054a9e2542",
+      "user": "0ccd537807b8db7a"
+    },
+    "int128-only-where-needed": {
+      "repo": "f8d2fe7618746b6d",
+      "user": "f8d2fe7618746b6d"
+    },
+    "no-garbage-in-the-tick-loop": {
+      "repo": "fe40cbce21e96277",
+      "user": "0f3bcb1969e71d7e"
+    },
+    "rank-dotnet-tests-first": {
+      "repo": "8cd4aafed3b9a102",
+      "user": "52e8eb8501f02067"
+    },
+    "shard-serial-test-project": {
+      "repo": "502f58a1758be6f4",
+      "user": "d0508c1de18d399a"
+    },
+    "static-init-order": {
+      "repo": "5504c78c0f3cd60e",
+      "user": "6238fd18bece9e45"
+    },
+    "stryker-one-at-a-time": {
+      "repo": "4385069b15fd7e53",
+      "user": "610a852bb40ed58c"
+    },
+    "xunit-parallel-all": {
+      "repo": "3068c250a8e53d3d",
+      "user": "214a5e7fdcf55fc8"
+    },
+    "xunit4-with-mtp": {
+      "declined": "docs/test-suite-speed.md decides to stay on xunit.v3 3.2.2, since the Avalonia headless projects need it",
+      "user": "97a48ac22d19cbdc"
+    }
+  },
+  "user_revision": 6
+}
