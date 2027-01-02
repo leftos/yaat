@@ -137,6 +137,48 @@ public partial class CrossingCoordinationE2ETests
     }
 
     [Fact]
+    public void GroundAlone_ClearsACrossingOnce_WhileThePilotIsStillReacting()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = AiTestFixture.LoadWith(
+            AiTestFixture.ParkedAtOak,
+            _zoa,
+            7,
+            [TestAiPositions.OakGround(_zoa)],
+            "30",
+            p => new GroundBrain(p)
+        );
+        engine.Scenario!.CommandRunDelayMinSeconds = 10;
+        engine.Scenario.CommandRunDelayMaxSeconds = 10;
+
+        bool wasCrossing = false;
+        bool across = false;
+        for (int t = 0; (t < 1200) && !across; t++)
+        {
+            AiTestFixture.Tick(engine, 1);
+            AircraftState aircraft = engine.FindAircraft(AiTestFixture.Callsign)!;
+            bool crossing = aircraft.Phases?.CurrentPhase is CrossingRunwayPhase;
+            wasCrossing |= crossing;
+            across = wasCrossing && !crossing && !CrossingBarsLeft(aircraft).Any(bar => !bar.IsCleared);
+        }
+
+        Assert.True(across, "the departure never got across");
+        string[] crossings =
+        [
+            .. engine
+                .Scenario.ActionLog.OfType<RecordedCommand>()
+                .Select(action => action.Command)
+                .Where(command => command.StartsWith("CROSS ", StringComparison.Ordinal)),
+        ];
+        Assert.NotEmpty(crossings);
+        Assert.Equal(crossings.Distinct(), crossings);
+    }
+
+    [Fact]
     public void AnUnusedApproval_IsWithdrawn_OnATakeoffClearanceItsHolderCanUse_AndGroundIssuesNoCross()
     {
         if (_zoa is null)

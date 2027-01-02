@@ -66,7 +66,10 @@ internal static class RunwayCrossing
         ledger.KeepRequests(desk.PositionId, stillCrossing);
     }
 
-    /// <summary>Clears the crossing, asks the tower for it, or leaves it for a later tick.</summary>
+    /// <summary>
+    /// Clears the crossing, asks the tower for it, or leaves it for a later tick. A clearance given for the bar, whoever approved it,
+    /// is given until its effect deadline to show on the bar before anything is given or asked again.
+    /// </summary>
     /// <param name="ask">The crossing.</param>
     /// <param name="desk">The desk of the position responsible for the aircraft.</param>
     /// <param name="ledger">The requests and their approvals; a new request and the use of an approval are written into it.</param>
@@ -76,6 +79,11 @@ internal static class RunwayCrossing
     public static CrossingServed Serve(CrossingAsk ask, Desk desk, CrossingLedger ledger, ICrossingChecks checks)
     {
         if (!desk.CanAct(RuleName, ask.AircraftId))
+        {
+            return CrossingServed.Nothing;
+        }
+
+        if (IsLastDone(AircraftIntent.CrossingIssued, ask, desk) && (desk.NowSeconds <= desk.MemoryOf(ask.AircraftId).DeadlineSeconds))
         {
             return CrossingServed.Nothing;
         }
@@ -93,16 +101,10 @@ internal static class RunwayCrossing
 
     /// <summary>
     /// A crossing that is the tower's to approve: with an approval and the crossing still safe, Ground clears it and the approval is
-    /// used up; with an approval and the crossing no longer safe it waits; with none it asks. A clearance on an approval is given until
-    /// its effect deadline to show on the bar before anything is asked again.
+    /// used up; with an approval and the crossing no longer safe it waits; with none it asks.
     /// </summary>
     private static CrossingServed ServeThroughLocal(CrossingAsk ask, Desk desk, CrossingLedger ledger, ICrossingChecks checks)
     {
-        if (IsLastDone(AircraftIntent.CrossingIssued, ask, desk) && (desk.NowSeconds <= desk.MemoryOf(ask.AircraftId).DeadlineSeconds))
-        {
-            return CrossingServed.Nothing;
-        }
-
         if (ledger.ApprovalFor(ask.AircraftId, ask.BarNode) is null)
         {
             return AskLocal(ask, desk, ledger);

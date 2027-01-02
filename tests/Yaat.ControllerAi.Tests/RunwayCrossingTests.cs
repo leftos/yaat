@@ -240,6 +240,38 @@ public class RunwayCrossingTests
         Assert.Equal(Requested("B"), At(given + 1 + AircraftMemory.RetryBackoffSeconds, Staffed).Said);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GroundsOwnClearanceAccepted_IsWaitedForUntilItsEffectDeadline_ThenGivenOnce(bool inactiveRunway)
+    {
+        CrossingAsk ask = inactiveRunway ? Staffed with { ActiveListKnown = true } : Combined;
+        At(Seen, ask);
+        Report(At(Thought, ask).Issued!, ReportKind.Accepted);
+
+        Assert.Equal(CrossingServed.Nothing, At(Thought + (Window / 2), ask));
+        Assert.Equal(CrossingServed.Nothing, At(Thought + Window, ask));
+
+        double after = Thought + Window + 0.001;
+        IssuedInstruction again = Assert.IsType<IssuedInstruction>(At(after, ask).Issued);
+        Assert.Equal(new Instruction.Cross("28R"), again.Instruction);
+        Report(again, ReportKind.Accepted);
+        Assert.Equal(CrossingServed.Nothing, At(after + (Window / 2), ask));
+    }
+
+    [Fact]
+    public void AnotherBarsCrossing_IsNotHeldByTheLastOnesDeadline()
+    {
+        At(Seen, Combined);
+        Report(At(Thought, Combined).Issued!, ReportKind.Accepted);
+        CrossingAsk next = Combined with { BarNode = Bar + 1 };
+
+        IssuedInstruction? issued = At(Thought + (Window / 2), next).Issued ?? At(Thought + (Window / 2) + Pacing.ThinkMaxSeconds, next).Issued;
+
+        Assert.NotNull(issued);
+        Assert.Equal(Bar + 1, Memory.CrossingBarNode);
+    }
+
     [Fact]
     public void RequestNotApproved_IsReportedAndMadeAgain_OncePerTimeout()
     {
