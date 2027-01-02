@@ -301,6 +301,51 @@ public partial class TaxiChoiceTests
         AssertIssued(_routes.First, "", choice);
     }
 
+    /// <summary>
+    /// The asker stops clear of the wings of the one it gives way to. A wider one that comes to the junction first in the same line, held up
+    /// so that nothing says when, cannot pass the asker there, and the one behind it never passes either.
+    /// </summary>
+    [Theory]
+    [InlineData(150, 300, false, false, true, TrafficConditionForm.GiveWay)]
+    [InlineData(100, 300, false, false, false, TrafficConditionForm.GiveWay)]
+    [InlineData(150, 1600, false, false, false, TrafficConditionForm.GiveWay)]
+    [InlineData(150, 300, true, false, false, TrafficConditionForm.GiveWay)]
+    [InlineData(150, 300, false, true, false, TrafficConditionForm.GiveWay)]
+    [InlineData(150, 300, false, false, false, TrafficConditionForm.Behind)]
+    public void Junction_BeforeAWiderAircraftHeldUpInTheSameLine_IsNotGivenWayAt(
+        double wingspanFt,
+        double toTheJunctionFt,
+        bool startIsKnown,
+        bool fromTheOtherSide,
+        bool standsBy,
+        TrafficConditionForm form
+    )
+    {
+        _routes.Reroute = null;
+        _hostsForm = form;
+        AircraftPicture heldUp = Rolling("DAL3", fromTheOtherSide ? Route((15, 1000, -1000), (2, 1000, 0), (16, 1000, 1000)) : AcrossAtTwo);
+        heldUp = heldUp with
+        {
+            Kind = heldUp.Kind with { WingspanFt = wingspanFt },
+            Position = new FieldPoint(1000, fromTheOtherSide ? -toTheJunctionFt : toTheJunctionFt),
+            Facing = fromTheOtherSide ? North : South,
+            HeldUpBy = [new HeldUp(Bystander, HoldCause.Yields)],
+            Route = heldUp.Route! with { StartsInSeconds = startIsKnown ? 1000 : null },
+        };
+
+        AircraftPicture behindIt = Rolling(Blocker, AcrossAtTwo) with { HeldUpBy = [new HeldUp("DAL3", HoldCause.InTrail)] };
+
+        TaxiChoice choice = Choose(behindIt, heldUp, At(Bystander, 0, 9000));
+
+        if (standsBy)
+        {
+            Assert.Null(Assert.IsType<TaxiChoice.Standby>(choice).NeverEnds);
+            return;
+        }
+
+        AssertConditional(form, (form == TrafficConditionForm.Behind) ? $"behind {Blocker}" : $"gives way to {Blocker}", choice);
+    }
+
     private TrafficConditionForm? ConditionFor(WordedRoute route, RouteConflict conflict)
     {
         Assert.Same(_routes.First, route);

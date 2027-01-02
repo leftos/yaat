@@ -121,6 +121,27 @@ public class PictureBuilderTests
         Assert.Equal(expected, Assert.Single(picture.Aircraft).Ask?.Kind);
     }
 
+    /// <summary>The ground conflict detector may stop an aircraft twice for the same other in one pass, and records it each time.</summary>
+    [Fact]
+    public void WaitRecordedTwice_IsOneHeldUpRow_InAPictureTheCoreAccepts()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, [ground]);
+        AircraftState aircraft = engine.FindAircraft(AiTestFixture.Callsign)!;
+        aircraft.Ground.WaitBlockersLastPass = ["SWA2", "SWA2"];
+        AiRuleScope scope = new RuleProbe(engine, ground).Scope([aircraft], 1000);
+
+        // The rule hands the whole picture to the core, which checks it.
+        new HandToLocalRule().BeginPass(scope);
+
+        Assert.Equal([new HeldUp("SWA2", HoldCause.Yields)], Assert.Single(scope.Picture.Aircraft).HeldUpBy);
+    }
+
     /// <summary>What Ground's transfer rule issued over 40 s, with the snapshot in exactly the given order.</summary>
     private List<string> Transfers(SimulationEngine engine, IReadOnlyList<AircraftState> snapshot)
     {

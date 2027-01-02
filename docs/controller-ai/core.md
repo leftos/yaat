@@ -60,6 +60,8 @@ When no reroute is within bounds, the first choice is issued with a condition (`
 
 That aircraft must be rolling on the movement area under a taxi clearance, with nothing ahead of it but in-trail spacing, no order to come, no taxi just issued to it and no part in a runway's use (7110.65 §3-7-1.a). The wait must also not close a circle, and a `BEHIND` asker's route must meet no third aircraft head-on.
 
+A `GIVEWAY` stops the asker clear of the named aircraft's wings alone. So none is given when a wider one with no known start is ahead of the named one on the way to the meeting place, entering it from the same side: it could not pass the asker.
+
 The host names the form (`ITaxiAnswerHost.ConditionFor`). `GIVEWAY` lets the asker taxi up to short of the meeting place; `BEHIND` keeps it where it stands, as a head-on always does. The host gives none unless the traffic clears the place before its next stop by itself (the first uncleared bar with its setback, else its route's end), and the asker waiting there leaves it room along all that is left of its route.
 
 An asker with its tail inside a runway is held at no junction and told to wait for nobody. One stopped on its runway exit with its tail clear takes the condition before any reroute when a junction is in the way; when none can be given, junctions do not hold it. When a blocker waits on the asker, junctions hold nobody.
@@ -110,7 +112,7 @@ Picture/PictureCheck.cs  # Refuses a picture whose lists are unsorted or repeat 
 Routes/RouteAhead.cs     # The bar an aircraft stops at next: the next runway crossing, or the departure bar, with its distance along the route
 Coordination/CrossingAsk.cs  # One aircraft whose next stop is an uncleared crossing, as Ground weighs it
 Routes/RerouteBounds.cs   # How much worse than the shortest route a reroute may be: the cost bounds and the turn-about test
-Routes/RouteConflicts.cs  # TrafficFor (driven, issued-not-yet-driven and standing aircraft on the asker's field, not those using a runway), Find (HeadOn, Occupied: facing against the route, or pushed and facing any way; Junction; one per aircraft), TaxiSeconds and IsPushed; RouteTraffic, RouteConflict, RouteConflictKind, IssuedRoute
+Routes/RouteConflicts.cs  # TrafficFor (driven, issued-not-yet-driven and standing aircraft on the asker's field, not those using a runway), Find (HeadOn, Occupied: facing against the route, or pushed and facing any way; Junction; one per aircraft), HasAWiderOneHeldUpBefore, TaxiSeconds and IsPushed; RouteTraffic, RouteConflict, RouteConflictKind, IssuedRoute
 Routes/TimedRoute.cs      # A route from where its aircraft is now, with the distance and time at each place it passes (NodePass), at the aircraft's taxi speed
 Coordination/CrossingRequest.cs  # One crossing one position has asked another for, per aircraft and bar, and its approval once given
 Coordination/CrossingLedger.cs  # The requests and approvals of one run: Request / Approve / WithdrawApproval / Use / KeepRequests / Prune / Clear; lists ordered by request time, aircraft, bar

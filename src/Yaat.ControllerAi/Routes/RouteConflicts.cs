@@ -34,7 +34,8 @@ internal sealed record RouteTraffic(AircraftPicture Aircraft, FieldRoute? Route)
 /// <param name="LastLeg">
 /// The index of the last leg driven the other way in that one stretch; <paramref name="Leg"/> where they are not head-on.
 /// </param>
-internal sealed record RouteConflict(string AircraftId, RouteConflictKind Kind, double AlongFt, int Leg, int LastLeg);
+/// <param name="MeetingNode">The number of the place both pass, for a junction; null where they are head-on or one stands in the way.</param>
+internal sealed record RouteConflict(string AircraftId, RouteConflictKind Kind, double AlongFt, int Leg, int LastLeg, int? MeetingNode);
 
 /// <summary>A taxi the controller issued, as long as it may not be the route the aircraft drives.</summary>
 /// <param name="Route">The route issued, none of it driven; each leg with its shape. How far the aircraft is from it is not read.</param>
@@ -146,6 +147,51 @@ internal static class RouteConflicts
     public static bool RunsAgainst(AircraftPicture asker, FieldRoute candidate, RouteTraffic entry) =>
         (TimedRoute.OfTraffic(entry) is { } traffic) && (OpposingLegs(TimedRoute.OfCandidate(asker, candidate, 0), traffic).Count > 0);
 
+    /// <summary>
+    /// Whether an aircraft wider than the named one, for which nothing says when it drives, comes to the place before it does, entering it
+    /// from the same side. It cannot pass an asker that stopped clear of the named one's wings alone.
+    /// </summary>
+    /// <param name="node">The number of the place where the asker's route and the named aircraft's meet.</param>
+    /// <param name="namedId">The aircraft the asker would give way to; one of its routes in the traffic enters the place.</param>
+    /// <param name="traffic">The other aircraft (<see cref="TrafficFor"/>).</param>
+    /// <returns>True when there is one.</returns>
+    public static bool HasAWiderOneHeldUpBefore(int node, string namedId, IReadOnlyList<RouteTraffic> traffic)
+    {
+        (AircraftPicture Aircraft, int From, double AlongFt) named = traffic
+            .Where(entry => string.Equals(entry.Aircraft.Id, namedId, StringComparison.Ordinal))
+            .Select(entry => ApproachTo(node, entry))
+            .OfType<(AircraftPicture, int, double)>()
+            .First();
+        return traffic
+            .Where(entry =>
+                !string.Equals(entry.Aircraft.Id, namedId, StringComparison.Ordinal)
+                && (entry.Route is { StartsInSeconds: null })
+                && (entry.Aircraft.Kind.WingspanFt > named.Aircraft.Kind.WingspanFt)
+            )
+            .Any(entry => (ApproachTo(node, entry) is { } other) && (other.From == named.From) && (other.AlongFt < named.AlongFt));
+    }
+
+    /// <summary>
+    /// Where what is left of the traffic's route first enters the place: from which place, and how far along; null when it never does.
+    /// </summary>
+    private static (AircraftPicture Aircraft, int From, double AlongFt)? ApproachTo(int node, RouteTraffic entry)
+    {
+        if (TimedRoute.OfTraffic(entry) is not { } route)
+        {
+            return null;
+        }
+
+        for (int leg = route.First; leg < route.Legs.Count; leg++)
+        {
+            if (route.Legs[leg].To == node)
+            {
+                return (entry.Aircraft, route.Legs[leg].From, route.StartFt(leg + 1));
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>How long the aircraft takes to drive the route from where it stands.</summary>
     /// <param name="aircraft">The aircraft.</param>
     /// <param name="route">The route.</param>
@@ -240,7 +286,7 @@ internal static class RouteConflicts
             (double In, double Out) askerSeconds = (asker.SecondsAtFt(alongFt), asker.SecondsAtFt(asker.StartFt(stretch.AskerLast + 1)));
             if (Overlap(askerSeconds, (traffic.SecondsAtStart(stretch.TrafficFirst), traffic.SecondsAtStart(stretch.TrafficLast + 1))))
             {
-                return new RouteConflict(entry.Aircraft.Id, RouteConflictKind.HeadOn, alongFt, stretch.AskerFirst, stretch.AskerLast);
+                return new RouteConflict(entry.Aircraft.Id, RouteConflictKind.HeadOn, alongFt, stretch.AskerFirst, stretch.AskerLast, null);
             }
         }
 
@@ -356,7 +402,7 @@ internal static class RouteConflicts
         ((asker.Kind.WingspanFt + other.Kind.WingspanFt) / 2) + WingtipBufferFt;
 
     private static RouteConflict OccupiedAt(TimedRoute asker, AircraftPicture other, int leg) =>
-        new(other.Id, RouteConflictKind.Occupied, asker.StartFt(leg), leg, leg);
+        new(other.Id, RouteConflictKind.Occupied, asker.StartFt(leg), leg, leg, null);
 
     /// <summary>
     /// Whether the line's start is its nearest point to the position, which lies more than a right angle off the way from the line's
@@ -421,7 +467,7 @@ internal static class RouteConflicts
         {
             if (legsInto.TryGetValue(pass.Node, out int leg) && CrossesAt(asker, pass, traffic, leg) && !RejoinsInTrail(asker, pass, traffic, leg))
             {
-                return new RouteConflict(entry.Aircraft.Id, RouteConflictKind.Junction, pass.AlongFt, pass.Leg, pass.Leg);
+                return new RouteConflict(entry.Aircraft.Id, RouteConflictKind.Junction, pass.AlongFt, pass.Leg, pass.Leg, pass.Node);
             }
         }
 

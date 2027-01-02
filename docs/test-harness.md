@@ -225,6 +225,8 @@ The tests' analyzer config does not reach a probe `.cs` under `.tmp/`, so it car
 
 The same targets file can swap a source file for a variant with `<Compile Remove>` / `<Compile Include>`, building the variant without touching tracked files. That reproduces another branch's uncommitted change: `Remove` the source file and `Include` a `.tmp/` copy of it, under `Condition="'$(MSBuildProjectName)' == 'Yaat.Sim'"` when the file is a `Yaat.Sim` source, and the run still routes through the gate.
 
+An executable takes the same swap. To run a batch of soak cases in one routed `dotnet run`, `Remove` the soak runner's `Program.cs` (yaat-server `tools/Yaat.SoakRunner`) and `Include` a `.tmp/` copy that starts each case, under `Condition="'$(MSBuildProjectName)' == 'Yaat.SoakRunner'"`.
+
 The property applies to every project in the build, so the probe's item group carries `Condition="'$(MSBuildProjectName)' == 'Your.Test.Project'"`; without it a referenced library compiles the probe too.
 
 A probe run routes like any other: the gate sends a gitignored `.targets` or `.props` named by a `-p:` value to the builder with the files it names, followed through imports. Three things keep the run on this machine: a wildcard in the targets file (`Include="*.cs"`, so name each file), a project reference to an ignored project, and more than 64 MiB of files in all. A probe that fails routed is a report to gate's inbox. If a later run shows probe types, rebuild the test project so they leave `bin/obj`.

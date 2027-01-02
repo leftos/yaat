@@ -34,7 +34,11 @@ A conditional taxi AI Ground has just issued (`GIVEWAY`, `BEHIND`) counts too, b
 
 Orders in the command queue are not read.
 
-The picture the core decides from, the wait graph (`GroundWaitGraph.Reach`), the soak runner's circles of waits (`GroundStandstill`) and the crossing check (`GroundWaitChain.WaitsOn`) all read these from the aircraft's commands and holds; none of them is stored apart. The crossing check counts a deferred order only while the aircraft stands still.
+The ground conflict detector also records whom it stopped an aircraft for (`AircraftGroundOps.WaitBlockersLastPass`), which can be the only sign of a wait: one stopped behind a taxier that the detector itself stopped gets no yield target.
+
+The picture and the wait graph count that record for an aircraft that does not roll and has no yield target and no hold (`PictureBuilder.UnlabelledWaitsOf`): the picture says it is held up by each of them and knows no time when it drives on. The crossing check and the soak runner's circles count the record of any aircraft.
+
+The picture the core decides from, the wait graph (`GroundWaitGraph.Reach`), the soak runner's circles of waits (`GroundStandstill`) and the crossing check (`GroundWaitChain.WaitsOn`) all read these from what each aircraft carries; none of them is stored apart. The crossing check counts a deferred order only while the aircraft stands still.
 
 ## Problems the AI notices
 

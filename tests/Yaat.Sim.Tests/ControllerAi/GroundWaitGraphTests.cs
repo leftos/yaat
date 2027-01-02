@@ -104,6 +104,30 @@ public class GroundWaitGraphTests
             : new DeferredDispatch(60.0, new CompoundCommand(payload));
     }
 
+    /// <summary>The ground conflict detector may stop an aircraft for another and give it no yield label.</summary>
+    [Fact]
+    public void YieldTargetsOf_NamesTheBlockerOfAnUnlabelledStandingAircraft_NotOfARollingOne()
+    {
+        var standing = new AircraftState
+        {
+            Callsign = Arrival,
+            AircraftType = "B738",
+            IsOnGround = true,
+        };
+        standing.Ground.WaitBlockersLastPass = [Departure];
+        var rolling = new AircraftState
+        {
+            Callsign = "SWA300",
+            AircraftType = "B738",
+            IsOnGround = true,
+            IndicatedAirspeed = 10,
+        };
+        rolling.Ground.WaitBlockersLastPass = [Departure];
+
+        Assert.Equal([Departure], GroundWaitGraph.YieldTargetsOf(Arrival, [standing, rolling]));
+        Assert.Empty(GroundWaitGraph.YieldTargetsOf("SWA300", [standing, rolling]));
+    }
+
     [Fact]
     public void Reach_FollowsADeferredGiveWay()
     {

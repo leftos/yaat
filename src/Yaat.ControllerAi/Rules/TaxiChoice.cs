@@ -168,18 +168,24 @@ internal abstract record TaxiChoice
     }
 
     private static Issue? Conditional(RouteCheck check, WordedRoute first, IReadOnlyList<RouteConflict> blockers) =>
-        (check.MayWait && (ConditionalTaxi.Of(check.Question, first, blockers) is { } condition) && WaitEnds(check, first, condition))
+        (check.MayWait && (ConditionalTaxi.Of(check.Question, first, blockers) is { } condition) && WaitEnds(check, first, condition, blockers[0]))
             ? new Issue(first, ConditionalTaxi.WordsOf(condition), condition)
             : null;
 
     /// <summary>
     /// Whether nothing in the picture turns the wait into one for good. A standby is judged again and a condition is not: so an order the
     /// other aircraft has yet to begin counts though it rolls, and an asker that waits where it stands, for nobody knows how long, must
-    /// meet no third aircraft head-on, at whatever time.
+    /// meet no third aircraft head-on, at whatever time. One that gives way where the routes meet stops clear of that aircraft's wings
+    /// alone, so no wider one may be held up on its way there ahead of it.
     /// </summary>
-    private static bool WaitEnds(RouteCheck check, WordedRoute first, TrafficCondition condition) =>
+    private static bool WaitEnds(RouteCheck check, WordedRoute first, TrafficCondition condition, RouteConflict blocker) =>
         !ReachesTheAsker(check.Question, [condition.AircraftId], alsoWhileRolling: true)
-        && ((condition.Form != TrafficConditionForm.Behind) || !check.IsOpposedByAnother(first, condition.AircraftId));
+        && ((condition.Form != TrafficConditionForm.Behind) || !check.IsOpposedByAnother(first, condition.AircraftId))
+        && (
+            (condition.Form != TrafficConditionForm.GiveWay)
+            || (blocker.MeetingNode is not { } node)
+            || !RouteConflicts.HasAWiderOneHeldUpBefore(node, condition.AircraftId, check.Traffic)
+        );
 
     private static WordedRoute? Worded(TaxiQuestion question, IReadOnlySet<(int From, int To)> forbidden, int? betweenEndsOf) =>
         (question.Routes.Find(new RouteQuery(question.Asker.Id, question.Goal, forbidden, betweenEndsOf)) is { } found)

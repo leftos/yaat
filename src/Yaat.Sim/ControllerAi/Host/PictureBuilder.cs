@@ -237,8 +237,22 @@ internal static class PictureBuilder
             heldUpBy.Add(new HeldUp(givesWayTo, HoldCause.ToldToGiveWay));
         }
 
+        heldUpBy.AddRange(UnlabelledWaitsOf(aircraft).Select(blocker => new HeldUp(blocker, HoldCause.Yields)));
+
         return [.. heldUpBy.OrderBy(held => held.By, StringComparer.Ordinal).ThenBy(held => held.Cause)];
     }
+
+    /// <summary>
+    /// The aircraft that one stands for with no label to say so: the ground conflict detector stopped it for them
+    /// (<see cref="AircraftGroundOps.WaitBlockersLastPass"/>) and gave it neither a yield target nor a hold. One stopped behind a stopped
+    /// taxier has none.
+    /// </summary>
+    /// <param name="aircraft">The aircraft.</param>
+    /// <returns>Their callsigns, each once; none for one that rolls, yields by label or is held.</returns>
+    internal static IReadOnlyList<string> UnlabelledWaitsOf(AircraftState aircraft) =>
+        (!IsRolling(aircraft) && string.IsNullOrEmpty(aircraft.Ground.AutoYieldTarget) && (aircraft.Ground.Hold is null))
+            ? [.. (aircraft.Ground.WaitBlockersLastPass ?? []).Distinct(StringComparer.Ordinal)]
+            : [];
 
     /// <summary>One order for each aircraft the deferral waits for, and one that names none when it waits for no aircraft.</summary>
     private static IEnumerable<PendingOrder> OrdersOf(DeferredDispatch deferral)

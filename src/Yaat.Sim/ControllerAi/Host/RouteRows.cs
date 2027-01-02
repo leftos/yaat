@@ -150,6 +150,7 @@ internal static class RouteRows
     private static bool IsStopped(AircraftState aircraft) =>
         (aircraft.Ground.Hold is not null)
         || (!string.IsNullOrEmpty(aircraft.Ground.AutoYieldTarget) && !RollsInTrail(aircraft))
+        || (PictureBuilder.UnlabelledWaitsOf(aircraft).Count > 0)
         || (aircraft.Phases?.CurrentPhase is HoldingShortPhase);
 
     private static PlaceKind KindOf(AircraftState aircraft) =>
