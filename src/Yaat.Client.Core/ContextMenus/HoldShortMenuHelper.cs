@@ -4,9 +4,8 @@ using Yaat.Sim.Data.Airport;
 namespace Yaat.Client.ContextMenus;
 
 /// <summary>
-/// The one source of the runway the aircraft right-click menus name for a departure: the held runway at a
-/// hold-short, else the assigned one. Every view's "Cross", "Line up and wait" and "Cleared for takeoff" items
-/// read it.
+/// The runway an aircraft is held at, read from its phase name: the held runway at a hold-short, else the assigned one. Every
+/// view's "Cross" item reads it at a hold-short.
 /// </summary>
 public static class HoldShortMenuHelper
 {

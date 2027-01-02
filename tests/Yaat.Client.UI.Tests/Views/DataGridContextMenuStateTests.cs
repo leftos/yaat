@@ -13,6 +13,7 @@ using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
 using Yaat.Sim.Data;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Client.UI.Tests.Views;
 
@@ -133,6 +134,8 @@ public class DataGridContextMenuStateTests
                 CurrentPhase = "LinedUpAndWaiting",
                 FlightRules = "IFR",
                 AssignedRunway = "30",
+                SituationFlags = SituationFlags.TakesTakeoffClearance,
+                DepartureClearanceRunway = "30",
             }
         );
 

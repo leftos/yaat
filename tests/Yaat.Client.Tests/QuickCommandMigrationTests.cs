@@ -13,7 +13,8 @@ namespace Yaat.Client.Tests;
 /// else first), and never twice; Altitude… follows at version 3; Ident follows the squawk rows in an airborne list at
 /// version 5; at version 6 the retired EuroScope-mode preference becomes the EuroScope profile of each position type
 /// without a hand pick; at version 9 the ground lists gain Push back past…; at version 10 a VFR flight following list trades
-/// Expect approach for the five pattern entries; at version 11 the lists with the Track rows gain Hand off to the student.
+/// Expect approach for the five pattern entries; at version 11 the lists with the Track rows gain Hand off to the student; at
+/// version 12 a taxiing list gains Line up and wait.
 /// Tests share the per-process preferences.json as <see cref="QuickCommandStorageTests"/> does,
 /// writing a file at a version below the current one, and each test resets every stored list when it ends.
 /// </summary>
@@ -47,7 +48,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
         var prefs = new UserPreferences();
 
         Assert.Equal(
-            [SquawkAssigned, Accept, Cancel, Acknowledge, HandOff, HoldPosition, PushBackPast],
+            [SquawkAssigned, Accept, Cancel, Acknowledge, HandOff, HoldPosition, PushBackPast, LineUp],
             prefs.GetQuickCommandList(AircraftSituation.Taxiing)
         );
         Assert.Equal(UserPreferences.CurrentPreferencesVersion, StoredVersion());
@@ -62,7 +63,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
         var reloaded = new UserPreferences();
 
         Assert.Equal(
-            [SquawkAssigned, Accept, Cancel, Acknowledge, HandOff, HoldPosition, PushBackPast],
+            [SquawkAssigned, Accept, Cancel, Acknowledge, HandOff, HoldPosition, PushBackPast, LineUp],
             reloaded.GetQuickCommandList(AircraftSituation.Taxiing)
         );
     }
@@ -82,7 +83,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
         var prefs = new UserPreferences();
 
         Assert.Equal(
-            [SquawkNormal, Accept, Cancel, Acknowledge, HandOff, HoldPosition, PushBackPast],
+            [SquawkNormal, Accept, Cancel, Acknowledge, HandOff, HoldPosition, PushBackPast, LineUp],
             prefs.GetQuickCommandList(AircraftSituation.Taxiing)
         );
         Assert.Equal(
@@ -316,8 +317,8 @@ public sealed class QuickCommandMigrationTests : IDisposable
             prefs.GetQuickCommandList(AircraftSituation.Pattern)
         );
         Assert.Equal([HeadingFly, DrawHeading, HandOff], prefs.GetQuickCommandList(AircraftSituation.IfrEnroute));
-        Assert.Equal(11, UserPreferences.CurrentPreferencesVersion);
-        Assert.Equal(11, StoredVersion());
+        Assert.Equal(12, UserPreferences.CurrentPreferencesVersion);
+        Assert.Equal(12, StoredVersion());
     }
 
     /// <summary>
@@ -389,12 +390,12 @@ public sealed class QuickCommandMigrationTests : IDisposable
                 prefs.GetQuickCommandList(AircraftSituation.HoldingOnGround)
             );
             Assert.Equal(
-                [HoldPosition, PushBackPast, Catalog(MenuIds.TowerCancelTakeoff), Catalog(MenuIds.GroundLandHelicopter), HandOff],
+                [HoldPosition, PushBackPast, Catalog(MenuIds.TowerCancelTakeoff), Catalog(MenuIds.GroundLandHelicopter), HandOff, LineUp],
                 prefs.GetQuickCommandList(AircraftSituation.Taxiing)
             );
             Assert.Equal([Catalog(MenuIds.TowerLineUpAndWait), PushBackPast, HandOff], prefs.GetQuickCommandList(AircraftSituation.HoldingShort));
             Assert.Equal([Catalog(MenuIds.GroundDrawTaxiRoute), HandOff], prefs.GetQuickCommandList(AircraftSituation.LinedUp));
-            Assert.Equal(11, StoredVersion());
+            Assert.Equal(12, StoredVersion());
         }
     }
 
@@ -403,7 +404,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
     {
         InjectLists(8, $$"""{ "Taxiing": [ {{Json(MenuIds.GroundPushPast)}}, {{Json(MenuIds.GroundHoldPosition)}} ] }""");
 
-        Assert.Equal([PushBackPast, HoldPosition, HandOff], new UserPreferences().GetQuickCommandList(AircraftSituation.Taxiing));
+        Assert.Equal([PushBackPast, HoldPosition, HandOff, LineUp], new UserPreferences().GetQuickCommandList(AircraftSituation.Taxiing));
     }
 
     [Fact]
@@ -411,7 +412,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
     {
         InjectLists(8, $$"""{ "Taxiing": [ {{Json(MenuIds.GroundHoldPosition)}} ] }""");
         var migrated = new UserPreferences();
-        Assert.Equal([HoldPosition, PushBackPast, HandOff], migrated.GetQuickCommandList(AircraftSituation.Taxiing));
+        Assert.Equal([HoldPosition, PushBackPast, HandOff, LineUp], migrated.GetQuickCommandList(AircraftSituation.Taxiing));
         migrated.SetQuickCommandList(AircraftSituation.Taxiing, [HoldPosition]);
 
         Assert.Equal([HoldPosition], new UserPreferences().GetQuickCommandList(AircraftSituation.Taxiing));
@@ -439,7 +440,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
             );
             JsonObject saved = JsonNode.Parse(File.ReadAllText(PreferencesPath))!.AsObject();
             Assert.False(saved.ContainsKey("euroScopeMode"));
-            Assert.Equal(11, StoredVersion());
+            Assert.Equal(12, StoredVersion());
             Assert.Equal(UserPreferences.CurrentPreferencesVersion, StoredVersion());
         }
         finally
@@ -486,7 +487,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
 
             Assert.All(ScopeProfileTypes, type => Assert.Null(prefs.GetScopeProfileOverride(type)));
             Assert.False(JsonNode.Parse(File.ReadAllText(PreferencesPath))!.AsObject().ContainsKey("euroScopeMode"));
-            Assert.Equal(11, StoredVersion());
+            Assert.Equal(12, StoredVersion());
         }
         finally
         {
@@ -533,6 +534,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
                 PushBackPast,
                 new CatalogQuickCommandEntry(MenuIds.TrackCancelHandoff, MenuFlightRules.VfrOnly),
                 HandOff,
+                LineUp,
             ],
             prefs.GetQuickCommandList(AircraftSituation.Taxiing)
         );
@@ -665,7 +667,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
         var reloaded = new UserPreferences();
         Assert.Equal(expected, reloaded.GetQuickCommandList(AircraftSituation.VfrFlightFollowing));
         Assert.Equal([Catalog(MenuIds.ApproachExpect), HeadingFly, HandOff], reloaded.GetQuickCommandList(AircraftSituation.IfrArrival));
-        Assert.Equal(11, StoredVersion());
+        Assert.Equal(12, StoredVersion());
     }
 
     /// <summary>With no Direct to… the pattern entries go before Land, which closes the list; with neither, last.</summary>
@@ -749,9 +751,9 @@ public sealed class QuickCommandMigrationTests : IDisposable
             """
         );
 
-        Assert.Equal([Accept, Cancel, HandOff, HoldPosition], new UserPreferences().GetQuickCommandList(AircraftSituation.Taxiing));
-        Assert.Equal([Accept, Cancel, HandOff, HoldPosition], new UserPreferences().GetQuickCommandList(AircraftSituation.Taxiing));
-        Assert.Equal(11, StoredVersion());
+        Assert.Equal([Accept, Cancel, HandOff, HoldPosition, LineUp], new UserPreferences().GetQuickCommandList(AircraftSituation.Taxiing));
+        Assert.Equal([Accept, Cancel, HandOff, HoldPosition, LineUp], new UserPreferences().GetQuickCommandList(AircraftSituation.Taxiing));
+        Assert.Equal(12, StoredVersion());
     }
 
     /// <summary>With no Track row, it goes after the squawk and Ident rows, else last.</summary>
@@ -771,7 +773,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
         var prefs = new UserPreferences();
 
         Assert.Equal([SquawkAssigned, Catalog(MenuIds.SquawkIdent), HandOff, HeadingFly], prefs.GetQuickCommandList(AircraftSituation.IfrEnroute));
-        Assert.Equal([HoldPosition, HandOff], prefs.GetQuickCommandList(AircraftSituation.Taxiing));
+        Assert.Equal([HoldPosition, HandOff, LineUp], prefs.GetQuickCommandList(AircraftSituation.Taxiing));
     }
 
     [Fact]
@@ -779,7 +781,7 @@ public sealed class QuickCommandMigrationTests : IDisposable
     {
         InjectLists(10, $$"""{ "Taxiing": [ {{Json(MenuIds.TrackHandoffToStudent)}}, {{Json(MenuIds.TrackAcceptHandoff)}} ] }""");
 
-        Assert.Equal([HandOff, Accept], new UserPreferences().GetQuickCommandList(AircraftSituation.Taxiing));
+        Assert.Equal([HandOff, Accept, LineUp], new UserPreferences().GetQuickCommandList(AircraftSituation.Taxiing));
     }
 
     /// <summary>A stored list that is the old default becomes the default, and stops being stored.</summary>
@@ -797,6 +799,53 @@ public sealed class QuickCommandMigrationTests : IDisposable
 
         Assert.Equal(QuickCommandDefaults.For(AircraftSituation.RolloutExit), prefs.GetQuickCommandList(AircraftSituation.RolloutExit));
         Assert.DoesNotContain("RolloutExit", StoredSituationNames());
+    }
+
+    // --- v11 → v12: Line up and wait in a stored Taxiing list -------------------------------------
+
+    private static readonly QuickCommandEntry LineUp = Catalog(MenuIds.TowerLineUpAndWait);
+
+    /// <summary>The row goes right after Cleared for takeoff, once over two loads; no other list gains it.</summary>
+    [Fact]
+    public void V11StoredTaxiingList_GainsLineUpAndWaitAfterClearedForTakeoff()
+    {
+        InjectLists(
+            11,
+            $$"""
+            {
+              "Taxiing": [ {{Json(MenuIds.GroundHoldPosition)}}, {{Json(MenuIds.TowerClearedForTakeoff)}}, {{Json(MenuIds.TowerCancelTakeoff)}} ],
+              "LinedUp": [ {{Json(MenuIds.TowerClearedForTakeoff)}} ]
+            }
+            """
+        );
+
+        for (int load = 0; load < 2; load++)
+        {
+            var prefs = new UserPreferences();
+
+            Assert.Equal(
+                [HoldPosition, Catalog(MenuIds.TowerClearedForTakeoff), LineUp, Catalog(MenuIds.TowerCancelTakeoff)],
+                prefs.GetQuickCommandList(AircraftSituation.Taxiing)
+            );
+            Assert.Equal([Catalog(MenuIds.TowerClearedForTakeoff)], prefs.GetQuickCommandList(AircraftSituation.LinedUp));
+            Assert.Equal(12, StoredVersion());
+        }
+    }
+
+    [Fact]
+    public void V11StoredTaxiingListWithoutClearedForTakeoff_GainsTheRowLast()
+    {
+        InjectLists(11, $$"""{ "Taxiing": [ {{Json(MenuIds.SquawkAssigned)}}, {{Json(MenuIds.GroundHoldPosition)}} ] }""");
+
+        Assert.Equal([SquawkAssigned, HoldPosition, LineUp], new UserPreferences().GetQuickCommandList(AircraftSituation.Taxiing));
+    }
+
+    [Fact]
+    public void V11StoredTaxiingListHoldingLineUpAndWait_IsLeftAlone()
+    {
+        InjectLists(11, $$"""{ "Taxiing": [ {{Json(MenuIds.TowerLineUpAndWait)}}, {{Json(MenuIds.TowerClearedForTakeoff)}} ] }""");
+
+        Assert.Equal([LineUp, Catalog(MenuIds.TowerClearedForTakeoff)], new UserPreferences().GetQuickCommandList(AircraftSituation.Taxiing));
     }
 
     private static string Json(string catalogId) => $$"""{ "kind": "catalog", "catalogId": "{{catalogId}}" }""";

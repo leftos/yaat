@@ -59,6 +59,7 @@ public class ClearedForTakeoffFlyoutTests
             FlightRules = rules,
             AircraftType = "C172",
             AssignedRunway = "30",
+            DepartureClearanceRunway = "30",
             Departure = Oak,
             Destination = destination,
         };
@@ -682,6 +683,7 @@ public class ClearedForTakeoffFlyoutTests
             FlightRules = rules,
             AircraftType = "C172",
             AssignedRunway = runway,
+            DepartureClearanceRunway = runway,
             Departure = airport,
             Destination = "KSFO",
             Route = route,

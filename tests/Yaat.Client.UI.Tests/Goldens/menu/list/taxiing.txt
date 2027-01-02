@@ -3,7 +3,7 @@ SWA104 · B738 [disabled]
 Taxiing [disabled]
 ---
 QUICK COMMANDS [disabled]
-strip row 1: Taxi: ground.hold-position ground.follow ground.break-conflict
+strip row 1: Taxi: ground.hold-position ground.follow ground.break-conflict | Runway: tower.cto tower.line-up-and-wait
 Push back past… alias:PUSHP
   Finding points… [disabled]
 ---

@@ -19,4 +19,10 @@ public partial record AircraftDto
     /// or once it is used or cancelled.
     /// </summary>
     public string? DepartureClearanceStored { get; init; }
+
+    /// <summary>
+    /// The runway a bare <c>CTO</c> or <c>LUAW</c> would clear the aircraft for, by the end to name ("28R"); null when the situation
+    /// flags offer neither.
+    /// </summary>
+    public string? DepartureClearanceRunway { get; init; }
 }

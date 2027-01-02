@@ -592,20 +592,24 @@ extend the resolver to depend on a new input, fingerprint that input too.
   fingerprinted, so `IndicatedAirspeed`, `Mach`, `WindDirection`, and `WindSpeed` co-vary with it — none needs its own field.
 - `Situation` (`Yaat.Sim.Situation.AircraftSituation`, a number on the wire, `Unknown = 0`, members append-only) is the stored `AircraftSituationState.Current`: the aircraft's situation for the context-menu quick commands, from its phase type (a 360/270 or S-turns takes the phase it resumes), live-traffic flag, flight rules and inbound predicates.
 
-  It is written once a second by the Sim's `Situation` spine step (`SituationClassifier.Classify(ac, simTime, previous)`, with hysteresis at the distance and track edges) and is `Unknown` until the aircraft's first step.
+  It is written once a second by the Sim's `Situation` spine step (`SituationClassifier.Classify(ac, simTime, previous)`, with hysteresis at the distance and track edges), and also at a load, a spawn and after an accepted aircraft command (`SimulationEngine.EvaluateBetweenTicks`), so a paused room's menus are current. It is `Unknown` until the first of these.
 
   Several of its inputs (track against the destination bearing, distance) are not fingerprinted, so the situation itself is (`TrainingDtoFingerprint.Situation`): a change of situation alone rebroadcasts the aircraft. The client carries it as `AircraftModel.Situation`.
-- `SituationFlags` (`[Flags] Yaat.Sim.Situation.SituationFlags`, a number on the wire, `None = 0`, members append-only) is the stored `AircraftSituationState.Flags`, computed in the same `Situation` step by `SituationFlagCalculator` (`None` until the aircraft's first step).
+- `SituationFlags` (`[Flags] Yaat.Sim.Situation.SituationFlags`, a number on the wire, `None = 0`, members append-only) is the stored `AircraftSituationState.Flags`, computed with `Situation`, at the same times, by `SituationFlagCalculator` (`None` until the first).
 
-  Its members are `NearingDepartureHoldLine` = 1, `HoldShortIsDepartureRunway` = 2, `InsideFinalApproachFix` = 4, `RolloutDecelerating` = 8, `HasReportedFieldInSight` = 16, `HasReportedTrafficInSight` = 32, `HasTakeoffClearance` = 64, `PastV1` = 128 and `ApproachClearedForDescent` = 256, `ExpectedApproachAdvised` = 512, `EstablishedOnExpectedFinal` = 1024 and `ApproachClearancePending` = 2048. `HasTakeoffClearance` means cleared for takeoff; a line-up-and-wait clearance does not count. `HasReportedTrafficInSight` is set for an aircraft of any flight rule, `HasReportedFieldInSight` for an IFR aircraft only.
+  Its members are `HoldShortIsDepartureRunway` = 2, `InsideFinalApproachFix` = 4, `RolloutDecelerating` = 8, `HasReportedFieldInSight` = 16, `HasReportedTrafficInSight` = 32, `HasTakeoffClearance` = 64, `PastV1` = 128 and `ApproachClearedForDescent` = 256, `ExpectedApproachAdvised` = 512, `EstablishedOnExpectedFinal` = 1024, `ApproachClearancePending` = 2048, `TakesTakeoffClearance` = 4096 and `TakesLineUp` = 8192; bit 1 is unused.
+
+  `HasTakeoffClearance` means cleared for takeoff; a line-up-and-wait clearance does not count. `HasReportedTrafficInSight` is set for an aircraft of any flight rule, `HasReportedFieldInSight` for an IFR aircraft only.
 
   `PastV1` means on the takeoff, airborne or rolling at or above V1, the test `RejectedTakeoff.IsAtOrPastV1` shares with the takeoff-cancel handler. `ApproachClearedForDescent` means an approach clearance with descent on it, not a JFAC/JLOC lateral intercept, and not since ended by a go-around, the missed approach or the hold at its missed-approach fix.
 
   `ExpectedApproachAdvised` means the aircraft was given an EAPP, `EstablishedOnExpectedFinal` that it is established on the final course of its expected approach by geometry alone (`ExpectedFinalGeometry`, no clearance needed), and `ApproachClearancePending` that a deferred approach clearance is waiting to take effect; they drive Cleared {approach} in the quick lists.
 
+  `TakesTakeoffClearance` and `TakesLineUp` mean a bare `CTO` / `LUAW` would be taken, now or stored for the end of the taxi (`DepartureClearanceHandler.JudgeBareClearance`), and no clearance of that kind is held; neither is set at a runway-crossing bar with no runway assigned. They gate Cleared for takeoff and Line up and wait.
+
   Several of its inputs (the taxi route, phase internals, the layout distances) are not fingerprinted and the reported-in-sight flags latch, so the flags are fingerprinted as one slot (`TrainingDtoFingerprint.SituationFlags`): a change of flags alone rebroadcasts the aircraft.
 
-  The client carries them as `AircraftModel.SituationFlags` and exposes them to the context menus as `IMenuAircraft.SituationFlags`; only the quick lists read them, All commands keeps every entry whatever they say.
+  The client carries them as `AircraftModel.SituationFlags` and exposes them to the context menus as `IMenuAircraft.SituationFlags`; the quick-list rules read them, and so do the catalog predicates of Cleared for takeoff and Line up and wait, which All commands follows.
 - `NextCrossingRunway` (a string, an `AircraftStateDto` / `AircraftDto` field) is the stored `AircraftSituationState.NextCrossingRunway`, computed in the same `Situation` step by `SituationFlagCalculator.NextCrossingRunway`: while the situation is Taxiing, Holding on ground or Rollout/exit, the runway whose bar is the first uncleared one on the taxi route, as the display designator of the end to name in `CROSS` ("28R").
   The end is the room's active end of the runway, else the end nearest the aircraft (`SituationFlagCalculator.NextCrossingRunway` takes the room's `ActiveRunways`).
 
@@ -614,6 +618,8 @@ extend the resolver to depend on a new input, fingerprint that input too.
   A cleared bar of the runway the aircraft is on (rolling out, exiting or clearing it) does not count as an uncrossed runway. It reads the unfingerprinted taxi route, so it has its own fingerprint slot (`TrainingDtoFingerprint.NextCrossingRunway`).
 
   The client carries it as `AircraftModel.NextCrossingRunway` / `IMenuAircraft.NextCrossingRunway`, from which the quick list's Cross entry takes its runway.
+- `DepartureClearanceRunway` (a string, an `AircraftStateDto` / `AircraftDto` field) is the stored `AircraftSituationState.DepartureClearanceRunway` (`SituationFlagCalculator.DepartureClearanceRunway`), written with the flags: the runway a bare `CTO` or `LUAW` would clear the aircraft for, as the display designator of the end departed ("28R").
+  It is null when neither `TakesTakeoffClearance` nor `TakesLineUp` is set. It has its own fingerprint slot (`TrainingDtoFingerprint.DepartureClearanceRunway`), and the snapshot (`AircraftSituationStateDto`) writes it only when it is not null, with no schema bump.
 - `ExitsAhead` (a list of `ExitAheadDto`, `null` by default, an `AircraftStateDto` / `AircraftDto` field) is the stored `AircraftSituationState.ExitsAhead`, computed in the same `Situation` step (`SimulationEngine.ExitsAheadOf`): the named exits the arrival can make, one `ExitAheadDto` (taxiway, `ExitSide`, `DistanceFt` rounded to 100 ft, `Planned`, `TurnOffAngleDeg`) per taxiway and side, left side first and each side nearest first.
 
   `TurnOffAngleDeg` (JSON `turnOffAngleDeg`) is the exit's turn-off angle from the runway's direction of travel in whole degrees (0 along the runway, 90 square, over 90 bending back; 90 where the layout cannot measure it); the flyout draws its glyph from it and shows it in the row's tooltip.

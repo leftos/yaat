@@ -323,6 +323,16 @@ public class QuickCommandDefaultsTests
         Assert.Equal(new CatalogQuickCommandEntry(MenuIds.ApproachClearedExpected, MenuFlightRules.IfrOnly), entries[after + 1]);
     }
 
+    [Theory]
+    [InlineData(AircraftSituation.Taxiing)]
+    [InlineData(AircraftSituation.HoldingShort)]
+    public void LineUpAndWait_IsListedRightAfterClearedForTakeoff(AircraftSituation situation)
+    {
+        List<string> ids = [.. Ids(situation)];
+
+        Assert.Equal(ids.IndexOf(MenuIds.TowerClearedForTakeoff) + 1, ids.IndexOf(MenuIds.TowerLineUpAndWait));
+    }
+
     public static TheoryData<AircraftSituation> AirborneSituations() =>
         [
             AircraftSituation.Taxiing,

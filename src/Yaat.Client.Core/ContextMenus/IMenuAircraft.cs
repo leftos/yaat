@@ -322,6 +322,12 @@ public interface IMenuAircraft
     string? NextCrossingRunway { get; }
 
     /// <summary>
+    /// The server-computed runway a bare <c>CTO</c> or <c>LUAW</c> would clear the aircraft for (the stored
+    /// AircraftSituationState.DepartureClearanceRunway), by the end to name; null when the situation flags offer neither.
+    /// </summary>
+    string? DepartureClearanceRunway { get; }
+
+    /// <summary>
     /// The server-computed named exits ahead (the stored AircraftSituationState.ExitsAhead), in order along the runway, which the
     /// Exit left / Exit right flyouts list; empty when none is makeable, null when there is no list (outside the last miles of
     /// final and the rollout).

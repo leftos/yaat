@@ -5061,7 +5061,7 @@ public static class SegmentExpander
         return ExtendToVariant(head, lastTaxiwayName, chosenVariant, variantHsNodes, ctx);
     }
 
-    private static List<(GroundNode HsNode, string Name)> FindVariantHoldShorts(AirportGroundLayout layout, string baseName, string runwayId)
+    internal static List<(GroundNode HsNode, string Name)> FindVariantHoldShorts(AirportGroundLayout layout, string baseName, string runwayId)
     {
         var result = new List<(GroundNode, string)>();
         foreach (GroundNode node in layout.Nodes.Values)

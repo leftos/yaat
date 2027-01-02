@@ -460,8 +460,8 @@ Right-click an aircraft on the [Radar](#radar-1), the [Ground view](#ground-view
 | At parking | Air taxi (helicopter), Push back, Preset taxi route, Draw taxi route…, Push back to…, Check release window |
 | Pushing back | Hold position, Push route… |
 | Holding on the ground | Air taxi (helicopter), Resume taxi, Draw taxi route…, Follow…, Give way to…, Cross {runway}, Push back past… |
-| Taxiing | Hold position, Resume taxi, Hold short of…, Cross {runway}, Follow…, Give way to…, Ignore ground conflicts (15 s), Push back past…, Cleared for takeoff, Cancel takeoff clearance, Land (helicopter) |
-| Holding short | Cleared for takeoff, Line up and wait (at the departure runway); Cross {runway}, Air taxi (helicopter), Resume taxi (at any other); Hold short of… (when the route has a stop), Push back past… |
+| Taxiing | Hold position, Resume taxi, Hold short of…, Cross {runway}, Follow…, Give way to…, Ignore ground conflicts (15 s), Push back past…, Cleared for takeoff, Line up and wait, Cancel takeoff clearance, Land (helicopter) |
+| Holding short | Cleared for takeoff, Line up and wait (at the departure runway, and at some taxiway or spot stops on the way to it); Cross {runway}, Air taxi (helicopter), Resume taxi (anywhere but the departure runway); Hold short of… (when the route has a stop), Push back past… |
 | Lined up | Cleared for takeoff, Cancel takeoff clearance, Draw taxi route… |
 | Departing | Fly heading, Draw heading…, Maintain altitude (IFR), Altitude… (VFR), Climb via SID (IFR), Direct to…, Assign speed, Land (helicopter) |
 | IFR enroute | Fly heading, Draw heading…, Maintain altitude (IFR), Altitude… (VFR), Direct to…, Assign speed, Hold at fix…, Cleared {approach} (IFR), Cross fix, Land (helicopter) |
@@ -540,7 +540,15 @@ An aircraft YAAT cannot place in a situation shows no quick commands; use All co
   The box suggests nothing for an aircraft not landing at the airport of the ground view. A row the aircraft can no longer make stays greyed while the flyout is open, reading "can't make" (or "passed" once the aircraft has rolled past it); clicking it sends nothing.
 
   A side with no exit it can make is not offered. An aircraft on a short pattern final is usually already inside 1 nm, so it rarely shows the list until the landing roll.
-- **Cleared for takeoff** shows while taxiing only near the departure runway, and at a hold-short only at the departure runway (there **Line up and wait** too, but not Resume taxi); neither shows while the aircraft is held for release.
+- **Cleared for takeoff {runway}** and **Line up and wait {runway}** show when a bare `CTO` or `LUAW` typed in the command bar would be taken, in the quick commands and under All commands alike. The runway named is the one the clearance is for.
+
+  While an aircraft taxis they show at any distance, also with runways still to cross or while it crosses one, and the clearance is kept for the departure runway. They also show at the departure runway's hold line, and at a taxiway or spot stop when the departure runway is still ahead on the route or that taxiway reaches the assigned runway. **Cleared for takeoff** also shows while the aircraft is lining up or lined up.
+
+  Neither shows while the aircraft is held for release, at the hold line of a runway it must cross on the way to the assigned one, or when its taxi route does not reach the assigned runway. An aircraft with no assigned runway, stopped at a runway it only crosses, is not offered them either, though the typed command is still taken there.
+
+  A clearance already given is not offered again; the other one still is until the aircraft lines up.
+
+  A customised Taxiing list gained **Line up and wait** once when you upgraded, after Cleared for takeoff (last when it had none).
 - **Resume taxi** on a moving aircraft shows only while the next hold-short on its route is a taxiway or spot bar (a runway bar takes **Cross**, and the pilot refuses `RES` there; at the departure runway the refusal says to issue CTO or LUAW). It does not show for an aircraft following another, whose route carries no hold-short. At a hold-short bar itself it still releases the aircraft as before.
 - **Cleared for takeoff** opens a flyout (the strip icon's, and All commands › Runway › Cleared for takeoff). A VFR departure's flyout starts with an **Initial altitude** box (filled from a filed `VFR/045`, else "default climb"); every row below that takes an altitude appends it when the box is not blank.
 

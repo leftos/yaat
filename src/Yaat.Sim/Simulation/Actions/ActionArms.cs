@@ -102,9 +102,8 @@ internal static class ActionArms
                 engine.MarkTdlsItemsChanged(aircraft.Callsign);
             }
 
-            // A warp (WARP, WARPG), a forced altitude (FA) or a set-down moves the aircraft at once, paused or not, and the
-            // CRC displays read the membership while paused. On every run kind, so a replay holds what the live run did.
-            engine.EvaluateSurfaceMembership(aircraft);
+            // At once, for the CRC displays and the menus of a paused room; on every run kind, so a replay holds what the live run did.
+            engine.EvaluateBetweenTicks(aircraft);
             OvertakePendingReactions(aircraft, compound, delay);
             // An accepted instruction from the position the pilot monitors after a MON is that position addressing the pilot.
             MonitoringCall.ClearWhenAddressed(aircraft, compound, MonitorAddress.From(scenario, ctx.Identity, isHuman: !aiOrigin));
@@ -1051,6 +1050,7 @@ internal static class ActionArms
     {
         if (result.Success)
         {
+            ctx.Engine.EvaluateBetweenTicks(result.Changed);
             ctx.Host.OnHeldDeparturesChanged();
         }
 

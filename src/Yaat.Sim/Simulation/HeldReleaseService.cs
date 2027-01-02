@@ -38,6 +38,9 @@ public sealed record HeldReleaseResult(bool Success, string Message)
     /// failures.
     /// </summary>
     public int? SpawnJitterSeconds { get; init; }
+
+    /// <summary>The aircraft in the world this call held or released; empty when it changed queued spawns alone.</summary>
+    public IReadOnlyList<AircraftState> Changed { get; init; } = [];
 }
 
 /// <summary>
@@ -80,19 +83,19 @@ public static class HeldReleaseService
 
         scenario.HeldDepartureAirports.Add(normalized);
 
-        int swept = 0;
+        List<AircraftState> swept = [];
         foreach (AircraftState ac in world.GetSnapshot())
         {
             if (!ac.Ground.HeldForRelease && IsHoldableGroundDeparture(ac) && AirportMatches(DepartureAirportOf(ac), normalized))
             {
                 ac.Ground.HeldForRelease = true;
                 ac.Ground.ReleasedForDeparture = false;
-                swept++;
+                swept.Add(ac);
             }
         }
 
-        string suffix = swept > 0 ? $" ({swept} departure{(swept == 1 ? "" : "s")} now holding)" : "";
-        return new HeldReleaseResult(true, $"Hold for release armed at {normalized}{suffix}");
+        string suffix = swept.Count > 0 ? $" ({swept.Count} departure{(swept.Count == 1 ? "" : "s")} now holding)" : "";
+        return new HeldReleaseResult(true, $"Hold for release armed at {normalized}{suffix}") { Changed = swept };
     }
 
     /// <summary>Gap (s) the keep-spacing <c>HFROFF</c> never squeezes successive departures under.</summary>
@@ -118,23 +121,23 @@ public static class HeldReleaseService
         double? atTheBarSince = HeldAtTheRunway(world, normalized) is { } atTheBar ? HoldBegan(atTheBar, scenario.ElapsedSeconds) : null;
 
         // Released ground departures: clear the flag and authorize roll.
-        int released = 0;
+        List<AircraftState> onTheGround = [];
         foreach (AircraftState ac in world.GetSnapshot())
         {
             if (ac.Ground.HeldForRelease && AirportMatches(DepartureAirportOf(ac), normalized))
             {
                 ReleaseHeldGroundDeparture(world, ac, scenario.ElapsedSeconds);
-                released++;
+                onTheGround.Add(ac);
             }
         }
 
-        released += RescheduleHeldSpawns(scenario, normalized, atTheBarSince, intervalSeconds);
+        int released = onTheGround.Count + RescheduleHeldSpawns(scenario, normalized, atTheBarSince, intervalSeconds);
 
         // Drop any pending scheduled releases for the field.
         scenario.ReleaseQueue.RemoveAll(r => AirportMatches(r.Airport, normalized));
 
         string suffix = released > 0 ? $" ({released} released)" : "";
-        return new HeldReleaseResult(true, $"Hold for release disarmed at {normalized}{suffix}");
+        return new HeldReleaseResult(true, $"Hold for release disarmed at {normalized}{suffix}") { Changed = onTheGround };
     }
 
     /// <summary>
@@ -310,7 +313,7 @@ public static class HeldReleaseService
             }
 
             ReleaseHeldGroundDeparture(world, ac, scenario.ElapsedSeconds);
-            return new HeldReleaseResult(true, $"{held.Callsign} released");
+            return new HeldReleaseResult(true, $"{held.Callsign} released") { Changed = [ac] };
         }
 
         DelayedSpawn? entry = scenario.DelayedQueue.FirstOrDefault(d =>

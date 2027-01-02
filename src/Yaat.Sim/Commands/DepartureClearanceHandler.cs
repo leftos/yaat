@@ -88,7 +88,7 @@ internal sealed record PatternExitDepartureRequest
     public required ActiveRunways ActiveRunways { get; init; }
 }
 
-internal static class DepartureClearanceHandler
+internal static partial class DepartureClearanceHandler
 {
     private static readonly ILogger Log = SimLog.CreateLogger("DepartureClearanceHandler");
 
@@ -247,8 +247,14 @@ internal static class DepartureClearanceHandler
 
         if ((currentPhase is HoldingShortPhase holding) && (CrossingHold(aircraft, holding) is { } crossing))
         {
-            string runway = namedRunway ?? crossing.Assigned.Designator;
-            return JudgeAtCrossingHold(aircraft, holding, crossing, runway, activeRunways) ?? clear();
+            if (namedRunway is not null)
+            {
+                return JudgeAtCrossingHold(aircraft, holding, crossing, namedRunway, activeRunways) ?? clear();
+            }
+
+            return JudgeAtHoldShort(aircraft, holding).IsTaken
+                ? clear()
+                : UnableNeedToCross(aircraft, CrossedEnd(aircraft, holding, crossing, activeRunways));
         }
 
         if (namedRunway is null)
@@ -338,13 +344,11 @@ internal static class DepartureClearanceHandler
             return null;
         }
 
-        string heldTarget = holding.HoldShort.TargetName ?? crossing.Crossed.Designator;
         RunwayInfo assigned = crossing.Assigned;
-        string heldEnd = CrossingRunwayEnd(aircraft, heldTarget, assigned, activeRunways);
+        string heldEnd = CrossedEnd(aircraft, holding, crossing, activeRunways);
         if (named.Overlaps(assigned.Id))
         {
-            PilotSpeechText unable = PilotResponder.BuildUnableNeedToCrossRunway(aircraft, heldEnd, taxiway: null);
-            return new CommandResult(false, unable.Terminal) { PilotUnable = unable };
+            return UnableNeedToCross(aircraft, heldEnd);
         }
 
         return ConfirmRunway(aircraft, namedRunway, "holding short of", heldEnd, assigned.Designator);
@@ -388,7 +392,7 @@ internal static class DepartureClearanceHandler
                 ?? CommandDispatcher.FindRunway(aircraft, destination)?.Designator;
     }
 
-    private static RunwayInfo? HeldShortRunway(AircraftState aircraft, HoldingShortPhase holding) =>
+    internal static RunwayInfo? HeldShortRunway(AircraftState aircraft, HoldingShortPhase holding) =>
         (holding.HoldShort.TargetName is { } target) && (GroundCommandHandler.HeldShortTaxiway(aircraft) is null)
             ? CommandDispatcher.FindRunway(aircraft, target)
             : null;
@@ -683,9 +687,9 @@ internal static class DepartureClearanceHandler
         {
             runway = requested;
         }
-        else if (aircraft.Phases?.AssignedRunway is { } existingRunway && runway.Id.Overlaps(existingRunway.Id))
+        else
         {
-            runway = existingRunway;
+            runway = EndToDepart(aircraft, runway);
         }
 
         // Satisfy the runway crossing clearance so HoldingShortPhase completes
@@ -1361,42 +1365,14 @@ internal static class DepartureClearanceHandler
     internal static CommandResult StoreDepartureClearanceDuringTaxi(AircraftState aircraft, DepartureRequest request)
     {
         (ClearanceType clearanceType, DepartureInstruction departure, int? assignedAltitude, _, _, _, _) = request;
-        TaxiRoute? route = aircraft.Ground.AssignedTaxiRoute;
-        if (route is null)
+        DepartureClearanceVerdict verdict = JudgeOnRoute(aircraft);
+        if (
+            (!verdict.IsTaken)
+            || (verdict is not { Runway: { } runway, Bar: { } depHoldShort })
+            || (aircraft.Ground.AssignedTaxiRoute is not { } route)
+        )
         {
-            return new CommandResult(false, "No taxi route assigned");
-        }
-
-        HoldShortPoint? depHoldShort = DepartureHoldShort(route);
-
-        if (depHoldShort?.TargetName is null)
-        {
-            return new CommandResult(false, "No departure runway hold-short in taxi route");
-        }
-
-        RunwayInfo? runway = CommandDispatcher.ResolveRunway(aircraft, depHoldShort.TargetName);
-        if (runway is null)
-        {
-            return new CommandResult(false, $"Cannot resolve runway {RunwayIdentifier.ToDisplayDesignator(depHoldShort.TargetName ?? "")}");
-        }
-
-        // Consistency: if RWY assigned a runway that doesn't share a physical runway
-        // with the route's destination, refuse to silently overwrite. The controller
-        // gave conflicting instructions; one of them has to be revoked.
-        if (aircraft.Phases?.AssignedRunway is { } assigned && !runway.Id.Overlaps(assigned.Id))
-        {
-            return new CommandResult(
-                false,
-                $"Taxi route ends at {RunwayIdentifier.ToDisplayDesignator(runway.Designator)} but {RunwayIdentifier.ToDisplayDesignator(assigned.Designator)} is the assigned runway — re-taxi or re-assign with RWY"
-            );
-        }
-
-        // Same physical runway with a different end (e.g. assigned 28R, hold-short
-        // named "10L/28R"): preserve the controller's explicit end rather than
-        // flipping back to the joint name.
-        if (aircraft.Phases?.AssignedRunway is { } existing && runway.Id.Overlaps(existing.Id))
-        {
-            runway = existing;
+            return RouteRefusal(aircraft, verdict);
         }
 
         // Pre-clear the destination hold-short and any runway crossings for the same runway.
@@ -1587,7 +1563,7 @@ internal static class DepartureClearanceHandler
         }
 
         // Find the pending LinedUpAndWaitingPhase, TakeoffPhase/HelicopterTakeoffPhase, InitialClimbPhase
-        LinedUpAndWaitingPhase? luaw = null;
+        LinedUpAndWaitingPhase? luaw = PendingLinedUpAndWaiting(phases);
         Phase? takeoff = null;
         InitialClimbPhase? climb = null;
         foreach (Phase p in phases.Phases)
@@ -1597,11 +1573,7 @@ internal static class DepartureClearanceHandler
                 continue;
             }
 
-            if (luaw is null && p is LinedUpAndWaitingPhase l)
-            {
-                luaw = l;
-            }
-            else if (takeoff is null && p is TakeoffPhase or HelicopterTakeoffPhase)
+            if (takeoff is null && p is TakeoffPhase or HelicopterTakeoffPhase)
             {
                 takeoff = p;
             }

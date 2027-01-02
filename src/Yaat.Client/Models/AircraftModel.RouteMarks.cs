@@ -25,11 +25,16 @@ public partial class AircraftModel
     [ObservableProperty]
     private string? _departureClearanceStored;
 
+    /// <summary>The runway a bare CTO or LUAW would clear the aircraft for (<see cref="AircraftDto.DepartureClearanceRunway"/>).</summary>
+    [ObservableProperty]
+    private string? _departureClearanceRunway;
+
     private void ApplyRouteMarks(AircraftDto dto)
     {
         MeetPoints = dto.MeetPoints;
         TaxiHoldShorts = dto.TaxiHoldShorts;
         TaxiRouteEndNodeId = dto.TaxiRouteEndNodeId;
         DepartureClearanceStored = dto.DepartureClearanceStored;
+        DepartureClearanceRunway = dto.DepartureClearanceRunway;
     }
 }

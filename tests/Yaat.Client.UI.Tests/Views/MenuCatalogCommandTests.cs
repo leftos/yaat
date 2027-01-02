@@ -3071,7 +3071,7 @@ public class MenuCatalogCommandTests
             IsOnGround = true,
             CurrentPhase = "LinedUpAndWaiting",
             FlightRules = "VFR",
-            AssignedRunway = "30",
+            DepartureClearanceRunway = "30",
         };
         MenuItem? cto = MenuCatalog.Get(MenuIds.TowerClearedForTakeoff).Build(ac, Context(), host);
         Assert.NotNull(cto);
@@ -3789,23 +3789,21 @@ public class MenuCatalogCommandTests
         }
     }
 
-    /// <summary>
-    /// Each header row: the phase, the assigned runway and the header the submenu carries. The held-runway rows name
-    /// the held runway, the empty one names none.
-    /// </summary>
+    /// <summary>Each header row: the phase, the runway the clearance would be for and the header, every one assigned 28R.</summary>
     public static TheoryData<string, string, string> CtoHeaderRows()
     {
         TheoryData<string, string, string> data = [];
-        (string Phase, string AssignedRunway, string Header)[] rows =
+        (string Phase, string Runway, string Header)[] rows =
         [
-            ("Holding Short 15/33", "28R", "Cleared for takeoff 15"),
+            ("Holding Short 15/33", "15", "Cleared for takeoff 15"),
+            ("Holding Short 15/33", "30", "Cleared for takeoff 30"),
             ("Taxiing", "28R", "Cleared for takeoff 28R"),
             ("LinedUpAndWaiting", "30", "Cleared for takeoff 30"),
             ("LinedUpAndWaiting", "", "Cleared for takeoff"),
         ];
-        foreach ((string phase, string assignedRunway, string header) in rows)
+        foreach ((string phase, string runway, string header) in rows)
         {
-            data.Add(phase, assignedRunway, header);
+            data.Add(phase, runway, header);
         }
 
         return data;
@@ -3813,9 +3811,9 @@ public class MenuCatalogCommandTests
 
     [AvaloniaTheory]
     [MemberData(nameof(CtoHeaderRows))]
-    public void Cto_HeaderNamesTheHeldRunway_ElseTheAssignedOne(string phase, string assignedRunway, string header)
+    public void Cto_HeaderNamesTheRunwayItWouldClear_NotTheHeldOrAssignedOne(string phase, string runway, string header)
     {
-        AircraftModel ac = OnGround(phase, "IFR", assignedRunway);
+        AircraftModel ac = Offered(phase, "IFR", "28R", SituationFlags.TakesTakeoffClearance, runway);
         MenuCatalogEntry entry = MenuCatalog.Get(MenuIds.TowerClearedForTakeoff);
         MenuContext context = Context(VfrCommandsForIfr.None);
 
@@ -3823,11 +3821,11 @@ public class MenuCatalogCommandTests
         Assert.Equal(header, CtoSubmenu(ac, new RecordingMenuHost("")).Header as string);
     }
 
-    // Holding short of crossing runway 15 while assigned 28R: line up and wait names the held 15.
+    // Holding short of runway 15, cleared for it, while assigned 28R: line up and wait names the 15.
     [AvaloniaFact]
-    public void LuawLabel_NamesHeldRunway()
+    public void LuawLabel_NamesTheRunwayItWouldClear()
     {
-        AircraftModel ac = OnGround("Holding Short 15/33", "IFR", "28R");
+        AircraftModel ac = Offered("Holding Short 15/33", "IFR", "28R", SituationFlags.TakesLineUp, "15");
         MenuContext context = Context(VfrCommandsForIfr.None);
         MenuCatalogEntry entry = MenuCatalog.Get(MenuIds.TowerLineUpAndWait);
 
@@ -3882,7 +3880,7 @@ public class MenuCatalogCommandTests
     [AvaloniaFact]
     public void Cto_VfrDeparture_OffersTheSameChildren()
     {
-        AircraftModel ac = OnGround("LinedUpAndWaiting", "VFR", "30");
+        AircraftModel ac = Offered("LinedUpAndWaiting", "VFR", "30", SituationFlags.TakesTakeoffClearance, "30");
         var host = new RecordingMenuHost("");
 
         MenuItem cto = CtoSubmenu(ac, host);
@@ -3927,7 +3925,7 @@ public class MenuCatalogCommandTests
     [AvaloniaFact]
     public void Cto_IfrDeparture_OffersTakeoffHeadingAndRunwayHeading()
     {
-        AircraftModel ac = OnGround("LinedUpAndWaiting", "IFR", "30");
+        AircraftModel ac = Offered("LinedUpAndWaiting", "IFR", "30", SituationFlags.TakesTakeoffClearance, "30");
 
         MenuItem cto = CtoSubmenu(ac, new RecordingMenuHost(""));
         Assert.Equal("Cleared for takeoff 30", cto.Header as string);
@@ -3956,32 +3954,25 @@ public class MenuCatalogCommandTests
         Assert.Equal(TakeoffFlyout.CustomLabel, Assert.IsType<TakeoffFlyoutRow>(Assert.IsType<MenuItem>(clientCto.Items[^1]).Header).Label);
     }
 
-    // CTO where the sim takes it and never once rolling: a hold-short naming a runway (held, else assigned), taxiing
-    // with a runway (a deferred clearance), lined up, and lining up (a mid-line-up upgrade).
+    // CTO and LUAW where the sim says it takes each: the phase and the assigned runway alone offer neither.
     [AvaloniaTheory]
-    [InlineData("Holding Short 28R/10L", "", true)]
-    [InlineData("Holding Short", "28R", true)]
-    [InlineData("Holding Short", "", false)]
-    [InlineData("Taxiing", "28R", true)]
-    [InlineData("Taxiing", "", false)]
-    [InlineData("LinedUpAndWaiting", "", true)]
-    [InlineData("LiningUp", "28R", true)]
-    [InlineData("Takeoff", "28R", false)]
-    [InlineData("At Parking", "28R", false)]
-    public void Cto_OfferedInLiningUp_NeverInTakeoff(string phase, string assignedRunway, bool offered) =>
-        AssertSame(MenuIds.TowerClearedForTakeoff, OnGround(phase, "IFR", assignedRunway), offered);
-
-    // LUAW at a hold-short naming a runway or taxiing with a runway.
-    [AvaloniaTheory]
-    [InlineData("Holding Short 28R/10L", "", true)]
-    [InlineData("Holding Short", "28R", true)]
-    [InlineData("Holding Short", "", false)]
-    [InlineData("Taxiing", "28R", true)]
-    [InlineData("Taxiing", "", false)]
-    [InlineData("LinedUpAndWaiting", "28R", false)]
-    [InlineData("LiningUp", "28R", false)]
-    public void Luaw_AtAHoldShortOrTaxiingWithARunway(string phase, string assignedRunway, bool offered) =>
-        AssertSame(MenuIds.TowerLineUpAndWait, OnGround(phase, "IFR", assignedRunway), offered);
+    [InlineData("Holding Short 28R/10L", "", SituationFlags.TakesTakeoffClearance | SituationFlags.TakesLineUp, true, true)]
+    [InlineData("Holding Short", "28R", SituationFlags.TakesTakeoffClearance | SituationFlags.TakesLineUp, true, true)]
+    [InlineData("Holding Short", "", SituationFlags.None, false, false)]
+    [InlineData("Taxiing", "28R", SituationFlags.TakesTakeoffClearance | SituationFlags.TakesLineUp, true, true)]
+    [InlineData("Taxiing", "28R", SituationFlags.None, false, false)]
+    [InlineData("Taxiing", "", SituationFlags.None, false, false)]
+    [InlineData("LinedUpAndWaiting", "", SituationFlags.TakesTakeoffClearance, true, false)]
+    [InlineData("LinedUpAndWaiting", "28R", SituationFlags.TakesTakeoffClearance, true, false)]
+    [InlineData("LiningUp", "28R", SituationFlags.TakesTakeoffClearance, true, false)]
+    [InlineData("Takeoff", "28R", SituationFlags.None, false, false)]
+    [InlineData("At Parking", "28R", SituationFlags.None, false, false)]
+    public void CtoAndLuaw_OfferedByTheirFlags(string phase, string assignedRunway, SituationFlags flags, bool cto, bool luaw)
+    {
+        AircraftModel ac = Offered(phase, "IFR", assignedRunway, flags, "28R");
+        AssertSame(MenuIds.TowerClearedForTakeoff, ac, cto);
+        AssertSame(MenuIds.TowerLineUpAndWait, ac, luaw);
+    }
 
     // Cancel takeoff clearance while lining up, lined up or rolling.
     [AvaloniaTheory]
@@ -4019,8 +4010,7 @@ public class MenuCatalogCommandTests
         AssertSame(MenuIds.GroundResumeTaxi, ac, offered);
     }
 
-    // A taxiway or spot bar names no runway: line up and wait and Cleared for takeoff name the assigned departure
-    // runway instead.
+    // A taxiway or spot bar names no runway: line up and wait and Cleared for takeoff name the route's departure runway.
     [AvaloniaTheory]
     [InlineData("Holding Short B", MenuIds.TowerLineUpAndWait, "Line up and wait 28R")]
     [InlineData("Holding Short spot 17", MenuIds.TowerLineUpAndWait, "Line up and wait 28R")]
@@ -4028,7 +4018,7 @@ public class MenuCatalogCommandTests
     [InlineData("Holding Short spot 17", MenuIds.TowerClearedForTakeoff, "Cleared for takeoff 28R")]
     public void TaxiwayBar_WithAnAssignedRunway_LuawAndCtoNameTheAssignedRunway(string phase, string id, string header)
     {
-        AircraftModel ac = OnGround(phase, "IFR", "28R");
+        AircraftModel ac = Offered(phase, "IFR", "28R", SituationFlags.TakesTakeoffClearance | SituationFlags.TakesLineUp, "28R");
         AssertSame(id, ac, true);
 
         MenuItem? item = MenuCatalog.Get(id).Build(ac, Context(VfrCommandsForIfr.None), new RecordingMenuHost(""));
@@ -4104,6 +4094,15 @@ public class MenuCatalogCommandTests
         ac.IsLiveTraffic = surfaceShadow;
 
         AssertSame(MenuIds.CoordinationReleaseHeld, ac, offered);
+    }
+
+    /// <summary><see cref="OnGround"/> with the clearances the sim says it takes, and the runway they would clear.</summary>
+    private static AircraftModel Offered(string phase, string flightRules, string assignedRunway, SituationFlags flags, string runway)
+    {
+        AircraftModel ac = OnGround(phase, flightRules, assignedRunway);
+        ac.SituationFlags = flags;
+        ac.DepartureClearanceRunway = runway;
+        return ac;
     }
 
     private static void AssertSame(string id, AircraftModel ac, bool offered)

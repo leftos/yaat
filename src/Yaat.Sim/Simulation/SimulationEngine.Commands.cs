@@ -166,6 +166,7 @@ public sealed partial class SimulationEngine
             if (result.Success)
             {
                 taxied++;
+                EvaluateBetweenTicks(aircraft);
                 LogTaxiAllTaxied(aircraft, result);
             }
             else
@@ -179,7 +180,6 @@ public sealed partial class SimulationEngine
         return new CommandResult(true, message);
     }
 
-    /// <summary>Logs at Information that TAXIALL taxied <paramref name="aircraft"/>, with the dispatch's message.</summary>
     private void LogTaxiAllTaxied(AircraftState aircraft, CommandResult result) => _logger.TaxiAll(aircraft.Callsign, result.Message);
 
     /// <summary>

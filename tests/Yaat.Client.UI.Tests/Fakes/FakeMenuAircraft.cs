@@ -180,6 +180,8 @@ internal sealed record FakeMenuAircraft : IMenuAircraft
 
     public string? NextCrossingRunway { get; init; }
 
+    public string? DepartureClearanceRunway { get; init; }
+
     public IReadOnlyList<ExitAheadDto>? ExitsAhead { get; init; }
 
     public ArmedReportsDto? ArmedReports { get; init; }

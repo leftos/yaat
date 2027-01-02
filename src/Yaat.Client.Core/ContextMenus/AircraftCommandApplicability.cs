@@ -207,39 +207,22 @@ public static partial class AircraftCommandApplicability
     // --- Departures ---
 
     /// <summary>
-    /// Line up and wait — a departure holding short of a runway it can name (the held runway, else the assigned one,
-    /// <see cref="HoldShortMenuHelper.HeldRunway(IMenuAircraft?)"/>), or taxiing with a runway assigned.
+    /// Line up and wait, where the sim would take a bare <c>LUAW</c> and none has been given yet
+    /// (<see cref="SituationFlags.TakesLineUp"/>): while taxiing it is stored for the departure runway's bar.
     /// </summary>
-    public static bool CanLineUpAndWait(IMenuAircraft? ac)
-    {
-        if (!IsControllable(ac) || !ac.IsOnGround)
-        {
-            return false;
-        }
-
-        return IsHoldingShortOfANamedRunway(ac) || IsTaxiingWithAnAssignedRunway(ac);
-    }
+    public static bool CanLineUpAndWait(IMenuAircraft? ac) => TakesDepartureClearance(ac, SituationFlags.TakesLineUp);
 
     /// <summary>
-    /// Cleared for takeoff — a departure holding short of a runway it can name
-    /// (<see cref="HoldShortMenuHelper.HeldRunway(IMenuAircraft?)"/>), taxiing with a runway assigned (stored as a
-    /// deferred clearance applied when the aircraft reaches the runway), lined up, or lining up (the sim upgrades a
-    /// line-up in progress). Never once rolling.
+    /// Cleared for takeoff, where the sim would take a bare <c>CTO</c> and none has been given yet
+    /// (<see cref="SituationFlags.TakesTakeoffClearance"/>): while taxiing it is stored for the departure runway's bar.
     /// </summary>
-    public static bool CanClearForTakeoff(IMenuAircraft? ac)
-    {
-        if (!IsControllable(ac) || !ac.IsOnGround)
-        {
-            return false;
-        }
+    public static bool CanClearForTakeoff(IMenuAircraft? ac) => TakesDepartureClearance(ac, SituationFlags.TakesTakeoffClearance);
 
-        return (ac.CurrentPhase is "LinedUpAndWaiting" or "LiningUp") || IsHoldingShortOfANamedRunway(ac) || IsTaxiingWithAnAssignedRunway(ac);
-    }
+    private static bool TakesDepartureClearance(IMenuAircraft? ac, SituationFlags clearance) =>
+        IsControllable(ac) && ac.IsOnGround && ac.SituationFlags.HasFlag(clearance);
 
     private static bool IsHoldingShortOfANamedRunway(IMenuAircraft ac) =>
         HoldShortMenuHelper.IsHoldingShort(ac.CurrentPhase) && (HoldShortMenuHelper.HeldRunway(ac) is { Length: > 0 });
-
-    private static bool IsTaxiingWithAnAssignedRunway(IMenuAircraft ac) => (ac.CurrentPhase == "Taxiing") && !string.IsNullOrEmpty(ac.AssignedRunway);
 
     /// <summary>
     /// Whether to show the VFR-only takeoff modifiers (closed-traffic / pattern entries
@@ -665,21 +648,6 @@ public static partial class AircraftCommandApplicability
     // All Commands keeps every entry whatever the flags say. Each answers true outside the situation its rule is about.
 
     /// <summary>
-    /// Cleared for takeoff shows while taxiing only within reach of the departure runway's hold line
-    /// (<see cref="SituationFlags.NearingDepartureHoldLine"/>); 7110.65 §3-9-10 allows it while taxiing, but further out
-    /// it is clutter.
-    /// </summary>
-    public static bool ShowsTakeoffWhileTaxiing(IMenuAircraft? ac) =>
-        ac is not null && ((ac.Situation != AircraftSituation.Taxiing) || ac.SituationFlags.HasFlag(SituationFlags.NearingDepartureHoldLine));
-
-    /// <summary>
-    /// Cleared for takeoff and Line up and wait show at a hold-short only when it is the departure runway's
-    /// (<see cref="SituationFlags.HoldShortIsDepartureRunway"/>): a runway the aircraft only crosses offers neither (§3-7-2).
-    /// </summary>
-    public static bool ShowsDepartureClearanceAtHoldShort(IMenuAircraft? ac) =>
-        ac is not null && ((ac.Situation != AircraftSituation.HoldingShort) || ac.SituationFlags.HasFlag(SituationFlags.HoldShortIsDepartureRunway));
-
-    /// <summary>
     /// Cross runway shows at a hold-short only when it is not the departure runway's, which the aircraft departs from
     /// rather than crosses.
     /// </summary>
@@ -798,12 +766,6 @@ public static partial class AircraftCommandApplicability
         assignedCode = ac.AssignedBeaconCode.ToString("0000", CultureInfo.InvariantCulture);
         return true;
     }
-
-    /// <summary>
-    /// Cleared for takeoff and Line up and wait hide while a hold-for-release keeps the departure from departing: the sim
-    /// refuses CTO, CTOPP and LUAW for a held aircraft until it is released.
-    /// </summary>
-    public static bool ShowsDepartureClearanceWhileHeld(IMenuAircraft? ac) => ac is { IsHeldForRelease: false };
 
     /// <summary>
     /// Cancel takeoff clearance shows only once the aircraft is cleared for takeoff (<see cref="SituationFlags.HasTakeoffClearance"/>,

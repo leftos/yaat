@@ -52,7 +52,7 @@ public sealed partial class SimulationEngine
         LiveTrafficKinematics.Resync(ac, now, World.Weather, World.MagneticModelDateUtc);
         if (spawned)
         {
-            EvaluateSurfaceMembership(ac);
+            EvaluateBetweenTicks(ac);
         }
 
         if (Scenario is not null)
@@ -470,7 +470,7 @@ public sealed partial class SimulationEngine
         LiveTrafficKinematics.Resync(ac, Scenario?.ElapsedSeconds ?? 0, World.Weather, World.MagneticModelDateUtc);
         if (spawned)
         {
-            EvaluateSurfaceMembership(ac);
+            EvaluateBetweenTicks(ac);
         }
 
         if (Scenario is not null)

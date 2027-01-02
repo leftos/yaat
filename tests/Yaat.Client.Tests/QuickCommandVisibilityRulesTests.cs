@@ -283,18 +283,25 @@ public class QuickCommandVisibilityRulesTests
         Assert.Equal(shown, Shows(aircraft, MenuIds.ApproachClearedExpected, VfrCommandsForIfr.None));
     }
 
+    /// <summary>
+    /// Cleared for takeoff and Line up and wait are on the Taxiing and Holding short lists, and each shows there by its flag alone,
+    /// whatever else the flags say of the bar.
+    /// </summary>
     [Theory]
-    [InlineData(MenuIds.TowerClearedForTakeoff, false, true)]
-    [InlineData(MenuIds.TowerClearedForTakeoff, true, false)]
-    [InlineData(MenuIds.TowerLineUpAndWait, false, true)]
-    [InlineData(MenuIds.TowerLineUpAndWait, true, false)]
-    public void DepartureClearance_HiddenWhileHeldForRelease(string id, bool held, bool shown)
+    [InlineData(AircraftSituation.Taxiing, "Taxiing", SituationFlags.TakesTakeoffClearance | SituationFlags.TakesLineUp, true, true)]
+    [InlineData(AircraftSituation.Taxiing, "Crossing Runway", SituationFlags.TakesTakeoffClearance | SituationFlags.TakesLineUp, true, true)]
+    [InlineData(AircraftSituation.Taxiing, "Taxiing", SituationFlags.TakesTakeoffClearance, true, false)]
+    [InlineData(AircraftSituation.Taxiing, "Taxiing", SituationFlags.None, false, false)]
+    [InlineData(AircraftSituation.HoldingShort, "Holding Short B", SituationFlags.TakesLineUp, false, true)]
+    [InlineData(AircraftSituation.HoldingShort, "Holding Short 28L", SituationFlags.HoldShortIsDepartureRunway, false, false)]
+    public void DepartureClearances_ShowByTheirFlags(AircraftSituation situation, string phase, SituationFlags flags, bool cto, bool luaw)
     {
-        AircraftModel aircraft = Aircraft(AircraftSituation.HoldingShort, "Holding Short 28L", onGround: true, "VFR");
+        AircraftModel aircraft = Aircraft(situation, phase, onGround: true, "VFR");
         aircraft.AssignedRunway = "28L";
-        aircraft.SituationFlags = SituationFlags.HoldShortIsDepartureRunway;
-        aircraft.IsHeldForRelease = held;
-        Assert.Equal(shown, Shows(aircraft, id, VfrCommandsForIfr.None));
+        aircraft.SituationFlags = flags;
+        Assert.True(Lists(situation, MenuIds.TowerLineUpAndWait));
+        Assert.Equal(cto, Shows(aircraft, MenuIds.TowerClearedForTakeoff, VfrCommandsForIfr.None));
+        Assert.Equal(luaw, Shows(aircraft, MenuIds.TowerLineUpAndWait, VfrCommandsForIfr.None));
     }
 
     [Theory]

@@ -29,6 +29,13 @@ public sealed class AircraftSituationStateDto
     public string? NextCrossingRunway { get; init; }
 
     /// <summary>
+    /// The runway a bare <c>CTO</c> or <c>LUAW</c> would clear the aircraft for, by the end to name; written only when there is one,
+    /// so a snapshot without one keeps its old bytes, and null (neither would be taken) when absent.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DepartureClearanceRunway { get; init; }
+
+    /// <summary>
     /// The named exits ahead the last <c>Situation</c> step found; written only when there is a list, so a snapshot without one
     /// keeps its old bytes, and null (no list) when absent.
     /// </summary>

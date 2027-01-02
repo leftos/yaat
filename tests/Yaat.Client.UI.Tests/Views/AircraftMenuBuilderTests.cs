@@ -68,6 +68,8 @@ public class AircraftMenuBuilderTests
         using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
         AircraftModel ac = Fixture("taxiing");
         ac.IsHeldForRelease = held;
+        ac.SituationFlags = held ? SituationFlags.None : ac.SituationFlags; // the sim takes no departure clearance while held
+        string[] clearances = held ? [] : [MenuIds.TowerClearedForTakeoff, MenuIds.TowerLineUpAndWait];
         ac.CfrWindowStartUtc = hasWindow ? new DateTime(2026, 9, 30, 12, 0, 0, DateTimeKind.Utc) : null;
         List<string> release =
         [
@@ -77,7 +79,7 @@ public class AircraftMenuBuilderTests
         ContextMenu menu = Build(ac, new RecordingMenuHost(""), _ => []);
 
         // With no other ground traffic, Follow stays in the strip, faded.
-        Assert.Equal([MenuIds.GroundHoldPosition, MenuIds.GroundFollow, MenuIds.GroundBreakConflict, .. release], StripTags(menu));
+        Assert.Equal([MenuIds.GroundHoldPosition, MenuIds.GroundFollow, MenuIds.GroundBreakConflict, .. clearances, .. release], StripTags(menu));
         Assert.Equal(["SWA104 · B738", "Taxiing", "---", QuickCommands, StripRow], Sequence(menu)[..5]);
         Assert.DoesNotContain(Label(MenuIds.CoordinationReleaseHeld), Sequence(menu));
         Assert.DoesNotContain(Label(MenuIds.CoordinationCheckReleaseWindow), Sequence(menu));
@@ -91,7 +93,16 @@ public class AircraftMenuBuilderTests
         ContextMenu menu = Build(Fixture("taxiing"), new RecordingMenuHost(""), _ => []);
 
         // With no other ground traffic, Follow stays in the strip, faded.
-        Assert.Equal([MenuIds.GroundHoldPosition, MenuIds.GroundFollow, MenuIds.GroundBreakConflict], StripTags(menu));
+        Assert.Equal(
+            [
+                MenuIds.GroundHoldPosition,
+                MenuIds.GroundFollow,
+                MenuIds.GroundBreakConflict,
+                MenuIds.TowerClearedForTakeoff,
+                MenuIds.TowerLineUpAndWait,
+            ],
+            StripTags(menu)
+        );
     }
 
     /// <summary>An aircraft with no strip of its own still gets one holding just the release icons that apply.</summary>

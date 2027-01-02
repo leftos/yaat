@@ -3,15 +3,12 @@ namespace Yaat.Sim.Situation;
 /// <summary>
 /// Facts about an aircraft's situation that the <c>Situation</c> spine step computes once a second beside
 /// <see cref="AircraftSituation"/> (<see cref="SituationFlagCalculator"/>). Append-only: each value is a fixed bit that
-/// snapshots store as a number, so a new flag takes the next free bit and an existing one never moves.
+/// snapshots store as a number, so a new flag takes the next free bit and an existing one never moves. Bit 1 is unused and stays so.
 /// </summary>
 [Flags]
 public enum SituationFlags
 {
     None = 0,
-
-    /// <summary>Taxiing within reach of the departure-runway hold line, with no runway to cross before it.</summary>
-    NearingDepartureHoldLine = 1,
 
     /// <summary>Holding short of the departure runway: its route-end bar, or an explicit hold-short of it.</summary>
     HoldShortIsDepartureRunway = 2,
@@ -57,4 +54,13 @@ public enum SituationFlags
 
     /// <summary>An approach clearance is held until the STAR delivers the aircraft to the approach (a deferred CAPP).</summary>
     ApproachClearancePending = 2048,
+
+    /// <summary>
+    /// A bare <c>CTO</c> would be taken, now or stored for the end of the taxi, and no takeoff clearance has been given yet
+    /// (7110.65 §3-9-10).
+    /// </summary>
+    TakesTakeoffClearance = 4096,
+
+    /// <summary>A bare <c>LUAW</c> would be taken, now or stored for the end of the taxi, and none has been given yet (§3-9-4).</summary>
+    TakesLineUp = 8192,
 }

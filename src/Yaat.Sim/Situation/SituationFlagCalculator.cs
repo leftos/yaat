@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
@@ -18,12 +17,6 @@ namespace Yaat.Sim.Situation;
 public static partial class SituationFlagCalculator
 {
     private static readonly ILogger Log = SimLog.CreateLogger("SituationFlagCalculator");
-
-    /// <summary>A taxiing aircraft is nearing its departure hold line at or inside this along-route distance (enter).</summary>
-    public const double NearingDepartureHoldLineFt = 1200.0;
-
-    /// <summary>While latched, the nearing flag clears only past this along-route distance.</summary>
-    public const double NearingDepartureHoldLineLeaveFt = 1300.0;
 
     /// <summary>While latched inside the final approach fix, the flag clears only past this cross-track from the extended centerline.</summary>
     public const double InsideFafLatchMaxCrossTrackNm = 1.0;
@@ -55,10 +48,6 @@ public static partial class SituationFlagCalculator
     )
     {
         SituationFlags flags = SituationFlags.None;
-        flags |= When(
-            SituationFlags.NearingDepartureHoldLine,
-            IsNearingDepartureHoldLine(ac, groundLayout, Had(previous, SituationFlags.NearingDepartureHoldLine))
-        );
         flags |= When(SituationFlags.HoldShortIsDepartureRunway, IsHoldingShortOfDepartureRunway(ac, groundLayout));
         flags |= When(
             SituationFlags.InsideFinalApproachFix,
@@ -72,7 +61,7 @@ public static partial class SituationFlagCalculator
         flags |= When(SituationFlags.ExpectedApproachAdvised, ac.ExpectedApproachAdvisedAtSeconds is not null);
         flags |= When(SituationFlags.EstablishedOnExpectedFinal, IsEstablishedOnExpectedFinal(ac, clearedForDescent, previous));
         flags |= When(SituationFlags.ApproachClearancePending, ac.Approach.PendingClearance is not null);
-        return flags | ReportedInSight(ac);
+        return flags | OfferedDepartureClearances(ac) | ReportedInSight(ac);
     }
 
     /// <summary>
@@ -137,63 +126,6 @@ public static partial class SituationFlagCalculator
     private static bool Had(SituationFlags previous, SituationFlags flag) => (previous & flag) == flag;
 
     private static SituationFlags When(SituationFlags flag, bool isSet) => isSet ? flag : SituationFlags.None;
-
-    /// <summary>
-    /// Taxiing, with the departure-runway bar uncleared and close along the route, and every runway on the way crossed
-    /// (7110.65 §3-9-10.d): no runway bar left before it and not on another runway's pavement, past its bar (the route
-    /// carries no far-side bar). The along-route distance stops at the first uncleared bar, so a cleared crossing is
-    /// found by its own walk.
-    /// </summary>
-    private static bool IsNearingDepartureHoldLine(AircraftState ac, AirportGroundLayout? layout, bool latched)
-    {
-        if ((ac.Phases?.CurrentPhase is not TaxiingPhase) || (TaxiRouteProgress.DistanceToDestinationBarFt(ac, layout) is not { } distanceFt))
-        {
-            return false;
-        }
-
-        double limitFt = latched ? NearingDepartureHoldLineLeaveFt : NearingDepartureHoldLineFt;
-        return (distanceFt <= limitFt) && (!HasRunwayBarBeforeDestinationBar(ac.ActiveOrStoredTaxiRoute, layout)) && (!IsOnAnotherRunway(ac, layout));
-    }
-
-    /// <summary>On the pavement of a runway at the departure airport other than the assigned departure runway.</summary>
-    private static bool IsOnAnotherRunway(AircraftState ac, AirportGroundLayout? layout)
-    {
-        RunwayInfo? assigned = ac.Phases?.AssignedRunway;
-        string? airportId = assigned?.AirportId ?? layout?.AirportId;
-        if ((airportId is null) || (NavigationDatabase.InstanceOrNull is not { } navDb))
-        {
-            return false;
-        }
-
-        foreach (RunwayInfo runway in navDb.GetRunways(airportId))
-        {
-            if (((assigned is null) || (!assigned.Id.Overlaps(runway.Id))) && RunwayOccupancy.IsOnPavement(ac, runway))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>A runway-crossing bar, cleared or not, on the remaining route before its first departure-runway bar.</summary>
-    private static bool HasRunwayBarBeforeDestinationBar(TaxiRoute? route, AirportGroundLayout? layout)
-    {
-        foreach (HoldShortPoint bar in RemainingBars(route))
-        {
-            if (bar.Reason == HoldShortReason.DestinationRunway)
-            {
-                return false;
-            }
-
-            if (IsRunwayCrossingBar(bar, layout))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 
     /// <summary>
     /// The runway to cross next (7110.65 §3-7-2), computed once a second beside the flags: while taxiing, holding on the

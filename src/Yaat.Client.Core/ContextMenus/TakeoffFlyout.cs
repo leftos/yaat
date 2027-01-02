@@ -340,13 +340,13 @@ internal static class TakeoffFlyout
         (aircraft?.FiledVfrCruiseFeet is { } feet) ? (feet / 100).ToString("D3", CultureInfo.InvariantCulture) : "";
 
     /// <summary>
-    /// How far a departs-west glyph turns for <paramref name="aircraft"/>'s departure end: the held runway, else the
-    /// assigned one, at the departure airport (else the ground layout's), its true course less 270°; 0 when either is
+    /// How far a departs-west glyph turns for <paramref name="aircraft"/>'s departure end: the runway the sim would
+    /// clear it for, at the departure airport (else the ground layout's), its true course less 270°; 0 when either is
     /// unknown or the navigation data does not resolve it, which draws the glyph departing west.
     /// </summary>
     private static double DepartureTurn(IMenuAircraft? aircraft)
     {
-        if ((aircraft is null) || (HoldShortMenuHelper.HeldRunway(aircraft) is not { Length: > 0 } runway))
+        if ((aircraft is null) || (aircraft.DepartureClearanceRunway is not { Length: > 0 } runway))
         {
             return 0;
         }
@@ -365,7 +365,7 @@ internal static class TakeoffFlyout
         (aircraft.Departure.Length > 0) ? aircraft.Departure : aircraft.GroundAirportId ?? "";
 
     /// <summary>
-    /// The airport the held runway belongs to, as the sim reads it (the assigned runway's airport, else the departure): the ground
+    /// The airport the departure runway belongs to, as the sim reads it (the assigned runway's airport, else the departure): the ground
     /// layout's airport, else the flight plan's departure; empty when neither is known.
     /// </summary>
     private static string RunwayAirport(IMenuAircraft aircraft) => (aircraft.GroundAirportId is { Length: > 0 } ground) ? ground : aircraft.Departure;
@@ -381,7 +381,7 @@ internal static class TakeoffFlyout
 
         public static DepartureProcedures For(IMenuAircraft? aircraft)
         {
-            if ((aircraft is null) || (HoldShortMenuHelper.HeldRunway(aircraft) is not { Length: > 0 } held))
+            if ((aircraft is null) || (aircraft.DepartureClearanceRunway is not { Length: > 0 } cleared))
             {
                 return None;
             }
@@ -392,7 +392,7 @@ internal static class TakeoffFlyout
                 return None;
             }
 
-            string runway = RunwayIdentifier.ToDisplayDesignator(RunwayIdentifier.NormalizeDesignator(held));
+            string runway = RunwayIdentifier.ToDisplayDesignator(RunwayIdentifier.NormalizeDesignator(cleared));
             var request = new OdpRequest(
                 airport,
                 aircraft.Departure,

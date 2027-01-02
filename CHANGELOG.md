@@ -4,6 +4,7 @@
 
 ### Added
 
+- The quick commands offer Cleared for takeoff and Line up and wait to an aircraft still taxiing to its runway, at any distance.
 - `KEEP L` and `KEEP R`, with or without a callsign, have a VFR aircraft keep traffic in sight off that wing, then go back to its route.
 - Every taxi route shown on the ground view marks its planned stops in orange and its approved runway crossings in green.
 - A stored LUAW or CTO shows as a tag at the departure runway on the aircraft's taxi route.
@@ -17,6 +18,7 @@
 
 ### Fixed
 
+- The aircraft menus show Cleared for takeoff and Line up and wait only where the command would be taken, and name the runway it is for.
 - `FOLLOW` with a callsign is refused for traffic the pilot never reported in sight; any traffic he did report can be named, not only the last.
 - A VFR aircraft in flight following with no destination gets pattern entries for your primary airport in its quick commands, and no longer Expect approach.
 - Picking a pattern entry for a VFR aircraft with no destination also sets the airport (`APT KOAK, ERD 28R`).

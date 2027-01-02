@@ -6,6 +6,7 @@ using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Client.UI.Tests.Views;
 
@@ -48,6 +49,8 @@ public class Issue229TakeoffMenuRunwayTests
             Callsign = Callsign,
             IsOnGround = true,
             CurrentPhase = "Holding Short 28R/10L",
+            SituationFlags = SituationFlags.TakesTakeoffClearance | SituationFlags.TakesLineUp,
+            DepartureClearanceRunway = "28R",
         };
         ContextMenu menu = AircraftMenuBuilder.Build(ac, new MenuClick(Callsign, null, null, []), host, _ => []);
         return AllCommandsPath.Group(menu, MenuCategory.Runway).Items;

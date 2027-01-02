@@ -23,7 +23,9 @@ namespace Yaat.Client.ContextMenus;
 /// Altitude…; no IFR list carries Draw route…. Preferences version 8 brings stored VFR lists the rows their defaults gained.
 /// The Holding on ground, Taxiing and Holding short lists carry Push back past… after their taxi entries; preferences version
 /// 9 brings it to stored ones. The VFR flight following list carries the five pattern entries, which show only while the
-/// aircraft has no destination; preferences version 10 brings them to a stored one in place of Expect approach.
+/// aircraft has no destination; preferences version 10 brings them to a stored one in place of Expect approach. The Taxiing list
+/// carries Line up and wait right after Cleared for takeoff, as the Holding short list does; preferences version 12 brings it to a
+/// stored one.
 /// </summary>
 public static class QuickCommandDefaults
 {
@@ -90,11 +92,12 @@ public static class QuickCommandDefaults
                 Entry(MenuIds.GroundBreakConflict),
                 Entry(MenuIds.GroundPushPast),
                 Entry(MenuIds.TowerClearedForTakeoff),
+                Entry(MenuIds.TowerLineUpAndWait),
                 Entry(MenuIds.TowerCancelTakeoff),
                 Entry(MenuIds.GroundLandHelicopter),
             ],
-            // One list for both bars: the visibility rules show takeoff and LUAW only at the departure runway's bar, and
-            // Cross and Resume taxi only at any other (the sim refuses RES at a departure-runway bar).
+            // One list for every bar: takeoff and LUAW show only where the sim would take them, and Cross and Resume taxi only at
+            // a bar that is not the departure runway's (the sim refuses RES there).
             [AircraftSituation.HoldingShort] =
             [
                 Entry(MenuIds.SquawkNormal),

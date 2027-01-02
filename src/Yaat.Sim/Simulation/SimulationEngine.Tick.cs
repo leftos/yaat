@@ -271,12 +271,11 @@ public sealed partial class SimulationEngine
     /// (<see cref="SituationFlagCalculator"/>) against the new situation, the stored flags, the aircraft's ground
     /// layout (resolved only while holding short or in the taxiing, holding-on-ground and rollout/exit situations: taxi
     /// and hold-short flags) and its assigned runway's own airport layout (inside-FAF), and beside them
-    /// <see cref="AircraftSituationState.NextCrossingRunway"/> from the same ground layout, and <see cref="AircraftSituationState.ExitsAhead"/>
-    /// (<see cref="ExitsAheadOf"/>). Last it stores <see cref="AircraftSituationState.MeetPoints"/>, null for every aircraft but
-    /// those <see cref="GroundConflictDetector.MeetCandidates"/> lists, each paired against the others in world order
-    /// (<see cref="GroundConflictDetector.MeetPointsOf"/>, read-only). A spine step (<see cref="Spine.StepId.Situation"/>) after
-    /// the pilot-proactive step, so it sees this second's phase changes; it runs on every run kind because the stored situation is snapshotted state
-    /// that depends on the previous second's.
+    /// <see cref="AircraftSituationState.DepartureClearanceRunway"/>, <see cref="AircraftSituationState.NextCrossingRunway"/> from the same
+    /// ground layout, and <see cref="AircraftSituationState.ExitsAhead"/> (<see cref="ExitsAheadOf"/>). Last it stores
+    /// <see cref="AircraftSituationState.MeetPoints"/>, null for every aircraft but those <see cref="GroundConflictDetector.MeetCandidates"/>
+    /// lists, each paired against the others in world order (<see cref="GroundConflictDetector.MeetPointsOf"/>, read-only). A spine step
+    /// (<see cref="Spine.StepId.Situation"/>) after the pilot-proactive step, on every run kind: its snapshotted state carries over seconds.
     /// </summary>
     public void TickSituation()
     {
@@ -295,20 +294,8 @@ public sealed partial class SimulationEngine
             }
 
             situation.WasOnGround = ac.IsOnGround;
-            situation.Current = SituationClassifier.Classify(ac, scenario.ElapsedSeconds, PreviousSituation(situation));
-            RecordFlightRulesSituation(situation, ac.IsOnGround);
-            // Layouts are resolved only for the phases that read them: a resolve can fetch and pin an airport's map.
-            Phase? phase = ac.Phases?.CurrentPhase;
-            AirportGroundLayout? groundLayout = SituationFlagCalculator.NeedsGroundLayout(situation.Current, phase)
-                ? (ac.Ground.Layout ?? ResolveGroundLayout(ac))
-                : null;
-            AirportGroundLayout? runwayLayout =
-                (SituationFlagCalculator.IsInstrumentApproachPhase(phase) && (ac.Phases?.AssignedRunway is { } runway))
-                    ? ResolveAirportLayout(runway.AirportId)
-                    : null;
-            situation.Flags = SituationFlagCalculator.Compute(ac, situation.Current, situation.Flags, groundLayout, runwayLayout);
-            situation.NextCrossingRunway = SituationFlagCalculator.NextCrossingRunway(ac, situation.Current, groundLayout, scenario.ActiveRunways);
-            situation.ExitsAhead = ExitsAheadOf(ac, phase, runwayLayout, World.Weather, scenario.ElapsedSeconds);
+            EvaluateSituation(ac, scenario);
+            situation.ExitsAhead = ExitsAheadOf(ac, ac.Phases?.CurrentPhase, AssignedRunwayLayout(ac), World.Weather, scenario.ElapsedSeconds);
             situation.MeetPoints = null;
         }
 

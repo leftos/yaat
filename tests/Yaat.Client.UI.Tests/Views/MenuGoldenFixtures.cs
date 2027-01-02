@@ -175,13 +175,25 @@ internal static class MenuGoldenFixtures
             new("at-parking-taxi-out", ParkedAtTaxiOutStand(layout), null),
             new("pushing-back", GroundJet("SWA102", "Pushback", AircraftSituation.PushingBack, gate, ""), null),
             new("holding-on-ground", GroundJet("SWA103", "Holding In Position", AircraftSituation.HoldingOnGround, taxiway, "30"), null),
-            new("taxiing", GroundJet("SWA104", "Taxiing", AircraftSituation.Taxiing, taxiway, "30"), null),
+            new("taxiing", Offered(GroundJet("SWA104", "Taxiing", AircraftSituation.Taxiing, taxiway, "30"), BothClearances, "30"), null),
             new(
                 "holding-short",
-                GroundJet("SWA105", $"Holding Short {holdShort.RunwayId}", AircraftSituation.HoldingShort, holdShort.Position, "30"),
+                Offered(
+                    GroundJet("SWA105", $"Holding Short {holdShort.RunwayId}", AircraftSituation.HoldingShort, holdShort.Position, "30"),
+                    BothClearances,
+                    "30"
+                ),
                 null
             ),
-            new("lined-up", GroundJet("SWA106", "LinedUpAndWaiting", AircraftSituation.LinedUp, holdShort.Position, "30"), null),
+            new(
+                "lined-up",
+                Offered(
+                    GroundJet("SWA106", "LinedUpAndWaiting", AircraftSituation.LinedUp, holdShort.Position, "30"),
+                    SituationFlags.TakesTakeoffClearance,
+                    "30"
+                ),
+                null
+            ),
             new("rollout-exit", RolloutJet(holdShort.Position), null),
             new("rollout-exit-listed", RolloutJetWithExitsAhead(holdShort.Position), null),
             new("held-for-release", HeldForRelease(taxiway), null),
@@ -194,7 +206,11 @@ internal static class MenuGoldenFixtures
             ),
             new(
                 "holding-short-helicopter",
-                Helicopter("N812HN", $"Holding Short {holdShort.RunwayId}", AircraftSituation.HoldingShort, holdShort.Position, onGround: true),
+                Offered(
+                    Helicopter("N812HN", $"Holding Short {holdShort.RunwayId}", AircraftSituation.HoldingShort, holdShort.Position, onGround: true),
+                    BothClearances,
+                    "30"
+                ),
                 null
             ),
             new("rollout-exit-helicopter", Helicopter("N812HO", "Landing", AircraftSituation.RolloutExit, holdShort.Position, onGround: true), null),
@@ -264,8 +280,18 @@ internal static class MenuGoldenFixtures
     /// <summary>A B738 taxiing with a call-for-release window, which the header's Check release window item reports on.</summary>
     private static AircraftModel CfrWindow(LatLon position)
     {
-        AircraftModel ac = GroundJet("SWA109", "Taxiing", AircraftSituation.Taxiing, position, "30");
+        AircraftModel ac = Offered(GroundJet("SWA109", "Taxiing", AircraftSituation.Taxiing, position, "30"), BothClearances, "30");
         ac.CfrWindowStartUtc = new DateTime(2026, 9, 30, 12, 0, 0, DateTimeKind.Utc);
+        return ac;
+    }
+
+    private const SituationFlags BothClearances = SituationFlags.TakesTakeoffClearance | SituationFlags.TakesLineUp;
+
+    /// <summary><paramref name="ac"/> with the departure clearances the server says it takes, and the runway they would clear.</summary>
+    private static AircraftModel Offered(AircraftModel ac, SituationFlags flags, string runway)
+    {
+        ac.SituationFlags = flags;
+        ac.DepartureClearanceRunway = runway;
         return ac;
     }
 
@@ -602,11 +628,9 @@ internal static class MenuGoldenFixtures
     private static MenuFixture GroundRelativeSelection(AirportGroundLayout layout)
     {
         GroundNode holdShort = HoldShort30AtW3(layout);
-        AircraftModel rightClicked = GroundJet(
-            "SWA601",
-            $"Holding Short {holdShort.RunwayId}",
-            AircraftSituation.HoldingShort,
-            holdShort.Position,
+        AircraftModel rightClicked = Offered(
+            GroundJet("SWA601", $"Holding Short {holdShort.RunwayId}", AircraftSituation.HoldingShort, holdShort.Position, "30"),
+            BothClearances,
             "30"
         );
         AircraftModel selected = GroundJet("SWA602", "Taxiing", AircraftSituation.Taxiing, W3NodeBeforeHoldShort30(layout).Position, "30");

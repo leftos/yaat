@@ -458,6 +458,19 @@ public class AircraftDtoSituationTests
     }
 
     [Fact]
+    public void Json_DepartureClearanceRunway_ReachesTheModel_OnCreateAndUpdate()
+    {
+        string json = JsonSerializer.Serialize(Dto(AircraftSituation.Taxiing) with { DepartureClearanceRunway = "28R" }, WireOptions);
+        Assert.Contains("\"departureClearanceRunway\":\"28R\"", json, StringComparison.Ordinal);
+
+        var model = AircraftModel.FromDto(JsonSerializer.Deserialize<AircraftDto>(json, WireOptions)!);
+        Assert.Equal("28R", model.DepartureClearanceRunway);
+
+        model.UpdateFromDto(Dto(AircraftSituation.Taxiing));
+        Assert.Null(model.DepartureClearanceRunway);
+    }
+
+    [Fact]
     public void Json_ExitsAhead_ReachesTheModel_OnCreateAndUpdate()
     {
         ExitAheadDto[] rows = [new ExitAheadDto("W2", ExitSide.Right, 1800, true, 45), new ExitAheadDto("W3", ExitSide.Left, 3600, false, 128)];

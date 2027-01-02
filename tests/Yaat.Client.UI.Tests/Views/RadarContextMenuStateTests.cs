@@ -4,6 +4,7 @@ using Xunit;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Client.UI.Tests.Views;
 
@@ -104,6 +105,8 @@ public class RadarContextMenuStateTests
             CurrentPhase = "LinedUpAndWaiting",
             FlightRules = "IFR",
             AssignedRunway = "30",
+            SituationFlags = SituationFlags.TakesTakeoffClearance,
+            DepartureClearanceRunway = "30",
         };
 
         MenuItem? tower = SharedMenuGroups.Tower(ac, Context("SWA1"), new RecordingMenuHost(""));
@@ -164,6 +167,8 @@ public class RadarContextMenuStateTests
             CurrentPhase = "LinedUpAndWaiting",
             FlightRules = "IFR",
             AssignedRunway = "30",
+            SituationFlags = SituationFlags.TakesTakeoffClearance,
+            DepartureClearanceRunway = "30",
         };
 
         MenuItem? tower = SharedMenuGroups.Tower(ac, Context("AAL2"), new RecordingMenuHost(""));
@@ -190,6 +195,8 @@ public class RadarContextMenuStateTests
             CurrentPhase = "LinedUpAndWaiting",
             FlightRules = "VFR",
             AssignedRunway = "30",
+            SituationFlags = SituationFlags.TakesTakeoffClearance,
+            DepartureClearanceRunway = "30",
         };
 
         MenuItem? tower = SharedMenuGroups.Tower(ac, Context("N123"), new RecordingMenuHost(""));

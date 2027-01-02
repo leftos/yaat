@@ -394,7 +394,7 @@ public sealed partial class SimulationEngine
         }
 
         ClearDisconnectCoast(scenario, ac.Callsign);
-        EvaluateSurfaceMembership(ac);
+        EvaluateBetweenTicks(ac);
 
         if (planPushStand)
         {

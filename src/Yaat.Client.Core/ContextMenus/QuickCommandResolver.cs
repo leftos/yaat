@@ -34,12 +34,6 @@ public static class QuickCommandResolver
         Func<IMenuAircraft, MenuContext, bool>
     >(StringComparer.Ordinal)
     {
-        [MenuIds.TowerClearedForTakeoff] = (ac, _) =>
-            AircraftCommandApplicability.ShowsTakeoffWhileTaxiing(ac)
-            && AircraftCommandApplicability.ShowsDepartureClearanceAtHoldShort(ac)
-            && AircraftCommandApplicability.ShowsDepartureClearanceWhileHeld(ac),
-        [MenuIds.TowerLineUpAndWait] = (ac, _) =>
-            AircraftCommandApplicability.ShowsDepartureClearanceAtHoldShort(ac) && AircraftCommandApplicability.ShowsDepartureClearanceWhileHeld(ac),
         [MenuIds.GroundGiveWay] = (ac, _) => AircraftCommandApplicability.ShowsGiveWay(ac),
         [MenuIds.ProceduresClimbViaSid] = (ac, _) => AircraftCommandApplicability.ShowsClimbViaSid(ac),
         [MenuIds.ProceduresDescendViaStar] = (ac, _) => AircraftCommandApplicability.ShowsDescendViaStar(ac),

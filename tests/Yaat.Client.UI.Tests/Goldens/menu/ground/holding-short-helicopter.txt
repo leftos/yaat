@@ -3,7 +3,7 @@ N812HN · EC35 [disabled]
 Holding short 30/12 [disabled]
 ---
 QUICK COMMANDS [disabled]
-strip row 1: Taxi: ground.cross-runway ground.air-taxi
+strip row 1: Runway: tower.cto tower.line-up-and-wait | Taxi: ground.cross-runway ground.air-taxi
 ---
 COMMANDS [disabled]
 Command…

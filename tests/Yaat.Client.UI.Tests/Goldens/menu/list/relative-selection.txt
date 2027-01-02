@@ -10,7 +10,7 @@ Behind SWA601, then taxi…
 ---
 FOR SWA601 [disabled]
 QUICK COMMANDS [disabled]
-strip row 1: Taxi: ground.cross-runway
+strip row 1: Runway: tower.cto tower.line-up-and-wait | Taxi: ground.cross-runway
 ---
 COMMANDS [disabled]
 Command…

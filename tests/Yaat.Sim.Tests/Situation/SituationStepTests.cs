@@ -378,7 +378,9 @@ public class SituationStepTests(ITestOutputHelper output)
         CommandResult result = engine.SendCommand(AiTestFixture.Callsign, "TAXIAUTO 28L");
         Assert.True(result.Success, result.Message);
         AircraftState ac = engine.FindAircraft(AiTestFixture.Callsign)!;
-        Assert.Null(ac.Situation.NextCrossingRunway);
+        Assert.Equal("10L", ac.Situation.NextCrossingRunway);
+        // Taken back, so what is read below is what the step stored.
+        ac.Situation.NextCrossingRunway = null;
 
         engine.TickSituation();
 

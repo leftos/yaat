@@ -3,7 +3,7 @@ SWA109 · B738 [disabled]
 Taxiing [disabled]
 ---
 QUICK COMMANDS [disabled]
-strip row 1: Taxi: ground.hold-position ground.follow ground.break-conflict | Track and coordination: coordination.check-release-window
+strip row 1: Taxi: ground.hold-position ground.follow ground.break-conflict | Runway: tower.cto tower.line-up-and-wait | Track and coordination: coordination.check-release-window
 Push back past… alias:PUSHP
   Finding points… [disabled]
 ---

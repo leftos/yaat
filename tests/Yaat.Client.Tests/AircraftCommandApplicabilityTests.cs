@@ -67,42 +67,25 @@ public class AircraftCommandApplicabilityTests
         Assert.False(AircraftCommandApplicability.HasAssignedBeaconCode(null));
     }
 
-    // --- Departures: Line up and wait ---
+    // --- Departures: Line up and wait, Cleared for takeoff ---
 
+    /// <summary>Each follows its own flag, on the ground; the phase and the assigned runway alone offer neither.</summary>
     [Theory]
-    [InlineData("Holding Short 28L/10R", true, true)]
-    [InlineData("Holding Short", true, false)] // no runway to name: neither held nor assigned
-    [InlineData("LinedUpAndWaiting", true, false)] // already on the runway
-    [InlineData("At Parking", true, false)]
-    [InlineData("FinalApproach", false, false)] // airborne arrival
-    public void CanLineUpAndWait_ByPhase(string phase, bool onGround, bool expected) =>
-        Assert.Equal(expected, AircraftCommandApplicability.CanLineUpAndWait(Ac(phase, onGround)));
+    [InlineData("Taxiing", SituationFlags.TakesLineUp | SituationFlags.TakesTakeoffClearance, true, true, true)]
+    [InlineData("Taxiing", SituationFlags.TakesLineUp, true, true, false)]
+    [InlineData("Crossing Runway", SituationFlags.TakesTakeoffClearance, true, false, true)]
+    [InlineData("Taxiing", SituationFlags.None, true, false, false)]
+    [InlineData("Holding Short 28R", SituationFlags.HoldShortIsDepartureRunway, true, false, false)]
+    [InlineData("LinedUpAndWaiting", SituationFlags.None, true, false, false)]
+    [InlineData("InitialClimb", SituationFlags.TakesLineUp | SituationFlags.TakesTakeoffClearance, false, false, false)]
+    public void DepartureClearances_FollowTheSimsVerdict(string phase, SituationFlags flags, bool onGround, bool luaw, bool cto)
+    {
+        AircraftModel ac = Ac(phase, onGround, assignedRunway: "28R");
+        ac.SituationFlags = flags;
 
-    [Theory]
-    [InlineData("28R", true)]
-    [InlineData("", false)] // taxiing with no runway assigned yet
-    public void CanLineUpAndWait_Taxiing_RequiresAssignedRunway(string runway, bool expected) =>
-        Assert.Equal(expected, AircraftCommandApplicability.CanLineUpAndWait(Ac("Taxiing", true, assignedRunway: runway)));
-
-    // --- Departures: Cleared for takeoff ---
-
-    [Theory]
-    [InlineData("LinedUpAndWaiting", true, true)]
-    [InlineData("LiningUp", true, true)]
-    [InlineData("Holding Short 28L", true, true)]
-    [InlineData("Holding Short", true, false)] // no runway to name: neither held nor assigned
-    [InlineData("Takeoff", true, false)] // never once rolling
-    [InlineData("Takeoff", false, false)] // airborne — already departing
-    [InlineData("At Parking", true, false)]
-    [InlineData("FinalApproach", false, false)]
-    public void CanClearForTakeoff_ByPhase(string phase, bool onGround, bool expected) =>
-        Assert.Equal(expected, AircraftCommandApplicability.CanClearForTakeoff(Ac(phase, onGround)));
-
-    [Theory]
-    [InlineData("28R", true)]
-    [InlineData("", false)]
-    public void CanClearForTakeoff_Taxiing_RequiresAssignedRunway(string runway, bool expected) =>
-        Assert.Equal(expected, AircraftCommandApplicability.CanClearForTakeoff(Ac("Taxiing", true, assignedRunway: runway)));
+        Assert.Equal(luaw, AircraftCommandApplicability.CanLineUpAndWait(ac));
+        Assert.Equal(cto, AircraftCommandApplicability.CanClearForTakeoff(ac));
+    }
 
     [Theory]
     [InlineData("VFR", VfrCommandsForIfr.None, true)]
@@ -396,6 +379,7 @@ public class AircraftCommandApplicabilityTests
     {
         AircraftModel ac = Shadow(onGround: true);
         ac.CurrentPhase = "Taxiing";
+        ac.SituationFlags = SituationFlags.TakesLineUp | SituationFlags.TakesTakeoffClearance;
         Assert.False(AircraftCommandApplicability.CanAssume(ac));
         Assert.False(AircraftCommandApplicability.CanLineUpAndWait(ac));
         Assert.False(AircraftCommandApplicability.CanClearForTakeoff(ac));
@@ -819,20 +803,6 @@ public class AircraftCommandApplicabilityTests
     }
 
     [Theory]
-    [InlineData(AircraftSituation.Taxiing, SituationFlags.NearingDepartureHoldLine, true)]
-    [InlineData(AircraftSituation.Taxiing, SituationFlags.None, false)]
-    [InlineData(AircraftSituation.LinedUp, SituationFlags.None, true)] // the rule hides takeoff only while taxiing
-    public void ShowsTakeoffWhileTaxiing_OnlyNearingTheDepartureHoldLine(AircraftSituation situation, SituationFlags flags, bool expected) =>
-        Assert.Equal(expected, AircraftCommandApplicability.ShowsTakeoffWhileTaxiing(Situated(situation, flags, "IFR")));
-
-    [Theory]
-    [InlineData(AircraftSituation.HoldingShort, SituationFlags.HoldShortIsDepartureRunway, true)]
-    [InlineData(AircraftSituation.HoldingShort, SituationFlags.None, false)]
-    [InlineData(AircraftSituation.Taxiing, SituationFlags.None, true)] // the rule hides takeoff and LUAW only at a hold-short
-    public void ShowsDepartureClearanceAtHoldShort_OnlyAtTheDepartureRunway(AircraftSituation situation, SituationFlags flags, bool expected) =>
-        Assert.Equal(expected, AircraftCommandApplicability.ShowsDepartureClearanceAtHoldShort(Situated(situation, flags, "IFR")));
-
-    [Theory]
     [InlineData(AircraftSituation.HoldingShort, SituationFlags.None, true)]
     [InlineData(AircraftSituation.HoldingShort, SituationFlags.HoldShortIsDepartureRunway, false)]
     [InlineData(AircraftSituation.RolloutExit, SituationFlags.HoldShortIsDepartureRunway, true)]
@@ -1015,8 +985,6 @@ public class AircraftCommandApplicabilityTests
         Assert.False(AircraftCommandApplicability.WidensCancelTakeoff(null));
         Assert.False(AircraftCommandApplicability.ShowsCancelTakeoff(null));
         Assert.False(AircraftCommandApplicability.ShowsApproachClearanceUntilCleared(null));
-        Assert.False(AircraftCommandApplicability.ShowsTakeoffWhileTaxiing(null));
-        Assert.False(AircraftCommandApplicability.ShowsDepartureClearanceAtHoldShort(null));
         Assert.False(AircraftCommandApplicability.ShowsCrossAtHoldShort(null));
         Assert.False(AircraftCommandApplicability.ShowsResumeTaxiAtHoldShort(null));
         Assert.False(AircraftCommandApplicability.ShowsClearedVisual(null));

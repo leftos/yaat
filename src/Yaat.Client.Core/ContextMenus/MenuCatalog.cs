@@ -30,8 +30,8 @@ namespace Yaat.Client.ContextMenus;
 /// takeoff submenu is the same on every view: the default clearance and runway heading, the VFR departure instructions
 /// when the aircraft and the controller's VFR-for-IFR setting allow them, and a free-text item last. A pattern entry is a leaf naming the
 /// assigned runway, else a runway picker, else free text, and each pattern maneuver applies only on the legs it fits.
-/// Line up and wait names the held runway, else the assigned one, on every view
-/// (<see cref="HoldShortMenuHelper.HeldRunway(IMenuAircraft?)"/>). Line up and wait, Cleared for takeoff and its
+/// Line up and wait and Cleared for takeoff name the runway the sim would clear, on every view
+/// (<see cref="IMenuAircraft.DepartureClearanceRunway"/>). Line up and wait, Cleared for takeoff and its
 /// runway-bearing header, cancel takeoff, resume taxi, cross runway and the release-window
 /// check are the same on every view. The relative ground items send as the previous selection. A delayed spawn instead
 /// offers Spawn now, the Change spawn delay submenu and Delete (<see cref="SharedMenuGroups.AddDelayedSpawn"/>), and a
@@ -643,9 +643,9 @@ public static partial class MenuCatalog
     /// <summary><paramref name="runway"/> in display form as a label suffix (" 28R"), or empty when there is none.</summary>
     private static string DisplaySuffix(string? runway) => string.IsNullOrEmpty(runway) ? "" : $" {RunwayIdentifier.ToDisplayDesignator(runway)}";
 
-    /// <summary>Line up and wait, sending the bare verb, its label naming the held runway, else the assigned one.</summary>
+    /// <summary>Line up and wait, sending the bare verb, its label naming the runway it would clear.</summary>
     private static MenuItem BuildLineUpAndWait(IMenuAircraft? aircraft, MenuContext context, IMenuHost host) =>
-        BuildSend(LineUpAndWaitLabel + DisplaySuffix(HoldShortMenuHelper.HeldRunway(aircraft)), "LUAW", context, host);
+        BuildSend(LineUpAndWaitLabel + DisplaySuffix(aircraft?.DepartureClearanceRunway), "LUAW", context, host);
 
     /// <summary>
     /// Cross a runway, named in display form and sent as resolved: at a hold-short the held runway, else the assigned one
@@ -806,13 +806,13 @@ public static partial class MenuCatalog
 
     /// <summary>
     /// The Cleared for takeoff flyout, the same on the quick-command strip and in All Commands › Tower on every view:
-    /// headed with the held runway, else the assigned one (<see cref="HoldShortMenuHelper.HeldRunway(IMenuAircraft?)"/>),
+    /// headed with the runway it would clear (<see cref="IMenuAircraft.DepartureClearanceRunway"/>),
     /// then the IFR or VFR rows and the initial-altitude box (<see cref="TakeoffFlyout"/>), then the trailing separator and
     /// the Custom box row, always open (<see cref="TakeoffFlyout.CustomItem"/>).
     /// </summary>
     private static MenuItem BuildClearedForTakeoff(IMenuAircraft? aircraft, MenuContext context, IMenuHost host)
     {
-        var menu = new MenuItem { Header = ClearedForTakeoffLabel + DisplaySuffix(HoldShortMenuHelper.HeldRunway(aircraft)) };
+        var menu = new MenuItem { Header = ClearedForTakeoffLabel + DisplaySuffix(aircraft?.DepartureClearanceRunway) };
         foreach (Control item in TakeoffFlyout.Items(aircraft, context, host))
         {
             menu.Items.Add(item);

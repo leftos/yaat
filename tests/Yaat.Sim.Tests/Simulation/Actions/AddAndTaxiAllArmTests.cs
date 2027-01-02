@@ -10,6 +10,7 @@ using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Actions;
 using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Situation;
 using Yaat.Sim.Soak;
 using Yaat.Sim.Tests.ControllerAi;
 
@@ -68,14 +69,22 @@ public class AddAndTaxiAllArmTests
 
     private static string Json(AircraftSnapshotDto dto) => JsonSerializer.Serialize(dto);
 
-    // Surface membership is derived state the spawn hook re-derives from position on every run kind, so a record need not carry it.
-    private static string JsonWithoutMembership(AircraftSnapshotDto dto)
+    // Surface membership and the situation are derived state the spawn hook re-derives on every run kind, so a record need not carry them.
+    private static string JsonWithoutDerived(AircraftSnapshotDto dto)
     {
         JsonNode node = JsonSerializer.SerializeToNode(dto)!;
         JsonNode stars = node["Stars"]!;
         stars["VisibleAsdexAirports"] = null;
         stars["VisibleSaidAirports"] = null;
+        node["Situation"] = null;
         return node.ToJsonString();
+    }
+
+    /// <summary>The aircraft placed from the record holds the situation the live ADD's aircraft holds.</summary>
+    private static void AssertSameSituation(AircraftState live, AircraftState replayed)
+    {
+        Assert.Equal(AircraftSituation.AtParking, replayed.Situation.Current);
+        Assert.Equal(JsonSerializer.Serialize(live.Situation.ToSnapshot()), JsonSerializer.Serialize(replayed.Situation.ToSnapshot()));
     }
 
     [Fact]
@@ -95,7 +104,8 @@ public class AddAndTaxiAllArmTests
         Assert.Contains(spawned.Callsign, outcome.Result.Message);
         RecordedCommand record = Assert.IsType<RecordedCommand>(Assert.Single(engine.Scenario!.ActionLog));
         Assert.NotNull(record.SpawnedAircraft);
-        Assert.Equal(JsonWithoutMembership(spawned.ToSnapshot()), JsonWithoutMembership(record.SpawnedAircraft));
+        Assert.Equal(JsonWithoutDerived(spawned.ToSnapshot()), JsonWithoutDerived(record.SpawnedAircraft));
+        Assert.Equal(AircraftSituation.AtParking, spawned.Situation.Current);
     }
 
     [Fact]
@@ -144,10 +154,11 @@ public class AddAndTaxiAllArmTests
 
         Assert.True(outcome.Result.Success, outcome.Result.Message);
         AircraftState replayed = replay.FindAircraft("REC1")!;
-        Assert.Equal(JsonWithoutMembership(recorded), JsonWithoutMembership(replayed.ToSnapshot()));
+        Assert.Equal(JsonWithoutDerived(recorded), JsonWithoutDerived(replayed.ToSnapshot()));
         // The record carries no membership; the replay's spawn hook derives the one live holds.
         Assert.Contains("SFO", replayed.Stars.VisibleAsdexAirports);
         Assert.Equal(live.FindAircraft(derived.Callsign)!.Stars.VisibleAsdexAirports, replayed.Stars.VisibleAsdexAirports);
+        AssertSameSituation(live.FindAircraft(derived.Callsign)!, replayed);
         Assert.Null(replay.FindAircraft(derived.Callsign));
         Assert.True(replay.BeaconCodePool.IsAssigned(4321));
         Assert.False(replay.BeaconCodePool.IsAssigned(derived.Transponder.AssignedCode));
@@ -177,7 +188,8 @@ public class AddAndTaxiAllArmTests
 
         Assert.True(outcome.Result.Success, outcome.Result.Message);
         AircraftState spawned = Assert.Single(replay.World.GetSnapshot(), ac => ac.Callsign != AiTestFixture.Callsign);
-        Assert.Equal(JsonWithoutMembership(recorded), JsonWithoutMembership(spawned.ToSnapshot()));
+        Assert.Equal(JsonWithoutDerived(recorded), JsonWithoutDerived(spawned.ToSnapshot()));
+        AssertSameSituation(live.FindAircraft(recorded.Callsign)!, spawned);
         CapturedLogRecord warning = Assert.Single(tap.Drain(), r => r.Message.Contains("replay-fidelity", StringComparison.Ordinal));
         Assert.Contains("derived no aircraft", warning.Message);
     }

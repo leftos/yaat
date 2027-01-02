@@ -5,7 +5,7 @@ using Yaat.Sim.Situation;
 namespace Yaat.Client.Services;
 
 /// <summary>
-/// The preferences version with its migration steps, and the v8 to v11 migrations: the quick commands a stored list gains, or
+/// The preferences version with its migration steps, and the v8 to v12 migrations: the quick commands a stored list gains, or
 /// loses, when its situation's default did.
 /// </summary>
 public sealed partial class UserPreferences
@@ -15,7 +15,7 @@ public sealed partial class UserPreferences
     /// migrated once when loaded and saved back at this version, so a migrated value the user changes afterwards is
     /// kept. A file written before the field existed (≤ 0.13.1) reads as 0.
     /// </summary>
-    internal const int CurrentPreferencesVersion = 11;
+    internal const int CurrentPreferencesVersion = 12;
 
     /// <summary>
     /// The migration steps in version order, each the version it brings the file to and its step, which takes the version the
@@ -34,6 +34,7 @@ public sealed partial class UserPreferences
             (9, from => LogMigratedToV9(from, InsertPushBackPastRow())),
             (10, from => LogMigratedToV10(from, ReplaceExpectApproachWithPatternEntries())),
             (11, from => LogMigratedToV11(from, InsertHandoffToStudentRow())),
+            (12, from => LogMigratedToV12(from, InsertTaxiingLineUpRow())),
         ];
 
     /// <summary>
@@ -230,6 +231,29 @@ public sealed partial class UserPreferences
         return entries;
     }
 
+    /// <summary>
+    /// Brings Line up and wait to a stored Taxiing list that does not hold it yet: right after Cleared for takeoff, else last. A list
+    /// that then equals its default stops being stored.
+    /// </summary>
+    /// <returns>How many stored lists gained the row.</returns>
+    private int InsertTaxiingLineUpRow() => RewriteStoredLists(WithTaxiingLineUpRow);
+
+    /// <summary>Logs at Information the v12 migration and how many stored lists gained the row.</summary>
+    private static void LogMigratedToV12(int fromVersion, int changed) => Log.PreferencesVV12TaxiingLineUp(fromVersion, changed);
+
+    private static List<QuickCommandEntry> WithTaxiingLineUpRow(AircraftSituation situation, IReadOnlyList<QuickCommandEntry> stored)
+    {
+        List<QuickCommandEntry> entries = [.. stored];
+        if ((situation != AircraftSituation.Taxiing) || (IndexOfCatalogEntry(entries, MenuIds.TowerLineUpAndWait) >= 0))
+        {
+            return entries;
+        }
+
+        int takeoff = IndexOfCatalogEntry(entries, MenuIds.TowerClearedForTakeoff);
+        entries.Insert((takeoff >= 0) ? takeoff + 1 : entries.Count, new CatalogQuickCommandEntry(MenuIds.TowerLineUpAndWait, null));
+        return entries;
+    }
+
     /// <summary>The index in <paramref name="entries"/> of the last entry naming one of <paramref name="catalogIds"/>; -1 with none.</summary>
     private static int LastHeldIndex(List<QuickCommandEntry> entries, string[] catalogIds) =>
         entries.FindLastIndex(entry => (entry is CatalogQuickCommandEntry catalog) && catalogIds.Contains(catalog.CatalogId));
@@ -242,6 +266,9 @@ internal static partial class UserPreferencesLog
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Preferences v{From} → v11: Hand off to the student added to {Count} stored list(s)")]
     internal static partial void PreferencesVV11HandoffToStudent(this ILogger logger, int from, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Preferences v{From} → v12: Line up and wait added to {Count} stored Taxiing list(s)")]
+    internal static partial void PreferencesVV12TaxiingLineUp(this ILogger logger, int from, int count);
 
     [LoggerMessage(
         Level = LogLevel.Information,

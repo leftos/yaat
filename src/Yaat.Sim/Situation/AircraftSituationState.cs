@@ -54,6 +54,13 @@ public class AircraftSituationState
     public string? NextCrossingRunway { get; set; }
 
     /// <summary>
+    /// The runway a bare <c>CTO</c> or <c>LUAW</c> would clear the aircraft for, by the end to name (e.g. "28R"), as the last
+    /// <c>Situation</c> step found it (<see cref="SituationFlagCalculator.DepartureClearanceRunway"/>); null when neither
+    /// <see cref="SituationFlags.TakesTakeoffClearance"/> nor <see cref="SituationFlags.TakesLineUp"/> is set.
+    /// </summary>
+    public string? DepartureClearanceRunway { get; set; }
+
+    /// <summary>
     /// The named exits ahead the last <c>Situation</c> step found: the rollout's list while <c>LandingPhase</c> rolls out, the
     /// forecast inside the final window (<c>FinalApproachExitForecast</c>). Null when no list applies (anywhere else, or no
     /// layout or hold-short data); empty when one applies but no exit is makeable.
@@ -77,6 +84,7 @@ public class AircraftSituationState
             WasOnGround = WasOnGround,
             Flags = (int)Flags,
             NextCrossingRunway = NextCrossingRunway,
+            DepartureClearanceRunway = DepartureClearanceRunway,
             ExitsAhead = ExitsAhead is { } exits ? [.. exits] : null,
             MeetPoints = MeetPoints is { } meetPoints ? [.. meetPoints] : null,
         };
@@ -90,6 +98,7 @@ public class AircraftSituationState
             WasOnGround = dto.WasOnGround,
             Flags = (SituationFlags)dto.Flags,
             NextCrossingRunway = dto.NextCrossingRunway,
+            DepartureClearanceRunway = dto.DepartureClearanceRunway,
             ExitsAhead = dto.ExitsAhead,
             MeetPoints = dto.MeetPoints,
         };
