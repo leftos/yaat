@@ -18,6 +18,8 @@
 
 ### Fixed
 
+- In solo sessions, VFR pilots ask for the Class B or hold outside it by the turn and climb they are flying, not their present course.
+- A VFR pilot who orbits outside a Class B turns to the side that stays clear of it.
 - The aircraft menus show Cleared for takeoff and Line up and wait only where the command would be taken, and name the runway it is for.
 - `FOLLOW` with a callsign is refused for traffic the pilot never reported in sight; any traffic he did report can be named, not only the last.
 - A VFR aircraft in flight following with no destination gets pattern entries for your primary airport in its quick commands, and no longer Expect approach.

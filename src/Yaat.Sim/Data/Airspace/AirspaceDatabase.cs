@@ -22,6 +22,9 @@ public sealed class AirspaceDatabase(IReadOnlyList<AirspaceVolume> volumes)
 
     private readonly List<AirspaceVolume> _bravoVolumes = [.. volumes.Where(v => v.Class == AirspaceClass.Bravo)];
 
+    /// <summary>Every Class B volume, in fixture order.</summary>
+    public IReadOnlyList<AirspaceVolume> BravoVolumes => _bravoVolumes;
+
     private readonly ClassBIndex _classB = BuildClassB(volumes);
 
     /// <summary>
@@ -302,7 +305,11 @@ public sealed class AirspaceDatabase(IReadOnlyList<AirspaceVolume> volumes)
         return projected;
     }
 
-    private static double? ResolveAltitudeGoal(AircraftState aircraft)
+    /// <summary>
+    /// The altitude the aircraft is flying to: its target held between its floor and ceiling, or the floor or ceiling it is
+    /// outside of; null when it has none.
+    /// </summary>
+    internal static double? ResolveAltitudeGoal(AircraftState aircraft)
     {
         double? goal = aircraft.Targets.TargetAltitude;
         if (aircraft.Targets.AltitudeFloor is { } floor)

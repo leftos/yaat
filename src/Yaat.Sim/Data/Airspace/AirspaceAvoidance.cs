@@ -58,4 +58,33 @@ public static class AirspaceAvoidance
         double relative = GeoMath.SignedBearingDifference(track.Degrees, GeoMath.BearingTo(position, boundaryPoint));
         return relative >= 0 ? TurnDirection.Left : TurnDirection.Right;
     }
+
+    /// <summary>
+    /// The side to orbit to from <paramref name="position"/> on <paramref name="track"/>: the one whose circle of
+    /// <paramref name="radiusNm"/> has the fewer points <paramref name="isInside"/> the airspace to stay out of, none when one
+    /// side is clear. Alike on both sides, it is the turn away from <paramref name="entryPoint"/> (<see cref="AwayFrom"/>),
+    /// which alone cannot decide for an entry dead ahead.
+    /// </summary>
+    public static TurnDirection OrbitSide(TrueHeading track, LatLon position, double radiusNm, LatLon entryPoint, Func<LatLon, bool> isInside)
+    {
+        int left = PointsInside(track - 90, position, radiusNm, isInside);
+        int right = PointsInside(track + 90, position, radiusNm, isInside);
+        if (left == right)
+        {
+            return AwayFrom(track, position, entryPoint);
+        }
+
+        return left < right ? TurnDirection.Left : TurnDirection.Right;
+    }
+
+    /// <summary>The degrees of arc between two tested points of an orbit.</summary>
+    private const int OrbitStepDeg = 5;
+
+    private static int PointsInside(TrueHeading towardCentre, LatLon position, double radiusNm, Func<LatLon, bool> isInside)
+    {
+        LatLon centre = GeoMath.ProjectPoint(position, towardCentre, radiusNm);
+        return Enumerable
+            .Range(0, 360 / OrbitStepDeg)
+            .Count(i => isInside(GeoMath.ProjectPoint(centre, new TrueHeading(i * OrbitStepDeg), radiusNm)));
+    }
 }

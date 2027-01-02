@@ -341,6 +341,27 @@ public static partial class FlightPhysics
             : (aircraft.Targets.DesiredDecelRate ?? AircraftPerformance.DecelRate(aircraft.AircraftType, cat));
     }
 
+    /// <summary>
+    /// The velocity over the ground (knots, north and east) and the track it makes good for <paramref name="aircraft"/>
+    /// airborne on <paramref name="heading"/>: its true airspeed on that heading plus the wind it flies in.
+    /// </summary>
+    internal static (double NorthKts, double EastKts, TrueHeading Track) AirborneGroundVector(AircraftState aircraft, TrueHeading heading)
+    {
+        double tasKts = WindInterpolator.IasToTas(aircraft.IndicatedAirspeed, aircraft.Altitude);
+        double headingRad = heading.Degrees * DegToRad;
+
+        double northKts = tasKts * Math.Cos(headingRad) + aircraft.WindComponents.N;
+        double eastKts = tasKts * Math.Sin(headingRad) + aircraft.WindComponents.E;
+
+        double trackDeg = Math.Atan2(eastKts, northKts) * (180.0 / Math.PI);
+        if (trackDeg < 0)
+        {
+            trackDeg += 360.0;
+        }
+
+        return (northKts, eastKts, new TrueHeading(trackDeg));
+    }
+
     private static void UpdatePosition(
         AircraftState aircraft,
         double deltaSeconds,
@@ -400,21 +421,8 @@ public static partial class FlightPhysics
         }
         else
         {
-            // Airborne: derive ground speed vector from TAS + wind.
-            double tasKts = WindInterpolator.IasToTas(aircraft.IndicatedAirspeed, aircraft.Altitude);
-            double headingRad = aircraft.TrueHeading.Degrees * DegToRad;
-
-            // Ground speed vector (knots, N/E components).
-            double gsNKts = tasKts * Math.Cos(headingRad) + aircraft.WindComponents.N;
-            double gsEKts = tasKts * Math.Sin(headingRad) + aircraft.WindComponents.E;
-
-            double trackDeg = Math.Atan2(gsEKts, gsNKts) * (180.0 / Math.PI);
-            if (trackDeg < 0)
-            {
-                trackDeg += 360.0;
-            }
-
-            aircraft.TrueTrack = new TrueHeading(trackDeg);
+            (double gsNKts, double gsEKts, TrueHeading track) = AirborneGroundVector(aircraft, aircraft.TrueHeading);
+            aircraft.TrueTrack = track;
 
             // Displace using the full ground speed vector.
             double dLat = (gsNKts / 3600.0) * deltaSeconds / NmPerDegLat;

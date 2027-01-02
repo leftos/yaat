@@ -505,7 +505,9 @@ public sealed class Issue308AirspaceLevelOffTests
         AircraftState ac = Airborne(UnderSfoShelf, trueHeading: 292.3, altitude: 1485, ias: 80);
         ac.VerticalSpeed = 926;
         ac.Targets.TargetAltitude = 3500;
-        ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = "MOD", Position = new LatLon(37.6258, -120.9544) });
+        // A fix far ahead on the aircraft's own track, so the climb stays under the shelf until it pierces it.
+        LatLon ahead = GeoMath.ProjectPoint(UnderSfoShelf, ac.TrueTrack, 70);
+        ac.Targets.NavigationRoute.Add(new NavigationTarget { Name = "AHEAD", Position = ahead });
         ac.HasMadeInitialContact = true;
         ac.HasControllerAcknowledgedInitialContact = true;
         return ac;

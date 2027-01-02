@@ -6,6 +6,7 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Pilot;
+using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Tests.Performance;
 
@@ -62,6 +63,40 @@ public sealed class PerTickAllocationTests(ITestOutputHelper output)
             warmup: 20,
             calls: 200,
             () => _ = BravoPathPredictor.FirstEntry(path, AirspaceDatabase.Default, marginNm, onlyArea)
+        );
+    }
+
+    /// <summary>A solo VFR aircraft over northern Nevada, out of reach of every Class B and C: no path is built.</summary>
+    [Fact]
+    public void BoundaryRespect_FarFromAnyClassBOrC_AllocatesNothing()
+    {
+        var ac = new AircraftState
+        {
+            Callsign = "N123AB",
+            AircraftType = "C172",
+            Position = new LatLon(41.0, -117.0),
+            TrueHeading = new TrueHeading(90),
+            TrueTrack = new TrueHeading(90),
+            Altitude = 7500,
+            IndicatedAirspeed = 110,
+            HasMadeInitialContact = true,
+            FlightPlan = new AircraftFlightPlan { FlightRules = "VFR", HasFlightPlan = true },
+        };
+        ac.Targets.TargetTrueHeading = new TrueHeading(180);
+        var scenario = new SimScenarioState
+        {
+            ScenarioId = "test-boundary-respect-allocation",
+            ScenarioName = "Boundary Respect Allocation",
+            RngSeed = 1,
+            OriginalScenarioJson = "{}",
+            SoloTrainingMode = true,
+        };
+
+        AssertNoAllocation(
+            "TickAirspaceBoundaryRespect",
+            warmup: 20,
+            calls: 200,
+            () => PilotProactive.TickAirspaceBoundaryRespect(ac, scenario, AirspaceDatabase.Default, _ => null, MinimalPhaseContext.For)
         );
     }
 

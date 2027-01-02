@@ -36,10 +36,10 @@ public sealed record BravoPathEntry(AirspaceVolume Volume, LatLon Point, double 
 /// fly-by turn by its turn radius (a fly-over fix gets no lead), so turns are arcs and samples are 1 s apart. The altitude
 /// follows the present vertical speed toward the planned altitude (the altitude target, else the phase's pattern altitude),
 /// stops there, and holds the present altitude while the vertical speed points away from it. A running phase with no path
-/// source gets null: the caller keeps the straight ray.
+/// source gets null. <see cref="PredictFlown"/> then follows what the aircraft's targets have it fly.
 /// </para>
 /// </summary>
-public static class BravoPathPredictor
+public static partial class BravoPathPredictor
 {
     private static readonly ILogger Log = SimLog.CreateLogger("BravoPathPredictor");
 
@@ -163,7 +163,7 @@ public static class BravoPathPredictor
         PathPlan? plan = BuildPlan(aircraft, phases, start, ctx);
         if (plan is null)
         {
-            Log.HasNoPathSourceTheRay(aircraft.Callsign, start.First.Name);
+            Log.HasNoPathSourceTheTargets(aircraft.Callsign, start.First.Name);
 
             return null;
         }
@@ -198,6 +198,11 @@ public static class BravoPathPredictor
         List<AirspaceVolume> volumes = _candidateVolumes ??= [];
         volumes.Clear();
         CandidateVolumes(airspace, path.Points[0], marginNm, onlyArea, volumes);
+        return FirstEntryAmong(path, volumes, marginNm);
+    }
+
+    private static BravoPathEntry? FirstEntryAmong(PredictedPath path, List<AirspaceVolume> volumes, double marginNm)
+    {
         for (int i = 1; (i < path.Points.Count) && (volumes.Count > 0); i++)
         {
             foreach (AirspaceVolume volume in volumes)
@@ -226,23 +231,18 @@ public static class BravoPathPredictor
     /// The cheap gate in front of the phase context: whether any Class B volume's lat/lon box lies within the distance
     /// <paramref name="horizonSeconds"/> of travel at the present ground speed covers, plus <see cref="TurnMarginNm"/>.
     /// </summary>
-    public static bool AnyBravoWithin(AirspaceDatabase airspace, AircraftState aircraft, double horizonSeconds)
+    public static bool AnyBravoWithin(AirspaceDatabase airspace, AircraftState aircraft, double horizonSeconds) =>
+        AnyWithin(airspace.BravoVolumes, aircraft, horizonSeconds);
+
+    /// <summary><see cref="AnyBravoWithin"/> over <paramref name="volumes"/>; allocates nothing.</summary>
+    public static bool AnyWithin(IReadOnlyList<AirspaceVolume> volumes, AircraftState aircraft, double horizonSeconds)
     {
         double reachNm = (WalkSpeedKt(aircraft) * horizonSeconds / 3600.0) + TurnMarginNm(aircraft);
-        LatLon at = aircraft.Position;
-        double dLat = reachNm / 60.0;
-        double dLon = reachNm / (60.0 * Math.Max(Math.Cos(at.Lat * Math.PI / 180.0), 0.01));
-        foreach (IReadOnlyList<AirspaceVolume> area in airspace.ClassBAreas.Values)
+        for (int i = 0; i < volumes.Count; i++)
         {
-            foreach (AirspaceVolume volume in area)
+            if (Boxes.GetValue(volumes[i], VolumeBox.Of).IsNear(aircraft.Position, reachNm))
             {
-                VolumeBox box = Boxes.GetValue(volume, VolumeBox.Of);
-                bool near =
-                    (at.Lat + dLat >= box.MinLat) && (at.Lat - dLat <= box.MaxLat) && (at.Lon + dLon >= box.MinLon) && (at.Lon - dLon <= box.MaxLon);
-                if (near)
-                {
-                    return true;
-                }
+                return true;
             }
         }
 
@@ -293,7 +293,14 @@ public static class BravoPathPredictor
     /// The waypoints a path walks, the altitude it plans to fly, and what follows the last waypoint: a stop
     /// (<paramref name="Stops"/>), or straight on to the horizon, on <paramref name="EndHeading"/> or on the last track.
     /// </summary>
-    private sealed record PathPlan(List<PathWaypoint> Waypoints, double? PlannedAltitude, bool Stops, TrueHeading? EndHeading);
+    private sealed record PathPlan(List<PathWaypoint> Waypoints, double? PlannedAltitude, bool Stops, TrueHeading? EndHeading)
+    {
+        /// <summary>The turn rate past the last waypoint; null for the last waypoint's own, or the category's with none.</summary>
+        public double? EndRateDegPerSec { get; init; }
+
+        /// <summary>The way round the first turn goes, until its track is reached; null for the shorter way.</summary>
+        public TurnDirection? FirstTurn { get; init; }
+    }
 
     /// <summary>How a phase's leg ends the plan: it does not, at a threshold, straight on a heading, or straight on the last track.</summary>
     private enum LegEnd
@@ -532,6 +539,9 @@ public static class BravoPathPredictor
         public double Altitude;
         public double AlongNm;
         public double Seconds;
+
+        /// <summary>The way round the turn in progress goes (<see cref="PathPlan.FirstTurn"/>); null for the shorter way.</summary>
+        public TurnDirection? Turn;
     }
 
     private static List<PathPoint> Walk(AircraftState aircraft, PathPlan plan, VerticalPlan vertical, double horizonSeconds)
@@ -543,13 +553,11 @@ public static class BravoPathPredictor
             Position = aircraft.Position,
             Track = aircraft.TrueTrack,
             Altitude = aircraft.Altitude,
+            Turn = plan.FirstTurn,
         };
         var points = new List<PathPoint> { Sample(state) };
         List<PathWaypoint> waypoints = plan.Waypoints;
-        double lastRate =
-            waypoints.Count > 0
-                ? waypoints[^1].TurnRateDegPerSec
-                : CategoryPerformance.TurnRate(AircraftCategorization.Categorize(aircraft.AircraftType));
+        double endRate = EndRate(aircraft, plan);
         int next = 0;
         while (state.Seconds < horizonSeconds)
         {
@@ -564,16 +572,28 @@ public static class BravoPathPredictor
                 break;
             }
 
-            (TrueHeading desired, double rate) =
-                next < waypoints.Count
-                    ? (new TrueHeading(GeoMath.BearingTo(state.Position, waypoints[next].Position)), waypoints[next].TurnRateDegPerSec)
-                    : (plan.EndHeading ?? state.Track, lastRate);
+            (TrueHeading desired, double rate) = next < waypoints.Count ? SteerTo(state, waypoints[next]) : (plan.EndHeading ?? state.Track, endRate);
             Step(ref state, desired, rate, stepNm);
             state.Altitude = NextAltitude(aircraft, state.Altitude, vertical);
             points.Add(Sample(state));
         }
 
         return points;
+    }
+
+    private static (TrueHeading Desired, double RateDegPerSec) SteerTo(WalkState state, PathWaypoint waypoint) =>
+        (new TrueHeading(GeoMath.BearingTo(state.Position, waypoint.Position)), waypoint.TurnRateDegPerSec);
+
+    private static double EndRate(AircraftState aircraft, PathPlan plan)
+    {
+        if (plan.EndRateDegPerSec is { } rate)
+        {
+            return rate;
+        }
+
+        return plan.Waypoints.Count > 0
+            ? plan.Waypoints[^1].TurnRateDegPerSec
+            : CategoryPerformance.TurnRate(AircraftCategorization.Categorize(aircraft.AircraftType));
     }
 
     private static PathPoint Sample(WalkState state) => new(state.Position, state.Altitude, state.AlongNm, state.Seconds);
@@ -617,10 +637,24 @@ public static class BravoPathPredictor
         return GeoMath.DistanceNm(centre, point) < radiusNm;
     }
 
-    /// <summary>One second of flight: turn toward <paramref name="desired"/> at the turn rate, then advance one step.</summary>
+    /// <summary>
+    /// One second of flight: turn toward <paramref name="desired"/> at the turn rate, the way round <see cref="WalkState.Turn"/>
+    /// names until the track is reached, then advance one step.
+    /// </summary>
     private static void Step(ref WalkState state, TrueHeading desired, double rateDegPerSec, double stepNm)
     {
-        double turn = Math.Clamp(state.Track.SignedAngleTo(desired), -rateDegPerSec, rateDegPerSec);
+        double remaining = state.Track.SignedAngleTo(desired);
+        if (Math.Abs(remaining) <= rateDegPerSec)
+        {
+            state.Turn = null;
+        }
+
+        double turn = state.Turn switch
+        {
+            TurnDirection.Left => -rateDegPerSec,
+            TurnDirection.Right => rateDegPerSec,
+            _ => Math.Clamp(remaining, -rateDegPerSec, rateDegPerSec),
+        };
         state.Track = new TrueHeading(state.Track.Degrees + turn);
         state.Position = GeoMath.ProjectPoint(state.Position, state.Track, stepNm);
         state.AlongNm += stepNm;
@@ -634,7 +668,7 @@ public static class BravoPathPredictor
     /// </summary>
     private static double NextAltitude(AircraftState aircraft, double altitude, VerticalPlan vertical)
     {
-        double verticalSpeed = VerticalSpeedFpm(aircraft, altitude, vertical);
+        double verticalSpeed = vertical.RateFpm ?? VerticalSpeedFpm(aircraft, altitude, vertical);
         double next = altitude + (verticalSpeed / 60.0);
         if (vertical.PlannedAltitude is not { } planned)
         {
@@ -684,7 +718,11 @@ public static class BravoPathPredictor
     /// The altitude a walk plans to fly and, for a resumed plan, the category whose climb and descent rates take it there
     /// from level flight (null for the trigger's walk, which flies the present vertical speed only).
     /// </summary>
-    private readonly record struct VerticalPlan(double? PlannedAltitude, AircraftCategory? ClimbCategory);
+    private readonly record struct VerticalPlan(double? PlannedAltitude, AircraftCategory? ClimbCategory)
+    {
+        /// <summary>The vertical speed flown to the planned altitude whatever the present one; null to read the present one.</summary>
+        public double? RateFpm { get; init; }
+    }
 
     /// <summary>
     /// Adds the Class B volumes the walk tests to <paramref name="into"/>: in <paramref name="onlyArea"/> when given, and not
@@ -773,6 +811,6 @@ public static class BravoPathPredictor
 
 internal static partial class BravoPathPredictorLog
 {
-    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: {Phase} has no path source, the ray is used")]
-    internal static partial void HasNoPathSourceTheRay(this ILogger logger, string callsign, string phase);
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: {Phase} has no path source, the targets it flies are followed")]
+    internal static partial void HasNoPathSourceTheTargets(this ILogger logger, string callsign, string phase);
 }

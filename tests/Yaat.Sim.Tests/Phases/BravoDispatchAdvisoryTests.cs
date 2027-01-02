@@ -146,7 +146,7 @@ public sealed class BravoDispatchAdvisoryTests : IDisposable
         Assert.Null(ac.PendingPilotRequest);
     }
 
-    // --- D7-D9: the vertical entry, inside the area, and the ray fallback ---
+    // --- D7-D9: the vertical entry, inside the area, and a phase with no path source ---
 
     [Fact]
     public void Dispatch_PathStaysUnderAShelfNearKsql_NoAdvisory()
@@ -180,7 +180,7 @@ public sealed class BravoDispatchAdvisoryTests : IDisposable
     }
 
     [Fact]
-    public void Dispatch_MidfieldCrossingWithNoPathSource_UsesTheRay_SameWords()
+    public void Dispatch_MidfieldCrossingWithNoPathSource_FollowsItsTargets_SameWords()
     {
         AircraftState ac = WestOfTheRing(1.5);
         SimulationEngine engine = Engine(ac, solo: true).Engine;
@@ -664,7 +664,7 @@ public sealed class BravoDispatchAdvisoryTests : IDisposable
     private static PredictedPath? PendingPath(AircraftState ac) =>
         BravoPathPredictor.PredictPending(ac, ac.Phases!, Context(ac, Oak28R()), BravoPathPredictor.ReleaseHorizonSeconds);
 
-    /// <summary>The straight-ray Class B entry the finder falls back to for a phase with no path source.</summary>
+    /// <summary>The Class B entry a straight ray along the present track finds.</summary>
     private static double RayEntrySeconds(AircraftState ac) =>
         AirspaceDatabase.Default.FindFirstProjectedEntry(ac, BravoPathPredictor.TriggerLookaheadSeconds, AirspaceClass.Bravo)!.TimeToEntrySeconds;
 

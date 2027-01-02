@@ -114,7 +114,7 @@ FlightPhysics*.cs              # Static partial class FlightPhysics, one file pe
                                #   publishes the towbar rate while it has the aircraft); GroundNavigator only publishes
                                #   TargetSpeed/DesiredDecelRate for physics to close (roll phases — TakeoffPhase,
                                #   RunwayHoldingPhase, etc. — still write IndicatedAirspeed directly by design)
-                               # Wind physics: TAS = IasToTas(IAS, alt); GS/Track derived from TAS + wind vector; WCA applied to nav
+                               # Wind physics: TAS = IasToTas(IAS, alt); GS/Track derived from TAS + wind vector (AirborneGroundVector, shared with BravoPathPredictor); WCA applied to nav
                                # ApplyFixConstraints: SID/STAR via-mode constraint enforcement at waypoints (ApplyViaClearanceFixConstraints leaves a slowdown to the planner); SequencingThreshold: turn anticipation / NavArrivalNm before a fix; SequencingDistanceNm: route distance to that point, where the planners aim
                                # Bank angle: computed in UpdateHeading from atan(TAS × turnRate × coeff); sign follows turn direction. Under TurnModel.Ramp the rate is AircraftState.AppliedTurnRateDegPerSec, rolled in and out (UsesTurnRamp, ApplyRampedTurn); FlyByTurn/FlyByTurnFor add the roll-in lead to fly-by anticipation and arc steering
                                # Expedite: IsExpediting → direction-split rate (climb ×1.15 / descent ×2.0, per-category caps+floor); Mach hold: TargetMach → recompute IAS each tick

@@ -901,6 +901,9 @@ How busy a frequency is, in three steps (quiet, normal, busy), judged by the dea
 **Lowest position worked**:
 The lowest position type a solo student works (`SimScenarioState.StudentLowestWorkedLevel`, CTR > APP > TWR > GND > DEL): the student works its own position and every type below it down to this one, answers the pilot calls those types take, and the sim plays the rest. The sidecar, the session-setup prompt or the Session settings panel's "Positions you work" row sets it, and `ScenarioAnswers` carries it per scenario.
 
+**Path source**:
+What a running phase gives the pilot AI to plan its path from (pattern legs, or the route and final course); a phase with none is followed on its control targets (`BravoPathPredictor.HasPathSource`).
+
 **Phonemize**:
 Turn TTS text into IPA phoneme codepoints with espeak-ng (`EspeakPhonemizer`, NuGet piper.phonemize) before synthesis; sherpa-onnx 2.0 has no text frontend for Piper, Kitten or Matcha and renders silence without it (docs/solo-training-pilot-speech.md).
 
@@ -909,6 +912,9 @@ Turn TTS text into IPA phoneme codepoints with espeak-ng (`EspeakPhonemizer`, Nu
 
 **Pilot trait**:
 How much a pilot says on the frequency regardless of load: terse (25%), normal (50%) or chatty (25%), derived from the callsign and the scenario seed and never stored. Terse speaks at the next busier load band, chatty at the next quieter, clamped to quiet..busy (`PilotTrait`, `PilotTraits.EffectiveBand`, docs/solo-training-pilot-speech.md).
+
+**Predicted path**:
+The sampled positions and altitudes an aircraft is expected to fly from what it is flying now, which the pilot AI tests against airspace; queued and conditional commands are not in it (`BravoPathPredictor`, `docs/airspace-database.md`).
 
 **Readback gate**:
 The hold on the frequency an instruction was spoken on, between a controller instruction and the pilot's queued reply (readback, "unable", contact/handoff readback or pattern-size reply): other pilots' calls wait until that reply is on air, replies to several instructions in instruction order, released 8 s after the frequency frees for that pilot if the reply never queues (`FrequencyState.ExpectReadback`).
