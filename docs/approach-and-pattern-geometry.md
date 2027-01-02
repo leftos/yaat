@@ -1389,6 +1389,47 @@ and `SkipInterceptCheck` avoids re-scoring). A `STurnSpacingCooldownSeconds = 45
 serialized on `FinalApproachPhaseDto`) prevents stacking. Inside 5 nm nothing changes — the aircraft is committed to the
 stabilized approach / go-around logic. AIM §4-3-5; 7110.65 §5-7-1.b.4 (no maneuvering-for-spacing inside the FAF).
 
+## Traffic side pass — `TrafficSidePass` + `TrafficSidePassPhase`
+
+A VFR aircraft in free flight keeps named traffic off one wing, then goes back on its way. `TrafficSidePass` (`Phases/TrafficSidePass.cs`) is the pure judge, `TrafficSidePassPhase` flies its answer, `InterruptedCourse` holds what the aircraft goes back to, and `Commands/TrafficSidePassHandler.TryKeepOffWing` accepts or refuses. No command reaches the handler, and that the pilot has the traffic in sight is its caller's check. The manoeuvre is lateral only: altitude, speed and their limits stand.
+
+**Judging the side and the miss.** The judge takes both aircraft to hold their ground track and speed. It tries offsets from the way back in 5° steps up to the category's largest turn, smallest first and, of a pair, the turn away from the traffic first. The side is the one the traffic is on at the closest approach, so crossing behind the traffic is a way to get it there.
+
+The turn is counted in: the aircraft flies on along its present track for half the time the turn to the offset track takes (`FlightPhysics.TurnRateFor`), and both stretches are judged. The first offset with the traffic on the named side at the aim miss wins; with none, the widest miss that is still accepted. A pass that crosses the traffic's track ahead of it is accepted only at the aim.
+
+**Category figures** (`SidePassFigures`). These are operating judgements: no FAA publication gives a figure.
+
+| Category | Aim miss (NM) | Accepted miss (NM) | Largest turn off course |
+|---|---|---|---|
+| Jet | 1.0 | 0.5 | 45° |
+| Turboprop | 0.75 | 0.5 | 45° |
+| Piston, helicopter | 0.5 | 0.25 | 60° |
+
+**Judging again.** Every 5 s `TrafficSidePass.Rejudge` keeps the present offset while it reaches the aim, or while it is still accepted and no other reaches the aim, so the aircraft does not hunt. When no offset holds, it flies on as it is.
+
+**When it ends.** The traffic leaves the world or is on the ground, or `TrafficSidePass.IsPast` holds. That needs the distance to be growing, and one of two things:
+
+- the traffic is more than 100° off the aircraft's track on the named side (behind the wing), and the way back keeps it there;
+- the traffic is more than twice the aim away on either side, the distance grows on the offset track too, and the way back passes it at the accepted miss.
+
+**What it goes back to** (`InterruptedCourse.Resume`), from where the aircraft then is, in this order:
+
+1. the next fix ahead on the route it had;
+2. the heading it was told to fly: an assigned one, or with no route the one of the takeoff clearance;
+3. its destination, cleared or else filed;
+4. the ground track it was on.
+
+A fix counts as passed when it is abeam along its leg or within `FlightPhysics.NavArrivalNm`, and a passed fix stays passed. A skipped fix is recorded as sequenced and its speed reverts apply. An unfinished turn to a heading keeps its direction unless the manoeuvre took the aircraft past the heading. When another instruction replaces the phase, the course is given up and the speeds its crossings replaced come back (`Abandon`).
+
+**Who may be told, and the order of the reasons.** `TryKeepOffWing` accepts an aircraft with no phase under way, or in `InitialClimbPhase` with no departure route still to load and not below its turn gate. A refusal changes nothing and answers "Unable, {reason}", the first that applies:
+
+1. the aircraft's own: on the ground, IFR, an approach clearance pending ("on an approach");
+2. its current phase: on departure, on final, on an approach, going around, air taxiing, already keeping traffic off a wing, following, holding, holding outside the airspace, in a turn, on a military route, else "in the pattern" or "on the ground";
+3. the traffic: no such traffic (its own callsign included), on the ground, or a super, behind which visual separation is not authorized (7110.65 §7-2-1);
+4. the judge (`SidePassRefusal`): the course as it is passes the traffic clear on the other side; head-on with no room; the side is to be had only by passing close ahead; too close.
+
+An accepted one clears the phase list, carries the pattern altitude floor onto the new one and installs the phase.
+
 ## Approach scoring — `ApproachEvaluator` + `ApproachScore`
 
 `ApproachScore` (`src/Yaat.Sim/Phases/ApproachScore.cs`) captures intercept metrics at establishment (angle,
@@ -1603,6 +1644,11 @@ writes nothing to the aircraft. It is silent when nothing stands, and when the l
 One entry per file; paths are relative to `src/Yaat.Sim/`.
 
 ```
+# Phases/
+TrafficSidePass.cs             # Pure judge of which offset off course keeps named traffic on one wing (Judge, Rejudge, IsPast), with WingSide, SidePassFigures and SidePassRefusal
+TrafficSidePassPhase.cs        # Flies that offset in free flight, judging again every 5 s, then resumes the interrupted course; snapshotted with it
+InterruptedCourse.cs           # What a manoeuvre off the route goes back to: next fix ahead, else the given heading, else destination, else the track
+
 # Phases/Approach/
 ApproachNavigationPhase.cs     # Navigate through CIFP fix sequence (IAF→IF→FAF) with alt/speed restrictions + next-fix speed look-ahead
 InterceptCoursePhase.cs        # Fly current heading until intercepting final approach course; detects bust-through (sign flip → "unable, passing through the localizer"; 180s timeout, `TimeoutSeconds` for a `VisualJoin` → "unable to intercept the localizer, request vectors", or "unable to join the final for runway {rwy}, request vectors" for a visual join) and routes the pilot transmission (solo TTS or RPO amber line) via PilotResponder. ForcedIntercept (PTACF, CAPPF implied-PTAC) bypasses the 30° capture gate — forces capture on steep cuts, overshoots expected. ReportsOvershoot (a vectored CAPP's join) turns at the capped lead for a cut over 30° and arms FinalApproachPhase's one-shot overshoot report

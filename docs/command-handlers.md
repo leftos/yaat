@@ -656,6 +656,7 @@ One entry per file; paths are relative to `src/Yaat.Sim/`.
 Commands/CommandDispatcher.cs       # The spine of the static partial class (the part files below hold the rest): DispatchCompound (phase interaction), DispatchCompoundCore/DispatchCompoundBody and the route planning (PlanDispatchRoute, DispatchRoute), Dispatch, ApplyCommand (wraps ApplyCommandCore: stamps the speed's transmission id, emits the procedure advisory), Ok, OperatorGuidanceRefusal, PhaseShouldBeCleared, the result types (CommandResult, BlockTaxiReadback)
                                     # IsConditionalIncoming: conditional commands are additive (no clear); only immediate supersede
                                     # RejectScriptedArmCommand: refuses DA/FP/VP/REMARKS at both public entries (the server applies flight-plan edits; replay skips them)
+Commands/TrafficSidePassHandler.cs  # "Keep traffic off your wing": TryKeepOffWing refuses with the reason or installs TrafficSidePassPhase; no command reaches it
 Commands/ContactCommandHandler.cs   # CT / MON / FCA: target resolution (handoff target, facility word or radio name, frequency, callsign, TCP), pilot retune and read-back
 Commands/FacilityWordResolver.cs    # TWR/GND/DEP/APP/CTR and radio names to the position or handoff peer for the aircraft, else a refusal naming the frequencies
 Commands/FacilityWord.cs            # The five facility words: callsign suffix, radio-name ending, matching

@@ -33,8 +33,9 @@ These four hook in at four different points:
   `Run("Post.EramConflictAlerts", ProcessEramConflictAlerts)` (en-route ERAM STCA). Each runs once per
   sim-second after all physics has integrated and maintains its own conflict set
   (`SimulationEngine.ConflictAlerts` vs `EramConflicts`).
-- **Visual acquisition (field & FOLLOW traffic)** — **PostPhysics**, server-side: the field-acquisition block in
-  `TickProcessor` (`~:1232–1360`). Plus a per-aircraft re-check inside the physics step via
+- **Visual acquisition (field & FOLLOW traffic)** — **PostPhysics**, on every run kind: `SimulationEngine.TickVisualDetection`
+  (`Simulation/SimulationEngine.Tick.cs`, spine step `StepId.VisualDetection`), for aircraft on a visual approach only
+  (`ApproachId` starting `VIS`). Plus a per-aircraft re-check inside the physics step via
   `PilotObservationUpdater.Update` (the last step of `FlightPhysics.Update`, runs after `UpdateCommandQueue`) for pending
   `TrafficAcquisitionObservation` / `FieldAcquisitionObservation` queued by RTIS/RFIS. A traffic lookout ends unsighted
   after 2 minutes of sim time (`TrafficLookoutLifetimeSeconds`), or at touchdown when it was armed airborne, and the
@@ -892,7 +893,7 @@ here and have `aviation-sim-expert` review against the local FAA references.
   static-singleton-race class of bugs in CLAUDE.md).
 
 - **Weather inputs are runtime-only, not in the aircraft snapshot.** The METAR (cloud layers + visibility) that drives
-  visual acquisition comes from `room.Weather` at runtime (`TickProcessor.cs:1197`), not from any per-aircraft snapshot
+  visual acquisition comes from `SimulationWorld.Weather` at runtime, not from any per-aircraft snapshot
   field. (ATPA reads no weather at all — its established filter is purely kinematic: airborne, `VerticalSpeed`, and
   heading.) `BankAngle` itself **does** round-trip (`AircraftState.cs:254`), but a
   replayed snapshot without the same room weather reproduces acquisition outcomes differently. See

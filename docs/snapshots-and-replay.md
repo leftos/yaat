@@ -831,6 +831,7 @@ PhaseSnapshotDto.cs            # Polymorphic PhaseDto with [JsonDerivedType] for
                                # FollowingPhaseDto: FollowRoute (TaxiRouteDto) + MergeSegmentIndex + LeadEdgeIntoMerge (TaxiSegmentDto), GivingWay, Unjoinable, ExitingRunways, LeadWaitVerdicts + LeadWaitSecond, LeadDepartureBarNodeId + LeadDepartureRunwayEnd + LeadSeenDeparting, ControllerHoldShorts,
                                # ClearingRoute + ClearingBarNodeId + ClearingAttemptedRunways, Navigator (null with neither route); additive, no schema bump
                                # RunwayInfoDto, ApproachClearanceDto, DepartureClearanceDto, PatternWaypointsDto, etc.
+TrafficSidePassPhaseDto.cs     # A traffic side pass under way, with the interrupted course it goes back to
 HoldingShortPhaseDto.AutoCross.cs # Partial of HoldingShortPhaseDto: SaidNoWayAcross
 LandingPhaseDto.LevelHold.cs   # Partial of LandingPhaseDto: the level hold over the runway
 RpoDescentPromptDto.cs         # Snapshot form of Pilot.RpoDescentPrompt

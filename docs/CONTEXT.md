@@ -767,6 +767,9 @@ The area an upwind or crosswind follower accepts a lead with no runway in, outsi
 **Judgement figure**:
 A value or rule the aviation review set where 7110.65 and the AIM give no figure; the docs mark it so a later change knows it is a modelling choice, not a regulation (docs/approach-and-pattern-geometry.md, *FOLLOW rulings a change must respect*).
 
+**Traffic side pass**:
+A VFR aircraft in free flight turning off its course to keep named traffic off one wing, then going back on its way (`TrafficSidePassPhase`, docs/approach-and-pattern-geometry.md).
+
 **Turn-out**:
 A follower level with or ahead of its lead turning to the downwind heading with one call, holding an offset band, and turning base behind the lead once it has passed (`VfrFollowPhase`, docs/approach-and-pattern-geometry.md).
 

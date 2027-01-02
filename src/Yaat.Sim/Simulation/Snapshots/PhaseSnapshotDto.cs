@@ -492,6 +492,7 @@ public sealed class PatternWaypointsDto
 [JsonDerivedType(typeof(MakeTurnPhaseDto), "MakeTurn")]
 [JsonDerivedType(typeof(VfrHoldPhaseDto), "VfrHold")]
 [JsonDerivedType(typeof(AirspaceBoundaryHoldPhaseDto), "AirspaceBoundaryHold")]
+[JsonDerivedType(typeof(TrafficSidePassPhaseDto), "TrafficSidePass")]
 [JsonDerivedType(typeof(MilitaryRoutePhaseDto), "MilitaryRoute")]
 [JsonDerivedType(typeof(AerialRefuelingAnchorPhaseDto), "AerialRefuelingAnchor")]
 [JsonDerivedType(typeof(STurnPhaseDto), "STurn")]
@@ -539,9 +540,8 @@ public sealed partial class HoldingShortPhaseDto : PhaseDto
     public required string RunwayId { get; init; }
 
     /// <summary>
-    /// Why the aircraft holds short (destination runway / runway crossing / explicit HSC).
-    /// Null on legacy snapshots (schema &lt; 12); restore then falls back to RunwayCrossing,
-    /// the value those snapshots were reconstructed with before this field existed.
+    /// Why the aircraft holds short (destination runway / runway crossing / explicit HSC). Null on legacy snapshots
+    /// (schema &lt; 12); restore then falls back to RunwayCrossing, the value they were reconstructed with before it existed.
     /// </summary>
     public HoldShortReason? Reason { get; init; }
 

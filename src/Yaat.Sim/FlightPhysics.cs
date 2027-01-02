@@ -61,7 +61,7 @@ public static partial class FlightPhysics
     private const double ClimbViaTopReachedToleranceFt = 20.0;
 
     private const double SpeedSnapKts = 2.0;
-    private const double NavArrivalNm = 0.5;
+    internal const double NavArrivalNm = 0.5;
     private const double FrdArrivalNm = 1.5;
     private const double GroundArrivalNm = 0.05;
     private const double RadialInterceptDeg = 3.0;

@@ -835,6 +835,7 @@ public class PhaseAcceptanceAuditTests
         ["MakeTurnPhase"] = false,
         ["STurnPhase"] = false,
         ["MilitaryRoutePhase"] = false,
+        ["TrafficSidePassPhase"] = false,
     };
 
     [Fact]

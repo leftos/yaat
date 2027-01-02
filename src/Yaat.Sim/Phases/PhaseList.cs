@@ -966,9 +966,7 @@ public sealed partial class PhaseList
             }
         }
 
-        // Advance CurrentIndex to match — we can't set it directly (private set),
-        // so we use the fact that phases are added sequentially and CurrentIndex starts at 0.
-        // We need to set it via reflection-free approach: just track the index.
+        // Advance CurrentIndex to match, never past the restored phases: a saved index beyond them reads as a complete list.
         while (list.CurrentIndex < dto.CurrentIndex && list.CurrentIndex < list.Phases.Count)
         {
             list.CurrentIndex++;
@@ -1003,6 +1001,7 @@ public sealed partial class PhaseList
             MakeTurnPhaseDto d => MakeTurnPhase.FromSnapshot(d),
             VfrHoldPhaseDto d => VfrHoldPhase.FromSnapshot(d),
             AirspaceBoundaryHoldPhaseDto d => AirspaceBoundaryHoldPhase.FromSnapshot(d),
+            TrafficSidePassPhaseDto d => TrafficSidePassPhase.FromSnapshot(d),
             MilitaryRoutePhaseDto d => MilitaryRoutePhase.FromSnapshot(d),
             AerialRefuelingAnchorPhaseDto d => AerialRefuelingAnchorPhase.FromSnapshot(d),
             STurnPhaseDto d => STurnPhase.FromSnapshot(d),

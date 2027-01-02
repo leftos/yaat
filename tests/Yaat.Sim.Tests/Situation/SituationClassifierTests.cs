@@ -74,6 +74,7 @@ public sealed class SituationClassifierTests
         [typeof(MakeTurnPhase)] = AircraftSituation.IfrEnroute,
         [typeof(STurnPhase)] = AircraftSituation.IfrEnroute,
         [typeof(MilitaryRoutePhase)] = AircraftSituation.IfrEnroute,
+        [typeof(TrafficSidePassPhase)] = AircraftSituation.IfrEnroute,
     };
 
     /// <summary>The sim time every test classifies at; liftoff times are set relative to it.</summary>
