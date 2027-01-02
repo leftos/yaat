@@ -187,10 +187,8 @@ public class SfoDownfieldIntersectionLineUpTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A line-up given while held short of a taxiway with no runway assigned is stored by the hold-short path
-    /// (<c>LineUpFromHoldShort</c>'s taxiway-target branch), which remembers no intersection; the taxi applies it at the 1L bar on M and
-    /// the aircraft lines up there remembering M. A TAXI always assigns the runway its route reaches, so the test clears the assignment
-    /// on the held aircraft to reach that branch.
+    /// A line-up naming the runway, given while held short of a taxiway with none assigned, is taken, and the aircraft lines up at the 1L
+    /// bar on M remembering M. The TAXI names the runway for the route to end at its bar, so the test clears the assignment.
     /// </summary>
     [Fact]
     public void LuawAtATaxiwayHoldWithNoRunwayAssigned_LinesUpRememberingTheBarsIntersection()
@@ -209,7 +207,7 @@ public class SfoDownfieldIntersectionLineUpTests(ITestOutputHelper output)
             "never held short of M"
         );
         aircraft.Phases!.AssignedRunway = null;
-        CommandResult luaw = ground.Engine.SendCommand(Callsign, "LUAW");
+        CommandResult luaw = ground.Engine.SendCommand(Callsign, "LUAW 1L");
         Assert.True(luaw.Success, luaw.Message);
 
         Assert.True(

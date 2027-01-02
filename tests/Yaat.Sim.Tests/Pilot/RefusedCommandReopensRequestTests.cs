@@ -528,7 +528,7 @@ public class RefusedCommandReopensRequestTests
         };
         aircraft.FlightPlan.Departure = "KSFO";
         aircraft.FlightPlan.Destination = "KLAX";
-        aircraft.Phases = new PhaseList();
+        aircraft.Phases = new PhaseList { AssignedRunway = SfoGroundHarness.Runway(bar.RunwayId.Value.End1) };
         aircraft.Phases.Add(new HoldingShortPhase(hold, HoldShortArrival.HeldShort));
         aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, pair.Ground.Layout));
         return aircraft;

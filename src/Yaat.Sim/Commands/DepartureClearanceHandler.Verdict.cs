@@ -26,6 +26,9 @@ internal enum DepartureClearanceRefusal
     /// <summary>The departure bar's runway is not the assigned one.</summary>
     OtherRunwayAssigned,
 
+    /// <summary>No runway is assigned and the clearance names none.</summary>
+    NoRunwayAssigned,
+
     /// <summary>Holding short of a runway crossed on the way to the assigned one.</summary>
     RunwayToCross,
 
@@ -36,7 +39,7 @@ internal enum DepartureClearanceRefusal
 /// <summary>How a bare takeoff or line-up-and-wait clearance would be answered, decided without changing the aircraft.</summary>
 /// <param name="Refusal">Why it is not taken; <see cref="DepartureClearanceRefusal.None"/> when it is.</param>
 /// <param name="Stored">Taken, but stored for the bar the taxi route ends at rather than acted on now.</param>
-/// <param name="Runway">The runway cleared, by the end departed; for <see cref="DepartureClearanceRefusal.OtherRunwayAssigned"/> the route's.</param>
+/// <param name="Runway">The runway cleared, by the end departed; when refused, the route's, if one was read.</param>
 /// <param name="Bar">The route's departure bar when one was read.</param>
 internal readonly record struct DepartureClearanceVerdict(DepartureClearanceRefusal Refusal, bool Stored, RunwayInfo? Runway, HoldShortPoint? Bar)
 {
@@ -68,7 +71,7 @@ internal static partial class DepartureClearanceHandler
 
         return phases.CurrentPhase switch
         {
-            TaxiingPhase or CrossingRunwayPhase => JudgeOnRoute(aircraft),
+            TaxiingPhase or CrossingRunwayPhase => JudgeOnRoute(aircraft, namedRunway: null),
             HoldingShortPhase holding => JudgeAtHoldShort(aircraft, holding),
             LineUpPhase lineUp => JudgeLiningUp(phases, lineUp, type),
             LinedUpAndWaitingPhase when type == ClearanceType.ClearedForTakeoff => OnAssignedRunway(phases),
@@ -109,7 +112,8 @@ internal static partial class DepartureClearanceHandler
     }
 
     /// <summary>
-    /// A bare clearance at a hold short: taken now for the runway held short of, refused at one crossed on the way to the assigned runway
+    /// A bare clearance at a hold short: taken now for the assigned end of the runway held short of, refused with no runway assigned or at
+    /// one crossed on the way to the assigned runway
     /// (7110.65 3-9-10.d), at a taxiway with a bar of the assigned runway taken for that runway, and at any other taxiway or a spot judged
     /// on the route.
     /// </summary>
@@ -124,7 +128,7 @@ internal static partial class DepartureClearanceHandler
         {
             return ((aircraft.Phases?.AssignedRunway is { } assigned) && ReachesAssignedRunway(aircraft, taxiway, assigned))
                 ? DepartureClearanceVerdict.Now(assigned)
-                : JudgeOnRoute(aircraft);
+                : JudgeOnRoute(aircraft, namedRunway: null);
         }
 
         if (CrossingHold(aircraft, holding) is not null)
@@ -132,9 +136,14 @@ internal static partial class DepartureClearanceHandler
             return DepartureClearanceVerdict.Refused(DepartureClearanceRefusal.RunwayToCross);
         }
 
-        return CommandDispatcher.FindRunway(aircraft, target) is { } runway
-            ? DepartureClearanceVerdict.Now(EndToDepart(aircraft, runway))
-            : JudgeOnRoute(aircraft);
+        if (CommandDispatcher.FindRunway(aircraft, target) is not { } runway)
+        {
+            return JudgeOnRoute(aircraft, namedRunway: null);
+        }
+
+        return EndCleared(aircraft, runway, named: null) is { } cleared
+            ? DepartureClearanceVerdict.Now(cleared)
+            : DepartureClearanceVerdict.Refused(DepartureClearanceRefusal.NoRunwayAssigned);
     }
 
     /// <summary>
@@ -158,9 +167,9 @@ internal static partial class DepartureClearanceHandler
 
     /// <summary>
     /// A clearance stored on the taxi route the aircraft has, for its departure bar (<see cref="DepartureHoldShort"/>): the bar's runway
-    /// must resolve and be the assigned one when there is one.
+    /// must resolve and be the assigned one when there is one; with none the clearance must name one (<paramref name="namedRunway"/>).
     /// </summary>
-    private static DepartureClearanceVerdict JudgeOnRoute(AircraftState aircraft)
+    private static DepartureClearanceVerdict JudgeOnRoute(AircraftState aircraft, string? namedRunway)
     {
         if (aircraft.Ground.AssignedTaxiRoute is not { } route)
         {
@@ -177,9 +186,14 @@ internal static partial class DepartureClearanceHandler
             return new DepartureClearanceVerdict(DepartureClearanceRefusal.UnknownRunway, false, null, bar);
         }
 
-        return ((aircraft.Phases?.AssignedRunway is { } assigned) && !runway.Id.Overlaps(assigned.Id))
-            ? new DepartureClearanceVerdict(DepartureClearanceRefusal.OtherRunwayAssigned, false, runway, bar)
-            : new DepartureClearanceVerdict(DepartureClearanceRefusal.None, true, EndToDepart(aircraft, runway), bar);
+        if ((aircraft.Phases?.AssignedRunway is { } assigned) && !runway.Id.Overlaps(assigned.Id))
+        {
+            return new DepartureClearanceVerdict(DepartureClearanceRefusal.OtherRunwayAssigned, false, runway, bar);
+        }
+
+        return EndCleared(aircraft, runway, namedRunway) is { } cleared
+            ? new DepartureClearanceVerdict(DepartureClearanceRefusal.None, true, cleared, bar)
+            : new DepartureClearanceVerdict(DepartureClearanceRefusal.NoRunwayAssigned, false, runway, bar);
     }
 
     /// <summary>
@@ -190,7 +204,7 @@ internal static partial class DepartureClearanceHandler
         ((aircraft.Phases?.AssignedRunway is { } assigned) && runway.Id.Overlaps(assigned.Id)) ? assigned : runway;
 
     /// <summary>The refusal the controller reads for a clearance <see cref="JudgeOnRoute"/> did not take.</summary>
-    private static CommandResult RouteRefusal(AircraftState aircraft, DepartureClearanceVerdict verdict)
+    private static CommandResult RouteRefusal(AircraftState aircraft, ClearanceType type, DepartureClearanceVerdict verdict)
     {
         string target = verdict.Bar?.TargetName ?? "";
         switch (verdict.Refusal)
@@ -202,6 +216,8 @@ internal static partial class DepartureClearanceHandler
             case DepartureClearanceRefusal.UnknownRunway:
                 CommandDispatcher.LogRunwayLookupMiss(aircraft, target);
                 return new CommandResult(false, $"Cannot resolve runway {RunwayIdentifier.ToDisplayDesignator(target)}");
+            case DepartureClearanceRefusal.NoRunwayAssigned when verdict is { Runway: { } runway, Bar: { } bar }:
+                return AskWhichRunway(aircraft, type, bar, runway);
             case DepartureClearanceRefusal.OtherRunwayAssigned:
                 string routeEnd = RunwayIdentifier.ToDisplayDesignator(verdict.Runway?.Designator ?? target);
                 string assigned = RunwayIdentifier.ToDisplayDesignator(aircraft.Phases?.AssignedRunway?.Designator ?? "");

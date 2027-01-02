@@ -446,9 +446,6 @@ internal static partial class GroundCommandHandlerLog
     [LoggerMessage(Level = LogLevel.Warning, Message = "[TryAirTaxi] {Callsign}: runway {Rwy} is on the {Airport} layout but has no navdata record")]
     internal static partial void TryAirTaxiRunwayIsOnTheLayout(this ILogger logger, string callsign, string rwy, string airport);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "[TryTaxi] {Callsign}: auto-detected runway {Rwy} from final node {NodeId}")]
-    internal static partial void TryTaxiAutoDetectedRunwayFromFinal(this ILogger logger, string callsign, string rwy, int nodeId);
-
     [LoggerMessage(Level = LogLevel.Information, Message = "[Break] {Callsign}: ignoring ground conflicts for {Duration}s")]
     internal static partial void BreakIgnoringGroundConflictsForS(this ILogger logger, string callsign, double duration);
 

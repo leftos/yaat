@@ -88,6 +88,7 @@ public class OakCtoBeforeCrossingTests(ITestOutputHelper output, OakPrefixFixtur
     public void Cto_ForPatternTrafficOnTheOtherRunway_AtAnIntersectionDeparture_DoesNotWarn()
     {
         SimulationEngine engine = WestFlow(EngineTaxiing("TAXI D J HS 28R"));
+        Send(engine, "RWY 28R");
         TickUntil(engine, a => a.Phases?.CurrentPhase is HoldingShortPhase, TaxiToHoldLimitSeconds, "holding short of 28R");
 
         AircraftState aircraft = Send(engine, "CTO MLT 28L");

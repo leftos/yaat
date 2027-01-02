@@ -1,5 +1,6 @@
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases;
@@ -44,7 +45,7 @@ public class CtoTurnDirectSiblingTests
                 Altitude = PlannedAltitude.Ifr(35000),
                 FlightRules = "IFR",
             },
-            Phases = new PhaseList(),
+            Phases = new PhaseList { AssignedRunway = NavigationDatabase.Instance.GetRunway("OAK", "28R") },
         };
         ac.Phases.Add(
             new HoldingShortPhase(

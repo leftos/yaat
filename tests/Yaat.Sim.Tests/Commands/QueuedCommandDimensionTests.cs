@@ -755,7 +755,7 @@ public class QueuedCommandDimensionTests
                 Route = route,
                 FlightRules = "IFR",
             },
-            Phases = new PhaseList(),
+            Phases = new PhaseList { AssignedRunway = Yaat.Sim.Data.NavigationDatabase.Instance.GetRunway("OAK", "28R") },
         };
         ac.Phases.Add(
             new HoldingShortPhase(

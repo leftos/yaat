@@ -848,7 +848,7 @@ public static partial class GroundCommandHandler
         phases.ClearStoredTaxiRoute();
         PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, activeRunways, layout);
         phases.Clear(ctx);
-        InstallStoredTaxiRoute(ctx, layout, route, destinationRunway);
+        InstallStoredTaxiRoute(ctx, route, destinationRunway);
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.TryTaxiStoredTaxiRouteStartedFrom(aircraft.Callsign, route.ToSummary());
@@ -937,7 +937,7 @@ public static partial class GroundCommandHandler
         // The exit is the landing list's last phase: the phase runner ends it there, and nothing after it starts. The taxi runs on
         // a fresh list, as a TAXI issued once the exit is complete gets (TryTaxiCore), so none of the landing's state survives.
         phases.ReplaceUpcoming([]);
-        InstallStoredTaxiRoute(ctx, layout, route, destinationRunway);
+        InstallStoredTaxiRoute(ctx, route, destinationRunway);
         if (Log.IsEnabled(LogLevel.Information))
         {
             Log.TryTaxiStoredTaxiRouteStartedFrom2(aircraft.Callsign, route.ToSummary());
@@ -949,17 +949,17 @@ public static partial class GroundCommandHandler
     /// <summary>
     /// The taxi start of a stored route (<see cref="PhaseList.TaxiRoute"/>), shared by the runway exit's start
     /// (<see cref="TryStartStoredTaxiRoute"/>) and the LAHSO hold's (<see cref="StartTaxiStoredAtLahsoHold"/>): the route assigned,
-    /// the departure runway assigned (<paramref name="destinationRunway"/>, the one the clearance named, else the one the route ends
-    /// at), a GIVEWAY given for the route kept, the commanded taxi speed reset, the current taxiway set to the route's first, and a
+    /// the departure runway assigned (<paramref name="destinationRunway"/>, the clearance's, else <see cref="KeptDepartureRunway"/>),
+    /// a GIVEWAY given for the route kept, the commanded taxi speed reset, the current taxiway set to the route's first, and a
     /// fresh phase list with a <see cref="TaxiingPhase"/> started. The caller has already ended the phases before it.
     /// </summary>
-    private static void InstallStoredTaxiRoute(PhaseContext ctx, AirportGroundLayout layout, TaxiRoute route, string? destinationRunway)
+    private static void InstallStoredTaxiRoute(PhaseContext ctx, TaxiRoute route, string? destinationRunway)
     {
         AircraftState aircraft = ctx.Aircraft;
         DepartureRunwayAssignment prior = CaptureDepartureRunwayAssignment(aircraft);
         RunwayInfo? detectedRunway = destinationRunway is not null
             ? CommandDispatcher.ResolveRunway(aircraft, destinationRunway)
-            : DetectRunwayFromRoute(route, layout, aircraft);
+            : KeptDepartureRunway(aircraft);
         aircraft.Ground.AssignedTaxiRoute = route;
         aircraft.Ground.AwaitingTaxiInCall = false;
         if (aircraft.Ground.Hold?.Kind != HoldKind.GiveWay)

@@ -86,6 +86,27 @@ public class GroundViewModelExplicitHoldShortOverlayTests(ITestOutputHelper outp
     }
 
     /// <summary>
+    /// KOAK, 28R assigned and then a TAXI that names no runway, which keeps it: the overlay ends where the route does, not at a bar of 28R.
+    /// </summary>
+    [Theory]
+    [InlineData("TAXI D C HS E")]
+    [InlineData("TAXI D J HS 28R")]
+    [InlineData("TAXIAUTO @29")]
+    public void OakRunwayAssignedBeforeTheTaxi_OverlayEndsWhereTheRouteDoes(string taxi)
+    {
+        TestVnasData.EnsureInitialized();
+        AirportGroundLayout layout = Layout("OAK");
+        GroundNode stand = Assert.IsType<GroundNode>(layout.FindParkingByName("GA7"));
+        (SimulationEngine engine, AircraftState aircraft) = Stopped(layout, stand, stand.TrueHeading ?? new TrueHeading(135), null);
+        Send(engine, aircraft, "RWY 28R");
+
+        Send(engine, aircraft, taxi);
+
+        Assert.Equal("28R", aircraft.Phases?.AssignedRunway?.Designator);
+        AssertDrawnToTheEnd(aircraft);
+    }
+
+    /// <summary>
     /// The KCOS clearance once the aircraft is past its hold short of A2 and holds at A2's 17R/35L bar: the server lists that hold
     /// short no more, and the overlay still ends at C2's far bar.
     /// </summary>
@@ -291,6 +312,7 @@ public class GroundViewModelExplicitHoldShortOverlayTests(ITestOutputHelper outp
             CurrentPhase = aircraft.Phases?.CurrentPhase?.Name ?? "",
             AssignedRunway = aircraft.Phases?.AssignedRunway?.Designator ?? "",
             TaxiRoute = flown.FormatTaxiwaySequence(),
+            TaxiDestination = (flown.DestinationParking is { } stand) ? $"@{stand}" : "",
             TaxiHoldShorts = flown.HoldShortsAhead(aircraft),
             TaxiRouteEndNodeId = flown.EndNodeId,
             HasActiveTaxiRoute = true,

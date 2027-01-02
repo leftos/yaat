@@ -84,8 +84,8 @@ public class OakHoldShortRunwayClearanceTests(ITestOutputHelper output, OakPrefi
     }
 
     /// <summary>
-    /// A CTO at a taxiway hold short with no runway assigned makes no implicit taxi: the clearance is stored for the runway the
-    /// route goes on to and the aircraft stays held short of E.
+    /// A bare CTO at a taxiway hold short with no runway assigned is refused. One naming the runway the route goes on to, with no layout
+    /// for an implicit taxi, is stored for it and the aircraft stays held short of E.
     /// </summary>
     [Fact]
     public void NoAssignedRunway_Cto_KeepsTheHold()
@@ -95,7 +95,14 @@ public class OakHoldShortRunwayClearanceTests(ITestOutputHelper output, OakPrefi
         (AircraftState ac, HoldingShortPhase holding) = HeldShortOfEWithoutLayout(assignedRunway: null);
         using IDisposable _ = NavigationDatabase.ScopedOverride(TestNavDbFactory.WithRunways(rwy28R));
 
-        CommandResult result = DispatchCto(ac);
+        Assert.False(DispatchCto(ac).Success);
+        Assert.Null(ac.Phases?.AssignedRunway);
+
+        CommandResult result = CommandDispatcher.Dispatch(
+            new ClearedForTakeoffCommand(new DefaultDeparture()) { Runway = "28R" },
+            ac,
+            TestDispatch.Context(Random.Shared)
+        );
 
         Assert.True(result.Success, $"CTO refused: {result.Message}");
         Assert.Equal("cleared for takeoff runway 28R, holding short of E", result.PilotReadback?.Speech.Terminal);

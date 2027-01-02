@@ -1396,7 +1396,7 @@ public sealed partial class ReactionDelaySupersedeTests
                 Destination = "KLAX",
                 FlightRules = "IFR",
             },
-            Phases = new PhaseList(),
+            Phases = new PhaseList { AssignedRunway = runway },
         };
         ac.Ground.Layout = layout;
         var holdShort = new HoldShortPoint

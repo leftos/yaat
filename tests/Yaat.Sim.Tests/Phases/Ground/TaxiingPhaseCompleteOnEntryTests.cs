@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Phases;
@@ -63,6 +64,7 @@ public sealed class TaxiingPhaseCompleteOnEntryTests(ITestOutputHelper output)
         Assert.Equal(HoldShortReason.DestinationRunway, destinationBar.Reason);
         Assert.Equal(route.Segments[^1].ToNodeId, destinationBar.NodeId);
 
+        aircraft.Phases!.AssignedRunway = NavigationDatabase.Instance.GetRunway("OAK", DepartureRunway);
         CommandResult stored = DepartureClearanceHandler.StoreDepartureClearanceDuringTaxi(
             aircraft,
             new DepartureClearanceHandler.DepartureRequest(

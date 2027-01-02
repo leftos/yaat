@@ -45,8 +45,8 @@ public class GroundViewModelRouteMarksTests
 
     /// <summary>A hold short of the runway stands in for the departure bar when the TAXI names no runway.</summary>
     [Theory]
-    [InlineData("LUAW", RouteMarkKind.LineUp, "LUAW 28R")]
-    [InlineData("CTO", RouteMarkKind.Takeoff, "CTO 28R")]
+    [InlineData("LUAW 28R", RouteMarkKind.LineUp, "LUAW 28R")]
+    [InlineData("CTO 28R", RouteMarkKind.Takeoff, "CTO 28R")]
     public void AStoredDepartureClearance_MarksAnExplicitHoldShortOfItsRunway(string command, RouteMarkKind kind, string text)
     {
         AircraftModel ac = new OakMarkedTaxi("TAXI D C B HS 28R", command).Sent();
@@ -63,7 +63,7 @@ public class GroundViewModelRouteMarksTests
     [Fact]
     public void ATaxiwayHoldShortLast_LeavesNoDepartureBar()
     {
-        AircraftModel ac = new OakMarkedTaxi("TAXI D C B HS 28R", "LUAW").Sent();
+        AircraftModel ac = new OakMarkedTaxi("TAXI D C B HS 28R", "LUAW 28R").Sent();
         TaxiHoldShortDto runway = ac.TaxiHoldShorts![0];
         ac.TaxiHoldShorts = [runway, runway with { Target = "E" }];
 

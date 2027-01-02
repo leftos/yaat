@@ -513,7 +513,7 @@ public class CtoSidAltitudeResolutionTests
                 Altitude = PlannedAltitude.Ifr(35000),
                 FlightRules = "IFR",
             },
-            Phases = new PhaseList(),
+            Phases = new PhaseList { AssignedRunway = DepartureEnd(departure, runway) },
         };
         ac.Phases.Add(
             new HoldingShortPhase(

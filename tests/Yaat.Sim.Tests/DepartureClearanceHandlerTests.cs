@@ -44,6 +44,12 @@ public class DepartureClearanceHandlerTests
         return ac;
     }
 
+    private static AircraftState Assigned(AircraftState ac, RunwayInfo runway)
+    {
+        ac.Phases!.AssignedRunway = runway;
+        return ac;
+    }
+
     private static RunwayInfo DefaultRunway() => TestRunwayFactory.Make(designator: "30", airportId: "OAK", heading: 310, elevationFt: 6);
 
     private static HoldingShortPhase MakeHoldingShort(string runway = "30/12")
@@ -85,7 +91,7 @@ public class DepartureClearanceHandlerTests
     [Fact]
     public void TryDepartureClearance_FromHoldingShort_LUAW_Succeeds()
     {
-        AircraftState ac = MakeAircraft();
+        AircraftState ac = Assigned(MakeAircraft(), DefaultRunway());
         HoldingShortPhase holding = MakeHoldingShort();
         ac.Phases!.Add(holding);
         ac.Phases.Start(MinCtx(ac));
@@ -117,7 +123,7 @@ public class DepartureClearanceHandlerTests
     [Fact]
     public void TryDepartureClearance_FromHoldingShort_CTO_Succeeds()
     {
-        AircraftState ac = MakeAircraft();
+        AircraftState ac = Assigned(MakeAircraft(), DefaultRunway());
         HoldingShortPhase holding = MakeHoldingShort();
         ac.Phases!.Add(holding);
         ac.Phases.Start(MinCtx(ac));
@@ -191,7 +197,7 @@ public class DepartureClearanceHandlerTests
     {
         // Rolling takeoff: when CTO is issued at the hold-short, the inserted
         // tower phase sequence must not contain LinedUpAndWaitingPhase.
-        AircraftState ac = MakeAircraft();
+        AircraftState ac = Assigned(MakeAircraft(), DefaultRunway());
         HoldingShortPhase holding = MakeHoldingShort();
         ac.Phases!.Add(holding);
         ac.Phases.Start(MinCtx(ac));
@@ -227,7 +233,7 @@ public class DepartureClearanceHandlerTests
     {
         // Regression guard: the LUAW command must still produce the full
         // [LineUp, LinedUpAndWaiting, Takeoff, InitialClimb] sequence.
-        AircraftState ac = MakeAircraft();
+        AircraftState ac = Assigned(MakeAircraft(), DefaultRunway());
         HoldingShortPhase holding = MakeHoldingShort();
         ac.Phases!.Add(holding);
         ac.Phases.Start(MinCtx(ac));
@@ -279,7 +285,7 @@ public class DepartureClearanceHandlerTests
             IndicatedAirspeed = 0,
             IsOnGround = true,
             FlightPlan = new AircraftFlightPlan { Departure = "OAK" },
-            Phases = new PhaseList(),
+            Phases = new PhaseList { AssignedRunway = DefaultRunway() },
         };
 
         HoldingShortPhase holding = MakeHoldingShort();
@@ -321,7 +327,7 @@ public class DepartureClearanceHandlerTests
     [Fact]
     public void TryDepartureClearance_FromTaxiing_StoresClearance()
     {
-        AircraftState ac = MakeAircraft();
+        AircraftState ac = Assigned(MakeAircraft(), DefaultRunway());
         var taxiPhase = new TaxiingPhase();
         ac.Phases!.Add(taxiPhase);
         ac.Phases.Start(MinCtx(ac));
@@ -478,10 +484,9 @@ public class DepartureClearanceHandlerTests
         // stored a CTO clearance during taxi and the taxi phase consumes it
         // at the hold-short, the inserted tower phase sequence must not
         // contain LinedUpAndWaitingPhase.
-        AircraftState ac = MakeAircraft();
-        ac.Phases!.AssignedRunway = DefaultRunway();
+        AircraftState ac = Assigned(MakeAircraft(), DefaultRunway());
         var taxiPhase = new TaxiingPhase();
-        ac.Phases.Add(taxiPhase);
+        ac.Phases!.Add(taxiPhase);
         ac.Phases.Start(MinCtx(ac));
 
         ac.Phases.DepartureClearance = new DepartureClearanceInfo
@@ -504,10 +509,9 @@ public class DepartureClearanceHandlerTests
     public void ApplyDepartureClearanceIfPending_LUAW_RetainsLuawPhase()
     {
         // Regression guard for the taxi consumption path.
-        AircraftState ac = MakeAircraft();
-        ac.Phases!.AssignedRunway = DefaultRunway();
+        AircraftState ac = Assigned(MakeAircraft(), DefaultRunway());
         var taxiPhase = new TaxiingPhase();
-        ac.Phases.Add(taxiPhase);
+        ac.Phases!.Add(taxiPhase);
         ac.Phases.Start(MinCtx(ac));
 
         ac.Phases.DepartureClearance = new DepartureClearanceInfo
@@ -805,7 +809,7 @@ public class DepartureClearanceHandlerTests
     [Fact]
     public void TryDepartureClearance_ClosedTraffic_SetsPatternMode_NoInitialClimb()
     {
-        AircraftState ac = MakeAircraft();
+        AircraftState ac = Assigned(MakeAircraft(), DefaultRunway());
         HoldingShortPhase holding = MakeHoldingShort();
         ac.Phases!.Add(holding);
         ac.Phases.Start(MinCtx(ac));
@@ -1007,7 +1011,7 @@ public class DepartureClearanceHandlerTests
     {
         RunwayInfo rwy33 = Runway33();
         RunwayInfo rwy28R = Runway28R();
-        AircraftState ac = MakeAircraft();
+        AircraftState ac = Assigned(MakeAircraft(), Runway33());
         HoldingShortPhase holding = MakeHoldingShort("33/15");
         ac.Phases!.Add(holding);
         ac.Phases.Start(MinCtx(ac));
@@ -1057,7 +1061,7 @@ public class DepartureClearanceHandlerTests
     {
         RunwayInfo rwy33 = Runway33();
         RunwayInfo rwy28L = Runway28L();
-        AircraftState ac = MakeAircraft();
+        AircraftState ac = Assigned(MakeAircraft(), Runway33());
         HoldingShortPhase holding = MakeHoldingShort("33/15");
         ac.Phases!.Add(holding);
         ac.Phases.Start(MinCtx(ac));
@@ -1089,7 +1093,7 @@ public class DepartureClearanceHandlerTests
     public void CrossRunway_NoRunwayId_UsesTakeoffRunway()
     {
         RunwayInfo rwy33 = Runway33();
-        AircraftState ac = MakeAircraft();
+        AircraftState ac = Assigned(MakeAircraft(), Runway33());
         HoldingShortPhase holding = MakeHoldingShort("33/15");
         ac.Phases!.Add(holding);
         ac.Phases.Start(MinCtx(ac));
@@ -1141,11 +1145,10 @@ public class DepartureClearanceHandlerTests
     {
         RunwayInfo rwy33 = Runway33();
         RunwayInfo rwy28R = Runway28R();
-        AircraftState ac = MakeAircraft();
-        ac.Phases!.AssignedRunway = rwy33;
+        AircraftState ac = Assigned(MakeAircraft(), rwy33);
 
         var luaw = new LinedUpAndWaitingPhase();
-        ac.Phases.Add(luaw);
+        ac.Phases!.Add(luaw);
         ac.Phases.Start(MinCtx(ac));
 
         using IDisposable _ = NavigationDatabase.ScopedOverride(TestNavDbFactory.WithRunways(rwy33, rwy28R));
@@ -1165,7 +1168,7 @@ public class DepartureClearanceHandlerTests
     {
         RunwayInfo rwy33 = Runway33();
         RunwayInfo rwy28R = Runway28R();
-        AircraftState ac = MakeAircraft();
+        AircraftState ac = Assigned(MakeAircraft(), Runway33());
         ac.Ground.AssignedTaxiRoute = new TaxiRoute
         {
             Segments = [],
@@ -1210,7 +1213,7 @@ public class DepartureClearanceHandlerTests
     {
         RunwayInfo rwy33 = Runway33();
         RunwayInfo rwy28R = Runway28R();
-        AircraftState ac = MakeAircraft();
+        AircraftState ac = Assigned(MakeAircraft(), Runway33());
         HoldingShortPhase holding = MakeHoldingShort("33/15");
         ac.Phases!.Add(holding);
         ac.Phases.Start(MinCtx(ac));
@@ -1243,11 +1246,10 @@ public class DepartureClearanceHandlerTests
     {
         RunwayInfo rwy33 = Runway33();
         RunwayInfo rwy28R = Runway28R();
-        AircraftState ac = MakeAircraft();
-        ac.Phases!.AssignedRunway = rwy33;
+        AircraftState ac = Assigned(MakeAircraft(), rwy33);
 
         var luaw = new LinedUpAndWaitingPhase();
-        ac.Phases.Add(luaw);
+        ac.Phases!.Add(luaw);
         ac.Phases.Start(MinCtx(ac));
 
         using IDisposable _ = NavigationDatabase.ScopedOverride(TestNavDbFactory.WithRunways(rwy33, rwy28R));
@@ -1376,7 +1378,7 @@ public class DepartureClearanceHandlerTests
             Reason = HoldShortReason.DestinationRunway,
             TargetName = "33/15",
         };
-        AircraftState ac = MakeTaxiingAircraftWithRoute([destHs]);
+        AircraftState ac = Assigned(MakeTaxiingAircraftWithRoute([destHs]), Runway33());
         var taxiing = (TaxiingPhase)ac.Phases!.CurrentPhase!;
 
         using IDisposable _ = NavigationDatabase.ScopedOverride(TestNavDbFactory.WithRunways(rwy33, rwy28R));
@@ -1423,7 +1425,7 @@ public class DepartureClearanceHandlerTests
             TargetName = "10L/28R",
             IsCleared = true,
         };
-        AircraftState ac = MakeTaxiingAircraftWithRoute([destHs, crossingHs]);
+        AircraftState ac = Assigned(MakeTaxiingAircraftWithRoute([destHs, crossingHs]), Runway28R());
         var taxiing = (TaxiingPhase)ac.Phases!.CurrentPhase!;
 
         using IDisposable _ = NavigationDatabase.ScopedOverride(TestNavDbFactory.WithRunways(rwy33, rwy28R));
@@ -1459,7 +1461,7 @@ public class DepartureClearanceHandlerTests
             Reason = HoldShortReason.DestinationRunway,
             TargetName = "33/15",
         };
-        AircraftState ac = MakeTaxiingAircraftWithRoute([destHs]);
+        AircraftState ac = Assigned(MakeTaxiingAircraftWithRoute([destHs]), Runway33());
         var taxiing = (TaxiingPhase)ac.Phases!.CurrentPhase!;
 
         using IDisposable _ = NavigationDatabase.ScopedOverride(TestNavDbFactory.WithRunways(rwy33, rwy28R));
@@ -1511,7 +1513,7 @@ public class DepartureClearanceHandlerTests
             Reason = HoldShortReason.DestinationRunway,
             TargetName = "28R",
         };
-        AircraftState ac = MakeTaxiingAircraftWithRoute([destHs]);
+        AircraftState ac = Assigned(MakeTaxiingAircraftWithRoute([destHs]), TestVnasData.NavigationDb.GetRunway("OAK", "28R")!);
         ac.FlightPlan.Departure = "KOAK";
         ac.FlightPlan.Route = "NIMI5 OAK SAC MOD";
         ac.FlightPlan.FlightRules = "IFR";
@@ -1554,11 +1556,10 @@ public class DepartureClearanceHandlerTests
             Reason = HoldShortReason.DestinationRunway,
             TargetName = "28R",
         };
-        AircraftState ac = MakeTaxiingAircraftWithRoute([destHs]);
+        AircraftState ac = Assigned(MakeTaxiingAircraftWithRoute([destHs]), TestVnasData.NavigationDb.GetRunway("OAK", "28R")!);
         ac.FlightPlan.Departure = "KOAK";
         ac.FlightPlan.Route = route;
         ac.FlightPlan.FlightRules = "IFR";
-        ac.Phases!.AssignedRunway = null;
 
         using IDisposable _ = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb);
 
@@ -1576,7 +1577,7 @@ public class DepartureClearanceHandlerTests
         );
 
         Assert.True(result.Success, result.Message);
-        Assert.Equal("28R", ac.Phases.AssignedRunway?.Designator);
+        Assert.Equal("28R", ac.Phases!.AssignedRunway?.Designator);
         Assert.NotNull(ac.Phases.DepartureClearance);
         Assert.Equal(expectedHeadingMag, ac.Phases.DepartureClearance!.SidDepartureHeadingMagnetic);
     }
@@ -1602,7 +1603,7 @@ public class DepartureClearanceHandlerTests
             Reason = HoldShortReason.DestinationRunway,
             TargetName = "28L",
         };
-        AircraftState ac = MakeTaxiingAircraftWithRoute([destHs]);
+        AircraftState ac = Assigned(MakeTaxiingAircraftWithRoute([destHs]), TestVnasData.NavigationDb.GetRunway("OAK", "28L")!);
         ac.FlightPlan.Departure = "KOAK";
         ac.FlightPlan.Route = "COAST9 SXC";
         ac.FlightPlan.FlightRules = "IFR";
@@ -1663,7 +1664,7 @@ public class DepartureClearanceHandlerTests
             Reason = HoldShortReason.RunwayCrossing,
             TargetName = "10L/28R",
         };
-        AircraftState ac = MakeTaxiingAircraftWithRoute([destHs, crossingClearedAlready, crossingFresh]);
+        AircraftState ac = Assigned(MakeTaxiingAircraftWithRoute([destHs, crossingClearedAlready, crossingFresh]), Runway28R());
 
         using IDisposable _ = NavigationDatabase.ScopedOverride(TestNavDbFactory.WithRunways(rwy33, rwy28R));
 
@@ -1757,10 +1758,9 @@ public class DepartureClearanceHandlerTests
     {
         // CTOC sets HoldPosition; a fresh CTO must lift it so the aircraft resumes
         // the line-up and departs.
-        AircraftState ac = MakeAircraft();
-        ac.Phases!.AssignedRunway = DefaultRunway();
+        AircraftState ac = Assigned(MakeAircraft(), DefaultRunway());
         var lineup = new LineUpPhase { Status = PhaseStatus.Active, RollingMode = true };
-        ac.Phases.Add(lineup);
+        ac.Phases!.Add(lineup);
         ac.Phases.Add(new TakeoffPhase());
 
         CommandResult cancel = DepartureClearanceHandler.TryCancelTakeoff(ac, lineup, TestDispatch.Context(Random.Shared));

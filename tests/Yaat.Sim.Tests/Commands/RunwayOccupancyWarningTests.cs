@@ -92,7 +92,7 @@ public class RunwayOccupancyWarningTests
             IndicatedAirspeed = 0,
             IsOnGround = true,
             FlightPlan = new AircraftFlightPlan { Departure = "OAK" },
-            Phases = new PhaseList(),
+            Phases = new PhaseList { AssignedRunway = NavigationDatabase.Instance.GetRunway("OAK", RunwayIdentifier.Parse(runway).End1) },
         };
         ac.Phases.Add(
             new HoldingShortPhase(
@@ -776,15 +776,14 @@ public class RunwayOccupancyWarningTests
     [Fact]
     public void Cto_FromTaxiwayHoldShort_OccupantOnDestinationRunway_NoWarning()
     {
-        // CTO issued while holding short of an intermediate TAXIWAY (e.g. "HS E") stores the
-        // clearance for later — the aircraft is still minutes from the runway, so warning about
-        // its occupancy now would be noise. The advisory fires only when the aircraft is
-        // entering the runway.
+        // CTO issued while holding short of an intermediate TAXIWAY (e.g. "HS E") stores the clearance for later — the aircraft is
+        // still minutes from the runway, so the advisory fires only when it is entering the runway.
         RunwayInfo runway = TestRunwayFactory.Make(designator: "30", airportId: "OAK", heading: 310, elevationFt: 6);
         using IDisposable _ = NavigationDatabase.ScopedOverride(TestNavDbFactory.WithRunways(runway));
 
         AircraftState occupant = MakeOccupant("N100LU", runway, new LinedUpAndWaitingPhase());
         AircraftState departure = MakeDepartureHoldingShort("N300DP", runway: "E");
+        departure.Phases!.AssignedRunway = runway;
         ((HoldingShortPhase)departure.Phases!.CurrentPhase!).HoldShort.Reason = HoldShortReason.ExplicitHoldShort;
         departure.Ground.AssignedTaxiRoute = new TaxiRoute
         {

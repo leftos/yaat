@@ -659,6 +659,32 @@ public class LahsoHoldTaxiTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A stored TAXI that names no runway assigns none when it starts, neither the one it ends at nor the landing runway, which an
+    /// aircraft that departed 28R for the pattern still has as its departure runway.
+    /// </summary>
+    [Theory]
+    [InlineData("TAXI E")]
+    [InlineData("TAXI E HS 1R")]
+    public void AStoredTaxiNamingNoRunway_AssignsNone(string command)
+    {
+        HeldRun? run = StageHeld(null);
+        if (run is null)
+        {
+            return;
+        }
+
+        run.Aircraft.Procedure.DepartureRunway = "28R";
+        Assert.True(Send(run, command).Success);
+        Assert.NotNull(run.Aircraft.Phases!.TaxiRoute);
+        Assert.Equal("28R", run.Aircraft.Phases.AssignedRunway?.Designator);
+
+        Assert.True(Send(run, "CROSS 1L").Success);
+        AssertCrossesAndTaxisOnE(run);
+
+        Assert.Null(run.Aircraft.Phases.AssignedRunway);
+    }
+
+    /// <summary>
     /// <c>TAXI E HS 1L</c> from the LAHSO hold: the explicit hold short of 1L binds the 1L bar on 28R before E, and the route
     /// readback still names E; 1L is named once.
     /// </summary>

@@ -49,7 +49,7 @@ public class CtoDepartureSiblingTests
                 Altitude = PlannedAltitude.Ifr(35000),
                 FlightRules = "IFR",
             },
-            Phases = new PhaseList(),
+            Phases = new PhaseList { AssignedRunway = NavigationDatabase.Instance.GetRunway("OAK", "28R") },
         };
         ac.Phases.Add(
             new HoldingShortPhase(

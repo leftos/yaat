@@ -3580,7 +3580,7 @@ public partial class GroundViewModel : ObservableObject
 
         // Source the destination runway from the aircraft's assigned runway so the reconstruction truncates at the runway
         // hold-short instead of walking the last taxiway to its full extent. The DTO taxiway string omits the held-short runway;
-        // AssignedRunway carries it, and is set by the taxi clearance only when the route ends at a runway (empty for taxi-to-parking).
+        // AssignedRunway carries it when a runway is assigned; a TAXI naming none keeps the earlier one, and TaxiRouteEndNodeId then ends it.
         // A parking / spot destination arrives separately so the reconstruction ends at the stand.
         GroundNode? destination = FindTaxiDestinationNode(layout, ac.TaxiDestination);
 

@@ -64,7 +64,8 @@ public class DepartureClearanceConnectorTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Across 28R to a stand with <c>HS 28R</c>, as an arrival taxies in: the terminal takes a clearance for 28R there, and neither is offered.
+    /// Across 28R to a stand with <c>HS 28R</c>, as an arrival taxies in, no runway is assigned: a bare clearance is refused there, and
+    /// neither is offered.
     /// </summary>
     [Theory]
     [InlineData("CTO")]
@@ -78,7 +79,8 @@ public class DepartureClearanceConnectorTests(ITestOutputHelper output)
 
         CommandResult result = engine.SendCommand(AiTestFixture.Callsign, command);
 
-        Assert.True(result.Success, result.Message);
+        Assert.False(result.Success, result.Message);
+        Assert.Null(aircraft.Phases?.AssignedRunway);
         Assert.Equal(SituationFlags.None, offered);
     }
 

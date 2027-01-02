@@ -229,7 +229,8 @@ internal static partial class DepartureClearanceHandler
     /// At the hold short of a runway crossed on the way to the assigned one, <see cref="JudgeAtCrossingHold"/> judges it, a bare
     /// clearance as one for the assigned runway. Anywhere else (lined up, at a runway hold short, taxiing) it is matched end for end
     /// against the reference runway: the assigned runway, else the runway held short of, else the runway the taxi route departs from.
-    /// A different end draws the pilot's query ("confirm runway 28L? we're lined up on runway 28R") and nothing changes; with no
+    /// A different end draws the pilot's query ("confirm runway 28L? we're lined up on runway 28R") and nothing changes, except that with
+    /// no runway assigned either end of the reference runway is taken (<see cref="IsRunwayToDepart"/>); with no
     /// reference runway the clearance goes ahead and the named runway is assigned once it succeeds.
     /// </summary>
     internal static CommandResult ClearNamingRunway(
@@ -264,7 +265,7 @@ internal static partial class DepartureClearanceHandler
 
         if (ReferenceTakeoffRunway(aircraft, currentPhase, activeRunways) is { } reference)
         {
-            return (TakeoffSituation(aircraft, currentPhase) is { } situation) && !IsSameRunwayEnd(namedRunway, reference)
+            return (TakeoffSituation(aircraft, currentPhase) is { } situation) && !IsRunwayToDepart(aircraft, namedRunway, reference)
                 ? ConfirmRunway(aircraft, namedRunway, situation, reference, forRunway: null)
                 : clear();
         }
@@ -366,32 +367,6 @@ internal static partial class DepartureClearanceHandler
             _ => null,
         };
 
-    /// <summary>
-    /// The runway a named takeoff runway is matched against: the assigned runway (also the runway a lined-up aircraft is on, which
-    /// the line-up reads from it), else the runway held short of by its active end, else the runway the taxi route departs from.
-    /// </summary>
-    private static string? ReferenceTakeoffRunway(AircraftState aircraft, Phase currentPhase, ActiveRunways activeRunways)
-    {
-        if (aircraft.Phases?.AssignedRunway is { } assigned)
-        {
-            return assigned.Designator;
-        }
-
-        AirportGroundLayout? layout = aircraft.Ground.Layout;
-        if ((currentPhase is HoldingShortPhase holding) && (HeldShortRunway(aircraft, holding) is { } held))
-        {
-            return RunwayCrossingEnd.ActiveEndOf(aircraft, holding.HoldShort.TargetName, layout, activeRunways) ?? held.Designator;
-        }
-
-        string? destination = aircraft
-            .Ground.AssignedTaxiRoute?.HoldShortPoints.Find(hs => hs.Reason == HoldShortReason.DestinationRunway)
-            ?.TargetName;
-        return destination is null
-            ? null
-            : RunwayCrossingEnd.ActiveEndOf(aircraft, destination, layout, activeRunways)
-                ?? CommandDispatcher.FindRunway(aircraft, destination)?.Designator;
-    }
-
     internal static RunwayInfo? HeldShortRunway(AircraftState aircraft, HoldingShortPhase holding) =>
         (holding.HoldShort.TargetName is { } target) && (GroundCommandHandler.HeldShortTaxiway(aircraft) is null)
             ? CommandDispatcher.FindRunway(aircraft, target)
@@ -491,9 +466,8 @@ internal static partial class DepartureClearanceHandler
     /// (<see cref="TakeoffFromTaxiwayHold"/>): the world's aircraft and the room's active runways.
     /// </param>
     /// <param name="request">
-    /// The clearance as issued: its type, departure instruction, altitude, named runway and modifier. Only a clearance at a hold
-    /// short reads <see cref="DepartureRequest.RequestedRunway"/> (<see cref="TakeoffFromTaxiwayHold"/>,
-    /// <see cref="LineUpFromHoldShort"/>); elsewhere <see cref="ClearNamingRunway"/> has judged it.
+    /// The clearance as issued: its type, departure instruction, altitude, named runway and modifier. <see cref="ClearNamingRunway"/>
+    /// has judged the named runway, except at a taxiway hold short (<see cref="TakeoffFromTaxiwayHold"/>).
     /// </param>
     internal static CommandResult TryDepartureClearance(
         AircraftState aircraft,
@@ -655,42 +629,29 @@ internal static partial class DepartureClearanceHandler
         {
             LogMissingRunwayTarget(aircraft, runwayId);
 
-            // Target is a taxiway (e.g., "HS E"), not a runway. A CTO there, or a LUAW with a runway assigned or named, taxis onto it.
-            if (
-                (GroundCommandHandler.HeldShortTaxiway(aircraft) is { } heldTaxiway)
-                && (
-                    (clearanceType == ClearanceType.ClearedForTakeoff)
-                    || (aircraft.Phases?.AssignedRunway is not null)
-                    || (requestedRunway is not null)
-                )
-            )
+            // Target is a taxiway (e.g., "HS E"), not a runway: the clearance taxis onto it.
+            if (GroundCommandHandler.HeldShortTaxiway(aircraft) is { } heldTaxiway)
             {
                 return TakeoffFromTaxiwayHold(aircraft, heldTaxiway, request, taxiDispatch, logger);
             }
 
-            // Clear the hold-short and store the departure clearance so the
-            // aircraft resumes taxiing to its destination runway.
-            holding.SatisfyClearance(ClearanceType.RunwayCrossing);
-            return StoreDepartureClearanceDuringTaxi(aircraft, request);
+            // Store the departure clearance, and once it is taken clear the hold-short so the aircraft resumes taxiing to its
+            // destination runway.
+            CommandResult stored = StoreDepartureClearanceDuringTaxi(aircraft, request);
+            if (stored.Success)
+            {
+                holding.SatisfyClearance(ClearanceType.RunwayCrossing);
+            }
+
+            return stored;
         }
 
-        // If the controller previously assigned a specific runway end (via RWY command) and it refers
-        // to the same physical runway as the hold-short, respect that assignment. This preserves the
-        // controller's explicit direction (e.g., RWY 01R at SFO when hold-short TargetName is "1R").
-        // A takeoff or line-up clearance naming this runway (judged by ClearNamingRunway: at a crossing hold, the crossed runway as an
-        // intersection departure) departs the end it names.
-        if (
-            (requestedRunway is not null)
-            && RunwayIdentifier.Parse(requestedRunway).Overlaps(runway.Id)
-            && (CommandDispatcher.ResolveRunway(aircraft, requestedRunway) is { } requested)
-        )
+        if (EndCleared(aircraft, runway, requestedRunway) is not { } cleared)
         {
-            runway = requested;
+            return AskWhichRunway(aircraft, clearanceType, holding.HoldShort, runway);
         }
-        else
-        {
-            runway = EndToDepart(aircraft, runway);
-        }
+
+        runway = cleared;
 
         // Satisfy the runway crossing clearance so HoldingShortPhase completes
         holding.SatisfyClearance(ClearanceType.RunwayCrossing);
@@ -806,9 +767,9 @@ internal static partial class DepartureClearanceHandler
     /// onto it for an intersection departure (7110.65 3-9-4.m, 3-9-10.b): the aircraft is re-cleared
     /// <c>TAXI {taxiway} RWY {assigned runway}</c>, which ends at the runway's hold line on that taxiway, and the clearance is stored
     /// for the taxi machinery to line up (and depart) there. Traffic standing on that way to the runway's hold line refuses the
-    /// clearance at once: the pilot says unable and stays held short. When the taxiway does not reach the assigned runway, or no
-    /// runway is assigned, the aircraft stays held and the clearance is stored on its existing route; it moves on a <c>RES</c> or a
-    /// new <c>TAXI</c>. A clearance naming a runway other than the assigned one is judged by
+    /// clearance at once: the pilot says unable and stays held short. When the taxiway does not reach the assigned runway, the
+    /// aircraft stays held and the clearance is stored on its existing route; it moves on a <c>RES</c> or a new <c>TAXI</c>. With no runway
+    /// assigned, a clearance naming none is refused. One naming a runway other than the assigned one is judged by
     /// <see cref="TakeoffOnNamedRunwayFromTaxiwayHold"/>.
     /// </summary>
     private static CommandResult TakeoffFromTaxiwayHold(
@@ -1020,7 +981,8 @@ internal static partial class DepartureClearanceHandler
     /// that never reaches the runway's hold line draws the pilot's query; one that reaches it only across another runway, a crossing the
     /// clearance does not include, draws the pilot's unable; one that reaches it is the intersection departure or line-up on that
     /// runway, which becomes the assigned runway once the clearance is stored. A taxi that cannot be judged (no layout, or a refusal of another
-    /// kind) or does not resolve also draws the query. A refusal or a query changes nothing.
+    /// kind) or does not resolve also draws the query, unless no runway is assigned and the named one is the taxi route's own
+    /// (<see cref="StoreForRouteOrConfirm"/>). A refusal or a query changes nothing.
     /// </summary>
     private static CommandResult TakeoffOnNamedRunwayFromTaxiwayHold(
         AircraftState aircraft,
@@ -1060,7 +1022,7 @@ internal static partial class DepartureClearanceHandler
             reach.Kind == NamedRunwayReachKind.Reaches
                 ? DepartFromTaxiwayOnNamedRunway(aircraft, taxiway, runway, request, taxiDispatch, logger)
                 : null;
-        return departing ?? ConfirmRunwayAtTaxiwayHold(aircraft, runway, taxiway, assigned);
+        return departing ?? StoreForRouteOrConfirm(aircraft, runway, taxiway, request);
     }
 
     private static CommandResult ConfirmRunwayAtTaxiwayHold(AircraftState aircraft, RunwayInfo runway, string taxiway, RunwayInfo? assigned)
@@ -1326,7 +1288,10 @@ internal static partial class DepartureClearanceHandler
     )
     {
         (ClearanceType clearanceType, DepartureInstruction departure, int? assignedAltitude, _, _, _, _) = request;
-        if (aircraft.Phases?.AssignedRunway is not { } runway)
+        if (
+            (aircraft.Phases is not { } phases)
+            || ((phases.AssignedRunway ?? NamedRunwayUnderfoot(aircraft, request.RequestedRunway)) is not { } runway)
+        )
         {
             return new CommandResult(false, "No runway assigned — use RWY first");
         }
@@ -1339,7 +1304,7 @@ internal static partial class DepartureClearanceHandler
         // Clear the holding phase and rebuild with tower departure phases
         // No route to the room's active runways: this handler is not given the dispatch context.
         PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, layout);
-        aircraft.Phases.Clear(ctx);
+        phases.Clear(ctx);
 
         aircraft.Phases = new PhaseList { AssignedRunway = runway };
         aircraft.Procedure.DepartureRunway = runway.Designator;
@@ -1365,14 +1330,14 @@ internal static partial class DepartureClearanceHandler
     internal static CommandResult StoreDepartureClearanceDuringTaxi(AircraftState aircraft, DepartureRequest request)
     {
         (ClearanceType clearanceType, DepartureInstruction departure, int? assignedAltitude, _, _, _, _) = request;
-        DepartureClearanceVerdict verdict = JudgeOnRoute(aircraft);
+        DepartureClearanceVerdict verdict = JudgeOnRoute(aircraft, request.RequestedRunway);
         if (
             (!verdict.IsTaken)
             || (verdict is not { Runway: { } runway, Bar: { } depHoldShort })
             || (aircraft.Ground.AssignedTaxiRoute is not { } route)
         )
         {
-            return RouteRefusal(aircraft, verdict);
+            return RouteRefusal(aircraft, clearanceType, verdict);
         }
 
         // Pre-clear the destination hold-short and any runway crossings for the same runway.

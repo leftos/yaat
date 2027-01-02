@@ -33,7 +33,7 @@ public sealed class DepartureClearanceVerdictTests(ITestOutputHelper output, Oak
             { "not taxiing yet", false, false, null, false, false },
             { "taxiing", true, true, "28R", true, true },
             { "taxiing with a runway to cross", true, true, "28L", true, true },
-            { "taxiing, no runway assigned", true, true, "28R", true, true },
+            { "taxiing, no runway assigned", false, false, null, false, false },
             { "taxiing, no departure bar", false, false, null, false, false },
             { "taxiing to a stand", false, false, null, false, false },
             { "taxiing, another runway assigned", false, false, null, false, false },
@@ -44,13 +44,13 @@ public sealed class DepartureClearanceVerdictTests(ITestOutputHelper output, Oak
             { "at the departure bar", true, true, "28R", true, true },
             { "at the departure bar, held for release", false, false, null, false, false },
             { "at a crossed runway's bar", false, false, null, false, false },
-            { "at a crossed runway's bar, no runway assigned", true, true, "28R", false, false },
-            { "at an explicit hold short of a runway the route goes past, no runway assigned", true, true, "28R", false, false },
-            { "at an explicit hold short of a runway on J, 10L assigned by the taxi", true, true, "10L", true, true },
-            { "at an explicit hold short of a runway on J, no runway assigned", true, true, "28R", false, false },
-            { "at an explicit hold short of a runway on E, no runway assigned", true, true, "28R", true, true },
+            { "at a crossed runway's bar, no runway assigned", false, false, null, false, false },
+            { "at an explicit hold short of a runway the route goes past, no runway assigned", false, false, null, false, false },
+            { "at an explicit hold short of a runway on J, 28R assigned before the taxi", true, true, "28R", true, true },
+            { "at an explicit hold short of a runway on J, no runway assigned", false, false, null, false, false },
+            { "at an explicit hold short of a runway on E, no runway assigned", false, false, null, false, false },
             { "at a taxiway hold, the departure bar ahead", true, true, "28R", true, true },
-            { "at a taxiway hold, no runway assigned", true, true, "28R", true, true },
+            { "at a taxiway hold, no runway assigned", false, false, null, false, false },
             { "at a taxiway hold, no runway on the route", false, false, null, false, false },
             { "at a taxiway hold that reaches the runway", true, true, "28R", true, true },
             { "at a taxiway hold that does not reach the runway", false, false, null, false, false },
@@ -148,12 +148,16 @@ public sealed class DepartureClearanceVerdictTests(ITestOutputHelper output, Oak
         Output.WriteLine($"[{place}] {command}: verdict={verdict.Refusal} {verdict.Runway?.Designator} dispatch={result.Success} {result.Message}");
         Assert.True(taken == verdict.IsTaken, $"{place}: the verdict on {command} is {verdict.Refusal}");
         Assert.True(taken == result.Success, $"{place}: {command} was answered {result.Success}: {result.Message}");
+        Assert.Equal(AsksForTheRunway(place), verdict.Refusal == DepartureClearanceRefusal.NoRunwayAssigned);
+        Assert.Equal(AsksForTheRunway(place), result.Message?.Contains("RWY 28R/10L", StringComparison.Ordinal) == true);
         if (taken)
         {
             Assert.Equal(runway, verdict.Runway?.Designator);
             Assert.Equal(runway, engine.FindAircraft(Callsign)!.Phases?.AssignedRunway?.Designator);
         }
     }
+
+    private static bool AsksForTheRunway(string place) => place.EndsWith("no runway assigned", StringComparison.Ordinal);
 
     private SimulationEngine Stage(string place) =>
         place switch
@@ -189,15 +193,11 @@ public sealed class DepartureClearanceVerdictTests(ITestOutputHelper output, Oak
                 AtBar("TAXI D J HS 28R RWY 28L", HoldShortReason.ExplicitHoldShort),
                 a => a.Phases!.AssignedRunway = null
             ),
-            "at an explicit hold short of a runway on J, 10L assigned by the taxi" => AtBar("TAXI D J HS 28R", HoldShortReason.ExplicitHoldShort),
-            "at an explicit hold short of a runway on J, no runway assigned" => With(
-                AtBar("TAXI D J HS 28R", HoldShortReason.ExplicitHoldShort),
-                a => a.Phases!.AssignedRunway = null
+            "at an explicit hold short of a runway on J, 28R assigned before the taxi" => Until<HoldingShortPhase>(
+                Sent(EngineTaxiing("TAXI D J RWY 28R"), "TAXI D J HS 28R")
             ),
-            "at an explicit hold short of a runway on E, no runway assigned" => With(
-                AtBar("TAXI D C E HS 28R", HoldShortReason.ExplicitHoldShort),
-                a => a.Phases!.AssignedRunway = null
-            ),
+            "at an explicit hold short of a runway on J, no runway assigned" => AtBar("TAXI D J HS 28R", HoldShortReason.ExplicitHoldShort),
+            "at an explicit hold short of a runway on E, no runway assigned" => AtBar("TAXI D C E HS 28R", HoldShortReason.ExplicitHoldShort),
             "at a taxiway hold, the departure bar ahead" => HeldShortOf("TAXI D C E HS J RWY 28R", "J"),
             "at a taxiway hold, no runway assigned" => With(HeldShortOf("TAXI D C E HS J RWY 28R", "J"), a => a.Phases!.AssignedRunway = null),
             "at a taxiway hold, no runway on the route" => HeldShortOf("TAXI D C HS E", "E"),

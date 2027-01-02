@@ -503,7 +503,7 @@ public class LiveTrafficParticipationTests
         );
         AircraftState departure = Simulated("DEP1", OnRunway(0), Runway28R.TrueHeading.Degrees, 0, onGround: true, null);
         departure.Position = GeoMath.ProjectPoint(OnRunway(0), Runway28R.TrueHeading - 90, 300 / GeoMath.FeetPerNm);
-        departure.Phases = new PhaseList();
+        departure.Phases = new PhaseList { AssignedRunway = Runway28R };
         departure.Phases.Add(
             new HoldingShortPhase(
                 new HoldShortPoint

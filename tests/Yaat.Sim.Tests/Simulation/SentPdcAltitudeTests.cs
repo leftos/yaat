@@ -464,7 +464,7 @@ public class SentPdcAltitudeTests
         ac.Altitude = rwy.ElevationFt;
         ac.IndicatedAirspeed = 0;
         ac.IsOnGround = true;
-        ac.Phases = new PhaseList();
+        ac.Phases = new PhaseList { AssignedRunway = rwy };
         ac.Phases.Add(
             new HoldingShortPhase(
                 new HoldShortPoint

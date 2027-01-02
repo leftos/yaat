@@ -2696,11 +2696,10 @@ public class GroundCommandHandlerTests
     // -------------------------------------------------------------------------
 
     [Fact]
-    public void TryTaxi_EndsAtHoldShort_AutoDetectsRunway()
+    public void TryTaxi_EndsAtHoldShort_AssignsNoRunway()
     {
         AircraftState ac = MakeGroundAircraft();
         AirportGroundLayout layout = MakeSimpleLayout();
-        // Threshold (Lat1) at node3 position so auto-detect resolves runway
         NavigationDatabase navDb = TestNavDbFactory.WithRunways(
             TestRunwayFactory.Make(designator: "28R", airportId: "OAK", thresholdLat: 37.730, thresholdLon: -122.218, heading: 280)
         );
@@ -2710,9 +2709,8 @@ public class GroundCommandHandlerTests
         CommandResult result = GroundCommandHandler.TryTaxi(ac, cmd, layout);
 
         Assert.True(result.Success);
-        Assert.NotNull(ac.Phases?.AssignedRunway);
-        // Node 3 is closer to End1 threshold (37.730), so should resolve to End1 designator
-        Assert.Equal("28R", ac.Phases!.AssignedRunway!.Designator);
+        Assert.NotNull(ac.Phases);
+        Assert.Null(ac.Phases.AssignedRunway);
     }
 
     [Fact]

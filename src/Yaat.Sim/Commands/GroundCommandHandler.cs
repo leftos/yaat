@@ -733,7 +733,7 @@ public static partial class GroundCommandHandler
         TaxiCommand asCleared = inputs.AsCleared;
         AircraftCategory category = inputs.Category;
 
-        RunwayInfo? detectedRunway = DetectTaxiRunway(inputs, taxi, route);
+        RunwayInfo? detectedRunway = DetectTaxiRunway(inputs, taxi);
 
         // A live TAXI / TAXIAUTO off a stand that is normally pushed back from is still accepted and taxis; the
         // response notes what the stand usually needs. Read here, while the aircraft is still at its stand: the
@@ -819,25 +819,18 @@ public static partial class GroundCommandHandler
     /// <summary><paramref name="msg"/> with the dropped-clearances note after it, or unchanged when there is none.</summary>
     private static string WithDroppedNote(string msg, string? droppedNote) => (droppedNote is null) ? msg : $"{msg} {droppedNote}";
 
-    /// <summary>The runway a TAXI assigns: the one it names, else the one its route ends at; none for a CROSS at a taxiway hold.</summary>
-    private static RunwayInfo? DetectTaxiRunway(TaxiResolveInputs inputs, TaxiCommand taxi, TaxiRoute route)
+    /// <summary>
+    /// The runway a TAXI assigns: the one it names, else the departure runway assigned before it (<see cref="KeptDepartureRunway"/>); none
+    /// for a CROSS at a taxiway hold, whose caller keeps both runways.
+    /// </summary>
+    private static RunwayInfo? DetectTaxiRunway(TaxiResolveInputs inputs, TaxiCommand taxi)
     {
-        AircraftState aircraft = inputs.Aircraft;
-        AirportGroundLayout groundLayout = inputs.Layout;
-        TaxiCoreOptions options = inputs.Options;
-
-        // Auto-detect runway from final node when no explicit destination runway; a CROSS at a taxiway hold keeps the one it has.
-        RunwayInfo? detectedRunway = null;
-        if ((taxi.DestinationRunway is null) && (route.Segments.Count > 0) && !options.KeepsRunwayAssignment)
+        if (taxi.DestinationRunway is { } named)
         {
-            detectedRunway = DetectRunwayFromRoute(route, groundLayout, aircraft);
-        }
-        else if (taxi.DestinationRunway is not null)
-        {
-            detectedRunway = CommandDispatcher.ResolveRunway(aircraft, taxi.DestinationRunway);
+            return CommandDispatcher.ResolveRunway(inputs.Aircraft, named);
         }
 
-        return detectedRunway;
+        return inputs.Options.KeepsRunwayAssignment ? null : KeptDepartureRunway(inputs.Aircraft);
     }
 
     /// <summary>
@@ -1819,7 +1812,7 @@ public static partial class GroundCommandHandler
 
     /// <summary>
     /// Gives the aircraft the empty phase list a taxi clearance starts on, with <paramref name="departureRunway"/> assigned when the
-    /// route names or ends at one (<see cref="ApplyDepartureRunway"/>): nothing of the list it replaces carries over, nor, when
+    /// clearance names or keeps one (<see cref="ApplyDepartureRunway"/>): nothing of the list it replaces carries over, nor, when
     /// <paramref name="endsFollowWay"/>, the way a follow gave and the runways held short of.
     /// </summary>
     private static PhaseList InstallFreshTaxiPhaseList(
@@ -11403,73 +11396,6 @@ public static partial class GroundCommandHandler
         aircraft.Ground.ParkingSpot = land.IsTaxiSpot ? null : resolvedName;
 
         return CommandDispatcher.Ok($"Land at {resolvedName}");
-    }
-
-    private static RunwayInfo? DetectRunwayFromRoute(TaxiRoute route, AirportGroundLayout layout, AircraftState aircraft)
-    {
-        int finalNodeId = route.Segments[^1].ToNodeId;
-        if (!layout.Nodes.TryGetValue(finalNodeId, out GroundNode? node))
-        {
-            return null;
-        }
-
-        RunwayIdentifier? rwyId = null;
-
-        // Case 1: RunwayHoldShort node
-        if (node.Type == GroundNodeType.RunwayHoldShort && node.RunwayId is not null)
-        {
-            rwyId = node.RunwayId;
-        }
-        else
-        {
-            // Case 2: Runway surface node (edge named "RWY...")
-            foreach (IGroundEdge edge in node.Edges)
-            {
-                if (edge.IsRunwayCenterline)
-                {
-                    string rawDesignator = edge.TaxiwayName[3..];
-                    rwyId = RunwayIdentifier.Parse(rawDesignator);
-                    break;
-                }
-            }
-        }
-
-        if (rwyId is null)
-        {
-            return null;
-        }
-
-        RunwayInfo? runway = ResolveClosestRunwayEnd(rwyId.Value, node.Position.Lat, node.Position.Lon, aircraft);
-        if (runway is not null)
-        {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.TryTaxiAutoDetectedRunwayFromFinal(aircraft.Callsign, runway.Designator, finalNodeId);
-            }
-        }
-
-        return runway;
-    }
-
-    private static RunwayInfo? ResolveClosestRunwayEnd(RunwayIdentifier rwyId, double nodeLat, double nodeLon, AircraftState aircraft)
-    {
-        string airportId = aircraft.FlightPlan.Departure;
-        if (airportId is null)
-        {
-            return null;
-        }
-
-        NavigationDatabase navDb = NavigationDatabase.Instance;
-        RunwayInfo? info = navDb.GetRunway(airportId, rwyId.End1) ?? navDb.GetRunway(airportId, rwyId.End2);
-        if (info is null)
-        {
-            return null;
-        }
-
-        double dist1 = GeoMath.DistanceNm(nodeLat, nodeLon, info.Lat1, info.Lon1);
-        double dist2 = GeoMath.DistanceNm(nodeLat, nodeLon, info.Lat2, info.Lon2);
-        string closerDesignator = dist1 <= dist2 ? info.Id.End1 : info.Id.End2;
-        return info.ForApproach(closerDesignator);
     }
 
     internal const double BreakDurationSeconds = 15.0;
