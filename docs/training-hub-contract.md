@@ -638,6 +638,17 @@ extend the resolver to depend on a new input, fingerprint that input too.
   The taxi routes are not fingerprinted, so it is fingerprinted by value (`TrainingDtoFingerprint.MeetPoints`, a `MeetPointsFingerprint` over the rows; null equals null only), and the snapshot (`AircraftSituationStateDto.MeetPoints`) writes it only when it is not null, with no schema bump.
 
   The client carries it as `AircraftDto.MeetPoints` and `AircraftModel.MeetPoints` (observable); nothing draws it yet.
+- `TaxiHoldShorts` (a list of `TaxiHoldShortDto(NodeId, Target, Reason, Cleared, HoldsAt)`, `null` by default, an `AircraftStateDto` / `AircraftDto` field; JSON `taxiHoldShorts`: `[{nodeId, target, reason, cleared, holdsAt}]` or null) is `TaxiRoute.HoldShortsAhead` of the active or stored taxi route: the hold shorts still on it, cleared or not, in route order.
+
+  The bar the aircraft is holding at comes first until it leaves it; bars already left, and a runway bar the route only leaves its runway over, are not listed. `reason` is the `HoldShortReason` name and `target` the runway, taxiway or spot, null when the bar names none.
+
+  `holdsAt` (`{lat, lon}`) is where the nose stops for a hold short of a taxiway; it is null for a runway bar or a spot, where the nose stops at the node, and when no stop is computed or the route starts at the bar's node. The list is null without a route and empty when no bar is left.
+- `TaxiRouteEndNodeId` (an int, `null` by default, JSON `taxiRouteEndNodeId`) is the ground-layout node that route ends at (`TaxiRoute.EndNodeId`); null without a route. A hold short given after the clearance adds a bar without moving the end.
+- `DepartureClearanceStored` (a string, `null` by default, JSON `departureClearanceStored`) is the departure clearance stored for the end of the taxi, `"LineUpAndWait"` or `"ClearedForTakeoff"`; null when none is stored, and once it is used or cancelled.
+
+  All three are read from the aircraft in `DtoConverter` (no snapshot field) and each has its own `TrainingDtoFingerprint` slot, since a `CROSS`, a LUAW or CTO, or a changed route end alters them with nothing else on the DTO; `TaxiHoldShorts` is compared by value (`TaxiHoldShortsFingerprint`; an empty list is not equal to null).
+
+  The client carries them as `AircraftDto` and `AircraftModel` properties of the same names (observable); the ground overlay reads the hold shorts and the end node ([ground-rendering.md](ground-rendering.md)).
 - `ArmedReports` (an `ArmedReportsDto(Legs, FinalMiles, Fix, ReachingAltitudeFt, LeavingAltitudeFt)`, `null` by default, the last `AircraftStateDto` / `AircraftDto` field, after `PatternDistanceNm`; JSON `armedReports`: `{legs, finalMiles, fix, reachingAltitudeFt, leavingAltitudeFt}` or null) is the deferred pilot reports `REPORT` armed, built by `ArmedReportsDto.From(ac.Approach)` in `DtoConverter`; null when nothing is armed.
 
   `legs` is the numeric `ArmedReportLegs` flags: Crosswind 1, Downwind 2, Midfield 4, Base 8, Final 16 (0 with none); `finalMiles` is the armed N-mile-final distance (an integer, null when none), `fix` the armed at-fix report's fix name (null when none), and `reachingAltitudeFt` and `leavingAltitudeFt` the armed `REPORT REACHING` and `REPORT LEAVING` altitudes in feet MSL (`int?`, null when none). `AircraftApproachState` stays the one home of the armed fields; the DTO is a read-only projection of them.

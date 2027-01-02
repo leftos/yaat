@@ -243,6 +243,7 @@ GroundConflictDetector.WaitGraph.cs # Partial of GroundConflictDetector: the pas
 TugPushHold.cs                 # TugPushHold (internal, AircraftGroundOps.TowPushHold, not snapshotted): the hold a push is in at rest for an aircraft resting off a stand alongside: the blocker, the tug move it is on, whether the RPO has had the holding line, and the cached remaining-path and taxi-out judgements; read by GroundConflictDetector.TugFinishShort.cs
 GroundMeetCandidate.cs         # One on-ground aircraft with a driven route as MeetCandidates builds it (aircraft, route, route-start position, airport id), the input MeetPointsOf pairs
 GroundMeetPointDto.cs          # Wire record (Callsign/NodeId/Position) for one other aircraft whose driven route meets this one's; AircraftSituationState.MeetPoints carries the list to the client
+TaxiHoldShortDto.cs            # Wire record (NodeId/Target/Reason/Cleared/HoldsAt) for one hold short still on an aircraft's taxi route, as TaxiRoute.HoldShortsAhead lists it
 HoldDirective.cs               # Structured ground-hold directive: HoldKind { HoldPosition,
                                # GiveWay } + optional YieldTarget callsign. Replaces the
                                # historical IsHeld+GiveWayTarget pair on AircraftGroundOps.

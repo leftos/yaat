@@ -1343,7 +1343,7 @@ public sealed partial class ServerConnection : IStripsTransport, ITdlsTransport,
 
 // --- DTOs ---
 
-public record AircraftDto
+public partial record AircraftDto
 {
     public string Callsign { get; init; } = "";
     public string AircraftType { get; init; } = "";

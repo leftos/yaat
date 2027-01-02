@@ -42,7 +42,7 @@ internal readonly record struct ExplicitHoldShortPlan
 /// Post-processes a resolved taxi route to insert hold-short points at runway
 /// crossings, explicit controller-specified holds, and destination runway holds.
 /// </summary>
-public static class HoldShortAnnotator
+public static partial class HoldShortAnnotator
 {
     private static readonly ILogger Log = SimLog.CreateLogger("HoldShortAnnotator");
 

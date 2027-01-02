@@ -1848,7 +1848,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
         model.NextCrossingRunway = dto.NextCrossingRunway;
         model.ExitsAhead = dto.ExitsAhead;
         model.ArmedReports = dto.ArmedReports;
-        model.MeetPoints = dto.MeetPoints;
+        model.ApplyRouteMarks(dto);
         model.TaxiTurnAboutShape = model.ParseTaxiTurnAboutShape(dto.TaxiTurnAboutShape);
         model.StandDeparture = model.ParseStandDeparture(dto.StandDeparture, Log);
         model.TrueTrack = dto.TrueTrack;
@@ -2045,7 +2045,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
         NextCrossingRunway = dto.NextCrossingRunway;
         ExitsAhead = dto.ExitsAhead;
         ArmedReports = dto.ArmedReports;
-        MeetPoints = dto.MeetPoints;
+        ApplyRouteMarks(dto);
         StandDeparture = ParseStandDeparture(dto.StandDeparture, Log);
         TrueTrack = dto.TrueTrack;
         IsManeuvering = dto.IsManeuvering;

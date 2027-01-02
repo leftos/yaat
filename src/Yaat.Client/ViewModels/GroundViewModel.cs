@@ -3485,23 +3485,18 @@ public partial class GroundViewModel : ObservableObject
         return null;
     }
 
-    internal TaxiRoute? ResolveRemainingRoute(AircraftModel ac)
-    {
-        if ((_domainLayout is not { } layout) || (RemainingRouteRequestFor(layout, ac) is not { } request))
-        {
-            return null;
-        }
+    internal TaxiRoute? ResolveRemainingRoute(AircraftModel ac) =>
+        ((_domainLayout is { } layout) && (RemainingRouteRequestFor(layout, ac) is { } request)) ? ResolveToTheEnd(ac, request) : null;
 
-        TaxiRoute? route = TaxiStartChooser
+    private TaxiRoute? ResolveFromAnyStart(AircraftModel ac, RemainingRouteRequest request) =>
+        TaxiStartChooser
             .FirstRoutable(
-                TaxiStartCandidates(layout, ac),
+                TaxiStartCandidates(request.Layout, ac),
                 start => start.Node,
                 start => RemainingRouteOrWhyNot(ResolveRemainingRouteFrom(ac, request, start.Node)),
                 ac.Callsign
             )
             ?.Result;
-        return EndAtRouteHold(route, ParseRouteHoldTaxiway(ac.TaxiRoute));
-    }
 
     /// <summary><paramref name="route"/>, with why there is none when it is null, else null.</summary>
     private static (TaxiRoute? Result, string? Failure) RemainingRouteOrWhyNot(TaxiRoute? route) =>
@@ -3586,10 +3581,9 @@ public partial class GroundViewModel : ObservableObject
             }
         }
 
-        // Source the destination runway from the aircraft's assigned runway so the reconstruction
-        // truncates at the runway hold-short instead of walking the last taxiway to its full extent.
-        // The DTO taxiway string omits the held-short runway; AssignedRunway carries it, and is set
-        // by the taxi clearance only when the route ends at a runway (empty for taxi-to-parking).
+        // Source the destination runway from the aircraft's assigned runway so the reconstruction truncates at the runway
+        // hold-short instead of walking the last taxiway to its full extent. The DTO taxiway string omits the held-short runway;
+        // AssignedRunway carries it, and is set by the taxi clearance only when the route ends at a runway (empty for taxi-to-parking).
         // A parking / spot destination arrives separately so the reconstruction ends at the stand.
         GroundNode? destination = FindTaxiDestinationNode(layout, ac.TaxiDestination);
 
@@ -3615,6 +3609,7 @@ public partial class GroundViewModel : ObservableObject
                 DestinationRunway = string.IsNullOrEmpty(ac.AssignedRunway) ? null : ac.AssignedRunway,
                 DestinationHintNode = destination,
                 StartHeadingTrue = ac.Heading.Degrees,
+                ExplicitHoldShorts = ExplicitHoldShortsOf(layout, ac, routeTaxiways),
             },
             Category = CategoryFor(ac),
             WakeClass = WakeClassFor(ac),

@@ -990,9 +990,9 @@ public sealed class HoldShortPoint
     public bool IsExpedited { get; set; }
 
     /// <summary>
-    /// Computed hold-short position. For taxiway hold-shorts, this is offset from the
-    /// intersection node by the aircraft's fuselage length + buffer. For runway hold-shorts,
-    /// this is the node position itself. Null when not yet computed (legacy snapshots).
+    /// Computed hold-short position: where the aircraft's centre stops. For taxiway hold-shorts, offset back from the intersection
+    /// node by the aircraft's fuselage length + buffer. For runway hold-shorts and spots, half the fuselage back from the node, so
+    /// the nose stops at it. Null when not yet computed (legacy snapshots).
     /// </summary>
     public double? Latitude { get; set; }
 

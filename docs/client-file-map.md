@@ -18,6 +18,7 @@ Services/
                                 # ActionRouter.WouldRecord says would cut short a tape the room is playing back (null = send, the WASM front-ends);
                                 # the playback flag it reads is seeded from the sim-state push, a join, a rewind, a loaded recording and a timeline read,
                                 # because a rewound room is paused and never ticks. Implements IStripsTransport from Strips. Inline DTOs outside the strip surface (rooms, aircraft, weather, CRC, recordings). Includes PilotTransmissionBroadcastDto + PilotTransmissionReceived for solo-training audio. ConnectAsync takes an access-token provider (the YAAT session token). GetMyPermittedArtccsAsync = the ARTCCs whose scenarios the caller may list, load and start (home, its companion, operator grants); GetMyEditableArtccsAsync = the ARTCCs the caller may edit scenarios for. ExportRoomAsScenarioAsync invokes ExportRoomAsScenario, returning a ScenarioExportResultDto (Json/Name/AircraftCount/Flags of ScenarioExportFlagDto/DeniedReason).
+  AircraftDto.RouteMarks.cs     # Partial of ServerConnection.cs's AircraftDto: TaxiHoldShorts, TaxiRouteEndNodeId, DepartureClearanceStored
   GroundNodeDto.cs              # A ground layout node as the hub sends it (GroundNodeDto), a hold-short bar's short-bar flag included
   SessionReportDto.cs           # The GetSessionReport answer
   VatsimAuthClient.cs           # Client side of server-mediated VATSIM Connect: system-browser + loopback handoff (or /auth/dev when a server is in dev-bypass — passes the stored ARTCC so the dev token carries an artcc claim), token refresh, per-server session persistence to auth-sessions.json (the session also keeps the editable-ARTCC list, `EditableArtccs`). Supplies the SignalR access token.
@@ -108,6 +109,7 @@ Automation/
 
 Models/
   AircraftModel.cs              # ObservableObject wrapping AircraftDto; computed displays; FromDto/UpdateFromDto; the queued commands arrive as `PendingItems` and `RefreshPendingText(scenarioClock)` composes `PendingCommands` and `PendingRows` (the expanded row's Pending columns), called by `MainViewModel` after each update and each clock change; CruiseMach/IsSpeedClassified show a filed Mach (`M078`) or classified (`SC`) speed read-only via FiledSpeedDisplay, EditorSpeedText, EditorSpeedPlaceholder
+  AircraftModel.RouteMarks.cs   # Partial: TaxiHoldShorts, TaxiRouteEndNodeId and DepartureClearanceStored, applied with MeetPoints from the DTO (ApplyRouteMarks)
   AircraftSpeechBubble.cs       # Per-aircraft speech bubble model for opt-in SAY/pilot (green) and WARN (amber) overlays on the Radar and Ground views (text, severity, user-scaled duration or persist-until-clicked, dismiss state).
   ReplayCommandBubbles.cs       # State of the Timeline Bar's replay command bubbles (ReplayCommandBubble: RPO or CRC source plus text): per-aircraft stack, 4 s of playing time each, newest first, cleared on a jump, gated on a replay with the toggle on.
   FlightPlanAmendment.cs        # Immutable flight-plan amendment record (type/suffix/route/altitude/beacon/scratchpad) built by the flight plan editor and dispatched to the server

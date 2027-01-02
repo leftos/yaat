@@ -19,7 +19,7 @@ public enum RoutePreference
 /// <summary>
 /// Optional routing hints and diagnostics for <see cref="TaxiPathfinder.ResolveExplicitPath"/>.
 /// </summary>
-public sealed class ExplicitPathOptions
+public sealed record ExplicitPathOptions
 {
     public List<HoldShortTarget>? ExplicitHoldShorts { get; init; }
     public string? DestinationRunway { get; init; }

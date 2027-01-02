@@ -21,6 +21,7 @@ For taxi-route *resolution and following* (the pathfinder and navigator), see [`
 | `Views/Ground/GroundViewWindow.axaml.cs` | Pop-out window host with enforced minimum dimensions; takes a geometry key + title. The primary pop-out (`"GroundView"`) shares `MainViewModel.Ground`; an extra window (`GroundViewInstance`, `GroundView#n`, **View → New ground window**) hosts its own `GroundViewModel` via `SetViewModel`, which mirrors the primary's layout. The window's DataContext stays `MainViewModel` |
 | `ViewModels/GroundViewModel.cs` | Ground-view state: layout load, per-scenario view settings, taxi-route overlays, draw-route mode, display prefs, A* pathfinding and commands. `CanPushRouteTo(aircraft, nodeId)`: whether the tug planner finds a move to that node, which gates the node menu's Push route…; `GetHoldShortMenu`: the Hold short of… ladder: the route line (`HoldShortRouteLine`), the line saying where the aircraft is now (`HoldShortMeLine`), and the stops along the remaining route (the destination runway whose bar ends it, or a spot, gate or helipad, is the dimmed `HoldShortDestination`, not a stop; while holding short the walk starts after the held target's node), a runway stop named from the required `ActiveRunways` (the room's active runways, set by `MainViewModel`) |
 | `ViewModels/GroundViewModel.HoldPasses.cs` | Partial: a route's hold shorts in the order they bind (`HoldsInRouteOrder`, for the crossing variants) and the drawn legs joined into one route with exit passes judged on the whole (`MergeSubRoutes`) |
+| `ViewModels/GroundViewModel.RouteMarks.cs` | Partial: what the overlay's rebuilt route takes from the server's hold shorts and route end (`ResolveToTheEnd`, `ExplicitHoldShortsOf`; see the route-reconstruction contract below) |
 | `ViewModels/GroundViewModel.PushTargets.cs` | Partial: the Push back to… mapping from planned PrecomputedPushTarget to MenuPushTarget (ToUncheckedMenuTargets for the seed shown at once, ToMenuTargets for the live check, magnetic facings) and the records a live plan carries (PushOrigin: a stand or a held pose, InFlightPushPlan, LivePushPlanRequest); GetPushbackTargets in GroundViewModel.cs starts the plan |
 | `ViewModels/GroundViewModel.PushPast.cs` | Partial: the points to push a stopped aircraft back past (`StandsOnPushTaxiway`, `GetPushPastAsync` with its search off the UI thread, `GetPushPastAt`), asked of the simulation on the client's copy of the layout; `TowPreview` (`ShowTowPreview` plans off the UI thread, `ClearTowPreview`) |
 | `ViewModels/GroundViewModel.Runways.cs` | Partial: the domain layout's runways and hold-short bars, rebuilt from the layout DTO (`DomainRunwaysOf`; `ShortBarFlagOf`: an older server's unflagged bars all count as hold lines) |
@@ -239,6 +240,8 @@ Follow               -> ShowAllTaxiRoutes && (HasActiveTaxiRoute || HasStoredTax
 - `AircraftModel.TaxiTurnAboutShape` / `TaxiTurnAboutTargetNodeId` — the shape of the turn about the route starts with on the taxiway the aircraft stood on, not yet flown (for a far-end route with no leg back, until the aircraft reaches the target), and the occupied edge's far node it turns toward (`AircraftGroundOps.TaxiTurnAboutShape` / `TaxiTurnAboutTargetNodeId`; `TaxiTurnAboutShape.None` and null when none is pending).
 
   The taxiway string cannot say which end of the occupied edge the route starts from, so this is the only channel for it.
+- `AircraftModel.TaxiHoldShorts` — the hold shorts still on the route (`TaxiHoldShortDto`, [training-hub-contract.md](training-hub-contract.md)); null without a route. The taxiway string cannot say which hold shorts the clearance gave.
+- `AircraftModel.TaxiRouteEndNodeId` — the layout node the server's route ends at; null without a route.
 
 Whenever a route must be drawn, `GroundViewModel.ResolveRemainingRoute(ac)` **reconstructs the geometry locally**: it parses the taxiway-name string, picks the start node, trims the sequence to start at `CurrentTaxiway`, and re-runs `TaxiPathfinder.ResolveExplicitPath` against the client's cached `AirportGroundLayout` (`_domainLayout`).
 
@@ -246,7 +249,15 @@ The start node is the server's: `AirportGroundLayout.FindTaxiStartNode(position,
 
 **The preview ends where the server's route ends.**
 
-A route string that ends `HS B` (a no-destination TAXI held short of its last taxiway, e.g. `C HS B`) is read by `GroundViewModel.ParseRouteHoldTaxiway`: the taxiways before `HS` are the ones driven, and with no destination or assigned runway B is appended last, so the reconstruction's own no-destination cut (`TaxiPathfinder.HoldShortOfNoDestinationTerminus`) ends the overlay short of B. `EndAtRouteHold` then truncates the result at the first node of the junction it ends at (`TaxiPathfinder.TerminusJunctionRunStart`), never at an earlier node on B the route runs past or starts on, so a route given while the aircraft stands at the junction (held at OAK C/B with `C A HS B`) ends where the server's does (A/B).
+The request takes the controller's own hold shorts (`ExplicitPathOptions.ExplicitHoldShorts`): the listed ones whose reason is `ExplicitHoldShort`, cleared or not, each located on the route taxiway its node lies on, so a hold short of a taxiway the route meets twice binds the one sent.
+
+The listed hold shorts are not always the ones the clearance was resolved with, so `ResolveToTheEnd` tries readings of the request until one reaches `TaxiRouteEndNodeId`, and cuts it there: as sent, without the hold shorts, then both again without the assigned runway.
+
+When none reaches the end, or the client's layout lacks that node, the route as sent stands, uncut but for `EndAtRouteHold` below.
+
+A route string that ends `HS B` (a no-destination TAXI held short of its last taxiway, e.g. `C HS B`) is read by `GroundViewModel.ParseRouteHoldTaxiway`: the taxiways before `HS` are the ones driven, and with no destination or assigned runway B is appended last, so the reconstruction's own no-destination cut (`TaxiPathfinder.HoldShortOfNoDestinationTerminus`) ends the overlay short of B.
+
+`EndAtRouteHold` (applied only when no reading was cut at the end node) then truncates the result at the first node of the junction it ends at (`TaxiPathfinder.TerminusJunctionRunStart`), never at an earlier node on B the route runs past or starts on, so a route given while the aircraft stands at the junction (held at OAK C/B with `C A HS B`) ends where the server's does (A/B).
 
 The overlay never draws on into the junction or along B.
 
@@ -285,6 +296,7 @@ A route rebuilt from the start node also gets the server's **approach leg** re-a
 - `TaxiDestination` — changes on re-clearance to another stand along the same lanes (the taxiway string alone would not).
 - `AssignedRunway` — changes on re-clearance; drives the hold-short truncation above.
 - `TaxiTurnAboutShape` / `TaxiTurnAboutTargetNodeId` — set by a clearance that turns the aircraft about, and go null when its leg is flown with nothing else on the DTO changing; drive the turn-about redraw above.
+- `TaxiHoldShorts` (compared row by row) and `TaxiRouteEndNodeId` — change on a `CROSS`, a new or passed hold short, or a moved route end; drive the hold shorts and the end above.
 
 Consequences to respect when changing this area:
 
