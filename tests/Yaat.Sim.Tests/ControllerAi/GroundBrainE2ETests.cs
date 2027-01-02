@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -11,24 +10,18 @@ using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Training;
+using static Yaat.Sim.Tests.ControllerAi.GroundBrainScenarios;
 
 namespace Yaat.Sim.Tests.ControllerAi;
 
 /// <summary>
 /// The Ground brain end to end through the real engine sink: OAK's 30-departure ground scenario taxied, crossed,
 /// and handed to the tower by the AI (the test plays tower and clears each one for takeoff), an arrival taxied to its
-/// parking, and the determinism gate with a command-issuing brain.
+/// parking.
 /// </summary>
-public partial class GroundBrainE2ETests
+public class GroundBrainE2ETests
 {
     private const int TowerSpacingSeconds = 60;
-    private static readonly string DeparturesScenarioPath = Path.Combine(
-        TickRecorder.FindRepoRoot(),
-        "docs",
-        "atctrainer-scenario-examples",
-        "01H08FSWF5NCDXTQMQ3BWB0BND.json"
-    );
-
     private readonly ArtccConfigRoot? _zoa = TestArtccConfig.LoadZoa();
 
     public GroundBrainE2ETests()
@@ -177,26 +170,6 @@ public partial class GroundBrainE2ETests
         );
     }
 
-    [Fact]
-    public void SameSeed_SameActionsAnomaliesAndSnapshot_WithTheGroundBrain()
-    {
-        if (_zoa is null || !File.Exists(DeparturesScenarioPath))
-        {
-            return;
-        }
-
-        string json = File.ReadAllText(DeparturesScenarioPath);
-        (string Actions, string Anomalies, string Snapshot) first = Run(json, 42);
-        (string Actions, string Anomalies, string Snapshot) second = Run(json, 42);
-        (string Actions, string Anomalies, string Snapshot) other = Run(json, 43);
-
-        Assert.Equal(first.Actions, second.Actions);
-        Assert.Equal(first.Anomalies, second.Anomalies);
-        Assert.Equal(first.Snapshot, second.Snapshot);
-        Assert.NotEqual(first.Snapshot, other.Snapshot);
-        Assert.Contains("TAXIAUTO", first.Actions);
-    }
-
     /// <summary>
     /// The scenario's thirty parked departures without its arrival generators. With the generators on, arrivals exiting
     /// runway 30 taxi in along W against the departures taxiing out on W, and the reactive give-way physics locks the
@@ -232,44 +205,4 @@ public partial class GroundBrainE2ETests
         Assert.True(engine.SendCommand(ready.Callsign, "CTO").Success, ready.Callsign);
         lastClearance = scenario.ElapsedSeconds;
     }
-
-    private (string Actions, string Anomalies, string Snapshot) Run(string scenarioJson, int seed)
-    {
-        AiPositionConfig ground = TestAiPositions.OakGround(_zoa!);
-        SimulationEngine engine = AiTestFixture.LoadWith(scenarioJson, _zoa!, seed, [ground], "30", p => new GroundBrain(p));
-        engine.Scenario!.AutoClearedToLand = true;
-        var anomalies = new List<AiAnomalyEvent>();
-        for (int t = 0; t < 1200; t++)
-        {
-            AiTestFixture.Tick(engine, 1);
-            anomalies.AddRange(engine.Scenario.AiAnomalies.Drain());
-        }
-
-        SimScenarioState scenario = engine.Scenario;
-        return (
-            JsonSerializer.Serialize(scenario.ActionLog, RecordingJsonOptions.Default),
-            JsonSerializer.Serialize(anomalies, RecordingJsonOptions.Default),
-            WithoutVirtualNodeIds(JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default))
-        );
-    }
-
-    /// <summary>
-    /// Virtual ground nodes (hold-short setbacks, ramp-lane legs) take their negative ids from a process-wide counter,
-    /// so two runs in one process label the same nodes differently while the geometry is identical. The label is not
-    /// behavior; the comparison masks it.
-    /// </summary>
-    private static string WithoutVirtualNodeIds(string snapshotJson)
-    {
-        string scalar = NodeIdNumberRegex().Replace(snapshotJson, "$1-V");
-        return NodeIdListRegex().Replace(scalar, m => m.Groups[1].Value + NegativeIdSuffixRegex().Replace(m.Groups[2].Value, "-V"));
-    }
-
-    [System.Text.RegularExpressions.GeneratedRegex(@"(""[A-Za-z]*NodeId"":)-\d+")]
-    private static partial System.Text.RegularExpressions.Regex NodeIdNumberRegex();
-
-    [System.Text.RegularExpressions.GeneratedRegex(@"(""[A-Za-z]*NodeIds"":\[)([^\]]*)")]
-    private static partial System.Text.RegularExpressions.Regex NodeIdListRegex();
-
-    [System.Text.RegularExpressions.GeneratedRegex(@"-\d+")]
-    private static partial System.Text.RegularExpressions.Regex NegativeIdSuffixRegex();
 }

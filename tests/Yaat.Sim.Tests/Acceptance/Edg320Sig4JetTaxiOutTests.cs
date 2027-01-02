@@ -23,7 +23,6 @@ namespace Yaat.Sim.Tests.Acceptance;
 /// well under 320° <em>absolute</em> over the first 30 s. The overshoot wobble blows
 /// past the absolute bound.
 /// </summary>
-[Collection("Acceptance")]
 public class Edg320Sig4JetTaxiOutTests(ITestOutputHelper output)
 {
     private const double MaxCumulativeAbsDeg = 320.0;

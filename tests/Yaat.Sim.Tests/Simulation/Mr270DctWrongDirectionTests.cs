@@ -93,7 +93,7 @@ public class Mr270DctWrongDirectionTests(ITestOutputHelper output)
 
     /// <summary>
     /// Replay through the departure, detect the InitialClimbPhase exit, and assert the recovery
-    /// turn behaviour. Shared by the test above and the serialized variant in
+    /// turn behaviour. Shared by the test above and the full-stack variant in
     /// <see cref="Mr270DctRolloutAcceptanceTests"/>.
     /// </summary>
     internal static void AssertTurnsLeftAfterRollout(SimulationEngine engine, SessionRecording recording, ITestOutputHelper output)
@@ -188,12 +188,11 @@ public class Mr270DctWrongDirectionTests(ITestOutputHelper output)
 }
 
 /// <summary>
-/// Serialized variant of <see cref="Mr270DctWrongDirectionTests"/> that runs the same departure replay
-/// in the parallelization-disabled "Acceptance" collection. The dynamic-exit detection in
+/// The full-stack variant of <see cref="Mr270DctWrongDirectionTests"/>: the same departure replay on
+/// <see cref="Yaat.Sim.Data.Airport.FilletMode.Standard"/>. The dynamic-exit detection in
 /// <see cref="Mr270DctWrongDirectionTests.AssertTurnsLeftAfterRollout"/> is timing-agnostic, so the
 /// recovery turn and turn-bias clearing are verified at whatever second the climb actually exits.
 /// </summary>
-[Collection("Acceptance")]
 public class Mr270DctRolloutAcceptanceTests(ITestOutputHelper output)
 {
     [Fact]

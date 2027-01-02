@@ -19,7 +19,6 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// <c>TAXI G C CROSS 28R</c>. 28R's south bar on G lies ahead on a straight approach, with straight road after it: no stop,
 /// short edge, arc or corner tightens the arrival there but the hold-short (<see cref="BarsOnG"/>).</para>
 /// </summary>
-[Collection("Acceptance")]
 public class ClearedRunwayBarArrivalTests(ITestOutputHelper output)
 {
     private const string Callsign = "N1438";

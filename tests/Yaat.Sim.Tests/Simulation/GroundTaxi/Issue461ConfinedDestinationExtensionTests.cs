@@ -15,7 +15,6 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// with the controller told which taxiway is missing. The extension from the last cleared taxiway to a gate stays on
 /// the cleared taxiways, ramp taxilanes and the apron; it never threads an uncleared taxiway.
 /// </summary>
-[Collection("Acceptance")]
 public class Issue461ConfinedDestinationExtensionTests(ITestOutputHelper output)
 {
     /// <summary>North along G, towards SIG1.</summary>

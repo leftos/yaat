@@ -219,10 +219,8 @@ public class Issue166CrossShortcutsGrassTests(ITestOutputHelper output)
 /// while it is still taxiing toward it (pre-cleared) rather than while it sits holding. The
 /// <see cref="CrossingRunwayPhase"/> entry point (<c>TaxiingPhase.BuildPreClearedCrossingPhases</c>)
 /// must still hand off to a <see cref="CrossingRunwayPhase"/> so the aircraft tracks the painted H
-/// line across the runway instead of beelining. Runs in the parallelization-disabled "Acceptance"
-/// collection so these long, file-writing replays do not contend with one another.
+/// line across the runway instead of beelining.
 /// </summary>
-[Collection("Acceptance")]
 public class Issue166CrossPreClearedTests(ITestOutputHelper output)
 {
     private const string RecordingPath = "TestData/b872b01f688a.zip";

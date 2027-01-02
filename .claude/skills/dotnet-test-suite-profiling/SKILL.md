@@ -23,9 +23,11 @@ dropped when the method is re-derived from a paragraph.
       window is the assertion. Every costly loop in this suite has been audited
       and found to be a window invariant. Shortening one silently deletes
       coverage while the test still passes.
-- [ ] **On the 16-worker local machine, wins come from per-test CPU, not parallelism.** Measured: 811 s of test-work over 16 workers has a floor of 50.7 s and the suite runs in 57.2 s — **~89% scheduling efficiency**. `tools/analyze-test-schedule.py` LPT-packs a TRX under both a per-class and a per-test scheduler and finds **no difference**, so neither more threads nor a parallel-by-default framework can move that case. Re-measure before doubting it — but do not re-derive the conclusion from CPU/wall (next bullet).
+- [ ] **Know what sets the wall before choosing a target.** On `tools/test-all.ps1` it is the client assemblies, run as processes, and the longest Sim classes. The Sim schedule is near its limit at 16 lanes, so wins there come from per-test CPU; at 32 lanes or more the longest class sets it. `tools/analyze-test-schedule.py` LPT-packs a TRX under a per-class and a per-test scheduler.
 
-      That comparison varies the scheduler's grain, never the order collections start in. On the 64-lane builder the profile shows 837 s actual against 691 s longest-first, and `CollectionWeightOrderer` (weights in `tests/Yaat.Sim.Tests/collection-weights.json`) took the suite from 579 s to 521 s / 531 s. Refresh the table with `uv run --no-project python tools/refresh-sim-collection-weights.py <trx>` (its docstring carries the TRX command).
+      `CollectionWeightOrderer` starts the heaviest collections first, and a class missing from `tests/Yaat.Sim.Tests/collection-weights.json` first of all. Refresh the table at every suite pass with `uv run --no-project python tools/refresh-sim-collection-weights.py <trx>` (its docstring carries the TRX command).
+
+      Server GC on the test projects gives no wall gain on the whole suite and costs CPU; it stays by decision. What else was tried and did not help is in `docs/test-suite-speed.md` (Ruled out).
 - [ ] **CPU/wall is not core utilisation, and not scheduling efficiency.** It
       measures how CPU-bound the tests are. It fell from 14.8× to 8.6× of 16
       cores while the schedule stayed just as full, because the
@@ -71,11 +73,13 @@ the top-wall thread, often by an order of magnitude, because idle thread-pool
 waits span the whole run doing nothing. Work from the busiest thread's self-CPU
 frames and from the allocation rows with the most ticks.
 
+`speedscope_cpu.py` counts the idle finalizer thread as CPU, and `PollGCWorker` with it: leave both out before reading a share.
+
 ## Step 3: Report and act
 
 Write findings — with the numbers and the trace paths — to
-`docs/plans/test-suite-speed.md` rather than to memory: they are a snapshot of a
-tree that moves, and memory is for durable rules.
+`docs/test-suite-speed.md` rather than to memory: present figures with their
+machine and lanes, and what was tried and did not help, with why.
 
 Then, before you change a test, re-read the guardrails at the top of this file.
 The invariant-window rule is the one that gets violated, because a costly loop
@@ -84,4 +88,4 @@ looks exactly like a wasteful one.
 ## Where the output goes
 
 Everything lands in `.tmp/prof/` (untracked) and is described in `collect.md`.
-Delete the traces when the pass is done; keep the numbers in the plan doc.
+Delete the traces when the pass is done; keep the numbers in `docs/test-suite-speed.md`.

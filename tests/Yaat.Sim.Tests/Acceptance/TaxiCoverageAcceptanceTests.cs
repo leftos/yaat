@@ -9,15 +9,13 @@ namespace Yaat.Sim.Tests.Acceptance;
 
 /// <summary>
 /// Acceptance gate: the OAK/SFO/FLL taxi-coverage smoke pairs driven end-to-end over the full ground
-/// stack — fillet graph (<see cref="FilletMode.Standard"/>) + pathfinder + navigator. Runs as part of
-/// the normal suite in the post-parallel sequential phase (see <see cref="AcceptanceFixture"/>).
+/// stack — fillet graph (<see cref="FilletMode.Standard"/>) + pathfinder + navigator.
 ///
 /// <para>
 /// Sibling to <see cref="FilletTaxiCoverageTests"/>, which exercises the SAME pairs but isolates
 /// fillet-geometry regressions; this exercises the full stack end-to-end.
 /// </para>
 /// </summary>
-[Collection("Acceptance")]
 public class TaxiCoverageAcceptanceTests(ITestOutputHelper output)
 {
     public static TheoryData<string, TaxiPair> Pairs() =>

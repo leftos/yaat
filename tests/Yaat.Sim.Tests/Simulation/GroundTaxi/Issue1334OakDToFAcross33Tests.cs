@@ -16,7 +16,6 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// short, cross, F to OLD1". The resolver found no D/F junction, bridged D→F by the cheapest connector, which is back along
 /// C to the C/F junction, and so dropped D and held the aircraft short of 33 on C ("Taxi via E C F HS 15/33 at C").
 /// </summary>
-[Collection("Acceptance")]
 public class Issue1334OakDToFAcross33Tests(ITestOutputHelper output)
 {
     /// <summary>N36936's heading at bundle t=1100, holding after exiting 28R on E: nosed 337.7° true.</summary>

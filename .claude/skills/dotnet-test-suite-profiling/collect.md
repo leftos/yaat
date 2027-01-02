@@ -120,4 +120,4 @@ guardrails and decides.
 Everything lands in `.tmp/prof/` (untracked). Traces are large — a two-second
 single-class run produced a 7 MB `.nettrace` and a 1.5 MB speedscope file, and a
 whole-suite trace scales from there. Delete them when the pass is done; keep the
-numbers in the plan doc.
+numbers in `docs/test-suite-speed.md`.

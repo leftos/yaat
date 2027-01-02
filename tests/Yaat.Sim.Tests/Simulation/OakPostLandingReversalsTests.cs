@@ -17,7 +17,6 @@ namespace Yaat.Sim.Tests.Simulation;
 /// - N9225L at t=424: <c>TAXI D @NEW1</c> (102 segments, reversal at index 81).
 /// - N436MS at t=455: <c>TAXI C @JSX1</c> (59 segments, reversal at index 46).
 /// </summary>
-[Collection("Acceptance")]
 public class OakPostLandingReversalsTests(ITestOutputHelper output)
 {
     private const string RecordingPath = "TestData/s2-oak3-follow-runaway-ias-recording.yaat-bug-report-bundle.zip";

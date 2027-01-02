@@ -22,7 +22,6 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// connect and stays put. KCOS A2/C2 face each other across 17R/35L, C2 a high-speed exit, and YAAT ships no sidecar
 /// declaring them a crossing: a bare <c>TAXI A2 C2</c> is refused, and the crossing tests declare the pair in themselves.
 /// </summary>
-[Collection("Acceptance")]
 public partial class Issue899DetourConnectorTests(ITestOutputHelper output)
 {
     private const string SfoC3S2Refusal = "Unable, C3 and S2 do not connect, request taxi instructions";

@@ -14,15 +14,14 @@ namespace Yaat.Sim.Tests.Acceptance;
 /// circled it at ~2–3 kt for ~70 s — a limit cycle the budget guard could only flag as "too slow".
 ///
 /// <para>
-/// Two layers protect against it now and both are exercised here (full stack via
-/// <see cref="AcceptanceFixture"/> + <see cref="FilletMode.Standard"/>): (1) the navigator advances to the
+/// Two layers protect against it now and both are exercised here (full stack on
+/// <see cref="FilletMode.Standard"/>): (1) the navigator advances to the
 /// next segment once the aircraft's along-track projection passes the to-node instead of circling it,
 /// and (2) the orbit invariant in <c>GroundNavigator.Tick</c> hard-fails (in tests) if a single
 /// segment ever accumulates 360° of net turn. These short ramp→10L routes were the worst offenders
 /// (CG3→10L ran 170 s / x1.52 over budget before the fix); they must now arrive within budget.
 /// </para>
 /// </summary>
-[Collection("Acceptance")]
 public class SfoRampOrbitRegressionTests(ITestOutputHelper output)
 {
     public static TheoryData<string, TaxiPair> OrbitPronePairs()

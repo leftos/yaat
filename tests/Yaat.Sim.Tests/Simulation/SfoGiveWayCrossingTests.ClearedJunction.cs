@@ -2,6 +2,7 @@ using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Simulation;
+using static Yaat.Sim.Tests.Simulation.SfoGiveWayPair;
 
 namespace Yaat.Sim.Tests.Simulation;
 

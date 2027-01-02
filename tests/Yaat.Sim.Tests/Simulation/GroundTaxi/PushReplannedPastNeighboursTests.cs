@@ -1,10 +1,10 @@
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
-using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
+using static Yaat.Sim.Tests.Simulation.GroundTaxi.PushPastNeighboursSetup;
 
 namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 
@@ -17,10 +17,8 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// </summary>
 public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
 {
-    private const string Type = "B738";
+    private const string Type = PushPastNeighboursSetup.Type;
     private const string Pusher = "UAL462";
-    private const string Other = "UAL300";
-    private const string Holder = "UAL302";
 
     /// <summary>Well past the longest of these pushes that completes.</summary>
     private const int BudgetSeconds = 600;
@@ -532,202 +530,6 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
         Assert.Contains("would swing into UAL300 at D5", refusal);
     }
 
-    /// <summary>
-    /// Every push above, and what it is planned past: aircraft parked on stands (<c>E7</c>), and one holding after its own push
-    /// onto a spot (<c>D3>5A</c>), after a bare one (<c>D4></c>) or where it stands (<c>@D9</c>). The push is to spots, to a
-    /// taxiway, or to a taxiway facing another.
-    /// </summary>
-    public static TheoryData<string, string, string> PushesPastOthers =>
-        new()
-        {
-            { "E10U", "$6A", "E7" },
-            { "D9", "$5A", "D3" },
-            { "D8", "$6B", "D14" },
-            { "D10", "$5A", "D2" },
-            { "D2", "$5A", "D4>" },
-            { "D4", "$5A", "D3>5A" },
-            { "D10", "$5A", "D2 D4>5A" },
-            { "SIG4", "C T421", "SIG6" },
-            { "42-2", "C T421", "42-1" },
-            { "F11", "T7A", "F10" },
-            { "2-1", "M2", "2-1A" },
-            { "2-1B", "M2", "2-1A" },
-            { "G6", "A T8", "G10" },
-            { "B4", "$2", "A13R" },
-            { "B4", "$2", "A13V" },
-            { "B4", "$2", "A14T" },
-            { "B5S", "$2", "A13R" },
-            { "B5S", "$2", "A13V" },
-            { "B5S", "$2", "A14T" },
-            { "B4", "$2", "A13V A10" },
-            { "B4", "$2", "A14T A10" },
-            { "D10", "$6A", "D9" },
-            { "D15", "$7B", "E6 E4>" },
-            { "E10U", "$6A", "E7 D10>6A" },
-            { "D8", "$6B", "D14 E7>6B" },
-            { "E7", "$6B", "D15>" },
-            { "D10", "$6A", "@D9" },
-            { "D9", "$6 $6A", "D12" },
-            { "D9", "$6 $7B", "E9" },
-            { "F17", "$7A", "F16" },
-            { "F14", "$7B", "F12" },
-            { "B11", "$2", "B15" },
-            { "F3", "T9", "F2" },
-            { "F14", "$7A $9", "F12" },
-            { "D4", "$5A $5 $5A $5 $5A $5", "D5" },
-            { "2-1B", "$4", "2-1A" },
-            { "12-4", "$17", "12-3" },
-        };
-
-    [Theory]
-    [MemberData(nameof(PushesPastOthers))]
-    public void KeepingThePathsFlown_ChangesNoPlan(string stand, string push, string past)
-    {
-        if (Build() is not { } ground)
-        {
-            return;
-        }
-
-        TugRequest request = Request(ground, stand, GoalsOf(ground, stand, push));
-        KeptPathsAssert.ChangeNothing(ground.Layout, Past(request, [.. past.Split(' ').Select((other, i) => About(ground, $"UAL30{i}", other))]));
-    }
-
-    /// <summary>
-    /// The usual push a goal is held to is the push it gets with nobody about: planned as on an empty ramp, where the stand of
-    /// the aircraft parked about is as empty as any other. Off 2-1B to spot 4 past 2-1A, and off 12-4 to spot 17 past 12-3, the
-    /// push differs when that stand is taken. The first leg measured is compared: a later leg of a PUSHM is measured from where
-    /// the plan has got to, not from where the push with nobody about would be.
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(PushesPastOthers))]
-    public void UsualPush_IsThePushWithNobodyAbout(string stand, string push, string past)
-    {
-        if (Build() is not { } ground)
-        {
-            return;
-        }
-
-        TugRequest alone = Request(ground, stand, GoalsOf(ground, stand, push));
-        var usual = new TugPlanBuilder(ground.Layout, alone) { TightPass = false };
-        bool planned = usual.TryPlan(out _);
-        var measured = new TugPlanBuilder(ground.Layout, Past(alone, [.. past.Split(' ').Select((other, i) => About(ground, $"UAL30{i}", other))]))
-        {
-            TightPass = false,
-        };
-        measured.TryPlan(out _);
-        output.WriteLine($"usual {Tows(usual)}; measured {Tows(measured)}");
-        List<int> both = [.. usual.UsualTowFt.Keys.Intersect(measured.UsualTowFt.Keys)];
-        Assert.NotEmpty(both);
-        Assert.Equal(usual.UsualTowFt[both.Min()], measured.UsualTowFt[both.Min()], 0.01);
-        if (planned && (alone.Goals.Count == 1))
-        {
-            Assert.Equal(TowFt(usual.ToPlan()), measured.UsualTowFt[0], 0.01);
-        }
-    }
-
-    /// <summary>A forced push is the same push with the kept paths as without, the rules it overrode included.</summary>
-    [Fact]
-    public void KeepingThePathsFlown_ChangesNoForcedPlan()
-    {
-        if (Build() is not { } ground)
-        {
-            return;
-        }
-
-        TugRequest request = Past(SpotRequest(ground, "D10", "6A"), [About(ground, Other, "D9")]) with { Forced = true };
-        Assert.NotEmpty(Assert.IsType<TugPlan>(TugMovePlanner.Plan(ground.Layout, request, out _)).ForcedOverrides);
-        KeptPathsAssert.ChangeNothing(ground.Layout, request);
-    }
-
-    private static string Tows(TugPlanBuilder builder) =>
-        string.Join(", ", builder.UsualTowFt.OrderBy(u => u.Key).Select(u => $"{u.Key}: {u.Value:F1} ft"));
-
-    /// <summary>
-    /// A path is flown, and its pavement judged, once for all the groups of neighbours a push is planned around, the plan at the
-    /// smaller margin included.
-    /// </summary>
-    [Fact]
-    public void PlannedPastParkedAircraft_EachPathIsFlownOnce()
-    {
-        if (Build() is not { } ground)
-        {
-            return;
-        }
-
-        TugRequest request = Past(SpotRequest(ground, "B4", "2"), [About(ground, Other, "A14T"), About(ground, Holder, "A10")]);
-        var kept = new TugFlownPaths();
-        Assert.Null(TugMovePlanner.PlanKeeping(ground.Layout, request, kept, out _));
-        var every = new TugFlownPaths { Keeps = false };
-        Assert.Null(TugMovePlanner.PlanKeeping(ground.Layout, request, every, out _));
-        foreach (TugFlownPaths paths in new[] { kept, every })
-        {
-            output.WriteLine($"{paths.Judged} judged, {paths.Distinct} distinct, {paths.Flown} flown, {paths.PavementJudged} pavements judged");
-        }
-
-        Assert.Equal((every.Judged, every.Distinct), (kept.Judged, kept.Distinct));
-        Assert.Equal(kept.Distinct, kept.Flown);
-        Assert.True(kept.Flown * 4 < kept.Judged, $"{kept.Flown} paths flown for {kept.Judged} candidates");
-        Assert.True(kept.PavementJudged <= kept.Distinct, $"{kept.PavementJudged} pavement verdicts for {kept.Distinct} paths");
-    }
-
-    /// <summary>
-    /// Planned again at the smaller margin, a push is held to the usual push the first plan measured: it is not measured twice.
-    /// </summary>
-    [Fact]
-    public void PlannedAgainAtTheSmallerMargin_TheUsualPushIsTheFirstPlans()
-    {
-        if (Build() is not { } ground)
-        {
-            return;
-        }
-
-        TugRequest request = Past(Request(ground, "F3", GoalsOf(ground, "F3", "T9")), [About(ground, Other, "F2")]);
-        var paths = new TugFlownPaths();
-        TugPlan plan = Assert.IsType<TugPlan>(TugMovePlanner.PlanKeeping(ground.Layout, request, paths, out _));
-        Assert.Equal([Other], plan.TightPasses);
-        Assert.Equal(1, paths.UsualTowsMeasured);
-    }
-
-    private static TugGoal[] GoalsOf(SfoGround ground, string stand, string push)
-    {
-        string[] words = push.Split(' ');
-        if (words[0].StartsWith('$'))
-        {
-            return [.. words.Select(w => Spot(ground, w[1..]))];
-        }
-
-        GroundNode exit = Assert.IsType<GroundNode>(ground.Layout.FindExitByTaxiway(StartOf(ground, stand).Position, words[0]));
-        if (words.Length == 1)
-        {
-            return [TugGoal.StraightBackTo(exit, words[0])];
-        }
-
-        GroundNode junction = ground
-            .Layout.Nodes.Values.Where(n => n.Edges.Any(e => e.MatchesTaxiway(words[0])) && n.Edges.Any(e => e.MatchesTaxiway(words[1])))
-            .MinBy(n => GeoMath.DistanceNm(n.Position, exit.Position))!;
-        double facingDeg = GeoMath.BearingTo(exit.Position, junction.Position);
-        return [TugGoal.TaxiwayLine(exit, words[0], facingDeg) with { FacingTaxiwayName = words[1] }];
-    }
-
-    /// <summary>An aircraft to plan past, as <see cref="KeepingThePathsFlown_ChangesNoPlan"/> writes one.</summary>
-    private static TugParkedNeighbour About(SfoGround ground, string callsign, string where)
-    {
-        if (where.StartsWith('@'))
-        {
-            return Neighbour(callsign, StartOf(ground, where[1..]), standName: null);
-        }
-
-        string[] pushed = where.Split('>');
-        if (pushed.Length == 1)
-        {
-            return Neighbour(callsign, StartOf(ground, where), where);
-        }
-
-        TugGoal goal = pushed[1].Length == 0 ? TugGoal.Clear() : Spot(ground, pushed[1]);
-        TugPlan held = Assert.IsType<TugPlan>(TugMovePlanner.Plan(ground.Layout, Request(ground, pushed[0], goal), out _));
-        return Neighbour(callsign, held.End, standName: null);
-    }
-
     /// <summary>The push planned with nobody about, and the one planned with an aircraft parked on <paramref name="parkedStand"/>.</summary>
     private (TugPlan Usual, TugPlan? Plan, string Refusal) PlanBothWays(SfoGround ground, string stand, string parkedStand, params TugGoal[] goals)
     {
@@ -748,32 +550,6 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
         Assert.True(usualFt < UsualFloorFt, $"test setup: the usual path passes {usualFt:F1} ft from {about[0].Callsign}");
     }
 
-    private static TugParkedNeighbour Neighbour(string callsign, PushbackPose pose, string? standName) =>
-        new()
-        {
-            Callsign = callsign,
-            Position = pose.Position,
-            TrueHeadingDeg = pose.NoseTrueDeg,
-            Footprint = AircraftFootprint.FromType(Type),
-            StandName = standName,
-            AtStand = standName is not null,
-            TowedNoseFirst = false,
-        };
-
-    private static TugRequest Past(TugRequest request, List<TugParkedNeighbour> about)
-    {
-        ILookup<bool, TugParkedNeighbour> near = about.ToLookup(n =>
-            (GeoMath.DistanceNm(n.Position, request.Start.Position) * GeoMath.FeetPerNm) <= TugParkedNeighbours.RangeFt
-        );
-        return request with { ParkedNeighbours = [.. near[true]], DistantNeighbours = [.. near[false]] };
-    }
-
-    private static PushbackPose StartOf(SfoGround ground, string stand)
-    {
-        GroundNode node = Assert.IsType<GroundNode>(ground.Layout.FindParkingByName(stand));
-        return new PushbackPose(node.Position, node.TrueHeading!.Value.Degrees);
-    }
-
     /// <summary>The push to a spot planned by the planner alone with one aircraft parked on a stand, and why it was refused.</summary>
     private static (TugPlan? Plan, string Refusal) PlanPast(SfoGround ground, string stand, string spot, string parkedStand)
     {
@@ -781,19 +557,6 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
         TugPlan? plan = TugMovePlanner.Plan(ground.Layout, Past(SpotRequest(ground, stand, spot), pusher, parked), out string refusal);
         return (plan, refusal);
     }
-
-    private static TugRequest Past(TugRequest request, AircraftState pusher, params AircraftState[] others)
-    {
-        var subject = NeighbourCandidate.From(pusher);
-        List<NeighbourCandidate> about = [.. others.Select(NeighbourCandidate.From)];
-        return request with
-        {
-            ParkedNeighbours = TugParkedNeighbours.Build(subject, about),
-            DistantNeighbours = TugParkedNeighbours.BuildDistant(subject, about),
-        };
-    }
-
-    private static double TowFt(TugPlan plan) => plan.Moves.Sum(m => m.PathLengthFt);
 
     private SfoGround? Build() => SfoGroundHarness.Build(output, autoCrossMode: AutoCrossRunwayMode.Off);
 
@@ -820,24 +583,6 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
         TugPlan? plan = TugMovePlanner.Plan(ground.Layout, SpotRequest(ground, stand, spot), out string refusal);
         Assert.True(plan is not null, refusal);
         return plan;
-    }
-
-    private static TugRequest SpotRequest(SfoGround ground, string stand, string spot) => Request(ground, stand, Spot(ground, spot));
-
-    private static TugGoal Spot(SfoGround ground, string spot) => TugGoal.Spot(Assert.IsType<GroundNode>(ground.Layout.FindSpotNodeByName(spot)));
-
-    private static TugRequest Request(SfoGround ground, string stand, params TugGoal[] goals)
-    {
-        return PushTargetPlanner.RequestFor(
-            StartOf(ground, stand),
-            AircraftFootprint.FromType(Type),
-            MovementAreaClassification.For(ground.Layout),
-            goals[0],
-            startsAtStand: true
-        ) with
-        {
-            Goals = goals,
-        };
     }
 
     private static double ClosestFt(TugPlan plan, AircraftState pusher, AircraftState other)

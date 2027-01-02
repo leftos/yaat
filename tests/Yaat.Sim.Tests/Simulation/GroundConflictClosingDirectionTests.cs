@@ -18,7 +18,6 @@ namespace Yaat.Sim.Tests.Simulation;
 /// Aircraft with real routes are built on the committed KOAK layout through <see cref="FollowCornerGeometry"/> (the detector
 /// tests' OAK harness), and each row sets the pose and the route's current segment on the aircraft directly.
 /// </summary>
-[Collection("GroundConflictDebugSink")]
 public class GroundConflictClosingDirectionTests
 {
     private const double FtPerNm = 6076.12;

@@ -21,7 +21,6 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// <see cref="RunwayTailClearance.MarginFt"/> past the far bar, straight ahead, never on the runway centreline. The
 /// readback names the crossing, never "on 17R", "RWY" or "intersection".
 /// </summary>
-[Collection("Acceptance")]
 public class Issue905BareCrossingEndTests(ITestOutputHelper output)
 {
     private const string CosBareRsp = "Taxi via A2 C2 [holding short of 17R/35L at A2 — route ends on C2 clear of 17R/35L, no destination given]";

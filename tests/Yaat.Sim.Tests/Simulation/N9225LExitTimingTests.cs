@@ -17,7 +17,6 @@ namespace Yaat.Sim.Tests.Simulation;
 /// gate (5 kt) twice and adding ~9 s. With true Bézier arc-length playback the corner ends exactly
 /// on its node and the exit flows.
 /// </summary>
-[Collection("Acceptance")]
 public class N9225LExitTimingTests(ITestOutputHelper output)
 {
     private const string RecordingPath = "TestData/s2-oak3-vfr-sequencing-recording.yaat-bug-report-bundle.zip";

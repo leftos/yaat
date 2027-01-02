@@ -15,7 +15,6 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// the TAXI was refused ("Cannot taxi via B"); without B, <c>TAXI F C #pin HS 15</c> stopped at that bar short of its pin.
 /// A trailing pin is where the clearance ends, and the hold short before it is en route.
 /// </summary>
-[Collection("Acceptance")]
 public class Yaat1522TrailingNodePinHoldShortTests
 {
     private const string Callsign = "N248ZV";

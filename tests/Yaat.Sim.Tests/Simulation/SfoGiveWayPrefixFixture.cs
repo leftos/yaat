@@ -8,7 +8,7 @@ using Yaat.Sim.Simulation.Snapshots;
 namespace Yaat.Sim.Tests.Simulation;
 
 /// <summary>
-/// The S1-SFO-3 recording's 60-120 degree crossing band, where every <see cref="SfoGiveWayCrossingTests"/> test starts: an
+/// The S1-SFO-3 recording's 60-120 degree crossing band, where the tests of <see cref="SfoGiveWayPair"/> start: an
 /// engine of <see cref="SharedReplayPrefix"/> ticked on to it once, whose state a test restores instead of replaying the
 /// prefix itself. The one test that needs t=2098 keeps its own replay. <see cref="SfoPrefixRestoreFidelityTests"/> pins that
 /// a restored engine behaves as a fresh replay to the same second does.

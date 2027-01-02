@@ -18,7 +18,6 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// at a usable angle continue to their meeting point (KCOS A2/C2, one 59.6° corner), near-parallel lines take a set-back chord
 /// (CMH E4/F3 at a 45° larger corner, OAK D/F capped at the 75 ft runway's edge). The crossing's two real bars bracket the leg.
 /// </summary>
-[Collection("Acceptance")]
 public class StraightOverCrossingTests(ITestOutputHelper output)
 {
     private static readonly IReadOnlyList<CrossingPair> CosPair = [new CrossingPair("A2", "C2", "17R/35L", "declared by the test")];

@@ -21,7 +21,6 @@ namespace Yaat.Sim.Tests.Simulation;
 ///
 /// Recording: S2-OAK-4 VFR Transitions/Radar Concepts.
 /// </summary>
-[Collection("Acceptance")]
 public class GoAroundPreservesIntentE2ETests(ITestOutputHelper output)
 {
     private const string RecordingPath = "TestData/66fd6538542e.zip";

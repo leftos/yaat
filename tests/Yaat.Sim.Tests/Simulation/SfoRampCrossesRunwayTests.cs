@@ -21,7 +21,6 @@ namespace Yaat.Sim.Tests.Simulation;
 ///
 /// Recording: S1-SFO-2 Ground Control 28/01 — N70234 on the ground at SFO.
 /// </summary>
-[Collection("Acceptance")]
 public class SfoRampCrossesRunwayTests(ITestOutputHelper output)
 {
     private const string RecordingPath = "TestData/e55edd55bed7.zip";
