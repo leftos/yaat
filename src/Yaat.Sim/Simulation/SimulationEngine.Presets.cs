@@ -162,11 +162,13 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// At its lined-up call point, a runway spawn at a towered field, or a VFR one at an untowered field, closes its
-    /// call-up decision and, in a solo room, is cleared for takeoff by the simulated tower or departs on its own.
+    /// call-up decision and, in a solo room, is cleared for takeoff by the simulated tower or departs on its own. There one whose clearance the
+    /// controller took back keeps it open until he has a word for it (<see cref="AircraftGroundOps.AwaitsWordAfterTakeBack"/>).
     /// </summary>
     private void TryAutoTakeoffAtCallPoint(AircraftState aircraft, SimScenarioState scenario)
     {
-        if (!RunwaySpawnCall.IsAtAutoTakeoffPoint(aircraft, StudentWorksTowerAtRunwayOf(aircraft, scenario)))
+        bool awaitsWord = scenario.SoloTrainingMode && aircraft.Ground.AwaitsWordAfterTakeBack;
+        if (awaitsWord || !RunwaySpawnCall.IsAtAutoTakeoffPoint(aircraft, StudentWorksTowerAtRunwayOf(aircraft, scenario)))
         {
             return;
         }

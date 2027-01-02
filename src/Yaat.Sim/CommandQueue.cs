@@ -569,7 +569,7 @@ public partial class CommandBlock
     /// recomputed from <see cref="SourceCommandText"/>: a block that repeats an earlier one, or was split, cannot be placed in
     /// its transmission from the text. Defaults null, so an older snapshot restores with no crossing cleared.
     /// </summary>
-    public IReadOnlyList<string>? CrossingsClearedInTransmission { get; init; }
+    public IReadOnlyList<string>? CrossingsClearedInTransmission { get; internal set; }
 
     /// <summary>
     /// Whether a takeoff or line-up clearance follows this block in a later block of the transmission that queued it

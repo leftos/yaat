@@ -51,6 +51,7 @@ public static partial class CommandDispatcher
         if (answer.Success && (aircraft.Phases?.CurrentPhase is not RejectedTakeoffPhase))
         {
             aircraft.Ground.TakeoffClearedAtSeconds = null;
+            aircraft.Ground.AwaitsWordAfterTakeBack |= rolling is null;
         }
 
         return WithLineUpReadback(answer, aircraft, held, waiting);
@@ -162,8 +163,10 @@ public static partial class CommandDispatcher
         DispatchContext ctx
     )
     {
-        List<string> taken = [.. TakeBackWaiting(aircraft, order, ctx).Select(static waiting => waiting.Text)];
+        List<TakenWaiting> waiting = TakeBackWaiting(aircraft, order, ctx);
         ClearanceInHand? held = DepartureClearanceHandler.TakeBackInHand(aircraft, order.TakesInHand, ctx);
+        aircraft.Ground.AwaitsWordAfterTakeBack |= (held is not null) || waiting.Exists(static taken => taken.Command is not ResumeCommand);
+        List<string> taken = waiting.ConvertAll(static waited => waited.Text);
         if (held is not null)
         {
             string verb = held.Type == ClearanceType.LineUpAndWait ? "LUAW" : "CTO";

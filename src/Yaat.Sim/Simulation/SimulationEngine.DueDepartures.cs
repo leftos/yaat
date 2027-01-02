@@ -24,6 +24,7 @@ public sealed partial class SimulationEngine
     /// Before them the pilots who gave up a takeoff during the roll are taken a step further on their way off the runway and back, which gives the
     /// simulated tower's taxi orders too (<see cref="ProcessTaxiBacks"/>).
     /// For a pilot who declined his clearance lined up, both delays count from the refusal (<see cref="DeclinedLinedUpAtSeconds"/>).
+    /// None is due whose clearance the controller took back, until he has a word for it (<see cref="AircraftGroundOps.AwaitsWordAfterTakeBack"/>).
     /// They are taken by the time of the release, the transfer or the refusal, then by callsign, and each is cleared when the runway is free
     /// (<see cref="SimulatedTowerRunwayGuard"/>), counting those cleared before it in the pass. One that has to wait keeps its release or its
     /// transfer, is asked about again next second, and does not stop the next. In an RPO room a released departure is released and nothing more,
@@ -42,7 +43,8 @@ public sealed partial class SimulationEngine
 
         ProcessTaxiBacks(traffic);
         List<AircraftState> due = traffic.FindAll(ac =>
-            IsDueAfterItsRelease(ac, scenario) || IsDueForSimulatedTowerTakeoff(ac, scenario) || IsDueToGoByItself(ac, scenario)
+            !ac.Ground.AwaitsWordAfterTakeBack
+            && (IsDueAfterItsRelease(ac, scenario) || IsDueForSimulatedTowerTakeoff(ac, scenario) || IsDueToGoByItself(ac, scenario))
         );
         due.Sort(CompareByDueTime);
         foreach (AircraftState ac in due)
@@ -53,7 +55,8 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Ends the release of every departure it has nothing left to clear for: all of them in an RPO room, else one cleared or gone. One gone has no
-    /// refused takeoff clearance to make good either, no takeoff given up and no line it entered the runway by.
+    /// refused takeoff clearance to make good either, waits for no word from the controller, and has no takeoff given up and no line it entered
+    /// the runway by.
     /// </summary>
     private void EndUsedReleases(List<AircraftState> traffic, bool solo)
     {
@@ -62,6 +65,7 @@ public sealed partial class SimulationEngine
             if (!ac.IsOnGround)
             {
                 ac.Ground.RefusedTakeoff = null;
+                ac.Ground.AwaitsWordAfterTakeBack = false;
                 ac.Ground.RejectedTakeoff = null;
                 ac.Ground.RunwayEntryBarNodeId = null;
             }

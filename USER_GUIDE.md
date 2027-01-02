@@ -1172,7 +1172,13 @@ The answer names each one, such as "Cancel line up and wait (hold short, Runway 
 
 `HS` of the departure runway ends both too, before the line-up has begun, with a warning such as `Cancelled by the hold short: CTO 28R`; when the aircraft can no longer stop, it answers `Unable to hold short of runway 28R, stopping`.
 
+`HS` also takes a crossing off a queued clearance. Held short of a taxiway with `CROSS 28R; CTO 28L` still waiting (held for release, say), `HS 28R` warns `Cancelled whole by the hold short: CROSS 28R`. The `CTO` stays queued, and when it comes due the pilot answers "unable, need to cross runway 28R".
+
 `HOLD` ends a clearance released at the bar and not begun, and every `CTO`, `LUAW` and `RES` still waiting that you gave before it (`Cancelled by the hold: WAIT 30 CTO 28R`). A clearance given to an aircraft still taxiing stays, and `RES` goes on with it. A `LUAW` or `CTO` given after a `HOLD` ends the `HOLD`.
+
+**After you take a clearance back (solo training).** Once `CTOC`, `HS` or `HOLD` has taken back a line-up or takeoff clearance, the simulated tower does not clear the aircraft again, neither does a release, and a VFR departure at a field with no tower does not go by itself. That lasts until your `RES`, `LUAW`, `CTO`, `CTOPP` or new taxi is carried out; a later `REL` or `CT` does not count.
+
+At the departure runway's hold line `RES` is then accepted: it ends a `HOLD`, the response is `Resume, holding short of runway 28R`, the pilot reads back the hold short and the aircraft stays there. A lined-up aircraft is still refused `RES`; give it `CTO`. In an RPO room, or when you have taken nothing back, `RES` is refused there as usual.
 
 In a line with several commands, only the clearance and what depends on it are cancelled.
 
@@ -2620,7 +2626,9 @@ A departure you transfer with `CT` or `MON` to a tower position, or with `FCA`, 
 
 On a crossing runway it waits for traffic cleared for takeoff, rolling, landing or about to land until that traffic is past the intersection, unless your departure starts beyond it; an aircraft only lined up there does not hold it. Departures go one at a time. An aircraft standing at or behind a lined-up departure that still waits for its takeoff clearance, or lining up too close ahead of it to get in front, holds nobody, cleared or not, until it starts to roll, unless it is also on your departure's runway, as where two runways cross. So of two lined up on one runway the one ahead goes first (nose to nose, both wait); tail to tail, one already cleared for takeoff from the other end goes first.
 
-The wake wait counts every earlier departure from that runway or a parallel, in either direction, including touch-and-goes, go-arounds and intersection starts. Behind a heavy on a close parallel (Oakland and San Francisco 28L/28R) it can reach 3 minutes. A rejected takeoff causes no wake wait, and neither does a go-around or low approach that turns away before reaching the runway. Wake behind live traffic is not timed yet. A departure you never transfer holds, unless it has refused a takeoff clearance, which the simulated tower then gives again (a `TAXI`, `RTAXI` or `TAXIAUTO` ends this).
+The wake wait counts every earlier departure from that runway or a parallel, in either direction, including touch-and-goes, go-arounds and intersection starts. Behind a heavy on a close parallel (Oakland and San Francisco 28L/28R) it can reach 3 minutes. A rejected takeoff causes no wake wait, and neither does a go-around or low approach that turns away before reaching the runway. Wake behind live traffic is not timed yet.
+
+A departure you never transfer holds, unless it has refused a takeoff clearance, which the simulated tower then gives again (a `TAXI`, `RTAXI` or `TAXIAUTO` ends this). One whose line-up or takeoff clearance you took back is not cleared again until you give it a word (**After you take a clearance back**, under [Ground view](#ground-view)).
 
 Arrivals are cleared to land by the simulated tower and sent around when the runway is not clear, and after landing they call you for taxi, so you need no landing clearance. An IFR runway spawn at an airport with no tower waits lined up for its release from the approach or center position over it, never departing on its own. The simulated tower's takeoffs and landings are not scored against you.
 

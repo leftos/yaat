@@ -48,6 +48,7 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
             .. AtTheLahsoHold(),
             .. AtTheExitOntoIt(),
             .. OnACondition(),
+            .. OnAQueuedClearance(),
             .. InTheReactionDelay(),
         ];
 
@@ -183,6 +184,42 @@ internal sealed class RunwayEntryHomes(AircraftState aircraft, RunwayInfo runway
             .Concat(GivenInTheQueue())
             .Where(given => !given.WaitsForThePilot)
             .SelectMany(given => LessThoseHeldShortOf(given.What, OnceCarriedOut(given.What)));
+
+    /// <summary>A crossing of the runway that a queued line-up or takeoff clearance carries (<see cref="CarriesAcross"/>).</summary>
+    private IEnumerable<ClearedRunwayEntry> OnAQueuedClearance() =>
+        GivenInTheQueue()
+            .Where(given => !given.WaitsForThePilot && CarriesAcross(given.What))
+            .SelectMany(given => WhereItIsCarriedAcross(given.What));
+
+    /// <summary>
+    /// Whether <paramref name="given"/> is a clearance that would take the aircraft across the runway from where it holds, by a crossing it carries.
+    /// Only held short of a taxiway does it use one: anywhere else the CROSS itself has cleared the bar. While that CROSS waits too, it is the one
+    /// that counts.
+    /// </summary>
+    public bool CarriesAcross(GivenForLater given) =>
+        CarriesACrossing(given)
+        && (GroundCommandHandler.HeldShortTaxiway(aircraft) is not null)
+        && !given.Before.OfType<CrossRunwayCommand>().Any(cross => cross.RunwayIds.Any(IsThisRunway));
+
+    /// <summary>
+    /// Whether a hold short of the runway, at <paramref name="onTaxiway"/> when that is given, takes the crossing off the clearance
+    /// <paramref name="given"/>, wherever the aircraft is by now.
+    /// </summary>
+    public bool LosesItsCarriedCrossing(GivenForLater given, string? onTaxiway) =>
+        CarriesACrossing(given) && ((onTaxiway is null) || WhereItIsCarriedAcross(given).Any(entry => IsAtABarOn(entry, onTaxiway)));
+
+    private bool CarriesACrossing(GivenForLater given) =>
+        (given.Command is LineUpAndWaitCommand or ClearedForTakeoffCommand or ClearedTakeoffPresentCommand)
+        && given.CarriedCrossings.Any(IsThisRunway);
+
+    /// <summary>At the bars a CROSS of the runway would be for.</summary>
+    private IEnumerable<ClearedRunwayEntry> WhereItIsCarriedAcross(GivenForLater given)
+    {
+        List<int> bars = [.. KnownBars(crosses: true)];
+        return bars.Count > 0
+            ? bars.SelectMany(bar => AtBar(bar, crosses: true, canBeCancelled: true))
+            : AtAnyBar(given, crosses: true, canBeCancelled: true);
+    }
 
     /// <summary>
     /// The entries <paramref name="given"/> clears it for once its condition is met, whatever it is told to hold short of with it. Told to go on

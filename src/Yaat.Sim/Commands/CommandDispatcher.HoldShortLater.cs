@@ -103,7 +103,7 @@ public static partial class CommandDispatcher
             (OutcomeOnItsRoute(aircraft, target, groundLayout) is not ExplicitHoldShortOutcome.AlreadyEntered) || commands.Exists(homes.ClearsAcross);
         WarnOfBareCrossings(aircraft, commands);
         var takesBack = new TakenBack(homes, target, holdsLater, waitingTaxis);
-        bool isForLater = commands.Exists(takesBack.IsAnsweredBy);
+        bool isForLater = commands.Exists(takesBack.IsAnsweredBy) | TakeOffCarriedCrossing(queued, takesBack, aircraft, ctx);
         foreach (List<DeferredDispatch> pool in pools)
         {
             TakeBackFrom(pool, aircraft, takesBack, ctx);
@@ -115,6 +115,50 @@ public static partial class CommandDispatcher
         }
 
         return isForLater;
+    }
+
+    /// <summary>
+    /// Takes the runway off every queued line-up and takeoff clearance that carries a crossing of it, and leaves the clearance queued: when it comes
+    /// due the pilot answers that he needs to cross.
+    /// </summary>
+    /// <returns>Whether one of them would have taken the aircraft across from where it holds, of which the controller is told.</returns>
+    private static bool TakeOffCarriedCrossing(
+        List<(CommandBlock Block, GivenForLater Start)> queued,
+        TakenBack takesBack,
+        AircraftState aircraft,
+        DispatchContext ctx
+    )
+    {
+        RunwayEntryHomes homes = takesBack.Homes;
+        HashSet<string> told = [];
+        foreach ((CommandBlock block, GivenForLater start) in queued)
+        {
+            if (!start.InItsBlock.Any(given => homes.LosesItsCarriedCrossing(given, takesBack.Target.OnTaxiway)))
+            {
+                continue;
+            }
+
+            if (start.InItsBlock.Any(homes.CarriesAcross))
+            {
+                told.UnionWith(start.CarriedCrossings.Where(homes.IsThisRunway));
+            }
+
+            List<string> others = [.. start.CarriedCrossings.Where(runway => !homes.IsThisRunway(runway))];
+            block.CrossingsClearedInTransmission = others.Count > 0 ? others : null;
+            // The action it was queued with still has the crossing.
+            if (!RehydrateRestoredBlock(block, aircraft, AsQueued(block, ctx)))
+            {
+                WarnCutWhole(aircraft, start.Block);
+                aircraft.Queue.RemovePassingItsCondition(block);
+            }
+        }
+
+        if (told.Count > 0)
+        {
+            WarnCutWhole(aircraft, [new CrossRunwayCommand([.. told], [], Expedite: false)]);
+        }
+
+        return told.Count > 0;
     }
 
     private static IReadOnlySet<int> WaitingTaxisOf(AircraftState aircraft, List<List<DeferredDispatch>> pools) =>
@@ -482,13 +526,16 @@ public static partial class CommandDispatcher
         renewed.Commands.AddRange(commands.Select(command => new TrackedCommand { Type = CommandDescriber.ClassifyCommand(command) }));
 
         // Built at once, since the queue may fire it before the next physics step would.
-        DispatchContext queued = ctx with
+        return RehydrateRestoredBlock(renewed, aircraft, AsQueued(block, ctx)) ? renewed : null;
+    }
+
+    /// <summary><paramref name="ctx"/> for building the action of <paramref name="block"/> anew.</summary>
+    private static DispatchContext AsQueued(CommandBlock block, DispatchContext ctx) =>
+        ctx with
         {
             PreserveConditionals = true,
             IsScenarioScripted = block.IsScenarioScripted,
             IsControllerAi = block.IsControllerAi,
             DeferralsSetAside = [],
         };
-        return RehydrateRestoredBlock(renewed, aircraft, queued) ? renewed : null;
-    }
 }

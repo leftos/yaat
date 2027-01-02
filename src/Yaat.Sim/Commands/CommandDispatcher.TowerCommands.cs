@@ -733,6 +733,11 @@ public static partial class CommandDispatcher
                 when GroundCommandHandler.TryResumeAtBarCleared(aircraft, heldCleared, groundLayout, ctx.ActiveRunways) is { } startsTheCrossing:
                 return startsTheCrossing;
 
+            case ResumeCommand afterTakeBack
+                when ctx.SoloTrainingMode
+                    && GroundCommandHandler.TryResumeAfterTakeBack(aircraft, afterTakeBack, groundLayout, ctx.ActiveRunways) is { } staysForTheTower:
+                return staysForTheTower;
+
             case ResumeCommand told
                 when GroundCommandHandler.TryResumeToldToHoldShort(
                     aircraft,

@@ -321,6 +321,12 @@ public sealed class AircraftGroundOpsDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RefusedTakeoffDto? RefusedTakeoff { get; init; }
 
+    /// <summary>
+    /// Whether the aircraft waits for a word from the controller after a clearance was taken back. Optional: earlier snapshots restore false.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AwaitsWordAfterTakeBack { get; init; }
+
     /// <summary>The takeoff last given up during its roll, or null. Optional: earlier snapshots restore null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RejectedTakeoffRecordDto? RejectedTakeoff { get; init; }

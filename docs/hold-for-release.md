@@ -106,6 +106,8 @@ So withholding runway-entry clearance keeps a held departure off the runway with
 
   Then, once a deterministic 5–20 s readback jitter has elapsed and `SimulatedTowerRunwayGuard` finds the runway free ([solo-training-pilot-speech.md](solo-training-pilot-speech.md) "The silent simulated tower"), it auto-issues `CTO` (`AutoIssueTakeoffClearance`, terminal note "[HFR] Released — cleared for takeoff").
 
+  A departure whose line-up or takeoff clearance was taken back is not cleared until the controller has a word for it again ([solo-training-pilot-speech.md](solo-training-pilot-speech.md) "The silent simulated tower"); a `REL` given later does not count.
+
   While the runway is not free the departure keeps its release and is asked again every second; released and transferred departures are taken earlier release or transfer first, then callsign.
 
   A released departure that is already cleared for takeoff (its own waiting CTO fired) or airborne gets no auto-`CTO`: its `ReleasedForDeparture` is cleared instead. `HoldingShortPhase` accepts CTO as `ClearsPhase` → the normal line-up → takeoff → climb sequence runs.

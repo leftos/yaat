@@ -119,6 +119,41 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>
+    /// A bare <c>RES</c> at the departure bar after a line-up or takeoff clearance was taken back: it ends a HOLD, and is the word without which the
+    /// aircraft gets no automatic clearance (<see cref="AircraftGroundOps.AwaitsWordAfterTakeBack"/>). The aircraft stays at the bar. Null anywhere
+    /// else, where the bar refuses the RES.
+    /// </summary>
+    internal static CommandResult? TryResumeAfterTakeBack(
+        AircraftState aircraft,
+        ResumeCommand resume,
+        AirportGroundLayout? layout,
+        ActiveRunways activeRunways
+    )
+    {
+        if (
+            !aircraft.Ground.AwaitsWordAfterTakeBack
+            || !IsBare(resume)
+            || (aircraft.Phases?.CurrentPhase is not HoldingShortPhase { HoldShort.Reason: HoldShortReason.DestinationRunway } hold)
+        )
+        {
+            return null;
+        }
+
+        string end = hold.RunwayEndFacing(aircraft, activeRunways);
+        CommandResult stays = ResumeStayingAtTheBar(
+            aircraft,
+            resume,
+            resume with
+            {
+                HoldShorts = [HoldShortTarget.Parse(end)],
+            },
+            layout,
+            activeRunways
+        );
+        return stays.Success ? stays with { Message = $"Resume, holding short of runway {end}" } : stays;
+    }
+
+    /// <summary>
     /// <paramref name="resume"/> carrying each hold short <paramref name="behind"/> it in its block that is of the bar the aircraft is held
     /// at. An HS given after a RES that waits is put behind it so, and the RES then stays at the bar with nothing to refuse.
     /// </summary>

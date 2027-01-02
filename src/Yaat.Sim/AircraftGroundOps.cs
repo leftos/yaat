@@ -586,6 +586,13 @@ public partial class AircraftGroundOps
     public RefusedTakeoff? RefusedTakeoff { get; set; }
 
     /// <summary>
+    /// Whether the controller took back a line-up or takeoff clearance of the aircraft (<c>CTOC</c>, <c>HS</c> or <c>HOLD</c>) and has had no word
+    /// for it since: a <c>RES</c>, a line-up, takeoff or taxi clearance, carried out. Till then it gets no automatic takeoff clearance. False again
+    /// once it has left the ground.
+    /// </summary>
+    public bool AwaitsWordAfterTakeBack { get; set; }
+
+    /// <summary>
     /// The takeoff last given up during its roll, by the pilot or by the controller's cancellation, set when the aircraft comes to rest; null once
     /// it is cleared to line up or take off again, or has left the ground. A taxi clearance keeps it.
     /// </summary>
@@ -705,6 +712,7 @@ public partial class AircraftGroundOps
             ReleasedAtSpawnGate = ReleasedAtSpawnGate,
             LeftStudentFrequencyAtSeconds = LeftStudentFrequencyAtSeconds,
             RefusedTakeoff = RefusedTakeoff?.ToSnapshot(),
+            AwaitsWordAfterTakeBack = AwaitsWordAfterTakeBack,
             RejectedTakeoff = RejectedTakeoff?.ToSnapshot(),
             RunwayEntryBarNodeId = RunwayEntryBarNodeId,
             TakeoffClearedInTransmission = TakeoffClearedInTransmission,
@@ -777,6 +785,7 @@ public partial class AircraftGroundOps
             ReleasedAtSpawnGate = dto.ReleasedAtSpawnGate,
             LeftStudentFrequencyAtSeconds = dto.LeftStudentFrequencyAtSeconds,
             RefusedTakeoff = dto.RefusedTakeoff is { } refusedTakeoff ? RefusedTakeoff.FromSnapshot(refusedTakeoff) : null,
+            AwaitsWordAfterTakeBack = dto.AwaitsWordAfterTakeBack,
             RejectedTakeoff = dto.RejectedTakeoff is { } rejectedTakeoff ? RejectedTakeoffRecord.FromSnapshot(rejectedTakeoff) : null,
             RunwayEntryBarNodeId = dto.RunwayEntryBarNodeId,
             TakeoffClearedInTransmission = dto.TakeoffClearedInTransmission,

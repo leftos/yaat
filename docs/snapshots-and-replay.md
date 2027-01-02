@@ -85,6 +85,8 @@ A stored heading or track is restored with `TrueHeading.FromSnapshot`, never `ne
 
 `AircraftGroundOpsDto.RunwayEntryBarNodeId` (the node of the hold line last left to line up, left out of the JSON while null) restores null from an earlier snapshot: a roll given up then records no hold line unless the aircraft lines up from one again.
 
+`AircraftGroundOpsDto.AwaitsWordAfterTakeBack` (a taken-back clearance still waiting for the controller's word, left out of the JSON while false) restores false from an earlier snapshot: the aircraft is then cleared automatically as if nothing had been taken back.
+
 The level also rides the tape as a `StudentLowestWorkedLevel` setting change (the level code, `""` to clear), which the recorded-setting applier replays.
 
 `AircraftSnapshotDto.TunedToStudent` (the pilot is on the student's frequency, left out while false) is also added without a bump: an earlier snapshot restores false, so a pilot with no tuned position reads as never tuned.

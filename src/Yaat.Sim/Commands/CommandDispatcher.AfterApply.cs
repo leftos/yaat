@@ -9,7 +9,8 @@ public static partial class CommandDispatcher
     /// The commands, beside a takeoff or line-up clearance, that end what a refused takeoff clearance leaves behind
     /// (<see cref="AircraftGroundOps.RefusedTakeoff"/>): a new taxi clearance everywhere, and in an RPO room, where it only makes the pilot repeat
     /// its ready call, a hold or a crossing too. In a solo room those two keep it: the simulated tower clears by it. A new taxi clearance also ends
-    /// the line it last entered a runway by (<see cref="AircraftGroundOps.RunwayEntryBarNodeId"/>).
+    /// the line it last entered a runway by (<see cref="AircraftGroundOps.RunwayEntryBarNodeId"/>). Each taxi, line-up and takeoff clearance, and a
+    /// RES, is also the word an aircraft waits for after a clearance was taken back (<see cref="AircraftGroundOps.AwaitsWordAfterTakeBack"/>).
     /// </summary>
     private static void EndTakeoffRefusal(AircraftState aircraft, ParsedCommand command, DispatchContext ctx)
     {
@@ -17,6 +18,11 @@ public static partial class CommandDispatcher
         if (isTaxi)
         {
             aircraft.Ground.RunwayEntryBarNodeId = null;
+        }
+
+        if (isTaxi || IsTakeoffClearance(command) || (command is LineUpAndWaitCommand or ResumeCommand))
+        {
+            aircraft.Ground.AwaitsWordAfterTakeBack = false;
         }
 
         if (isTaxi || (!ctx.SoloTrainingMode && (command is HoldPositionCommand or CrossRunwayCommand)))

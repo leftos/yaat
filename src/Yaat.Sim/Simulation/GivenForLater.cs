@@ -12,13 +12,18 @@ namespace Yaat.Sim.Simulation;
 /// <param name="IsImmediate">Whether it takes effect as soon as the pilot reacts, with no condition, time or distance to wait for.</param>
 /// <param name="IsControllerAi">Whether an AI controller gave it.</param>
 /// <param name="AnotherTaxiWaits">Whether a taxi of another transmission, given before it or after it, has not been carried out either.</param>
+/// <param name="CarriedCrossings">
+/// The runways its queued block carries from a CROSS before it (<see cref="CommandBlock.CrossingsClearedInTransmission"/>); empty in a deferral,
+/// whose transmission still holds that CROSS.
+/// </param>
 internal readonly record struct GivenForLater(
     IReadOnlyList<IReadOnlyList<ParsedCommand>> Blocks,
     int BlockIndex,
     int Index,
     bool IsImmediate,
     bool IsControllerAi,
-    bool AnotherTaxiWaits
+    bool AnotherTaxiWaits,
+    IReadOnlyList<string> CarriedCrossings
 )
 {
     public IReadOnlyList<ParsedCommand> Block => Blocks[BlockIndex];
@@ -59,7 +64,7 @@ internal readonly record struct GivenForLater(
         bool anotherTaxiWaits = waitingTaxis.Any(given => given != (deferral.GivenInTransmission ?? 0));
         List<IReadOnlyList<ParsedCommand>> blocks = [.. deferral.Payload.Blocks.Select(block => block.Commands)];
         int immediate = deferral.IsReactionDelay ? deferral.Payload.Blocks.TakeWhile(ReactionDelayed.IsImmediate).Count() : 0;
-        return blocks.Select((_, i) => new GivenForLater(blocks, i, 0, i < immediate, deferral.IsControllerAi, anotherTaxiWaits));
+        return blocks.Select((_, i) => new GivenForLater(blocks, i, 0, i < immediate, deferral.IsControllerAi, anotherTaxiWaits, []));
     }
 
     /// <summary>The start of each of the blocks <paramref name="waiting"/> in the queue, with those of its transmission that wait with it.</summary>
@@ -78,7 +83,8 @@ internal readonly record struct GivenForLater(
             int blockIndex = transmission.FindIndex(other => ReferenceEquals(other.Block, block));
             bool anotherTaxiWaits = waitingTaxis.Any(given => given != block.GivenTransmissionId);
             List<IReadOnlyList<ParsedCommand>> blocks = [.. transmission.Select(other => other.Commands)];
-            yield return (block, new GivenForLater(blocks, blockIndex, 0, IsImmediate: false, block.IsControllerAi, anotherTaxiWaits));
+            IReadOnlyList<string> carried = block.CrossingsClearedInTransmission ?? [];
+            yield return (block, new GivenForLater(blocks, blockIndex, 0, IsImmediate: false, block.IsControllerAi, anotherTaxiWaits, carried));
         }
     }
 }
