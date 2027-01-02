@@ -562,7 +562,7 @@ public sealed partial class SimulationEngine
         }
 
         aircraft.PendingWarnings.Add(warning);
-        _logger.TriggeredTrackBlockRefused(aircraft.Callsign, warning);
+        _logger.TriggeredTrackBlockRefused(aircraft.Callsign, warning, result.Message ?? "");
     }
 
     /// <summary>
@@ -930,8 +930,8 @@ internal static partial class SimulationEngineDeferredCommandsLog
     [LoggerMessage(Level = LogLevel.Warning, Message = "[Track] {Callsign}: refused — {Message}")]
     internal static partial void TrackPresetRefused(this ILogger logger, string callsign, string message);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "[TrackBlock] {Callsign}: refused — {Message}")]
-    internal static partial void TriggeredTrackBlockRefused(this ILogger logger, string callsign, string message);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[TrackBlock] {Callsign}: refused ({Reason}) — {Message}")]
+    internal static partial void TriggeredTrackBlockRefused(this ILogger logger, string callsign, string message, string reason);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "[TrackBlock] {Callsign}: could not disambiguate restored track block from source '{Source}'")]
     internal static partial void TrackBlockCouldNotDisambiguateRestoredTrack(this ILogger logger, string callsign, string source);

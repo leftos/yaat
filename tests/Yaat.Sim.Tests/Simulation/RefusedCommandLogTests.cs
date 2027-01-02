@@ -41,6 +41,7 @@ public class RefusedCommandLogTests
 
         flight.AssertOneWarning("TriggeredTrackBlockRefused");
         Assert.Contains("rest of transmission discarded", flight.Terminal[0].Message);
+        Assert.Equal(["SWA100 is not tracked"], flight.Log.Reasons);
     }
 
     [Fact]
@@ -63,6 +64,7 @@ public class RefusedCommandLogTests
         flight.TickUntilWarned();
 
         flight.AssertOneWarning("CommandPartDropped");
+        flight.AssertReasonClosesTheWarning();
     }
 
     [Fact]
@@ -75,6 +77,7 @@ public class RefusedCommandLogTests
         flight.Tick(1);
 
         flight.AssertOneWarning("CommandPartDropped");
+        flight.AssertReasonClosesTheWarning();
         Assert.Equal(1234u, flight.Aircraft.Transponder.Code);
     }
 
@@ -202,6 +205,14 @@ public class RefusedCommandLogTests
             }
         }
 
+        /// <summary>The logged reason is the refusal alone, which the terminal line ends with in brackets.</summary>
+        public void AssertReasonClosesTheWarning()
+        {
+            string? reason = Assert.Single(Log.Reasons);
+            Assert.False(string.IsNullOrEmpty(reason), "no reason logged");
+            Assert.EndsWith($" ({reason})", Terminal[0].Message);
+        }
+
         public void AssertOneWarning(string eventName)
         {
             (string callsign, string message) = Assert.Single(Terminal);
@@ -214,6 +225,9 @@ public class RefusedCommandLogTests
     private sealed class WarningValues : ILoggerProvider, ILogger
     {
         public List<(string? Event, string Callsign, string Message)> Warnings { get; } = [];
+
+        /// <summary>The Reason value of each of the lines; null for a line with none.</summary>
+        public List<string?> Reasons { get; } = [];
 
         ILogger ILoggerProvider.CreateLogger(string categoryName) => this;
 
@@ -238,6 +252,7 @@ public class RefusedCommandLogTests
             lock (Warnings)
             {
                 Warnings.Add((eventId.Name, callsign, values.GetValueOrDefault("Message") ?? formatter(state, exception)));
+                Reasons.Add(values.GetValueOrDefault("Reason"));
             }
         }
 

@@ -4,7 +4,7 @@ namespace Yaat.Sim.Commands;
 public static partial class CommandDispatcher
 {
     /// <summary>A compound with the aliases of its acting blocks picked, and one warning for each block dropped with nothing to name.</summary>
-    internal readonly record struct PickedCompound(CompoundCommand Compound, IReadOnlyList<string> Warnings);
+    internal readonly record struct PickedCompound(CompoundCommand Compound, IReadOnlyList<DroppedPart> Warnings);
 
     /// <summary>The commands of a block with their aliases picked, or why the block names nothing.</summary>
     private readonly record struct PickedCommands(List<ParsedCommand> Commands, string? Refusal);
@@ -24,7 +24,7 @@ public static partial class CommandDispatcher
 
         List<string> fixes = FlownRouteFixes.NamesOf(aircraft.Targets);
         ParsedBlock?[] left = [.. compound.Blocks];
-        var warnings = new List<string>();
+        var warnings = new List<DroppedPart>();
         int next = 0;
         bool acts = true;
         while (acts && (next < compound.Blocks.Count) && !IsHeldBlock(compound.Blocks[next]))
@@ -83,8 +83,8 @@ public static partial class CommandDispatcher
     }
 
     /// <summary>The warning for a part dropped because an alias in it names nothing.</summary>
-    internal static string DroppedPartWarning(AircraftState aircraft, string part, string refusal) =>
-        $"{aircraft.Callsign} dropped {part} ({refusal})";
+    internal static DroppedPart DroppedPartWarning(AircraftState aircraft, string part, string refusal) =>
+        new($"{aircraft.Callsign} dropped {part} ({refusal})", refusal);
 
     private static bool HoldsAlias(List<ParsedCommand> commands) => commands.Exists(static command => command.AliasText is not null);
 

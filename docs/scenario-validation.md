@@ -12,7 +12,7 @@ Three offline surfaces, all driven by `ScenarioValidator.Validate()` (`src/Yaat.
 
 The validator never loads or runs a scenario, so it misses what only shows then: aircraft the loader defers or drops, ARTCC and ground-map problems of the load, generators that fail to spawn, queued spawns that never appear, presets the simulation refuses and ticks that throw.
 
-The scenario sweep finds these: yaat-server's `SweepScenarioRunner` (`src/Yaat.Server/Sweep/`) loads one scenario into a room of its own, runs it to its horizon with nobody controlling and returns each failure as a finding with a class key and a subject. It is a library with no command line.
+The scenario sweep finds these: yaat-server's `SweepScenarioRunner` (`src/Yaat.Server/Sweep/`) loads one scenario into a room of its own, runs it to its horizon with nobody controlling and returns each failure as a finding with a class key and a subject. `Yaat.SoakRunner sweep` runs it over a folder of scenarios per ARTCC and writes the findings to tables (yaat-server `docs/server-tools.md`, "Scenario sweep").
 
 ## What it checks
 

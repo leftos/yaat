@@ -1600,6 +1600,9 @@ The draft pull request from a marker's `feat/<name>` into `main`, one per repo, 
 **File map**:
 The `## File map` section that ends a subsystem doc: one entry per file the doc owns, as a fenced tree or a file table; the place a new, moved or removed file is recorded (`docs/README.md` lists the docs, with the file-map docs for files no subsystem doc owns at the end of its Subsystem docs list).
 
+**Flight-plan library**:
+A scenario file of more than 1,000 aircraft, a stock of flight plans to pick from rather than traffic to run: the scenario sweep lists it and runs it only when `--scenario` names it (`SweepScenarioRunner.MostAircraft`, yaat-server).
+
 **Flush**:
 Crossing every arrival held short of a runway at once, in a burst of crossing clearances, when each will be past the far hold marking before the next arrival crosses that runway's threshold (`sfo-local-video-lessons.md` T11).
 
