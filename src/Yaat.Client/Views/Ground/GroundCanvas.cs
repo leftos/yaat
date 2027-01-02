@@ -86,11 +86,6 @@ public sealed partial class GroundCanvas : MapCanvasBase, IDisposable
         IReadOnlyList<PushWaypointMark>?
     >(nameof(PushWaypointMarks));
 
-    public static readonly StyledProperty<IReadOnlyList<ShownTaxiRouteEntry>?> ShownTaxiRoutesProperty = AvaloniaProperty.Register<
-        GroundCanvas,
-        IReadOnlyList<ShownTaxiRouteEntry>?
-    >(nameof(ShownTaxiRoutes));
-
     public static readonly StyledProperty<bool> ShowDebugInfoProperty = AvaloniaProperty.Register<GroundCanvas, bool>(nameof(ShowDebugInfo));
 
     public static readonly StyledProperty<WeatherDisplayInfo?> WeatherInfoProperty = AvaloniaProperty.Register<GroundCanvas, WeatherDisplayInfo?>(
@@ -727,12 +722,6 @@ public sealed partial class GroundCanvas : MapCanvasBase, IDisposable
         set => SetValue(PushWaypointMarksProperty, value);
     }
 
-    public IReadOnlyList<ShownTaxiRouteEntry>? ShownTaxiRoutes
-    {
-        get => GetValue(ShownTaxiRoutesProperty);
-        set => SetValue(ShownTaxiRoutesProperty, value);
-    }
-
     public int? HoveredNodeId => _hoveredNodeId;
 
     /// <summary>
@@ -900,6 +889,7 @@ public sealed partial class GroundCanvas : MapCanvasBase, IDisposable
             || change.Property == PushRoutePreviewProperty
             || change.Property == TowPreviewProperty
             || change.Property == ShownTaxiRoutesProperty
+            || change.Property == ShownRouteMarksProperty
             || change.Property == ShowDebugInfoProperty
             || change.Property == ShowRunwayLabelsProperty
             || change.Property == ShowTaxiwayLabelsProperty
@@ -1015,6 +1005,7 @@ public sealed partial class GroundCanvas : MapCanvasBase, IDisposable
         GroundFilterMode ShowParking,
         GroundFilterMode ShowSpot,
         IReadOnlyList<ShownTaxiRouteEntry>? ShownTaxiRoutes,
+        IReadOnlyList<MarkedRoute>? ShownRouteMarks,
         IReadOnlySet<string> HighlightedCallsigns,
         IReadOnlySet<string> HiddenDataBlockCallsigns,
         TowerCabImage? BackgroundImage,
@@ -1081,6 +1072,7 @@ public sealed partial class GroundCanvas : MapCanvasBase, IDisposable
             ShowParking,
             ShowSpot,
             ShownTaxiRoutes,
+            ShownRouteMarks,
             new HashSet<string>(state.HighlightedCallsigns),
             hiddenDbs,
             BackgroundImage,
@@ -1349,6 +1341,7 @@ public sealed partial class GroundCanvas : MapCanvasBase, IDisposable
 
         // The render thread takes the stands from the snapshot, never from the UI thread's field.
         _renderer.GateStands = s.GateStands;
+        _renderer.ShownRouteMarks = s.ShownRouteMarks;
         _renderer.Render(
             canvas,
             viewport,

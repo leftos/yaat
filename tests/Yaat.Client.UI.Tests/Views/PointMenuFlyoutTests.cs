@@ -136,9 +136,11 @@ public class PointMenuFlyoutTests
             panel.Lines
         );
         Assert.Same(leafRoute, host.RoutePreviews[^1]);
+        Assert.Empty(host.RoutePreview!.CrossedRunways);
         Press(flyout, Key.Down);
         Assert.Equal("TAXI B CROSS 28L", FocusedCommand(flyout));
         Assert.Same(nestedLeafRoute, host.RoutePreviews[^1]);
+        Assert.Equal([RunwayIdentifier.Parse("28L")], host.RoutePreview!.CrossedRunways);
         Assert.Contains(menu.Items.OfType<MenuItem>(), m => (m.Header as string) == "Taxi via B");
 
         panel.Rows[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

@@ -7,6 +7,7 @@ using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Ground;
+using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.UI.Tests.Views;
 
@@ -140,6 +141,7 @@ public class GroundCanvasFitTests
         var vm = new GroundViewModel(new ServerConnection(), (_, _, _) => Task.CompletedTask, onSelectionChanged: null, preferences: prefs)
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
         };
 
         (GroundCanvas? canvas, Window? window) = BindCanvasToViewModel(vm);
@@ -185,6 +187,7 @@ public class GroundCanvasFitTests
         var vm = new GroundViewModel(new ServerConnection(), (_, _, _) => Task.CompletedTask, onSelectionChanged: null, preferences: prefs)
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
         };
         (GroundCanvas? canvas, Window? window) = BindCanvasToViewModel(vm);
 

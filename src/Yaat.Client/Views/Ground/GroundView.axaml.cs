@@ -1125,7 +1125,7 @@ public partial class GroundView : UserControl
                 }
             );
             MenuItem sendItem = CreateMenuItem("Send route", () => vm.SendDrawnRouteAsync(callsign, initials, command));
-            AttachPreviewHover(sendItem, vm, preview);
+            AttachPreviewHover(sendItem, vm, preview, command);
             menu.Items.Add(sendItem);
         }
         else
@@ -1142,7 +1142,7 @@ public partial class GroundView : UserControl
             {
                 string cmd = command;
                 MenuItem item = CreateMenuItem(string.IsNullOrEmpty(label) ? cmd : label, () => vm.SendDrawnRouteAsync(callsign, initials, cmd));
-                AttachPreviewHover(item, vm, preview);
+                AttachPreviewHover(item, vm, preview, cmd);
                 menu.Items.Add(item);
             }
         }
@@ -1164,9 +1164,9 @@ public partial class GroundView : UserControl
         ShowContextMenu(menu);
     }
 
-    private static void AttachPreviewHover(MenuItem item, GroundViewModel vm, TaxiRoute route)
+    private static void AttachPreviewHover(MenuItem item, GroundViewModel vm, TaxiRoute route, string command)
     {
-        item.PointerEntered += (_, _) => vm.PreviewRoute = route;
+        item.PointerEntered += (_, _) => vm.RoutePreview = RoutePreview.Of(route, command);
         new RoutePreviewFade(vm.IsRouteUnder).Follow(item, () => route);
     }
 
@@ -1214,7 +1214,7 @@ public partial class GroundView : UserControl
 
             if (DataContext is GroundViewModel vm)
             {
-                vm.PreviewRoute = null;
+                vm.RoutePreview = null;
             }
         };
         menu.PlacementTarget = _canvas;

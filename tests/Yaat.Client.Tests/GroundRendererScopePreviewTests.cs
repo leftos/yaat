@@ -40,7 +40,7 @@ public class GroundRendererScopePreviewTests
         (float ringX, float ringY) = RingStroke(vp, halfSymbolPx + GroundRenderer.ScopeRingMarginPx);
         (float meetX, float meetY) = MeetStroke(vp);
 
-        using SKBitmap bitmap = Render(vp, new ScopePreview(Target, null, null, null, Meet));
+        using SKBitmap bitmap = Render(vp, new ScopePreview(Target, null, null, null, null, Meet));
 
         SKColor ring = PixelAt(bitmap, ringX, ringY);
         Assert.True((ring.Blue > 200) && (ring.Red < 180), $"the target ring's stroke should be light blue past the symbol, was {ring}");
@@ -72,7 +72,7 @@ public class GroundRendererScopePreviewTests
         MapViewport vp = Viewport();
         (float barX, float barY) = vp.LatLonToScreen(Meet.Lat, Meet.Lon);
 
-        using SKBitmap bitmap = Render(vp, new ScopePreview(null, null, null, Meet, null));
+        using SKBitmap bitmap = Render(vp, new ScopePreview(null, null, null, null, Meet, null));
 
         List<SKColor> leftEdge = [.. Enumerable.Range(-24, 5).Select(dx => PixelAt(bitmap, barX + dx, barY))];
         Assert.Contains(leftEdge, pixel => (pixel.Blue > 200) && (pixel.Red < 180));

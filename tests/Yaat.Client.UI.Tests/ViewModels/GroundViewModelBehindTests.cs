@@ -49,7 +49,7 @@ public class GroundViewModelBehindTests
     public void AMenuRowsPreview_ShowsOverTheRing_UntilItIsCleared()
     {
         GroundViewModel ground = Armed(out _);
-        var row = new ScopePreview("SWA9", null, null, null, null);
+        var row = new ScopePreview("SWA9", null, null, null, null, null);
 
         ground.ScopePreview = row;
         Assert.Same(row, ground.ShownScopePreview);

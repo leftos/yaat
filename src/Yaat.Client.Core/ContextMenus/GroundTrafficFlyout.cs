@@ -14,8 +14,8 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Yaat.Client.Theming;
-using Yaat.Sim;
 using Yaat.Sim.Data.Airport;
+using OwnTaxi = (string Callsign, Yaat.Sim.Data.Airport.TaxiRoute? Route);
 
 namespace Yaat.Client.ContextMenus;
 
@@ -233,10 +233,10 @@ public static class GroundTrafficFlyout
     /// <summary>
     /// The scope preview for the row of <paramref name="callsign"/> among <paramref name="shown"/>: nothing for a row not
     /// shown or gone; the aircraft ringed alone when it has no route; else the aircraft ringed, the commanded aircraft's
-    /// route (<paramref name="ownRoute"/>, read once for the whole list) and its own, and, when
+    /// route (<paramref name="own"/>, read once for the whole list) and its own, and, when
     /// <paramref name="withMeetPoint"/> (Give way to…), where the two routes meet.
     /// </summary>
-    private static ScopePreview? TrafficPreview(string callsign, List<TrafficEntry> shown, TaxiRoute? ownRoute, bool withMeetPoint, IMenuHost host)
+    private static ScopePreview? TrafficPreview(string callsign, List<TrafficEntry> shown, OwnTaxi own, bool withMeetPoint, IMenuHost host)
     {
         TrafficEntry? entry = shown.FirstOrDefault(candidate => candidate.Traffic.Callsign == callsign);
         if ((entry is null) || entry.IsGone)
@@ -246,11 +246,10 @@ public static class GroundTrafficFlyout
 
         if (host.GetRemainingTaxiRoute(callsign) is not { } targetRoute)
         {
-            return new ScopePreview(callsign, null, null, null, null);
+            return new ScopePreview(callsign, own.Callsign, null, null, null, null);
         }
 
-        LatLon? meetPoint = withMeetPoint ? entry.Traffic.MeetPoint : null;
-        return new ScopePreview(callsign, ownRoute, targetRoute, null, meetPoint);
+        return new ScopePreview(callsign, own.Callsign, own.Route, targetRoute, null, withMeetPoint ? entry.Traffic.MeetPoint : null);
     }
 
     /// <summary>
@@ -358,7 +357,7 @@ public static class GroundTrafficFlyout
         private ScopeFeedbackTracker Feedback =>
             _feedback ??= new ScopeFeedbackTracker(
                 host,
-                callsign => TrafficPreview(callsign, _shown, _ownRoute, true, host),
+                callsign => TrafficPreview(callsign, _shown, (context.Callsign, _ownRoute), true, host),
                 highlightsAircraft: true
             );
 
@@ -685,7 +684,7 @@ public static class GroundTrafficFlyout
             _host = host;
             _feedback = new ScopeFeedbackTracker(
                 host,
-                callsign => TrafficPreview(callsign, _shown, _ownRoute, false, host),
+                callsign => TrafficPreview(callsign, _shown, (context.Callsign, _ownRoute), false, host),
                 highlightsAircraft: true
             );
             _tick = new FlyoutLiveTick(host.Clock, Refill);

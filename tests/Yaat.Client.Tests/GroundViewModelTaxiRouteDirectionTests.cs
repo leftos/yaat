@@ -146,6 +146,7 @@ public class GroundViewModelTaxiRouteDirectionTests
         )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
         };
         vm.SetDomainLayoutForTesting(layout);
         var ac = new AircraftModel
@@ -232,6 +233,7 @@ public class GroundViewModelTaxiRouteDirectionTests
         )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
         };
         vm.SetDomainLayoutForTesting(layout);
         var ac = new AircraftModel

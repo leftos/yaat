@@ -271,6 +271,7 @@ public class GroundViewModelExplicitHoldShortOverlayTests(ITestOutputHelper outp
         )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
         };
         vm.SetDomainLayoutForTesting(layout);
         return vm;

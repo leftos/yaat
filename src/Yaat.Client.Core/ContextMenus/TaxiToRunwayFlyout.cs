@@ -469,10 +469,14 @@ public static class TaxiToRunwayFlyout
                 e.Handled = true;
                 await ChooseAsync(row.Command);
             };
-            button.PointerEntered += (_, _) => _host.SetRoutePreview(preview);
+            button.PointerEntered += (_, _) => _host.SetRoutePreview(RoutePreview.Of(preview, row.Command));
             _fade.Follow(button, () => preview);
             // The flyout's own focus handling may mark focus events handled before handlers added the plain way see them.
-            button.AddHandler(InputElement.GotFocusEvent, (_, _) => _host.SetRoutePreview(preview), handledEventsToo: true);
+            button.AddHandler(
+                InputElement.GotFocusEvent,
+                (_, _) => _host.SetRoutePreview(RoutePreview.Of(preview, row.Command)),
+                handledEventsToo: true
+            );
             shown.Add(button, row.ToString());
             shown.Buttons.Add(button);
         }

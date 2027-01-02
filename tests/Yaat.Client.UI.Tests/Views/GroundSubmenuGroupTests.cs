@@ -113,9 +113,9 @@ public class GroundSubmenuGroupTests
         Assert.Equal(["RW", "30", "· at W4, end of route", "~5,300 ft", "HS 30"], RowTexts(rows[1]));
 
         RaisePointerEntered(rows[1]);
-        Assert.Equal(new ScopePreview(null, null, null, runwayBar, null), host.ScopePreviews[^1]);
+        Assert.Equal(new ScopePreview(null, Callsign, null, null, runwayBar, null), host.ScopePreviews[^1]);
         RaisePointerEntered(rows[0]);
-        Assert.Equal(new ScopePreview(null, null, null, s1Bar, null), host.ScopePreviews[^1]);
+        Assert.Equal(new ScopePreview(null, Callsign, null, null, s1Bar, null), host.ScopePreviews[^1]);
         Assert.Empty(host.RoutePreviews);
 
         Click(rows[0]);

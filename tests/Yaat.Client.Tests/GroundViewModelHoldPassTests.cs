@@ -173,6 +173,7 @@ public class GroundViewModelHoldPassTests(ITestOutputHelper output)
         var vm = new GroundViewModel(new ServerConnection(), (_, _, _) => Task.CompletedTask, onSelectionChanged: null, preferences: null)
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
         };
         vm.SetDomainLayoutForTesting(layout);
         return vm;

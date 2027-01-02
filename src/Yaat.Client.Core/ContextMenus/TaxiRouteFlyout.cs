@@ -230,7 +230,7 @@ public static class TaxiRouteFlyout
 
             if (Live(key) is { } shown)
             {
-                host.SetRoutePreview(shown.Preset.Preview);
+                host.SetRoutePreview(RoutePreview.Of(shown.Preset.Preview, shown.Preset.Command));
                 return;
             }
 
@@ -316,7 +316,7 @@ public static class TaxiRouteFlyout
             if (Live(key) is { } shown)
             {
                 _previewed = key;
-                host.SetRoutePreview(shown.Preset.Preview);
+                host.SetRoutePreview(RoutePreview.Of(shown.Preset.Preview, shown.Preset.Command));
             }
         }
 

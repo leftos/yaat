@@ -3,6 +3,7 @@ using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 using Yaat.Sim;
+using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.Tests;
 
@@ -122,6 +123,7 @@ public class GroundViewModelHoldShortNodeTests
         return new GroundViewModel(connection, sendCommand: (_, _, _) => Task.CompletedTask, onSelectionChanged: null, preferences: null)
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
         };
     }
 

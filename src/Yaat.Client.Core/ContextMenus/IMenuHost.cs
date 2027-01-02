@@ -257,8 +257,8 @@ public interface IMenuHost
     /// </summary>
     HoldShortMenu GetHoldShortChoices(string callsign);
 
-    /// <summary>Previews <paramref name="route"/> on the surface; null clears the preview.</summary>
-    void SetRoutePreview(TaxiRoute? route);
+    /// <summary>Shows <paramref name="preview"/> on the surface; null clears it.</summary>
+    void SetRoutePreview(RoutePreview? preview);
 
     /// <summary>
     /// Draws the tow <paramref name="row"/> sends <paramref name="callsign"/> on, and the aircraft where it ends, on the ground

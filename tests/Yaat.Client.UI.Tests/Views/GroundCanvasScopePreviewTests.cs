@@ -7,6 +7,7 @@ using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Ground;
 using Yaat.Sim;
+using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.UI.Tests.Views;
 
@@ -24,6 +25,7 @@ public class GroundCanvasScopePreviewTests
         )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
         };
         var view = new GroundView { DataContext = vm };
         var window = new Window
@@ -35,7 +37,7 @@ public class GroundCanvasScopePreviewTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         GroundCanvas canvas = Assert.IsType<GroundCanvas>(view.FindControl<GroundCanvas>("Canvas"));
-        var preview = new ScopePreview("UAL123", null, null, null, new LatLon(37.62, -122.38));
+        var preview = new ScopePreview("UAL123", null, null, null, null, new LatLon(37.62, -122.38));
 
         vm.ScopePreview = preview;
         Dispatcher.UIThread.RunJobs();

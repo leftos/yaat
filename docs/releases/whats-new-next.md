@@ -1,5 +1,11 @@
 # What's new
 
+## Stops and clearances on taxi routes
+
+A taxi route on the ground view now shows what will happen along it. An orange bar tagged `HS C` or `HS 28R` stands at each planned stop, a green bar with a tick at each approved runway crossing, and a stored line-up or takeoff clearance tags the departure runway `LUAW 28L` or `CTO 28L`. The marks are on the route you hover, on the routes kept on screen and on the routes a menu previews.
+
+![Taxi routes on the ground view with orange stop bars, green approved crossings and a departure clearance tag](img/ground-route-marks.png)
+
 ## Command bubbles in a replay
 
 Replaying a scenario from the Timeline Bar now shows each command where it went. A blue callout above and to the right of the aircraft's datablock carries a dim RPO or CRC prefix and the command text, stays up for 4 seconds of playing time, and stacks up to 3 per aircraft with the newest on top. They follow the replay at any speed, freeze on pause, and clear on a seek, skip or rewind. The Command bubbles toggle on the Timeline Bar turns them off.

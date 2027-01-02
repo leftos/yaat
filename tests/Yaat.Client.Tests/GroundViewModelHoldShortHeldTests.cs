@@ -355,6 +355,7 @@ public class GroundViewModelHoldShortHeldTests
         )
         {
             RoomActiveRunways = () => none,
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
         };
         vm.SetDomainLayoutForTesting(layout);
         return vm;

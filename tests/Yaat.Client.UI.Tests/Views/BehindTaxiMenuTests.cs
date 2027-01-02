@@ -301,6 +301,7 @@ public class BehindTaxiMenuTests
         )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
         };
 
     private static ContextMenu OpenMenu(IMenuHost host, MenuPoint point, string behind)

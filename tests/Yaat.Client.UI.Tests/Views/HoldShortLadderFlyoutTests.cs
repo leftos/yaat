@@ -188,7 +188,7 @@ public class HoldShortLadderFlyoutTests
 
         StopRow(flyout, "HS W").RaiseEvent(new FocusChangedEventArgs(InputElement.GotFocusEvent));
 
-        Assert.Equal(new ScopePreview(null, null, null, bar, null), host.ScopePreviews[^1]);
+        Assert.Equal(new ScopePreview(null, Callsign, null, null, bar, null), host.ScopePreviews[^1]);
     }
 
     // --- Harness ----------------------------------------------------------------------------

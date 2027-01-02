@@ -21,7 +21,9 @@ For taxi-route *resolution and following* (the pathfinder and navigator), see [`
 | `Views/Ground/GroundViewWindow.axaml.cs` | Pop-out window host with enforced minimum dimensions; takes a geometry key + title. The primary pop-out (`"GroundView"`) shares `MainViewModel.Ground`; an extra window (`GroundViewInstance`, `GroundView#n`, **View → New ground window**) hosts its own `GroundViewModel` via `SetViewModel`, which mirrors the primary's layout. The window's DataContext stays `MainViewModel` |
 | `ViewModels/GroundViewModel.cs` | Ground-view state: layout load, per-scenario view settings, taxi-route overlays, draw-route mode, display prefs, A* pathfinding and commands. `CanPushRouteTo(aircraft, nodeId)`: whether the tug planner finds a move to that node, which gates the node menu's Push route…; `GetHoldShortMenu`: the Hold short of… ladder: the route line (`HoldShortRouteLine`), the line saying where the aircraft is now (`HoldShortMeLine`), and the stops along the remaining route (the destination runway whose bar ends it, or a spot, gate or helipad, is the dimmed `HoldShortDestination`, not a stop; while holding short the walk starts after the held target's node), a runway stop named from the required `ActiveRunways` (the room's active runways, set by `MainViewModel`) |
 | `ViewModels/GroundViewModel.HoldPasses.cs` | Partial: a route's hold shorts in the order they bind (`HoldsInRouteOrder`, for the crossing variants) and the drawn legs joined into one route with exit passes judged on the whole (`MergeSubRoutes`) |
-| `ViewModels/GroundViewModel.RouteMarks.cs` | Partial: what the overlay's rebuilt route takes from the server's hold shorts and route end (`ResolveToTheEnd`, `ExplicitHoldShortsOf`; see the route-reconstruction contract below) |
+| `ViewModels/GroundViewModel.RouteMarks.cs` | Partial: the marks on every shown taxi route (`RouteMarkKind`, `RouteMark`, `MarkedRoute`, `ShownRouteMarks`, `RefreshRouteMarks`; [Route marks](#route-marks)), the hover route's refresh, and what the overlay's rebuilt route takes from the server's hold shorts and route end (`ResolveToTheEnd`, `ExplicitHoldShortsOf`; see the route-reconstruction contract below) |
+| `Views/Ground/GroundRenderer.RouteMarks.cs` | Partial: draws the route marks: the bars (`PlaceRouteMarks`, `DrawRouteBars`) and their tags (`PlaceRouteTag`, placed by `DrawLabels`) |
+| `Views/Ground/GroundCanvas.RouteMarks.cs` | Partial: the `ShownTaxiRoutes` and `ShownRouteMarks` styled properties; `PaintFrame` paints the current frame for headless tests |
 | `ViewModels/GroundViewModel.PushTargets.cs` | Partial: the Push back to… mapping from planned PrecomputedPushTarget to MenuPushTarget (ToUncheckedMenuTargets for the seed shown at once, ToMenuTargets for the live check, magnetic facings) and the records a live plan carries (PushOrigin: a stand or a held pose, InFlightPushPlan, LivePushPlanRequest); GetPushbackTargets in GroundViewModel.cs starts the plan |
 | `ViewModels/GroundViewModel.PushPast.cs` | Partial: the points to push a stopped aircraft back past (`StandsOnPushTaxiway`, `GetPushPastAsync` with its search off the UI thread, `GetPushPastAt`), asked of the simulation on the client's copy of the layout; `TowPreview` (`ShowTowPreview` plans off the UI thread, `ClearTowPreview`) |
 | `ViewModels/GroundViewModel.Runways.cs` | Partial: the domain layout's runways and hold-short bars, rebuilt from the layout DTO (`DomainRunwaysOf`; `ShortBarFlagOf`: an older server's unflagged bars all count as hold lines) |
@@ -42,7 +44,7 @@ For taxi-route *resolution and following* (the pathfinder and navigator), see [`
    - `DrawEdges` (taxiway/ramp infrastructure)
    - `DrawPreviewRoute` → `DrawScopePreviewRoutes` → `DrawShownTaxiRoutes` → **`DrawHoverRoute`** → `DrawDrawnRoute` → `DrawDrawHoverPreview` (the taxi-route overlays — see below)
    - `DrawPushLegs` (the Push route… preview) → `DrawTowPreview` (a pointed Push back past row's tow and end outline)
-   - `DrawNodes` (hold-short / parking / spot icons) then `DrawLabels`
+   - `DrawNodes` (hold-short / parking / spot icons), then `PlaceRouteMarks`, `DrawLabels` (which places the route marks' tags) and `DrawRouteBars`, so no node icon or label covers a mark's bar ([Route marks](#route-marks))
 6. **Aircraft symbols**, then the **scope preview's marks** (only when `ShowYaatLayout`), then **datablocks** (aircraft and datablocks are always drawn, independent of the layout toggle).
 
    `DrawScopePreviewMarks` draws, from the canvas's `ScopePreview`, two rings in the highlight blue on the aircraft it names (the inner solid at a radius of the drawn half-size plus 6 px, minimum 17 px, scaled up for the selected aircraft; the outer 7 px further out at half strength), a rounded box at a bar point, and an amber ring at the meet point. They sit above the symbols so a ring never hides under its aircraft and below the datablocks.
@@ -105,7 +107,7 @@ The push-route and tow previews take the same path to the renderer but draw a `T
 | Overlay | Canvas property | Fed by | Paint |
 |---------|-----------------|--------|-------|
 | Command-build preview | `PreviewRoute` | context-menu `PointerEntered` while building a TAXI command, and a Preset taxi route or Taxi to runway row pointed at or focused (its resolved path) through `ClientMenuHost.SetRoutePreview` | dashed blue |
-| Scope preview | `ScopePreview` (`ScopePreview?`: ring callsign, own route, target route, bar point, meet point) | a pointed or focused Give way to… / Follow… row, or Hold short of… stop (the bar box and the route to it as the own route, no ring, no route for a stop at the route's start), through `ClientMenuHost.SetScopePreview`, which fans out over `main.AllGroundViews`; `DrawScopePreviewRoutes` draws the two routes right after the command-build preview. The canvas binds `ShownScopePreview`, so with no row preview an armed behind rings its traffic | own route solid light blue, the other aircraft's route dashed lighter blue (marks: see the draw order) |
+| Scope preview | `ScopePreview` (`ScopePreview?`: ring callsign, own route, target route, bar point, meet point) | a pointed or focused Give way to… / Follow… row, or Hold short of… stop (the bar box and the route to it as the own route, no ring, no route for a stop at the route's start), through `ClientMenuHost.SetScopePreview`, which fans out over `main.AllGroundViews`; `DrawScopePreviewRoutes` draws the two routes right after the command-build preview. The canvas binds `ShownScopePreview`, so with no row preview an armed behind rings its traffic | own route solid light blue, the other aircraft's route dashed lighter blue (rings and bar box: see the render order; both routes also carry [route marks](#route-marks)) |
 | Shown taxi routes | `ShownTaxiRoutes` (`IReadOnlyList<ShownTaxiRouteEntry>`) | the taxi-route display feature (below) | 8 rotating colors |
 | **Hover route** | `HoverTaxiRoute` | mouse-hover over an aircraft (below) | solid white, stroke 5 |
 | Draw-mode route | `DrawnRoutePreview` + `DrawWaypoints` | interactive "Draw taxi route…" mode | — |
@@ -118,6 +120,27 @@ A menu that previews a route also asks whether it covers it: `GroundCanvas.IsRou
 Each loaded `GroundView` registers that answer with its view model (`GroundViewModel.AddRouteCover` / `RemoveRouteCover`), so `GroundViewModel.IsRouteUnder` is true when any view sharing the model draws the route there. The fade it drives is in [client-context-menus.md](client-context-menus.md).
 
 `ShownTaxiRouteEntry(Callsign, Route, Color)` pairs a resolved route with its palette color; `GroundRenderer` maps the color back to the matching pre-built `SKPaint`.
+
+### Route marks
+
+Every shown route carries marks at its bars: the hovered one, the persistent ones, the route a menu row previews (`PreviewRoute`) and both routes of a scope preview. Draw-mode and push-route drawings carry none. The view model publishes them as `ShownRouteMarks`, one `MarkedRoute` per route with the pointed ones first, and null when no route has a mark.
+
+| `RouteMarkKind` | Bar | Tag |
+|-----------------|-----|-----|
+| `Stop`: a hold short not cleared | orange | `HS C`, `HS 28R`, `HS spot 17` |
+| `Approved`: a bar the aircraft may pass | green with a tick | none |
+| `LineUp`: the departure bar with a line-up clearance stored | green | `LUAW 28L` |
+| `Takeoff`: the departure bar with a takeoff clearance stored | green | `CTO 28L`, on a solid green tag |
+
+- **Bars**: a driven aircraft's come from `AircraftModel.TaxiHoldShorts`; a bar stands at its `HoldsAt`, else at its layout node. `LineUp` and `Takeoff` need the bar cleared and `DepartureClearanceStored` set; the departure bar is the one the simulation picks (`DepartureBar`), and the tag's runway is `AssignedRunway`.
+- **Previewed taxi** (`PreviewRoute`): the bars come from the route's own hold shorts, with no departure clearance. A crossing is approved when the row's own command crosses the runway (`RoutePreview.CrossedRunways`), when the route clears it, or when the session's auto-cross would (`SessionAutoCrossRunwayMode`, `TaxiRouteAutoCross.Covers`).
+- **Hold short of… preview**: only the bars the drawn route reaches are marked, and not the boxed one.
+- **A stop's runway** is named as the Hold short of… ladder names it; where that gives both ends, by the end whose threshold is nearer.
+- **One aircraft, one set**: an aircraft shown more than once is marked on the first of its routes alone (scope preview, then hover, then persistent).
+- **Refresh**: with the hover route (so on every aircraft-update batch), on a `PreviewRoute` or `ScopePreview` change, and when the session's auto-cross mode changes.
+- **Draw**: sizes are screen pixels. Where several routes have a bar at one hold line, the later ones stand back along their route, so the pointed route keeps the true place. With more than one route shown, each bar has a dot and each tag a stripe in its route's color.
+- **Tags** are `DrawLabels` candidates (`LabelPriority.PointedRouteTag` above runway labels, `RouteTag` below them). A tag takes the first free side of its bars (right, left, above, below) and is left out when none is free.
+- A marked bar does not also show the HS filter's own label; hovering the bar still shows it.
 
 ## Runways-only layout
 
@@ -241,6 +264,7 @@ Follow               -> ShowAllTaxiRoutes && (HasActiveTaxiRoute || HasStoredTax
 
   The taxiway string cannot say which end of the occupied edge the route starts from, so this is the only channel for it.
 - `AircraftModel.TaxiHoldShorts` — the hold shorts still on the route (`TaxiHoldShortDto`, [training-hub-contract.md](training-hub-contract.md)); null without a route. The taxiway string cannot say which hold shorts the clearance gave.
+- `AircraftModel.DepartureClearanceStored` — the line-up or takeoff clearance stored for the departure, null with none; only the [route marks](#route-marks) read it.
 - `AircraftModel.TaxiRouteEndNodeId` — the layout node the server's route ends at; null without a route.
 
 Whenever a route must be drawn, `GroundViewModel.ResolveRemainingRoute(ac)` **reconstructs the geometry locally**: it parses the taxiway-name string, picks the start node, trims the sequence to start at `CurrentTaxiway`, and re-runs `TaxiPathfinder.ResolveExplicitPath` against the client's cached `AirportGroundLayout` (`_domainLayout`).
@@ -296,11 +320,12 @@ A route rebuilt from the start node also gets the server's **approach leg** re-a
 - `TaxiDestination` — changes on re-clearance to another stand along the same lanes (the taxiway string alone would not).
 - `AssignedRunway` — changes on re-clearance; drives the hold-short truncation above.
 - `TaxiTurnAboutShape` / `TaxiTurnAboutTargetNodeId` — set by a clearance that turns the aircraft about, and go null when its leg is flown with nothing else on the DTO changing; drive the turn-about redraw above.
-- `TaxiHoldShorts` (compared row by row) and `TaxiRouteEndNodeId` — change on a `CROSS`, a new or passed hold short, or a moved route end; drive the hold shorts and the end above.
+- `TaxiHoldShorts` (compared row by row) and `TaxiRouteEndNodeId` — change on a `CROSS`, a new or passed hold short, or a moved route end; drive the hold shorts and the end above, and the route marks.
+- `DepartureClearanceStored` — changes on `LUAW`, `CTO` and a cancel; drives the departure bar's mark.
 
 Consequences to respect when changing this area:
 
-- **The drawn route is a client reconstruction, not a mirror of the server's `TaxiRoute` object.** It is geometrically correct only while the client's cached layout matches the server's. It does not reflect the server's `CurrentSegmentIndex` or hold-short offsets.
+- **The drawn route is a client reconstruction, not a mirror of the server's `TaxiRoute` object.** It is geometrically correct only while the client's cached layout matches the server's. The route line does not reflect the server's `CurrentSegmentIndex` or hold-short offsets (a route mark does stand at the listed `HoldsAt`).
 - **Do not rely on any field for live route updates unless it is in `TrainingDtoFingerprint`.** If a future field must drive a mid-taxi redraw, add it to that fingerprint or the client will only see it on join.
 - **Refresh cadence is the aircraft-update batch.** There is no separate timer; if `RefreshShownTaxiRoutes` stops being called from the update handler, drawn routes freeze.
 - **The committed node list is trimmed server-side, so the drawn route and the flown route can differ at the head.** `GroundViewModel.StartDrawRoute` anchors the node list at the aircraft's node when drawing *starts*, and the aircraft keeps taxiing while the controller draws and picks a menu entry.

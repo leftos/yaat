@@ -4,6 +4,8 @@
 
 ### Added
 
+- Every taxi route shown on the ground view marks its planned stops in orange and its approved runway crossings in green.
+- A stored LUAW or CTO shows as a tag at the departure runway on the aircraft's taxi route.
 - "Hand off to 3Y" in an aircraft's quick commands gives the student a track another position owns, in one click.
 - "Cancel handoff" shows in the quick commands for every pending handoff, not only one from the position you act as.
 - CTO with a runway still to cross on the taxi route shows the RPO an amber line naming it; the clearance is taken as before.

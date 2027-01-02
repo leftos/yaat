@@ -234,7 +234,7 @@ public class ClientMenuHostGroundTests(OakPushTargetSeedCopy seedCopy) : IClassF
         var host = new ClientMenuHost(main, null, new Border());
         var route = new TaxiRoute { Segments = [], HoldShortPoints = [] };
 
-        host.SetRoutePreview(route);
+        host.SetRoutePreview(new RoutePreview(route, [], []));
         Assert.Same(route, main.Ground.PreviewRoute);
 
         host.SetRoutePreview(null);

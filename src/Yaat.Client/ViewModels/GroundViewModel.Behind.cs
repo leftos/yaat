@@ -38,7 +38,7 @@ public partial class GroundViewModel
     /// ringed, else nothing.
     /// </summary>
     public ScopePreview? ShownScopePreview =>
-        ScopePreview ?? ((ArmedBehind is { } armed) ? new ScopePreview(armed.Traffic, null, null, null, null) : null);
+        ScopePreview ?? ((ArmedBehind is { } armed) ? new ScopePreview(armed.Traffic, null, null, null, null, null) : null);
 
     /// <summary>Arms <paramref name="callsign"/> behind <paramref name="traffic"/>, replacing any behind armed before.</summary>
     public void ArmBehind(string callsign, string traffic) => ArmedBehind = new BehindArming(callsign, traffic);

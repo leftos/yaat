@@ -5,6 +5,7 @@ using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 using Yaat.Sim;
+using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.UI.Tests.ViewModels;
 
@@ -75,6 +76,7 @@ public class GroundViewModelTaxiRouteVisibilityTests
         )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
         };
         vm.SetAircraftLookup(cs => list.FirstOrDefault(a => a.Callsign == cs));
         vm.SetAircraftProvider(() => list);
@@ -180,6 +182,7 @@ public class GroundViewModelTaxiRouteVisibilityTests
         )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
         };
         vm.SetLayoutForTesting(dto);
         vm.SetAircraftLookup(cs => cs == "A" ? ac : null);

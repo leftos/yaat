@@ -41,7 +41,7 @@ public class ScopePreviewFlyoutTests
 
         RaisePointer(GiveWayRow(flyout, "AC01"), InputElement.PointerEnteredEvent);
 
-        Assert.Equal(new ScopePreview("AC01", own, target, null, Junction), host.ScopePreviews[^1]);
+        Assert.Equal(new ScopePreview("AC01", Callsign, own, target, null, Junction), host.ScopePreviews[^1]);
         Assert.False(RowOf(GiveWayRow(flyout, "AC01")).NoConflictPredicted);
         Assert.DoesNotContain(NoConflictText, Texts(GiveWayRow(flyout, "AC01")));
     }
@@ -56,7 +56,7 @@ public class ScopePreviewFlyoutTests
 
         RaisePointer(GiveWayRow(flyout, "AC01"), InputElement.PointerEnteredEvent);
 
-        Assert.Equal(new ScopePreview("AC01", own, target, null, null), host.ScopePreviews[^1]);
+        Assert.Equal(new ScopePreview("AC01", Callsign, own, target, null, null), host.ScopePreviews[^1]);
         Assert.True(RowOf(GiveWayRow(flyout, "AC01")).NoConflictPredicted);
         Assert.Contains(NoConflictText, Texts(GiveWayRow(flyout, "AC01")));
     }
@@ -116,7 +116,7 @@ public class ScopePreviewFlyoutTests
         ScopePreview handedBack = Assert.IsType<ScopePreview>(host.ScopePreviews[^1]);
         Assert.NotEqual("AC02", handedBack.RingCallsign);
         Assert.Equal(host.Highlights[^1], handedBack.RingCallsign);
-        Assert.Equal(new ScopePreview(handedBack.RingCallsign, null, null, null, null), handedBack);
+        Assert.Equal(new ScopePreview(handedBack.RingCallsign, Callsign, null, null, null, null), handedBack);
     }
 
     [AvaloniaFact]
@@ -128,7 +128,7 @@ public class ScopePreviewFlyoutTests
 
         RaisePointer(GiveWayRow(flyout, "AC01"), InputElement.PointerEnteredEvent);
 
-        Assert.Equal(new ScopePreview("AC01", null, null, null, null), host.ScopePreviews[^1]);
+        Assert.Equal(new ScopePreview("AC01", Callsign, null, null, null, null), host.ScopePreviews[^1]);
     }
 
     [AvaloniaFact]
@@ -142,7 +142,7 @@ public class ScopePreviewFlyoutTests
 
         RaisePointer(row, InputElement.PointerEnteredEvent);
 
-        Assert.Equal(new ScopePreview("AC01", own, target, null, null), host.ScopePreviews[^1]);
+        Assert.Equal(new ScopePreview("AC01", Callsign, own, target, null, null), host.ScopePreviews[^1]);
         Assert.False(RowOf(row).NoConflictPredicted);
         Assert.DoesNotContain(NoConflictText, Texts(row));
     }
@@ -217,7 +217,7 @@ public class ScopePreviewFlyoutTests
 
         RaisePointer(LadderStop(flyout, "HS 28R"), InputElement.PointerEnteredEvent);
 
-        Assert.Equal(new ScopePreview(null, null, null, Bar28R, null), host.ScopePreviews[^1]);
+        Assert.Equal(new ScopePreview(null, Callsign, null, null, Bar28R, null), host.ScopePreviews[^1]);
     }
 
     /// <summary>A ladder stop pointed at or focused highlights no aircraft: its key is a command, not a callsign.</summary>

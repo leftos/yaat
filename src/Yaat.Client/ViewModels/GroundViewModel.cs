@@ -140,9 +140,6 @@ public partial class GroundViewModel : ObservableObject
     [ObservableProperty]
     private TaxiRoute? _hoverTaxiRoute;
 
-    [ObservableProperty]
-    private TaxiRoute? _previewRoute;
-
     /// <summary>The scope preview a pointed or focused menu row shows (<see cref="IMenuHost.SetScopePreview"/>); null for none.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShownScopePreview))]
@@ -767,7 +764,7 @@ public partial class GroundViewModel : ObservableObject
         ForgetRunwayEntryRoutes();
         Layout = null;
         HoverTaxiRoute = null;
-        PreviewRoute = null;
+        RoutePreview = null;
         ScopePreview = null;
         AirportCenterLat = 0;
         AirportCenterLon = 0;
@@ -3933,7 +3930,7 @@ public partial class GroundViewModel : ObservableObject
         if (!value)
         {
             _hoveredCallsign = null;
-            HoverTaxiRoute = null;
+            RefreshHoverRoute();
         }
     }
 
@@ -4057,7 +4054,7 @@ public partial class GroundViewModel : ObservableObject
         {
             _taxiColorIndices.Clear();
             ShownTaxiRoutes = null;
-            HoverTaxiRoute = null;
+            RefreshHoverRoute();
             return;
         }
 
@@ -4139,18 +4136,6 @@ public partial class GroundViewModel : ObservableObject
         RefreshHoverRoute();
     }
 
-    private void RefreshHoverRoute()
-    {
-        if (_hoveredCallsign is null)
-        {
-            HoverTaxiRoute = null;
-            return;
-        }
-
-        AircraftModel? ac = _findAircraft?.Invoke(_hoveredCallsign);
-        HoverTaxiRoute = ac is null ? null : ResolveRemainingRoute(ac);
-    }
-
     public void RemoveShownTaxiRoute(string callsign)
     {
         bool changed = _shownTaxiRouteCallsigns.Remove(callsign) | _taxiRouteHiddenCallsigns.Remove(callsign);
@@ -4173,8 +4158,8 @@ public partial class GroundViewModel : ObservableObject
         _taxiRouteHiddenCallsigns.Clear();
         _taxiColorIndices.Clear();
         _hoveredCallsign = null;
-        HoverTaxiRoute = null;
         ShownTaxiRoutes = null;
+        RefreshHoverRoute();
     }
 
     // --- Draw route mode ---

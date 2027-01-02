@@ -228,13 +228,13 @@ public sealed partial class GroundRenderer : IDisposable
     private static readonly SKColor NodeParking = new(60, 180, 80, 140);
     private static readonly SKColor NodeHelipad = new(180, 60, 220, 140);
     private static readonly SKColor NodeSpot = new(220, 160, 40, 140);
-    private static readonly SKColor HoverRouteColor = new(255, 255, 255);
-    private static readonly SKColor PreviewRouteColor = new(80, 180, 255, 180);
+    internal static readonly SKColor HoverRouteColor = new(255, 255, 255);
+    internal static readonly SKColor PreviewRouteColor = new(80, 180, 255, 180);
 
     // A menu row's scope preview: the commanded aircraft's route solid in the preview blue, the other aircraft's route
     // dashed in the lighter highlight blue, which also rings that aircraft and boxes a bar, and the meet point in amber.
     private static readonly SKColor ScopeOwnRouteColor = new(80, 180, 255, 179);
-    private static readonly SKColor ScopeHighlightColor = new(143, 193, 255);
+    internal static readonly SKColor ScopeHighlightColor = new(143, 193, 255);
     private static readonly SKColor ScopeMeetColor = new(255, 192, 98);
 
     /// <summary>The smallest radius of the inner ring around the aircraft a scope preview names, in px.</summary>
@@ -276,7 +276,9 @@ public sealed partial class GroundRenderer : IDisposable
     private enum LabelPriority
     {
         Hovered,
+        PointedRouteTag,
         Runway,
+        RouteTag,
         HoldShort,
         Taxiway,
         ParkingSpot,
@@ -290,7 +292,10 @@ public sealed partial class GroundRenderer : IDisposable
         TextStyle Style,
         SKTextAlign Align,
         SKColor? ColorOverride
-    );
+    )
+    {
+        public RouteTag? Tag { get; init; }
+    }
 
     private readonly RangeBearingRenderer _rangeBearingRenderer = new();
 
@@ -868,7 +873,9 @@ public sealed partial class GroundRenderer : IDisposable
             DrawPushLegs(canvas, vp, pushPlan, _pushLegPaint, _pullLegPaint, _reversalDotPaint);
             DrawTowPreview(canvas, vp, towPreview);
             DrawNodes(canvas, vp, layout, hoveredNodeId, showDebugInfo, showHoldShort, showParking, showSpot);
+            PlaceRouteMarks(vp);
             DrawLabels(canvas, hoveredOnly: false);
+            DrawRouteBars(canvas);
 
             if (yaatLayoutBrightness < 100)
             {
@@ -1973,7 +1980,7 @@ public sealed partial class GroundRenderer : IDisposable
                             )
                         );
                     }
-                    else if (showHoldShort == GroundFilterMode.LabelsAndIcons)
+                    else if ((showHoldShort == GroundFilterMode.LabelsAndIcons) && !IsMarkedBar(node.Id))
                     {
                         _labelCandidates.Add(
                             new LabelCandidate(
@@ -3034,6 +3041,12 @@ public sealed partial class GroundRenderer : IDisposable
             }
 
             TextStyle style = label.Style;
+            if (label.Tag is { } tag)
+            {
+                PlaceRouteTag(canvas, tag, style, placedRects);
+                continue;
+            }
+
             float textHeight = style.Size;
             float lineSpacing = style.LineHeight;
             int lineCount = label.Lines.Length;
@@ -3041,28 +3054,14 @@ public sealed partial class GroundRenderer : IDisposable
             float maxWidth = 0;
             foreach (string line in label.Lines)
             {
-                float w = style.Measure(line);
-                if (w > maxWidth)
-                {
-                    maxWidth = w;
-                }
+                maxWidth = MathF.Max(maxWidth, style.Measure(line));
             }
 
             float left = label.Align == SKTextAlign.Center ? label.X - maxWidth / 2f - 2 : label.X - 2;
             float totalHeight = textHeight + (lineCount - 1) * lineSpacing;
             var rect = new SKRect(left, label.Y - textHeight - 1, left + maxWidth + 4, label.Y + (totalHeight - textHeight) + 1);
 
-            bool overlaps = false;
-            foreach (SKRect placed in placedRects)
-            {
-                if (rect.IntersectsWith(placed))
-                {
-                    overlaps = true;
-                    break;
-                }
-            }
-
-            if (overlaps)
+            if (!HasRoom(placedRects, rect))
             {
                 continue;
             }
@@ -3100,7 +3099,7 @@ public sealed partial class GroundRenderer : IDisposable
     public void Dispose()
     {
         _rangeBearingRenderer.Dispose();
-
+        DisposeRouteMarks();
         foreach (SKPaint paint in _shownTaxiRoutePaints)
         {
             paint.Dispose();

@@ -14,6 +14,7 @@ using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
 using Yaat.Client.Views.Ground;
 using Yaat.Sim;
+using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.UI.Tests.Views;
 
@@ -311,6 +312,7 @@ public class DataBlockStatePersistenceTests
         new(new ServerConnection(), (_, _, _) => Task.CompletedTask, onSelectionChanged: null, preferences: new UserPreferences())
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
         };
 
     private static (GroundCanvas Canvas, Window Window) BindGroundView(GroundViewModel vm, AircraftModel ac)

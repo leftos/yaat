@@ -2,6 +2,7 @@ using Avalonia.Headless.XUnit;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
+using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.UI.Tests.ViewModels;
 
@@ -15,6 +16,7 @@ public class ViewInstanceViewModelTests
         new(new ServerConnection(), sendCommand: (_, _, _) => Task.CompletedTask, onSelectionChanged: null, preferences: null)
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
             SettingsKeySuffix = isPrimary ? "" : "#2",
             IsPrimary = isPrimary,
         };
@@ -49,6 +51,7 @@ public class ViewInstanceViewModelTests
         )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
             SettingsKeySuffix = "#2",
             IsPrimary = false,
         };
@@ -77,6 +80,7 @@ public class ViewInstanceViewModelTests
         )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
             SettingsKeySuffix = "#2",
             IsPrimary = false,
         };

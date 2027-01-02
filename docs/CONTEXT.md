@@ -1352,6 +1352,9 @@ The menu a right-click on empty map (radar) or on a taxi node, runway threshold 
 **Primary verb**:
 The first alias of a command in the controller's command scheme (`CommandPattern.PrimaryVerb`), the verb the command bar completes to and a menu row shows as its **alias**.
 
+**Route mark**:
+A bar drawn across a shown taxi route on the ground views: orange at a planned stop, green at an approved crossing or at the **departure bar** (where a stored line-up or takeoff clearance applies), with a tag on a stop and on a departure bar holding such a clearance (`RouteMark`, `GroundViewModel.ShownRouteMarks`). Not the ADW marks or the **map cue**.
+
 **Scope preview**:
 What a pointed or focused Give way to… / Follow… row draws on the ground views (`ScopePreview`, sent through `IMenuHost.SetScopePreview`): a ring on the row's aircraft, the commanded aircraft's route solid and the row aircraft's dashed, and, for Give way to…, the **meet point** ringed in amber. A pointed or focused Hold short of… stop draws the bar boxed and the aircraft's route solid to it, with no ring. It clears when the menu closes and is not drawn on the radar or the Scope.
 

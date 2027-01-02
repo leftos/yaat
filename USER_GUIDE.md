@@ -882,7 +882,9 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
 
     If the row you reached with the keyboard leaves, the keyboard moves to the row now at that place (in "Follow…" the next row the filter shows, and the filter box when none is left; in "Give way to…" **Show n more** when only hidden rows remain).
 
-    Pointing at a "Hold short of…" stop, or moving the keyboard to it, boxes that bar on the ground view and draws your aircraft's route to it solid, without ringing an aircraft; a stop at the very start of the route boxes the bar with no route line. Leaving the stop falls back to the keyboard's stop, and closing the flyout or the menu clears it. The same ladder fills All commands, without the live refill.
+    Pointing at a "Hold short of…" stop, or moving the keyboard to it, boxes that bar on the ground view and draws your aircraft's route to it solid, with marks at the stops and approved crossings before it (see **Marks on a taxi route** below), without ringing an aircraft; a stop at the very start of the route boxes the bar with no route line.
+
+    Leaving the stop falls back to the keyboard's stop, and closing the flyout or the menu clears it. The same ladder fills All commands, without the live refill.
 
     Pointing at a row, or moving the keyboard to it, highlights that aircraft on the ground view with a ring (and lights its datablock on the radar) and draws a preview on the ground view: your aircraft's route solid, the row aircraft's route dashed and, for "Give way to…", an amber ring where the two routes meet. A "Give way to…" row whose aircraft is not predicted to meet your aircraft's route says "no conflict predicted" under its state (shown only while your aircraft has a taxi route).
 
@@ -1295,6 +1297,18 @@ A forced push skips YAAT's taxiway and parked-aircraft checks and never stops fo
 ![Ground view zoomed in on SWA5456 taxiing out of the terminal 2 alley with its route via TE, U and W to runway 30 drawn in red](docs/user-guide/img/ground-taxi-route.png)
 
 Right-click an aircraft on the Ground view and open **Display > Taxi route** to override the default for that one aircraft: **Always show** (pin it on), **Always hide** (pin it off), or **Follow "Show all" setting** (the default — tracks the global toggle). An explicit Always show / Always hide sticks even when you flip the global setting; pick Follow to return the aircraft to tracking it. Hovering always reveals a route, even one set to Always hide.
+
+**Marks on a taxi route.** Every route shown on the ground view is marked where the aircraft meets a hold line or a hold short: the route you hover, the routes kept on screen, and the route a menu row previews.
+
+- An **orange bar** with a tag such as `HS C` or `HS 28R` is a planned stop.
+- A **green bar with a tick** and no tag is a runway crossing already approved.
+- A **green bar tagged `LUAW 28L` or `CTO 28L`** is the departure runway of an aircraft that already holds that line-up or takeoff clearance. This applies also when the `TAXI` named no runway and only told the aircraft to hold short of its assigned one.
+
+With several routes shown, a coloured dot on each bar and a stripe on each tag show which route it belongs to.
+
+**Follow…** and **Give way to…** mark both aircraft's routes, and **Hold short of…** marks the route up to the bar it boxes. A previewed taxi shows a crossing in green when sending it would approve the crossing, including when aircraft cross runways automatically.
+
+A bar with a mark does not also show the **HS** filter's own label.
 
 A drawn route starts at the aircraft. When the aircraft is not yet on a painted taxiway line — just pushed back onto the apron, cutting across a ramp between parallel lanes, or rolling out on a runway toward its exit — the first leg is the straight free-space drive it will make to reach the route, drawn in the same color as the rest.
 

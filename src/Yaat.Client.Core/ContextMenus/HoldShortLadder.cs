@@ -331,7 +331,7 @@ public static class HoldShortLadder
             }
 
             TaxiRoute? route = (shown.Choice.Preview.Segments.Count > 0) ? shown.Choice.Preview : null;
-            return new ScopePreview(null, route, null, shown.Choice.BarPoint, null);
+            return new ScopePreview(null, context.Callsign, route, null, shown.Choice.BarPoint, null);
         }
 
         /// <summary>

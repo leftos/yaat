@@ -3912,14 +3912,6 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    partial void OnSessionAutoCrossRunwayModeChanged(AutoCrossRunwayMode value)
-    {
-        if (!_isApplyingSessionSettings)
-        {
-            _ = _connection.SetAutoCrossRunwayModeAsync(value);
-        }
-    }
-
     partial void OnSessionAutoPullUpToParallelChanged(bool value)
     {
         if (!_isApplyingSessionSettings)

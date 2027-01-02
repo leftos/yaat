@@ -649,6 +649,7 @@ public class GroundViewModelHoldShortMenuOrderTests
         )
         {
             RoomActiveRunways = () => active,
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
         };
         vm.SetDomainLayoutForTesting(layout);
         return vm;

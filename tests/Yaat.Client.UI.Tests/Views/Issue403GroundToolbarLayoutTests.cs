@@ -7,6 +7,7 @@ using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Ground;
+using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.UI.Tests.Views;
 
@@ -101,6 +102,7 @@ public class Issue403GroundToolbarLayoutTests
         )
         {
             RoomActiveRunways = () => new Dictionary<string, IReadOnlyList<string>>(),
+            SessionAutoCrossRunwayMode = () => AutoCrossRunwayMode.Off,
             Layout = MinimalLayout(),
         };
         var view = new GroundView { DataContext = vm };

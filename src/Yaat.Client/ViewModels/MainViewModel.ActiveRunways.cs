@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Services;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.ViewModels;
 
@@ -74,6 +75,20 @@ public partial class MainViewModel
     /// <summary>Replaces the room's active runways with <paramref name="byAirport"/>, as every feed does.</summary>
     internal void ApplyActiveRunways(Dictionary<string, List<string>> byAirport) =>
         RoomActiveRunways = byAirport.ToDictionary(entry => entry.Key, entry => (IReadOnlyList<string>)[.. entry.Value], StringComparer.Ordinal);
+
+    partial void OnSessionAutoCrossRunwayModeChanged(AutoCrossRunwayMode value)
+    {
+        if (!_isApplyingSessionSettings)
+        {
+            _ = _connection.SetAutoCrossRunwayModeAsync(value);
+        }
+
+        foreach (GroundViewModel ground in AllGroundViews)
+        {
+            // A previewed taxi route shows which crossings the mode approves.
+            ground.RefreshRouteMarks();
+        }
+    }
 
     /// <summary>A change while the prompt is open updates the list and leaves the prompt as it is.</summary>
     internal void OnActiveRunwaysChanged(ActiveRunwaysChangedDto dto) => Dispatcher.UIThread.Post(() => ApplyActiveRunways(dto.ByAirport));

@@ -697,12 +697,12 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
 
     private GroundViewModel MenuGround() => (anchor.DataContext as GroundViewModel) ?? main.Ground;
 
-    /// <summary>Previews <paramref name="route"/> on every ground view, so it shows on whichever ground window is open.</summary>
-    public void SetRoutePreview(TaxiRoute? route)
+    /// <summary>Shows <paramref name="preview"/> on every ground view, so it shows on whichever ground window is open.</summary>
+    public void SetRoutePreview(RoutePreview? preview)
     {
         foreach (GroundViewModel ground in main.AllGroundViews)
         {
-            ground.PreviewRoute = route;
+            ground.RoutePreview = preview;
         }
     }
 

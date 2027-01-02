@@ -208,6 +208,7 @@
         ShowYaatLayout="{Binding ShowYaatLayout}"
         YaatLayoutBrightness="{Binding YaatLayoutBrightness}"
         ShownTaxiRoutes="{Binding ShownTaxiRoutes}"
+        ShownRouteMarks="{Binding ShownRouteMarks}"
         IsPanZoomLocked="{Binding IsPanZoomLocked}"
         DeconflictMode="{Binding DeconflictMode}"
         ViewCenterLat="{Binding ViewCenterLat, Mode=TwoWay}"

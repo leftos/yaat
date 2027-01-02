@@ -334,7 +334,7 @@ public static class PointTaxiFlyout
         MenuItem item = MenuCatalog.BuildSend(choice.Label, command, context, host);
         if (choice.Preview is { } preview)
         {
-            item.PointerEntered += (_, _) => host.SetRoutePreview(preview);
+            item.PointerEntered += (_, _) => host.SetRoutePreview(RoutePreview.Of(preview, command));
             new RoutePreviewFade(host.IsRouteUnder).Follow(item, () => preview);
         }
 
@@ -516,10 +516,14 @@ public static class PointTaxiFlyout
                 e.Handled = true;
                 await ChooseAsync(row.Command);
             };
-            button.PointerEntered += (_, _) => _host.SetRoutePreview(preview);
+            button.PointerEntered += (_, _) => _host.SetRoutePreview(RoutePreview.Of(preview, row.Command));
             _fade.Follow(button, () => preview);
             // The flyout's own focus handling may mark focus events handled before handlers added the plain way see them.
-            button.AddHandler(InputElement.GotFocusEvent, (_, _) => _host.SetRoutePreview(preview), handledEventsToo: true);
+            button.AddHandler(
+                InputElement.GotFocusEvent,
+                (_, _) => _host.SetRoutePreview(RoutePreview.Of(preview, row.Command)),
+                handledEventsToo: true
+            );
             return button;
         }
 

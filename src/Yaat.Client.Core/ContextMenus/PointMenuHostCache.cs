@@ -189,7 +189,7 @@ internal sealed class PointMenuHostCache(IMenuHost inner, string? behind) : IMen
 
     public HoldShortMenu GetHoldShortChoices(string callsign) => inner.GetHoldShortChoices(callsign);
 
-    public void SetRoutePreview(TaxiRoute? route) => inner.SetRoutePreview(route);
+    public void SetRoutePreview(RoutePreview? preview) => inner.SetRoutePreview(preview);
 
     public void SetTowPreview(string callsign, PushPastRow? row) => inner.SetTowPreview(callsign, row);
 

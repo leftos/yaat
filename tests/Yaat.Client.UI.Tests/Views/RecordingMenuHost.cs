@@ -427,7 +427,14 @@ internal sealed class RecordingMenuHost(string input) : IMenuHost
     public HoldShortMenu GetHoldShortChoices(string callsign) =>
         new(HoldShortRouteLine, HoldShortMeLine, [.. HoldShortChoices], HoldShortDestination);
 
-    public void SetRoutePreview(TaxiRoute? route) => RoutePreviews.Add(route);
+    /// <summary>The route preview shown now, with the runways its row crosses; null for none.</summary>
+    public RoutePreview? RoutePreview { get; private set; }
+
+    public void SetRoutePreview(RoutePreview? preview)
+    {
+        RoutePreview = preview;
+        RoutePreviews.Add(preview?.Route);
+    }
 
     /// <summary>Every tow asked to be drawn, in order, with its aircraft; the row null for a clear.</summary>
     public List<(string Callsign, PushPastRow? Row)> TowPreviews { get; } = [];
